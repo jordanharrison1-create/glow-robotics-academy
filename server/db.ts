@@ -1,0 +1,66 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+
+// SQLite keeps this simple: one file, and no database service to pay for.
+export type Db = DatabaseSync
+
+export function openDb(path: string): Db {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+  const db = new DatabaseSync(path)
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA secure_delete = ON;
+    CREATE TABLE IF NOT EXISTS schools (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, seats INTEGER NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL,
+      workshop INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS teachers (
+      id TEXT PRIMARY KEY, provider TEXT NOT NULL, sub TEXT NOT NULL, email TEXT, name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending', asked_school TEXT, asked_role TEXT,
+      school_id TEXT REFERENCES schools(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, UNIQUE (provider, sub)
+    );
+    CREATE TABLE IF NOT EXISTS classes (
+      id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, settings TEXT NOT NULL, retain_until TEXT NOT NULL, created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS students (
+      id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, comeback TEXT NOT NULL, progress TEXT, last_seen INTEGER, nudge TEXT, created_at INTEGER NOT NULL,
+      UNIQUE (class_id, comeback)
+    );
+    CREATE TABLE IF NOT EXISTS league (
+      id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, week TEXT NOT NULL,
+      program TEXT NOT NULL, time REAL NOT NULL, blocks INTEGER NOT NULL, bumps INTEGER NOT NULL, created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS reactions (
+      entry_id TEXT NOT NULL REFERENCES league(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, PRIMARY KEY (entry_id, student_id)
+    );
+    CREATE TABLE IF NOT EXISTS quotes (
+      id TEXT PRIMARY KEY, school TEXT NOT NULL, contact TEXT NOT NULL, email TEXT NOT NULL, students INTEGER NOT NULL,
+      workshop INTEGER NOT NULL, total REAL NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, verifier TEXT NOT NULL, provider TEXT NOT NULL, created_at INTEGER NOT NULL);
+  `)
+  return db
+}
+
+/** Deletes each class on 30 September after its school year, and anything else that has run out. */
+export function purgeExpired(db: Db, now = new Date()) {
+  const day = now.toISOString().slice(0, 10)
+  const r = db.prepare('DELETE FROM classes WHERE retain_until <= ?').run(day)
+  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now.getTime())
+  db.prepare("DELETE FROM sessions WHERE kind = 'student' AND user_id NOT IN (SELECT id FROM students)").run()
+  db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(now.getTime() - 15 * 60_000)
+  // Invoice requests are only needed until they are answered.
+  db.prepare('DELETE FROM quotes WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)
+  return Number(r.changes)
+}
+export function retainUntil(now = new Date()) {
+  const y = now.getUTCMonth() >= 7 ? now.getUTCFullYear() + 1 : now.getUTCFullYear()
+  return `${y}-09-30`
+}

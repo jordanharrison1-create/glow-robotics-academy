@@ -1,0 +1,103 @@
+import { useMemo, type ReactNode } from 'react'
+import qrcode from 'qrcode-generator'
+import { JC_CODING, LC_NOTE, TY_DIMENSIONS } from '../../content/curriculum.ts'
+import { LEGO_LINE, LESSONS, lessonById, TIMES } from '../../content/lessons.ts'
+import { MODULES, moduleById } from '../../content/modules.ts'
+import { asset, PrintButton } from '../ui/ui.tsx'
+import { useClass } from './data.ts'
+
+// Everything a teacher can print. Each page is plain black on white, with the logo once.
+
+export function Print({ what }: { what: string }) {
+  const [, k, id] = /^([a-z]+)(?:-(m\d+))?$/.exec(what) ?? []
+  const page = k === 'poster' ? <Poster /> : k === 'rubric' ? <Rubric /> : k === 'letter' ? <Letter /> : k === 'principal' ? <Principal /> : k === 'map' ? <Map /> : id && lessonById(id) ? <LessonDoc k={k} id={id} /> : null
+  if (!page) return <Hub />
+  return <div className="wrap" style={{ maxWidth: 860 }}><div className="row spread no-print" style={{ marginBottom: 16 }}><a className="btn ghost sm" href={id ? `#teacher-lesson-${id}` : '#teacher-print'}>Back</a><PrintButton /></div>{page}</div>
+}
+function Hub() {
+  return (
+    <div className="wrap">
+      <h1 style={{ marginBottom: 18 }}>Print</h1>
+      <div className="cards">{[['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l]) => <a key={k} className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p></a>)}</div>
+      <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
+    </div>
+  )
+}
+const Paper = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <article className={`paper ${cls}`}><img src={asset('logo.png')} alt="Glow Group" height={54} style={{ justifySelf: cls ? 'center' : 'start' }} />{children}</article>
+
+function Poster() {
+  const { cls, demo } = useClass()
+  const url = `${location.origin}/#join-${cls?.code ?? ''}`
+  const svg = useMemo(() => { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }) }, [url])
+  if (!cls) return <p>Make a class first, then come back for its poster. <a href="#teacher-setup">Make a class</a></p>
+  return (
+    <Paper cls="poster">
+      <h1>Join {cls.name}</h1>
+      {demo ? <p>This is a sample poster, so the code will not work.</p> : <div dangerouslySetInnerHTML={{ __html: svg }} role="img" aria-label="QR code that opens the join page" style={{ display: 'contents' }} />}
+      <p className="code">{cls.code}</p>
+      <ol><li>Scan the code, or go to <b>{location.host}</b></li><li>Type the class code and your first name</li><li>Write down your comeback code</li></ol>
+      <p style={{ color: '#0f6b70', fontWeight: 650 }}>Where Creativity Meets Coding</p>
+    </Paper>
+  )
+}
+const Lines = ({ n }: { n: number }) => (n ? <div className="lines">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div> : <div style={{ height: 210, border: '1px solid #9aa8c0', borderRadius: 6, backgroundImage: 'linear-gradient(#e3e9f2 1px, transparent 1px), linear-gradient(90deg, #e3e9f2 1px, transparent 1px)', backgroundSize: '21px 21px' }} />)
+
+function LessonDoc({ k, id }: { k: string; id: string }) {
+  const m = moduleById(id)!, l = lessonById(id)!
+  if (k === 'sheet')
+    return <><Paper><p>Name: ______________________</p><h1>{m.title}</h1><hr />{l.sheet.map((q, i) => <div key={q.task}><h3>{i + 1}. {q.task}</h3><Lines n={q.lines} /></div>)}</Paper>{l.sheetAnswers.some(Boolean) && <div style={{ marginTop: 18 }}><Paper><h1>Answers: {m.title}</h1><p>For the teacher.</p><hr /><ol>{l.sheetAnswers.map((a, i) => <li key={i}>{a || 'Open answer.'}</li>)}</ol></Paper></div>}</>
+  if (k === 'offline')
+    return <Paper><p>No Wi-Fi activity. Works in place of the main task, about 20 minutes</p><h1>{l.offline.title}</h1><hr /><p><b>Links to:</b> {m.title}. {l.goal}</p><p><b>You need:</b> {l.offline.need}</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.offline.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>Finish with</h2><ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul></Paper>
+  if (k === 'kit')
+    return <Paper><p>Optional. You don't need a kit for any part of this course</p><h1>Own a kit? {l.kit.title}</h1><hr /><p>Works with any classroom robot that has two motors, such as LEGO® Education SPIKE™ Prime. Use the building guide and app that came with your kit.</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.kit.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>What we found</h2><Lines n={4} /><small>{LEGO_LINE} SPIKE is also a trademark of the LEGO Group.</small></Paper>
+  return (
+    <Paper>
+      <p>Lesson {m.n + 1} of 12. 40 minutes</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.goal}</p><hr />
+      <table><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
+      <h2>If something goes wrong</h2><ul>{l.problems.map((p) => <li key={p.what}><b>{p.what}.</b> {p.fix}</li>)}</ul>
+      <h2>Words</h2><p>{l.words.map(([w, d]) => `${w}: ${d}`).join(' ')}</p>
+      <small>TY: {l.ty.join(', ')}. Junior Cycle Coding: {l.jc.join(', ')}.</small>
+    </Paper>
+  )
+}
+function Rubric() {
+  const rows: [string, string, string, string, string][] = [
+    ['Thinking in steps', 'Follows a given program', 'Changes a program to get a better result', 'Plans and writes a program for a new task', 'Writes a program that works in places not seen before'],
+    ['Finding and fixing faults', 'Notices that something is wrong', 'Tries changes until it works', 'Uses the replay or data to find the cause', 'Changes one thing, proves it and explains why'],
+    ['Working with others', 'Works beside others', 'Shares the device and listens', 'Explains ideas and gives useful feedback', 'Helps others improve without doing it for them'],
+    ['Designing for people', 'Describes an idea', 'Names who it is for', 'Links the design to a real need and tests it', 'Changes the design because of what the test showed'],
+  ]
+  return <Paper><h1>Transition Year rubric</h1><p>Student: ______________________ Date: ______________</p><hr /><table><thead><tr><th>Strand</th><th>1. Starting</th><th>2. Developing</th><th>3. Confident</th><th>4. Going further</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table><h2>Where to find evidence</h2><p>Lab results show thinking in steps. Closed cases show fault finding. The project page and presentation show teamwork and design. Reflections in the portfolio support all four.</p><h2>Comment</h2><Lines n={4} /></Paper>
+}
+function Letter() {
+  return (
+    <Paper>
+      <p>Date: ______________</p><h1>Coding and robotics in Transition Year</h1><hr />
+      <p>Dear parent or guardian,</p>
+      <p>This year your son or daughter will take a coding and robotics course with the Glow Group Coding and Robotics Academy. Students program a virtual robot in a web browser. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
+      <p>The course runs for up to twelve classes of 40 minutes. Nothing needs to be bought or installed. It works on a phone, tablet or laptop.</p>
+      <h2>What we store</h2>
+      <p>A first name or nickname, the class, the student's progress and short written reflections. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Only the student and their teacher can read reflections. Classmates can see a student's chosen name and their runs in the weekly league, which the teacher can turn off.</p>
+      <p>All class data is deleted by 30 September after the school year. You can ask the school for a copy, or ask for it to be deleted, at any time.</p>
+      <p>The full privacy notice is at {location.host}/#privacy.</p>
+      <p>If you have a question, please contact me at the school.</p>
+      <p style={{ marginTop: 26 }}>______________________<br />Teacher</p>
+    </Paper>
+  )
+}
+function Principal() {
+  return (
+    <Paper>
+      <h1>A one-page guide for principals</h1><hr />
+      <h2>What it is</h2><p>Twelve 40-minute classes in coding and robotics for Transition Year. Students program a virtual robot in the browser, so the school buys no kits and installs no software.</p>
+      <h2>Who can teach it</h2><p>Any teacher, including cover. Each class has a full script, a timer, common problems with fixes and a tested answer to run on the board. There is also a no Wi-Fi activity for every class.</p>
+      <h2>What students gain</h2><p>Coding in blocks and Python, fault finding, teamwork, and a design project for a real need. Work collects in a printable portfolio. {LC_NOTE}</p>
+      <h2>What it costs</h2><p>€12 per student for the school year. The least a school pays is €300 and the most is €1,250. Schools that book the Glow Group workshop get 25% off.</p>
+      <h2>Data protection</h2><p>We hold a first name or nickname, class, progress and reflections. No student emails, photos or dates of birth. The school is the data controller and signs an agreement with us before students start. Data is deleted by 30 September.</p>
+      <h2>What the school needs</h2><p>One device for every one or two students and ordinary Wi-Fi. The slowest device we design for is the Samsung Galaxy Tab A8.</p>
+    </Paper>
+  )
+}
+function Map() {
+  return <Paper><h1>Curriculum map</h1><hr /><table><thead><tr><th>Lesson</th>{TY_DIMENSIONS.map((d) => <th key={d}>{d}</th>)}<th>Junior Cycle Coding</th></tr></thead><tbody>{LESSONS.map((l) => <tr key={l.id}><td><b>{moduleById(l.id)!.n + 1}. {moduleById(l.id)!.title}</b></td>{TY_DIMENSIONS.map((d) => <td key={d}>{l.ty.includes(d) ? 'Yes' : ''}</td>)}<td>{l.jc.map((j) => `${j} ${JC_CODING[j]}`).join('. ')}</td></tr>)}</tbody></table><small>{LC_NOTE} Outcome wording is shortened. See curriculumonline.ie for the official text.</small></Paper>
+}

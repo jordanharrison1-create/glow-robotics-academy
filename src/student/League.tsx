@@ -40,7 +40,9 @@ export function League({ playing }: { playing?: boolean }) {
         recordPass(level.id, p, py, s.t, stars, XP.stretch)
         if (me) api<{ ok: boolean }>('/api/league', { body: { week, program: p } }).then(() => { toast('Run sent to the league', 'Our server ran your program again to check the score.'); load() }, (e: Error) => toast('Not sent yet', e.message))
       }} />
-  const sorted = rows && [...rows].filter((r) => board !== 'clean' || r.bumps === 0).sort((a, b) => (board === 'blocks' ? a.blocks - b.blocks || a.time - b.time : a.time - b.time))
+  const order = rows && [...rows].filter((r) => board !== 'clean' || r.bumps === 0).sort((a, b) => (board === 'blocks' ? a.blocks - b.blocks || a.time - b.time : a.time - b.time))
+  // Each person can hold up to three runs, one for each kind of best. Show their best for this board.
+  const sorted = order && order.filter((r, i) => order.findIndex((x) => x.who === r.who) === i)
   const end = new Date(`${week}T12:00:00Z`)
   end.setUTCDate(end.getUTCDate() + 6)
   return (

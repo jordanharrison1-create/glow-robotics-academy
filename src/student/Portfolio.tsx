@@ -10,7 +10,7 @@ import { Stage } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { ls, patchProgress, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { asset, Bar, Hex, Sheet, Stars } from '../ui/ui.tsx'
+import { asset, Bar, Hex, PrintButton, Sheet, Stars } from '../ui/ui.tsx'
 import { BenchView } from './BenchView.tsx'
 import { PlanCard } from './Project.tsx'
 import { leagueLevel } from './League.tsx'
@@ -24,7 +24,7 @@ export function Portfolio() {
   const notes = MODULES.filter((m) => p.reflect[m.id])
   return (
     <div className="wrap">
-      <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm" href="#certificate">Certificate</a><button className="btn sm" onClick={() => print()}><Icon id="print" size={18} />Print</button></div></div>
+      <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm" href="#certificate">Certificate</a><PrintButton /></div></div>
       <div className="two">
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">
@@ -73,7 +73,7 @@ export function Certificate() {
   if (n < 1) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Finish one module first</h1><p>Your certificate lists the modules you have really completed, so there is nothing to print yet.</p><a className="btn main" href="#home">Back to missions</a></div>
   return (
     <div className="wrap" style={{ maxWidth: 860 }}>
-      <div className="row no-print" style={{ marginBottom: 16, alignItems: 'end' }}><label className="field grow">Name on the certificate<input value={name} maxLength={40} onChange={(e) => { setName(e.target.value); ls.set('glow-cert-name', e.target.value) }} /></label><button className="btn main" onClick={() => print()}><Icon id="print" size={18} />Print</button></div>
+      <div className="row no-print" style={{ marginBottom: 16, alignItems: 'end' }}><label className="field grow">Name on the certificate<input value={name} maxLength={40} onChange={(e) => { setName(e.target.value); ls.set('glow-cert-name', e.target.value) }} /></label><PrintButton /></div>
       <div className="paper cert">
         <img src={asset('logo.png')} alt="Glow Group" height={92} />
         <p>Glow Group Coding and Robotics Academy</p>

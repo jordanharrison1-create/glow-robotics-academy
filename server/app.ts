@@ -1,0 +1,411 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { readFile, stat } from 'node:fs/promises'
+import { extname, join, resolve, sep } from 'node:path'
+import { leagueMission, validWeek, weekOf } from '../content/daily.ts'
+import { MODULES } from '../content/modules.ts'
+import { quote } from '../content/pricing.ts'
+import { judgeRun, stopEarly } from '../engine/judge.ts'
+import { countBlocks, fitsBlocks, validProgram } from '../engine/program.ts'
+import { cleanProgress, emptyProgress, mergeProgress, type Progress } from '../engine/progress.ts'
+import { toPython } from '../engine/python.ts'
+import { runAll } from '../engine/sim.ts'
+import type { Config } from './config.ts'
+import { purgeExpired, retainUntil, type Db } from './db.ts'
+import { clientIp, cookies, HttpError, json, limiter, readJson, redirect, setCookie, str } from './http.ts'
+import { createSession, endSession, finishSignIn, newId, normaliseCode, randomCode, requireAdmin, requireStudent, requireTeacher, SESSION_COOKIE, STATE_COOKIE, startSignIn, upsertTeacher, whoami, type Who } from './auth.ts'
+import { cleanName, nameAllowed } from './names.ts'
+
+type Settings = { league: boolean; pace: 'together' | 'own'; open: number }
+const DEFAULTS: Settings = { league: true, pace: 'together', open: 0 }
+const REACTIONS = ['clever', 'fast', 'clean']
+const MAX_PROGRESS = 400_000
+type ClassRow = { id: string; name: string; code: string; settings: string; retain_until: string; n?: number }
+type StudentRow = { id: string; class_id: string; name: string; comeback: string; progress: string | null; last_seen: number | null; nudge: string | null; created_at: number }
+
+const settingsOf = (s: string): Settings => ({ ...DEFAULTS, ...(JSON.parse(s) as Partial<Settings>) })
+const classOut = (c: ClassRow) => ({ id: c.id, name: c.name, code: `GLOW-${c.code}`, settings: settingsOf(c.settings), retainUntil: c.retain_until, students: c.n ?? 0 })
+const progressOf = (s: string | null): Progress => (s ? cleanProgress(JSON.parse(s)) : emptyProgress())
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** What a pair finished together since the last save: results only, never reflections or older work. */
+export function newWork(before: Progress, after: Progress): Progress {
+  const out = emptyProgress()
+  for (const [k, d] of Object.entries(after.done)) {
+    const old = before.done[k]
+    if (old && (old.stars ?? 0) >= (d.stars ?? 0)) continue
+    if (k.startsWith('m') && MODULES.some((m) => m.stages.some((s, i) => s.k === 'reflect' && k === `${m.id}:${i}`))) continue
+    out.done[k] = d
+    if (after.xp[k]) out.xp[k] = after.xp[k]
+    const id = k.slice(2)
+    if (k.startsWith('l:') && after.best[id]) out.best[id] = after.best[id]
+    if (k.startsWith('l:') && after.tries[id]) out.tries[id] = after.tries[id]
+  }
+  if (after.plan && after.plan.t > (before.plan?.t ?? 0)) out.plan = after.plan
+  if (Object.keys(out.done).length) out.days = after.days.slice(-1)
+  return out
+}
+
+export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
+  const secure = cfg.publicUrl.startsWith('https://')
+  if (cfg.devLogin && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(cfg.publicUrl)) throw new Error('DEV_LOGIN lets anyone in as a teacher, so it only works on localhost. Remove it.')
+  // Generous, because a whole school can share one address.
+  const joinLimit = limiter(120, 10 * 60_000), badCode = limiter(40, 10 * 60_000), pairLimit = limiter(10, 10 * 60_000)
+  const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000)
+  const cookie = (sid: string) => setCookie(SESSION_COOKIE, sid, { maxAge: cfg.sessionDays * 86_400, secure })
+
+  function ownClass(who: Who | null, id: string) {
+    const t = requireTeacher(who)
+    const c = db.prepare('SELECT c.*, (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id) AS n FROM classes c WHERE c.id = ? AND c.teacher_id = ?').get(id, t.id) as ClassRow | undefined
+    if (!c) throw new HttpError(404, 'Class not found')
+    return c
+  }
+  function ownStudent(who: Who | null, classId: string, id: string) {
+    ownClass(who, classId)
+    const s = db.prepare('SELECT * FROM students WHERE id = ? AND class_id = ?').get(id, classId) as StudentRow | undefined
+    if (!s) throw new HttpError(404, 'Student not found')
+    return s
+  }
+  const seatsUsed = (school: string) => (db.prepare('SELECT COUNT(*) AS n FROM students s JOIN classes c ON c.id = s.class_id JOIN teachers t ON t.id = c.teacher_id WHERE t.school_id = ?').get(school) as { n: number }).n
+  function licence(schoolId: string | null) {
+    const s = schoolId ? (db.prepare('SELECT * FROM schools WHERE id = ?').get(schoolId) as { id: string; seats: number; starts: string; ends: string } | undefined) : undefined
+    return s && { ...s, live: s.starts <= today() && s.ends >= today() }
+  }
+  const save = (id: string, p: Progress) => db.prepare('UPDATE students SET progress = ?, last_seen = ? WHERE id = ?').run(JSON.stringify(p), Date.now(), id)
+  const loadProgress = (id: string) => progressOf((db.prepare('SELECT progress FROM students WHERE id = ?').get(id) as { progress: string | null }).progress)
+
+  function enrol(code: string, rawName: unknown, comeback: unknown) {
+    const c = db.prepare('SELECT c.id, t.school_id, t.status, t.email FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE c.code = ?').get(code) as { id: string; school_id: string | null; status: string; email: string | null } | undefined
+    if (!c || code.length < 4) return null
+    const back = String(comeback ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+    if (back) {
+      const s = db.prepare('SELECT id FROM students WHERE class_id = ? AND comeback = ?').get(c.id, back) as { id: string } | undefined
+      return s?.id ?? null
+    }
+    const name = cleanName(rawName)
+    if (!name) throw new HttpError(400, 'Type your first name, using letters only')
+    if (!nameAllowed(name)) throw new HttpError(400, 'Choose a different name')
+    const l = licence(c.school_id)
+    if (l && !l.live) throw new HttpError(403, "Your school's access has ended or not started yet. Tell your teacher.")
+    if (l && seatsUsed(l.id) >= l.seats) throw new HttpError(403, 'Every place your school has is taken. Tell your teacher.')
+    if ((db.prepare('SELECT COUNT(*) AS n FROM students WHERE class_id = ?').get(c.id) as { n: number }).n >= 60) throw new HttpError(403, 'This class is full. Tell your teacher.')
+    const id = newId()
+    db.prepare('INSERT INTO students (id, class_id, name, comeback, last_seen, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, c.id, name, randomCode(6), Date.now(), Date.now())
+    return id
+  }
+
+  async function api(req: IncomingMessage, res: ServerResponse, path: string, url: URL): Promise<void> {
+    const m = req.method ?? 'GET'
+    const ip = clientIp(req, cfg.proxies)
+    const who = whoami(db, cfg, req)
+    const [, , a, b, c, d] = path.split('/')
+    const ok = (x: unknown = { ok: true }) => json(res, 200, x)
+
+    if (path === '/api/health') return ok()
+    if (path === '/api/config') return ok({ google: !!cfg.google, microsoft: !!cfg.microsoft, devLogin: cfg.devLogin })
+    if (path === '/api/me') {
+      if (!who) return ok({ user: null })
+      if (who.kind === 'teacher') return ok({ user: { kind: 'teacher', id: who.id, name: who.name, email: who.email, status: who.status, admin: who.admin, school: who.school } })
+      db.prepare('UPDATE students SET last_seen = ? WHERE id = ?').run(Date.now(), who.id)
+      const r = db.prepare('SELECT s.comeback, s.nudge, c.name, c.settings FROM students s JOIN classes c ON c.id = s.class_id WHERE s.id = ?').get(who.id) as { comeback: string; nudge: string | null; name: string; settings: string }
+      return ok({ user: who, class: { name: r.name, settings: settingsOf(r.settings) }, comeback: r.comeback, nudge: r.nudge ? JSON.parse(r.nudge) : null })
+    }
+    if (path === '/api/logout' && m === 'POST') {
+      await readJson(req)
+      endSession(db, req)
+      return json(res, 200, { ok: true }, { 'set-cookie': setCookie(SESSION_COOKIE, '', { maxAge: 0, secure }) })
+    }
+    if (path === '/api/join' && m === 'POST') {
+      if (!joinLimit(ip)) throw new HttpError(429, 'Too many tries from here. Wait a few minutes.')
+      const x = await readJson(req)
+      const id = enrol(normaliseCode(x.code), x.name, x.comeback)
+      if (!id) {
+        if (!badCode(ip)) throw new HttpError(429, 'Too many wrong codes from here. Wait a few minutes.')
+        throw new HttpError(404, x.comeback ? "That class code and comeback code don't match. Your teacher can look yours up." : "That class code doesn't match a class. Check it with your teacher.")
+      }
+      endSession(db, req)
+      return json(res, 200, { ok: true }, { 'set-cookie': cookie(createSession(db, cfg, 'student', id)) })
+    }
+    if (path === '/api/dev/teacher' && m === 'POST') {
+      if (!cfg.devLogin) throw new HttpError(404, 'Not found')
+      const x = await readJson(req)
+      const email = str(x.email, 120).toLowerCase() || 'teacher@example.ie'
+      const id = upsertTeacher(db, 'dev', email, email, str(x.name, 60) || 'Test Teacher')
+      return json(res, 200, { ok: true }, { 'set-cookie': cookie(createSession(db, cfg, 'teacher', id)) })
+    }
+    if (path === '/api/quote' && m === 'POST') {
+      if (!quoteLimit(ip)) throw new HttpError(429, 'Too many requests from here. Try again later.')
+      const x = await readJson(req)
+      const school = str(x.school, 80), contact = str(x.contact, 60), email = str(x.email, 120)
+      if (!school || !contact || !/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Fill in the school, your name and an email address')
+      const q = quote(Number(x.students), x.workshop === true)
+      db.prepare('INSERT INTO quotes (id, school, contact, email, students, workshop, total, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(newId(), school, contact, email, q.n, x.workshop === true ? 1 : 0, q.total, str(x.note, 600), Date.now())
+      return ok()
+    }
+    if (path === '/api/access' && m === 'POST') {
+      if (who?.kind !== 'teacher') throw new HttpError(401, 'Sign in first')
+      const x = await readJson(req)
+      const school = str(x.school, 80), role = str(x.role, 60)
+      if (!school || !role) throw new HttpError(400, 'Fill in your school and role')
+      db.prepare("UPDATE teachers SET asked_school = ?, asked_role = ? WHERE id = ? AND status = 'pending'").run(school, role, who.id)
+      return ok()
+    }
+
+    // ---------- student ----------
+    if (path === '/api/progress') {
+      const s = requireStudent(who)
+      if (m === 'GET') return ok({ state: loadProgress(s.id) })
+      if (m === 'PUT') {
+        if (!saveLimit(s.id)) throw new HttpError(429, 'Saving too often')
+        const x = await readJson(req, MAX_PROGRESS)
+        const before = loadProgress(s.id)
+        const after = mergeProgress(before, cleanProgress(x.state))
+        if (JSON.stringify(after).length > MAX_PROGRESS) throw new HttpError(413, 'That is too large to save')
+        save(s.id, after)
+        const partner = String(x.partner ?? '')
+        if (partner) {
+          const p = db.prepare('SELECT id FROM students WHERE class_id = ? AND comeback = ? AND id <> ?').get(s.classId, partner, s.id) as { id: string } | undefined
+          if (p) save(p.id, mergeProgress(loadProgress(p.id), newWork(before, after)))
+        }
+        return ok({ state: after })
+      }
+    }
+    if (path === '/api/nudge/seen' && m === 'POST') {
+      const s = requireStudent(who)
+      await readJson(req)
+      db.prepare('UPDATE students SET nudge = NULL WHERE id = ?').run(s.id)
+      return ok()
+    }
+    if (path === '/api/pair' && m === 'POST') {
+      const s = requireStudent(who)
+      if (!pairLimit(s.id)) throw new HttpError(429, 'Too many tries. Wait a few minutes.')
+      const code = String((await readJson(req)).comeback ?? '').toUpperCase()
+      const p = db.prepare('SELECT id, name FROM students WHERE class_id = ? AND comeback = ?').get(s.classId, code) as { id: string; name: string } | undefined
+      if (!p) throw new HttpError(404, 'Nobody in your class has that code')
+      if (p.id === s.id) throw new HttpError(400, "That's your own code. Your partner needs to type theirs.")
+      return ok({ name: p.name })
+    }
+    if (path === '/api/class/mission') {
+      const s = requireStudent(who)
+      const rows = db.prepare('SELECT progress FROM students WHERE class_id = ?').all(s.classId) as { progress: string | null }[]
+      const passed = rows.reduce((n, r) => n + Object.keys(progressOf(r.progress).done).filter((k) => k.startsWith('l:')).length, 0)
+      return ok({ passed, goal: Math.max(10, rows.length * 12), students: rows.length })
+    }
+    if (path === '/api/class/projects') {
+      const s = requireStudent(who)
+      const rows = db.prepare('SELECT progress FROM students WHERE class_id = ? AND id <> ?').all(s.classId, s.id) as { progress: string | null }[]
+      const plans = rows.map((r) => progressOf(r.progress)).filter((p) => p.plan && p.done['m10:0']).map((p) => p.plan!)
+      // A team saves the same plan to each member, so show it once.
+      const seen = new Set<string>()
+      return ok({ projects: plans.filter((p) => { const k = `${p.team}|${p.need}`; return !seen.has(k) && !!seen.add(k) }).map((plan, i) => ({ id: String(i), plan })) })
+    }
+
+    // ---------- league ----------
+    if (a === 'league') {
+      const s = requireStudent(who)
+      const cls = db.prepare('SELECT settings FROM classes WHERE id = ?').get(s.classId) as { settings: string }
+      if (!settingsOf(cls.settings).league) throw new HttpError(403, 'Your teacher has switched the league off')
+      if (!b && m === 'GET') {
+        const week = url.searchParams.get('week')
+        if (!validWeek(week)) throw new HttpError(400, 'Bad week')
+        const rows = db.prepare('SELECT l.id, l.student_id, l.time, l.blocks, l.bumps, s.name FROM league l JOIN students s ON s.id = l.student_id WHERE l.class_id = ? AND l.week = ?').all(s.classId, week) as { id: string; student_id: string; time: number; blocks: number; bumps: number; name: string }[]
+        const people = [...new Set(rows.map((r) => r.student_id))]
+        const re = db.prepare('SELECT r.entry_id, r.student_id, r.kind FROM reactions r JOIN league l ON l.id = r.entry_id WHERE l.class_id = ? AND l.week = ?').all(s.classId, week) as { entry_id: string; student_id: string; kind: string }[]
+        return ok({ rows: rows.map((r) => {
+          const mine = re.filter((x) => x.entry_id === r.id), reacts: Record<string, number> = {}
+          for (const x of mine) reacts[x.kind] = (reacts[x.kind] ?? 0) + 1
+          return { id: r.id, who: people.indexOf(r.student_id), name: r.name, time: r.time, blocks: r.blocks, bumps: r.bumps, me: r.student_id === s.id, reacts, mine: mine.find((x) => x.student_id === s.id)?.kind ?? null }
+        }) })
+      }
+      if (!b && m === 'POST') {
+        if (!leagueLimit(s.id)) throw new HttpError(429, 'Give it a minute before sending another run')
+        const x = await readJson(req, 60_000)
+        if (x.week !== weekOf()) throw new HttpError(400, "That is not this week's mission")
+        if (!validProgram(x.program) || !fitsBlocks(x.program)) throw new HttpError(400, 'League programs must be made with blocks')
+        // The server never believes a score. It runs the program again in the same engine.
+        const mission = leagueMission(weekOf())
+        const sim = runAll(mission.site, x.program, { maxTime: mission.maxTime }, stopEarly(mission))
+        if (!judgeRun(sim, mission).pass) throw new HttpError(400, 'That program does not finish the mission')
+        const time = Math.round(sim.t * 100) / 100, bumps = sim.events.filter((e) => e.type === 'bump').length
+        db.prepare('INSERT INTO league (id, class_id, student_id, week, program, time, blocks, bumps, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(newId(), s.classId, s.id, weekOf(), JSON.stringify(x.program), time, countBlocks(x.program), bumps, Date.now())
+        // Keep only the runs that hold one of this student's three bests.
+        const all = db.prepare('SELECT id, time, blocks, bumps FROM league WHERE student_id = ? AND week = ? ORDER BY created_at').all(s.id, weekOf()) as { id: string; time: number; blocks: number; bumps: number }[]
+        const top = (l: typeof all, f: (p: (typeof all)[0], q: (typeof all)[0]) => number) => [...l].sort(f)[0]?.id
+        const keep = new Set([top(all, (p, q) => p.time - q.time), top(all, (p, q) => p.blocks - q.blocks || p.time - q.time), top(all.filter((r) => !r.bumps), (p, q) => p.time - q.time)])
+        for (const r of all) if (!keep.has(r.id)) db.prepare('DELETE FROM league WHERE id = ?').run(r.id)
+        return ok({ ok: true, time, blocks: countBlocks(x.program), bumps })
+      }
+      const entry = (id: unknown) => {
+        const e = db.prepare('SELECT id, student_id, program FROM league WHERE id = ? AND class_id = ?').get(String(id ?? ''), s.classId) as { id: string; student_id: string; program: string } | undefined
+        if (!e) throw new HttpError(404, 'That run is not on the board any more')
+        return e
+      }
+      if (b === 'run' && c) return ok({ py: toPython(JSON.parse(entry(c).program)).text })
+      if (b === 'react' && m === 'POST') {
+        const x = await readJson(req)
+        const e = entry(x.entry), kind = String(x.kind)
+        if (!REACTIONS.includes(kind)) throw new HttpError(400, 'Unknown reaction')
+        if (e.student_id === s.id) throw new HttpError(400, 'You cannot react to your own run')
+        const old = db.prepare('SELECT kind FROM reactions WHERE entry_id = ? AND student_id = ?').get(e.id, s.id) as { kind: string } | undefined
+        db.prepare('DELETE FROM reactions WHERE entry_id = ? AND student_id = ?').run(e.id, s.id)
+        if (old?.kind !== kind) db.prepare('INSERT INTO reactions (entry_id, student_id, kind) VALUES (?, ?, ?)').run(e.id, s.id, kind)
+        return ok()
+      }
+    }
+
+    // ---------- teacher ----------
+    if (path === '/api/classes') {
+      const t = requireTeacher(who)
+      if (m === 'GET') return ok({ classes: (db.prepare('SELECT c.*, (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id) AS n FROM classes c WHERE teacher_id = ? ORDER BY created_at').all(t.id) as ClassRow[]).map(classOut) })
+      if (m === 'POST') {
+        const name = str((await readJson(req)).name, 40)
+        if (!name) throw new HttpError(400, 'Give the class a name')
+        const l = licence(t.schoolId)
+        if (!t.admin && !l) throw new HttpError(403, 'Your school is not set up yet. Contact Glow Group.')
+        if (l && !l.live) throw new HttpError(403, "Your school's licence is not active. Contact Glow Group.")
+        if ((db.prepare('SELECT COUNT(*) AS n FROM classes WHERE teacher_id = ?').get(t.id) as { n: number }).n >= 20) throw new HttpError(403, 'You have 20 classes, which is the most. Delete one first.')
+        const id = newId()
+        let code = randomCode(5)
+        while (db.prepare('SELECT 1 FROM classes WHERE code = ?').get(code)) code = randomCode(5)
+        db.prepare('INSERT INTO classes (id, teacher_id, name, code, settings, retain_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, t.id, name, code, JSON.stringify(DEFAULTS), retainUntil(), Date.now())
+        return json(res, 201, { class: classOut(ownClass(who, id)) })
+      }
+    }
+    if (a === 'classes' && b) {
+      const cls = ownClass(who, b)
+      if (!c) {
+        if (m === 'GET') return ok({ class: classOut(cls) })
+        if (m === 'DELETE') { db.prepare('DELETE FROM classes WHERE id = ?').run(cls.id); purgeExpired(db); return ok() }
+        if (m === 'PATCH') {
+          const x = await readJson(req)
+          const s = settingsOf(cls.settings), n = (x.settings ?? {}) as Partial<Settings>
+          if (typeof n.league === 'boolean') s.league = n.league
+          if (n.pace === 'together' || n.pace === 'own') s.pace = n.pace
+          if (Number.isInteger(n.open) && n.open! >= 0 && n.open! < MODULES.length) s.open = n.open!
+          db.prepare('UPDATE classes SET name = ?, settings = ? WHERE id = ?').run(str(x.name, 40) || cls.name, JSON.stringify(s), cls.id)
+          return ok({ class: classOut(ownClass(who, b)) })
+        }
+      }
+      if (c === 'students' && !d && m === 'GET') {
+        const rows = db.prepare('SELECT * FROM students WHERE class_id = ? ORDER BY name COLLATE NOCASE, created_at').all(b) as StudentRow[]
+        return ok({ students: rows.map((r) => ({ id: r.id, name: r.name, comeback: r.comeback, lastSeen: r.last_seen, state: progressOf(r.progress) })) })
+      }
+      if (c === 'students' && d) {
+        const s = ownStudent(who, b, d), act = path.split('/')[6]
+        if (act === 'nudge' && m === 'POST') {
+          const text = str((await readJson(req)).text, 200)
+          if (!text) throw new HttpError(400, 'Write a message')
+          db.prepare('UPDATE students SET nudge = ? WHERE id = ?').run(JSON.stringify({ text, t: Date.now() }), s.id)
+          return ok()
+        }
+        if (act === 'export' && m === 'GET') {
+          const league = db.prepare('SELECT week, time, blocks, bumps, program, created_at FROM league WHERE student_id = ?').all(s.id) as { program: string }[]
+          return json(res, 200, { exportedAt: new Date().toISOString(), name: s.name, class: cls.name, comebackCode: s.comeback, joined: new Date(s.created_at).toISOString(), lastSeen: s.last_seen && new Date(s.last_seen).toISOString(), message: s.nudge ? JSON.parse(s.nudge) : null, progress: progressOf(s.progress), league: league.map((l) => ({ ...l, program: toPython(JSON.parse(l.program)).text })) }, { 'content-disposition': 'attachment; filename="student-data.json"' })
+        }
+        if (!act && m === 'DELETE') { db.prepare('DELETE FROM students WHERE id = ?').run(s.id); purgeExpired(db); return ok() }
+        if (!act && m === 'PATCH') {
+          const name = cleanName((await readJson(req)).name)
+          if (!name) throw new HttpError(400, 'Use letters only')
+          db.prepare('UPDATE students SET name = ? WHERE id = ?').run(name, s.id)
+          return ok()
+        }
+      }
+    }
+
+    // ---------- Glow Group ----------
+    if (a === 'admin') {
+      requireAdmin(who)
+      if (!b && m === 'GET')
+        return ok({
+          teachers: (db.prepare('SELECT t.*, (SELECT COUNT(*) FROM classes c WHERE c.teacher_id = t.id) AS n FROM teachers t ORDER BY created_at DESC').all() as Record<string, string | number | null>[]).map((t) => ({ id: t.id, name: t.name, email: t.email, status: cfg.adminEmails.includes(String(t.email)) ? 'approved' : t.status, asked: t.asked_school, role: t.asked_role, schoolId: t.school_id, classes: t.n })),
+          schools: (db.prepare('SELECT * FROM schools ORDER BY name').all() as { id: string; name: string; seats: number; starts: string; ends: string; workshop: number }[]).map((s) => ({ id: s.id, name: s.name, seats: s.seats, start: s.starts, end: s.ends, workshop: !!s.workshop, used: seatsUsed(s.id) })),
+          quotes: (db.prepare('SELECT * FROM quotes ORDER BY created_at DESC').all() as Record<string, unknown>[]).map((q) => ({ ...q, workshop: !!q.workshop, created: q.created_at })),
+        })
+      if (b === 'teachers' && c && m === 'POST') {
+        const x = await readJson(req)
+        const status = String(x.status)
+        if (!['approved', 'denied'].includes(status)) throw new HttpError(400, 'Unknown status')
+        const school = str(x.schoolId, 60)
+        if (status === 'approved' && !db.prepare('SELECT 1 FROM schools WHERE id = ?').get(school)) throw new HttpError(400, 'Choose a school first')
+        if (status === 'approved') db.prepare('UPDATE teachers SET status = ?, school_id = ? WHERE id = ?').run(status, school, c)
+        else db.prepare('UPDATE teachers SET status = ? WHERE id = ?').run(status, c)
+        return ok()
+      }
+      if (b === 'schools' && (m === 'POST' || m === 'PATCH')) {
+        const x = await readJson(req)
+        const name = str(x.name, 80), seats = Math.round(Number(x.seats)), start = str(x.start, 10), end = str(x.end, 10)
+        if (!name || !(seats > 0 && seats <= 2000) || !/^\d{4}-\d\d-\d\d$/.test(start) || !/^\d{4}-\d\d-\d\d$/.test(end) || end < start) throw new HttpError(400, 'Check the name, places and dates')
+        if (c) db.prepare('UPDATE schools SET name = ?, seats = ?, starts = ?, ends = ?, workshop = ? WHERE id = ?').run(name, seats, start, end, x.workshop ? 1 : 0, c)
+        else db.prepare('INSERT INTO schools (id, name, seats, starts, ends, workshop, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(newId(), name, seats, start, end, x.workshop ? 1 : 0, Date.now())
+        return ok()
+      }
+      if (b === 'quotes' && c && m === 'DELETE') { db.prepare('DELETE FROM quotes WHERE id = ?').run(c); return ok() }
+    }
+    throw new HttpError(404, 'Not found')
+  }
+
+  async function auth(req: IncomingMessage, res: ServerResponse, path: string, url: URL) {
+    const [, , p, step] = path.split('/')
+    if (p !== 'google' && p !== 'microsoft') throw new HttpError(404, 'Not found')
+    const back = (msg: string) => redirect(res, `/?signin_error=${encodeURIComponent(msg)}#teacher`)
+    try {
+      if (!signInLimit(clientIp(req, cfg.proxies))) return back('Too many tries from here. Wait a few minutes.')
+      if (step === 'start') {
+        const s = startSignIn(db, cfg, p)
+        return redirect(res, s.url, { 'set-cookie': setCookie(STATE_COOKIE, s.state, { maxAge: 900, secure }) })
+      }
+      if (step === 'callback') {
+        if (url.searchParams.get('error')) return back('Sign-in was cancelled.')
+        const id = await finishSignIn(db, cfg, p, url.searchParams.get('code') ?? '', url.searchParams.get('state') ?? '', cookies(req)[STATE_COOKIE], fetchImpl)
+        endSession(db, req)
+        return redirect(res, '/#teacher', { 'set-cookie': [cookie(createSession(db, cfg, 'teacher', id)), setCookie(STATE_COOKIE, '', { maxAge: 0, secure })] })
+      }
+    } catch (e) {
+      if (!(e instanceof HttpError)) console.error('sign-in', (e as Error).message)
+      return back(e instanceof HttpError ? e.message : 'Sign-in failed. Please try again.')
+    }
+    throw new HttpError(404, 'Not found')
+  }
+
+  const root = resolve(cfg.staticDir)
+  const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8' }
+  async function serveStatic(req: IncomingMessage, res: ServerResponse, path: string) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed')
+    let clean: string
+    try { clean = decodeURIComponent(path) } catch { throw new HttpError(400, 'Bad address') }
+    let file = resolve(join(root, clean))
+    if (clean.includes('\0') || (file !== root && !file.startsWith(root + sep))) throw new HttpError(403, 'Forbidden')
+    const isFile = await stat(file).then((s) => s.isFile(), () => false)
+    if (!isFile) {
+      if (extname(file)) throw new HttpError(404, 'Not found')
+      file = join(root, 'index.html')
+    }
+    // The build makes a small .br copy of each text file, because school Wi-Fi is slow.
+    const br = String(req.headers['accept-encoding'] ?? '').includes('br') ? await readFile(`${file}.br`).catch(() => null) : null
+    const body = br ?? (await readFile(file).catch(() => { throw new HttpError(404, 'Build the site first: npm run build') }))
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', vary: 'accept-encoding', ...(br ? { 'content-encoding': 'br' } : {}), 'cache-control': clean.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : file.endsWith('.html') || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600' })
+    res.end(req.method === 'HEAD' ? undefined : body)
+  }
+
+  const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  const server = createServer(async (req, res) => {
+    res.setHeader('x-content-type-options', 'nosniff')
+    res.setHeader('referrer-policy', 'same-origin')
+    res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()')
+    res.setHeader('content-security-policy', csp)
+    if (secure) res.setHeader('strict-transport-security', 'max-age=31536000')
+    try {
+      const url = new URL(req.url ?? '/', 'http://x')
+      if (url.pathname.startsWith('/api/')) return await api(req, res, url.pathname, url)
+      if (url.pathname.startsWith('/auth/')) return await auth(req, res, url.pathname, url)
+      return await serveStatic(req, res, url.pathname)
+    } catch (e) {
+      if (res.headersSent) return void res.end()
+      if (e instanceof HttpError) return json(res, e.status, { error: e.message })
+      console.error(e)
+      return json(res, 500, { error: 'Something went wrong. Please try again.' })
+    }
+  })
+  purgeExpired(db)
+  setInterval(() => purgeExpired(db), 6 * 3_600_000).unref()
+  return server
+}

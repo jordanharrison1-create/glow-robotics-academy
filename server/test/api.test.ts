@@ -1,0 +1,210 @@
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { AddressInfo } from 'node:net'
+import type { Server } from 'node:http'
+import { leagueMission, weekOf } from '../../content/daily.ts'
+import { emptyProgress, type Progress } from '../../engine/progress.ts'
+import { parsePython } from '../../engine/python.ts'
+import { buildApp, newWork } from '../app.ts'
+import type { Config } from '../config.ts'
+import { openDb, purgeExpired, retainUntil } from '../db.ts'
+import { cleanName, nameAllowed } from '../names.ts'
+
+const cfg: Config = { port: 0, publicUrl: 'http://localhost:1', databasePath: ':memory:', staticDir: './nowhere', google: { clientId: 'gid', clientSecret: 's' }, microsoft: null, adminEmails: ['boss@glow.example'], proxies: 0, devLogin: true, sessionDays: 1 }
+const db = openDb(':memory:')
+let server: Server, base = ''
+let claims: Record<string, unknown> = {}
+const fakeGoogle = (async () => new Response(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` }))) as unknown as typeof fetch
+before(async () => { server = buildApp(cfg, db, fakeGoogle).listen(0); await new Promise((r) => server.once('listening', r)); base = `http://localhost:${(server.address() as AddressInfo).port}` })
+after(() => server.close())
+
+type R = { status: number; body: any; cookie: string } // eslint-disable-line @typescript-eslint/no-explicit-any
+async function call(path: string, o: { as?: string; body?: unknown; method?: string } = {}): Promise<R> {
+  const r = await fetch(base + path, { method: o.method ?? (o.body ? 'POST' : 'GET'), redirect: 'manual', headers: { ...(o.as ? { cookie: o.as } : {}), ...(o.body ? { 'content-type': 'application/json' } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined })
+  return { status: r.status, body: await r.json().catch(() => null), cookie: (r.headers.getSetCookie().find((c) => c.startsWith('glow_sid')) ?? '').split(';')[0] }
+}
+const teacher = async (email: string) => (await call('/api/dev/teacher', { body: { email, name: 'T' } })).cookie
+let boss = '', schoolId = ''
+async function approved(email: string, seats = 100, dates = { start: '2020-01-01', end: '2090-01-01' }) {
+  boss ||= await teacher('boss@glow.example')
+  await call('/api/admin/schools', { as: boss, body: { name: `School ${email}`, seats, ...dates } })
+  const t = await teacher(email)
+  const d = (await call('/api/admin', { as: boss })).body
+  schoolId = d.schools.find((s: { name: string }) => s.name === `School ${email}`).id
+  const tid = d.teachers.find((x: { email: string }) => x.email === email).id
+  assert.equal((await call(`/api/admin/teachers/${tid}`, { as: boss, body: { status: 'approved', schoolId } })).status, 200)
+  return t
+}
+async function klass(t: string, name = 'TY') { return (await call('/api/classes', { as: t, body: { name } })).body.class as { id: string; code: string } }
+async function pupil(code: string, name: string) { const r = await call('/api/join', { body: { code, name } }); assert.equal(r.status, 200, r.body?.error); return r.cookie }
+
+test('a new teacher can do nothing until Glow Group approves them', async () => {
+  const t = await teacher('new@school.example')
+  assert.equal((await call('/api/me', { as: t })).body.user.status, 'pending')
+  assert.equal((await call('/api/classes', { as: t })).status, 403)
+  assert.equal((await call('/api/classes', { as: t, body: { name: 'x' } })).status, 403)
+  assert.equal((await call('/api/admin', { as: t })).status, 403)
+  assert.equal((await call('/api/access', { as: t, body: { school: 'A school', role: 'TY' } })).status, 200)
+  assert.equal((await call('/api/me', { as: t })).body.user.school, 'A school')
+})
+
+test('students cannot open teacher pages, and teachers cannot see each other\'s classes', async () => {
+  const a = await approved('a@school.example'), b = await approved('b@school.example')
+  const c = await klass(a)
+  const s = await pupil(c.code, 'Aoife')
+  const id = (await call('/api/me', { as: s })).body.user.id
+  for (const p of ['/api/classes', `/api/classes/${c.id}`, `/api/classes/${c.id}/students`, `/api/classes/${c.id}/students/${id}/export`, '/api/admin']) {
+    assert.ok([401, 403].includes((await call(p, { as: s })).status), `student ${p}`)
+    assert.ok([401, 403].includes((await call(p)).status), `nobody ${p}`)
+    if (p !== '/api/classes' && p !== '/api/admin') assert.equal((await call(p, { as: b })).status, 404, `other teacher ${p}`)
+  }
+  assert.equal((await call(`/api/classes/${c.id}`, { as: b, method: 'DELETE' })).status, 404)
+  assert.equal((await call(`/api/classes/${c.id}/students/${id}`, { as: b, method: 'DELETE' })).status, 404)
+  assert.equal((await call(`/api/classes/${c.id}/students/${id}/nudge`, { as: b, body: { text: 'hi' } })).status, 404)
+  assert.equal((await call(`/api/classes/${c.id}/students`, { as: a })).body.students.length, 1)
+})
+
+test('class codes, comeback codes and names', async () => {
+  const c = await klass(await approved('codes@school.example'))
+  assert.match(c.code, /^GLOW-[A-HJ-NP-Z2-9]{5}$/)
+  assert.equal((await call('/api/join', { body: { code: 'GLOW-XXXXX', name: 'Ben' } })).status, 404)
+  assert.equal((await call('/api/join', { body: { code: c.code, name: '123' } })).status, 400)
+  const one = await pupil(c.code.toLowerCase().replace('-', ' '), 'ben murphy')
+  const me = (await call('/api/me', { as: one })).body
+  assert.equal(me.user.name, 'Ben')
+  const p: Progress = { ...emptyProgress(), done: { 'l:m0-first': { t: 5, stars: 2 } } }
+  await call('/api/progress', { as: one, method: 'PUT', body: { state: p } })
+  const again = await call('/api/join', { body: { code: c.code, name: '', comeback: me.comeback } })
+  assert.equal((await call('/api/progress', { as: again.cookie })).body.state.done['l:m0-first'].stars, 2)
+  assert.equal((await call('/api/join', { body: { code: c.code, name: 'Ben', comeback: 'WRONG1' } })).status, 404)
+  const other = await klass(await approved('codes2@school.example'))
+  assert.equal((await call('/api/join', { body: { code: other.code, name: 'Ben', comeback: me.comeback } })).status, 404)
+})
+
+test('names are kept short, first name only, and filtered', () => {
+  assert.equal(cleanName('  seán o brien 12 a@b.ie'), 'Seán')
+  assert.equal(cleanName('mary-kate'), 'Mary-kate')
+  for (const n of ['Cassidy', 'Saoirse', 'Dickon', 'Pat', 'Assumpta', 'Titus', 'Hancock']) assert.ok(nameAllowed(n), n)
+  for (const n of ['Shithead', 'fuuuuck', 'Dick', 'F-u-c-k', 'Nazi', 'Admin']) assert.ok(!nameAllowed(n), n)
+})
+
+test('two devices never overwrite each other', async () => {
+  const s = await pupil((await klass(await approved('sync@school.example'))).code, 'Ella')
+  const put = (p: Partial<Progress>) => call('/api/progress', { as: s, method: 'PUT', body: { state: { ...emptyProgress(), ...p } } })
+  await put({ done: { a: { t: 1, stars: 3 } }, xp: { a: 50 } })
+  const r = await put({ done: { a: { t: 9, stars: 1 }, b: { t: 2 } }, xp: { a: 30, b: 10 } })
+  assert.deepEqual(r.body.state.done, { a: { t: 1, stars: 3 }, b: { t: 2 } })
+  assert.deepEqual(r.body.state.xp, { a: 50, b: 10 })
+  assert.equal((await call('/api/progress', { as: s, method: 'PUT', body: { state: { reflect: { m0: { text: 'x'.repeat(9999), t: 1 } }, evil: 1 } } })).body.state.reflect.m0.text.length, 2000)
+  assert.equal((await fetch(base + '/api/progress', { method: 'PUT', headers: { cookie: s }, body: '{}' })).status, 415)
+})
+
+test('pair mode saves new results to both, and keeps reflections and old work private', async () => {
+  const c = await klass(await approved('pair@school.example'))
+  const a = await pupil(c.code, 'Ann'), b = await pupil(c.code, 'Bob')
+  const code = (await call('/api/me', { as: b })).body.comeback
+  await call('/api/progress', { as: a, method: 'PUT', body: { state: { ...emptyProgress(), done: { 'l:old': { t: 1, stars: 1 } }, xp: { 'l:old': 30 } } } })
+  assert.equal((await call('/api/pair', { as: a, body: { comeback: code } })).body.name, 'Bob')
+  assert.equal((await call('/api/pair', { as: b, body: { comeback: code } })).status, 400)
+  await call('/api/progress', { as: a, method: 'PUT', body: { partner: code, state: { ...emptyProgress(), done: { 'l:new': { t: 2, stars: 2 }, 'm0:4': { t: 3 } }, xp: { 'l:new': 40, 'm0:4': 15 }, reflect: { m0: { text: 'private', t: 3 } } } } })
+  const st = (await call('/api/progress', { as: b })).body.state
+  assert.deepEqual(Object.keys(st.done), ['l:new'])
+  assert.deepEqual(st.reflect, {})
+  assert.deepEqual(newWork(emptyProgress(), emptyProgress()).days, [])
+})
+
+test('the league runs the program itself and rejects made-up scores', async () => {
+  const t = await approved('league@school.example')
+  const c = await klass(t)
+  const a = await pupil(c.code, 'Ann'), b = await pupil(c.code, 'Bob'), out = await pupil((await klass(t, 'Other')).code, 'Out')
+  const week = weekOf(), good = parsePython(leagueMission(week).model)
+  const send = (as: string, program: unknown, extra = {}) => call('/api/league', { as, body: { week, program, ...extra } })
+  assert.equal((await send(a, parsePython('robot.drive(1)'), { time: 0.1, blocks: 1 })).status, 400)
+  assert.equal((await send(a, { main: [{ t: 'win' }], defs: [] })).status, 400)
+  assert.equal((await send(a, undefined, { time: 0.1 })).status, 400)
+  assert.equal((await call('/api/league', { as: a, body: { week: '2020-01-06', program: good } })).status, 400)
+  const r = await send(a, good, { time: 0.01 })
+  assert.equal(r.status, 200)
+  assert.ok(r.body.time > 1)
+  await send(a, good)
+  const rows = (await call(`/api/league?week=${week}`, { as: b })).body.rows
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].name, 'Ann')
+  assert.equal((await call(`/api/league?week=${week}`, { as: out })).body.rows.length, 0)
+  assert.equal((await call(`/api/league/run/${rows[0].id}`, { as: out })).status, 404)
+  assert.ok((await call(`/api/league/run/${rows[0].id}`, { as: b })).body.py.includes('robot'))
+  assert.equal((await call('/api/league/react', { as: a, body: { entry: rows[0].id, kind: 'fast' } })).status, 400)
+  assert.equal((await call('/api/league/react', { as: b, body: { entry: rows[0].id, kind: 'hello there' } })).status, 400)
+  await call('/api/league/react', { as: b, body: { entry: rows[0].id, kind: 'fast' } })
+  assert.deepEqual((await call(`/api/league?week=${week}`, { as: b })).body.rows[0].reacts, { fast: 1 })
+  await call(`/api/classes/${c.id}`, { as: t, method: 'PATCH', body: { settings: { league: false } } })
+  assert.equal((await call(`/api/league?week=${week}`, { as: b })).status, 403)
+})
+
+test('teachers can message, rename, export and delete a student', async () => {
+  const t = await approved('manage@school.example'), c = await klass(t)
+  const s = await pupil(c.code, 'Zed')
+  const id = (await call('/api/me', { as: s })).body.user.id, at = `/api/classes/${c.id}/students/${id}`
+  await call(`${at}/nudge`, { as: t, body: { text: 'Well done' } })
+  assert.equal((await call('/api/me', { as: s })).body.nudge.text, 'Well done')
+  await call(at, { as: t, method: 'PATCH', body: { name: 'Zoe' } })
+  await call('/api/progress', { as: s, method: 'PUT', body: { state: { ...emptyProgress(), reflect: { m0: { text: 'mine', t: 1 } } } } })
+  const x = (await call(`${at}/export`, { as: t })).body
+  assert.equal(x.name, 'Zoe')
+  assert.equal(x.progress.reflect.m0.text, 'mine')
+  await call(at, { as: t, method: 'DELETE' })
+  assert.equal((await call('/api/me', { as: s })).body.user, null)
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM students WHERE id = ?').get(id) as { n: number }).n, 0)
+})
+
+test('licences limit places and dates', async () => {
+  const c = await klass(await approved('seats@school.example', 1))
+  await pupil(c.code, 'One')
+  assert.equal((await call('/api/join', { body: { code: c.code, name: 'Two' } })).status, 403)
+  const t = await approved('ended@school.example', 10, { start: '2020-01-01', end: '2020-12-31' })
+  assert.equal((await call('/api/classes', { as: t, body: { name: 'x' } })).status, 403)
+})
+
+test('invoice requests use our prices, not the sender\'s', async () => {
+  for (const [n, w, total] of [[10, false, 300], [60, false, 720], [60, true, 540], [400, false, 1250]] as const) {
+    await call('/api/quote', { body: { school: `Q${n}${w}`, contact: 'P', email: 'p@s.example', students: n, workshop: w, total: 1 } })
+    assert.equal((await call('/api/admin', { as: boss })).body.quotes.find((q: { school: string }) => q.school === `Q${n}${w}`).total, total)
+  }
+})
+
+test('class data is deleted on 30 September', async () => {
+  assert.equal(retainUntil(new Date('2026-09-10')), '2027-09-30')
+  assert.equal(retainUntil(new Date('2027-02-10')), '2027-09-30')
+  assert.equal(retainUntil(new Date('2027-08-20')), '2028-09-30')
+  const c = await klass(await approved('purge@school.example'))
+  const s = await pupil(c.code, 'Old')
+  db.prepare("UPDATE classes SET retain_until = '2021-09-30' WHERE id = ?").run(c.id)
+  assert.equal(purgeExpired(db, new Date('2021-09-29T12:00:00Z')), 0)
+  assert.equal(purgeExpired(db, new Date('2021-09-30T00:10:00Z')), 1)
+  assert.equal((await call('/api/me', { as: s })).body.user, null)
+})
+
+test('Google sign-in checks the state, the audience and the verified email', async () => {
+  const start = async () => {
+    const r = await fetch(`${base}/auth/google/start`, { redirect: 'manual' })
+    return { state: new URL(r.headers.get('location')!).searchParams.get('state')!, cookie: r.headers.getSetCookie()[0].split(';')[0] }
+  }
+  const finish = async (state: string, cookie: string) => (await fetch(`${base}/auth/google/callback?code=c&state=${state}`, { redirect: 'manual', headers: { cookie } })).headers
+  claims = { sub: 'g1', aud: 'gid', exp: Date.now() / 1000 + 600, email: 'real@school.example', email_verified: true, name: 'Real Teacher' }
+  let s = await start()
+  assert.match((await finish(s.state, 'glow_oauth=someone-else')).get('location')!, /signin_error/)
+  s = await start()
+  const h = await finish(s.state, s.cookie)
+  assert.equal(h.get('location'), '/#teacher')
+  const sid = h.getSetCookie()[0].split(';')[0]
+  assert.equal((await call('/api/me', { as: sid })).body.user.status, 'pending')
+  for (const bad of [{ aud: 'other' }, { email_verified: false }, { exp: 1 }]) {
+    claims = { sub: 'g2', aud: 'gid', exp: Date.now() / 1000 + 600, email: 'x@y.example', email_verified: true, ...bad }
+    s = await start()
+    assert.match((await finish(s.state, s.cookie)).get('location')!, /signin_error/)
+  }
+})
+
+test('test sign-in refuses to run on a public address', () => {
+  assert.throws(() => buildApp({ ...cfg, publicUrl: 'https://robots.example.ie' }, openDb(':memory:')), /DEV_LOGIN/)
+})

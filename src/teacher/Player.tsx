@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useState } from 'react'
+import { lessonById, TIMES } from '../../content/lessons.ts'
+import { level, programOf } from '../../content/levels.ts'
+import { moduleById, MODULES } from '../../content/modules.ts'
+import { toPython } from '../../engine/python.ts'
+import { Blocks } from '../editor/Blocks.tsx'
+import { PyView } from '../editor/Python.tsx'
+import { Stage } from '../lab/Stage.tsx'
+import { useRun } from '../lab/useRun.ts'
+import { Icon } from '../ui/icons.tsx'
+import { cx, Seg } from '../ui/ui.tsx'
+
+const clock = (s: number) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`
+
+/** Full-screen lesson for the projector. The big words are for the class. The notes are for the teacher and can be hidden. */
+export function Player({ id }: { id: string }) {
+  const m = moduleById(id)!, l = lessonById(id)!
+  const [i, setI] = useState(0)
+  const [left, setLeft] = useState<number>(TIMES[0][2] * 60)
+  const [run, setRun] = useState(true)
+  const [notes, setNotes] = useState(true)
+  const [answer, setAnswer] = useState<string | null>(null)
+  const [k, name, min] = TIMES[i]
+  useEffect(() => {
+    if (!run) return
+    const end = Date.now() + left * 1000
+    const t = setInterval(() => setLeft(Math.round((end - Date.now()) / 1000)), 500)
+    return () => clearInterval(t)
+  }, [run, i]) // eslint-disable-line react-hooks/exhaustive-deps
+  const to = (n: number) => { if (n < 0 || n >= TIMES.length) return; setI(n); setLeft(TIMES[n][2] * 60); setAnswer(null) }
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,textarea,.blocks')) return; if (e.key === 'ArrowRight') to(i + 1); if (e.key === 'ArrowLeft') to(i - 1) }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  })
+  const board = k === 'share' ? l.share.ask : k === 'main' ? l.main.steps : null
+  const next = MODULES[m.n + 1]
+  return (
+    <div className="player">
+      <div className="player-top">
+        <nav className="path" aria-label="Lesson parts">{TIMES.map(([kk, n, mm], j) => <button key={kk} aria-current={j === i ? 'step' : undefined} onClick={() => to(j)}>{n} <span className="mono">{mm}</span></button>)}</nav>
+        <div className="row"><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} aria-label={run ? 'Pause the timer' : 'Start the timer'}><Icon id={run ? 'pause' : 'play'} size={16} />{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
+      </div>
+      {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{level(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
+        <div className={cx('player-body', !notes && 'wide')}>
+          <section className="board">
+            <p className="note">{m.title}. {name}, {min} minutes</p>
+            <p className="say">{k === 'hook' ? l.hook.say : k === 'predict' ? l.predict.say : k === 'main' ? l.main.say : k === 'share' ? l.share.say : l.reflect.say}</p>
+            {board && <ol className="board-list">{board.map((x) => <li key={x}>{x}</li>)}</ol>}
+            {k === 'hook' && <dl className="words big">{l.words.map(([w, d]) => <div key={w}><dt>{w}</dt><dd>{d}</dd></div>)}</dl>}
+          </section>
+          {notes && (
+            <aside className="notes" aria-label="Teacher notes">
+              <h2>Your notes</h2>
+              <div><h3>Say</h3><p>Read the large text aloud, or put it in your own words.</p></div>
+              {k === 'hook' && <div><h3>Do</h3><p>{l.hook.do}</p></div>}
+              {(k === 'predict' || k === 'main') && <div><h3>Students should see</h3><p>{l[k].see}</p></div>}
+              {(k === 'main' || k === 'predict') && <div><h3>If something goes wrong</h3>{l.problems.map((p) => <details key={p.what}><summary>{p.what}</summary><p>{p.fix}</p></details>)}</div>}
+              {k === 'main' && l.answers.length > 0 && <div><h3>Show me the answer</h3><p>Runs our tested answer on the board.</p><div className="row" style={{ marginTop: 8 }}>{l.answers.map((a) => <button key={a} className="btn sm" onClick={() => setAnswer(a)}><Icon id="play" size={14} />{level(a)!.title}</button>)}</div></div>}
+              {k === 'main' && !l.answers.length && <div><h3>Answers</h3><p>{id === 'm7' ? 'Each case explains itself once it is solved. Ask students to show you the graph, not the answer.' : 'There is no single answer here. Check that the plan names a user, a need and a test.'}</p></div>}
+              {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
+              {k === 'reflect' && <div><h3>Before the bell</h3><p>Students press Save to my portfolio. You can read their reflections on the class page. {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
+              <div><h3>No Wi-Fi?</h3><p>Use <a href={`#teacher-print-offline-${id}`}>{l.offline.title}</a> instead. It needs: {l.offline.need.toLowerCase()}.</p></div>
+            </aside>
+          )}
+        </div>
+      )}
+      <div className="player-foot"><button className="btn" disabled={i === 0} onClick={() => to(i - 1)}><Icon id="back" size={18} />Back</button><span className="grow" />{i < TIMES.length - 1 ? <button className="btn main" onClick={() => to(i + 1)}>{TIMES[i + 1][1]}<Icon id="next" size={18} /></button> : <a className="btn main" href="#teacher">End lesson</a>}</div>
+    </div>
+  )
+}
+
+export function Answer({ id, bare }: { id: string; bare?: boolean }) {
+  const l = level(id)!
+  const prog = useMemo(() => programOf(l.model), [l])
+  const py = useMemo(() => toPython(prog), [prog])
+  const [lang, setLang] = useState<'blocks' | 'python'>(l.module >= 8 && id !== 'boss' ? 'python' : 'blocks')
+  const run = useRun(l.sites, { goal: l, onEnd: (_, i) => (i + 1 < l.sites.length ? 'next' : 'stop') })
+  return (
+    <div className={bare ? 'split in-player' : 'split'}>
+      <div className="view"><Stage run={run} title={l.sites.length > 1 ? `Site ${run.index + 1} of ${l.sites.length}` : l.title} /></div>
+      <div className="side">
+        {!bare && <h1 style={{ fontSize: '1.6rem' }}>{l.title}</h1>}
+        <p className="mute">{l.brief}</p>
+        <div className="row"><button className="btn main" onClick={() => run.start(prog)} disabled={run.state === 'running'}><Icon id="play" size={18} />Run the answer</button><button className="btn quiet mono" onClick={() => run.setSpeed(run.speed === 1 ? 2 : run.speed === 2 ? 4 : run.speed === 4 ? 8 : 1)} aria-label={`Speed ${run.speed} times`}>{run.speed}×</button><Seg label="Language" value={lang} onChange={setLang} options={[['blocks', 'Blocks'], ['python', 'Python']]} /></div>
+        <div className="code-card">{lang === 'python' ? <PyView code={py.text} active={py.lines[run.active]} /> : <Blocks program={prog} blocks={[]} site={run.site} active={run.active} />}</div>
+        <p className="note">This is one good answer. Others can be just as right.</p>
+      </div>
+    </div>
+  )
+}

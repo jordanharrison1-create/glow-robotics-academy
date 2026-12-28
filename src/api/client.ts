@@ -10,7 +10,7 @@ export type Me =
   | { user: { kind: 'teacher'; id: string; name: string; email: string | null; status: 'pending' | 'approved' | 'denied'; admin: boolean; school: string | null } }
   | { user: { kind: 'student'; id: string; name: string; classId: string }; class: { name: string; settings: ClassSettings }; comeback: string; nudge: { text: string; t: number } | null }
 export type RosterEntry = { id: string; name: string; comeback: string; lastSeen: number | null; state: unknown }
-export type LeagueRow = { id: string; name: string; time: number; blocks: number; bumps: number; me: boolean; reacts: Record<string, number>; mine: string | null }
+export type LeagueRow = { id: string; who: number; name: string; time: number; blocks: number; bumps: number; me: boolean; reacts: Record<string, number>; mine: string | null }
 export type Backend = { status: 'checking' | 'demo' | 'online' | 'offline'; config: { google: boolean; microsoft: boolean; devLogin: boolean } | null; me: Me | null; classes: ClassInfo[]; activeClass: string | null; saved: boolean }
 
 export const backend = makeStore<Backend>({ status: 'checking', config: null, me: null, classes: [], activeClass: null, saved: true })

@@ -1,0 +1,114 @@
+import { useCallback, useEffect, useState } from 'react'
+import { CASES } from '../../content/cases.ts'
+import { moduleDone, totalXp } from '../../content/game.ts'
+import { LESSONS } from '../../content/lessons.ts'
+import { level } from '../../content/levels.ts'
+import { MODULES, stageKey, type Module } from '../../content/modules.ts'
+import { rng } from '../../engine/maths.ts'
+import { emptyProgress, type Progress } from '../../engine/progress.ts'
+import { teacher, useBackend, type ClassInfo } from '../api/client.ts'
+import { getRoster } from '../api/sync.ts'
+import { makeStore } from '../store.ts'
+
+// What the teacher pages show. Signed in: only real students. Signed out: a made-up class, under a
+// banner that says so. The two never mix, because the made-up class is built only when nobody is
+// signed in.
+
+export type Pupil = { id: string; name: string; comeback: string; lastSeen: number | null; p: Progress }
+export const demoOn = makeStore(false)
+export function useDemo() {
+  const t = useBackend(teacher), s = useBackend((b) => b.status), on = demoOn.use((x) => x)
+  return !t && (s === 'demo' || on)
+}
+
+const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5 }, retainUntil: '' }
+export const demoClass = makeStore(DEMO_CLASS)
+function demoPupils(): Pupil[] {
+  const names = ['Aoife', 'Ben', 'Ciara', 'Daniel', 'Ella', 'Fionn', 'Grace', 'Hugo', 'Isla', 'Jack', 'Kamila', 'Liam', 'Maya', 'Noah']
+  const r = rng(11)
+  const now = Date.now()
+  return names.map((name, i) => {
+    const p = emptyProgress()
+    const reach = [5, 6, 5, 3, 5, 4, 6, 5, 5, 2, 5, 5, 6, 4][i]
+    MODULES.slice(0, reach + 1).forEach((m) => m.stages.forEach((s, k) => {
+      const last = m.n === reach
+      if (last && k >= 1 + (i % 3)) {
+        if (s.k === 'level' && !Object.keys(p.tries).some((x) => x === s.id) && k === 1 + (i % 3) && i % 3 !== 1) { p.tries[s.id] = 2 + Math.floor(r() * 6); p.hints[s.id] = Math.floor(r() * 3); p.slips[s.id] = { [m.n === 5 ? 'It hit the crate' : 'Not yet']: p.tries[s.id] } }
+        return
+      }
+      const key = stageKey(m, k)
+      const t = now - (reach - m.n) * 7 * 864e5 - i * 6e4
+      p.done[key] = { t, ...(s.k === 'level' ? { stars: 1 + Math.floor(r() * 3) } : {}) }
+      p.xp[key] = 25
+      if (s.k === 'level') { p.tries[s.id] = 1 + Math.floor(r() * 5); p.hints[s.id] = r() > 0.7 ? 1 : 0 }
+      if (s.k === 'reflect') p.reflect[m.id] = { text: 'This is a sample reflection. In a real class you would read the student\'s own words here.', t }
+    }))
+    return { id: `demo-${i}`, name, comeback: 'SAMPLE', lastSeen: now - (i === 9 ? 9 * 864e5 : (i * 37 % 50) * 6e4), p }
+  })
+}
+let demoCache: Pupil[] | null = null
+
+export function useClass() {
+  const demo = useDemo()
+  const real = useBackend((b) => b.classes.find((c) => c.id === b.activeClass) ?? null)
+  const dc = demoClass.use((x) => x)
+  const cls = demo ? dc : real
+  const [pupils, setPupils] = useState<Pupil[] | null>(demo ? (demoCache ??= demoPupils()) : null)
+  const [err, setErr] = useState('')
+  const id = cls?.id
+  const load = useCallback(() => {
+    if (demo) return setPupils((demoCache ??= demoPupils()))
+    if (!id) return setPupils([])
+    getRoster(id).then((l) => { setPupils(l.map((s) => ({ id: s.id, name: s.name, comeback: s.comeback, lastSeen: s.lastSeen, p: s.state as Progress }))); setErr('') }, (e: Error) => setErr(e.message))
+  }, [demo, id])
+  useEffect(() => {
+    if (!demo) setPupils(null)
+    load()
+    if (demo) return
+    const t = setInterval(() => document.visibilityState === 'visible' && load(), 20_000)
+    return () => clearInterval(t)
+  }, [load, demo])
+  return { cls, pupils, err, reload: load, demo }
+}
+
+// ---------- reading the class ----------
+export const part = (p: Progress, m: Module) => m.stages.filter((_, i) => p.done[stageKey(m, i)]).length / m.stages.length
+/** Four or more failed runs on something not yet passed. */
+export function stuckOn(p: Progress) {
+  return Object.entries(p.tries).filter(([id, n]) => n >= 4 && !p.done[`l:${id}`] && !id.startsWith('league')).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, title: level(id)?.title ?? 'Boss mission', hints: p.hints[id] ?? 0 }))
+}
+export const isLive = (x: Pupil) => !!x.lastSeen && Date.now() - x.lastSeen < 10 * 6e4
+/** Today's lesson: the first module that fewer than six in ten students have finished. */
+export function currentModule(pupils: Pupil[], cls: ClassInfo | null): Module {
+  if (!pupils.length) return MODULES[0]
+  const m = MODULES.find((x) => pupils.filter((s) => moduleDone(s.p, x.id)).length < pupils.length * 0.6) ?? MODULES[MODULES.length - 1]
+  return cls?.settings.pace === 'together' && cls.settings.open < m.n ? MODULES[cls.settings.open] : m
+}
+export function slips(pupils: Pupil[]) {
+  const all: Record<string, { level: string; what: string; who: Set<string> }> = {}
+  for (const s of pupils) for (const [l, m] of Object.entries(s.p.slips)) for (const what of Object.keys(m)) if (!l.startsWith('league')) (all[`${l}|${what}`] ??= { level: l, what, who: new Set() }).who.add(s.id)
+  return Object.values(all).map((x) => ({ level: x.level, title: level(x.level)?.title ?? x.level, module: level(x.level)?.module ?? 0, what: x.what, n: x.who.size })).sort((a, b) => b.n - a.n)
+}
+/** Plain suggestions worked out from the class's own results. Nothing shows when there is nothing to say. */
+export function suggest(pupils: Pupil[], now: Module): { text: string; href: string; link: string }[] {
+  const out: { text: string; href: string; link: string }[] = []
+  if (!pupils.length) return out
+  const top = slips(pupils).filter((s) => s.module === now.n)[0]
+  if (top && top.n >= Math.max(2, pupils.length * 0.25)) out.push({ text: `${top.n} students got "${top.what}" on ${top.title}. Show the answer on the board and ask what is different from theirs.`, href: `#teacher-answer-${top.level}`, link: 'Run the answer' })
+  const quiet = pupils.filter((s) => !s.lastSeen || Date.now() - s.lastSeen > 7 * 864e5)
+  if (quiet.length) out.push({ text: `${quiet.map((s) => s.name).slice(0, 4).join(', ')}${quiet.length > 4 ? ` and ${quiet.length - 4} more` : ''} ${quiet.length === 1 ? 'has' : 'have'} not opened the course in a week.`, href: '#teacher-class', link: 'See the class' })
+  const ahead = pupils.filter((s) => moduleDone(s.p, now.id) && now.stretch && !s.p.done[`l:${now.stretch}`])
+  if (ahead.length >= 2 && now.stretch) out.push({ text: `${ahead.length} students have finished ${now.title}. Point them to the stretch task, ${level(now.stretch)!.title}.`, href: `#teacher-lesson-${now.id}`, link: 'Open the lesson' })
+  const hints = pupils.filter((s) => Object.values(s.p.hints).filter((n) => n >= 3).length >= 3)
+  if (hints.length) out.push({ text: `${hints.map((s) => s.name).slice(0, 3).join(', ')} often ${hints.length === 1 ? 'opens' : 'open'} the third hint. Pair mode may help.`, href: '#teacher-class', link: 'See the class' })
+  return out.slice(0, 3)
+}
+export const caseCount = (p: Progress) => CASES.filter((c) => p.done[`case:${c.id}`]).length
+export const starCount = (p: Progress) => Object.values(p.done).reduce((a, d) => a + (d.stars ?? 0), 0)
+export const xpOf = totalXp
+export const lessonOf = (m: Module) => LESSONS[m.n]
+export const ago = (t: number | null) => {
+  if (!t) return 'Never'
+  const m = Math.round((Date.now() - t) / 6e4)
+  return m < 10 ? 'Now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} day${m < 2160 ? '' : 's'} ago`
+}

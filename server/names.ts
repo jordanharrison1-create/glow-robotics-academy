@@ -1,0 +1,16 @@
+/** First name or nickname only: no emails, numbers or surnames, so we hold as little as possible. */
+export function cleanName(raw: unknown) {
+  const s = String(raw ?? '').normalize('NFC').replace(/\S+@\S+/g, '').replace(/[^\p{L}\p{M}' -]/gu, '').trim().split(/\s+/)[0] ?? ''
+  const n = s.slice(0, 20)
+  return n ? n[0].toLocaleUpperCase('en-IE') + n.slice(1) : ''
+}
+// A short list of words nobody should see on a class board. It can't catch everything, which is why
+// teachers can rename anyone. Whole-word words are checked exactly, so names like Cassidy still work.
+const ANYWHERE = ['fuck', 'shit', 'cunt', 'nigg', 'fagg', 'wank', 'bitch', 'whore', 'slut', 'retard', 'hitler', 'nazi', 'penis', 'vagina', 'pussy', 'porn', 'rapist', 'gobshite', 'knacker', 'paedo', 'pedo']
+const EXACT = ['ass', 'arse', 'cock', 'dick', 'tit', 'tits', 'cum', 'sex', 'gay', 'fag', 'feck', 'gee', 'prick', 'admin', 'teacher']
+const SWAP: Record<string, string> = { '@': 'a', '3': 'e', '1': 'i', '0': 'o', $: 's', '5': 's' }
+export function nameAllowed(name: string) {
+  const n = name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[@310$5]/g, (c) => SWAP[c]).replace(/[^a-z]/g, '')
+  const flat = n.replace(/(.)\1{2,}/g, '$1')
+  return !ANYWHERE.some((w) => n.includes(w) || flat.includes(w)) && !EXACT.includes(n)
+}

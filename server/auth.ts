@@ -1,0 +1,114 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
+import type { Config } from './config.ts'
+import type { Db } from './db.ts'
+import { cookies, HttpError } from './http.ts'
+
+// Teachers sign in with Google or Microsoft, then wait for approval. Students use a class code and a
+// first name, and get a comeback code for other devices. Student accounts are never linked to an email.
+
+export const SESSION_COOKIE = 'glow_sid'
+export const STATE_COOKIE = 'glow_oauth'
+export type Provider = 'google' | 'microsoft'
+export type TeacherWho = { kind: 'teacher'; id: string; name: string; email: string | null; status: 'pending' | 'approved' | 'denied'; admin: boolean; school: string | null; schoolId: string | null }
+export type StudentWho = { kind: 'student'; id: string; name: string; classId: string }
+export type Who = TeacherWho | StudentWho
+
+const b64url = (b: Buffer) => b.toString('base64url')
+export const newId = () => randomUUID()
+const hash = (s: string) => createHash('sha256').update(s).digest('hex')
+
+/** The database keeps only a hash, so a copy of it can't be used to sign in as anyone. */
+export function createSession(db: Db, cfg: Config, kind: 'teacher' | 'student', userId: string) {
+  const id = b64url(randomBytes(32))
+  db.prepare('INSERT INTO sessions (id, kind, user_id, expires_at) VALUES (?, ?, ?, ?)').run(hash(id), kind, userId, Date.now() + cfg.sessionDays * 86_400_000)
+  return id
+}
+export function endSession(db: Db, req: IncomingMessage) {
+  const sid = cookies(req)[SESSION_COOKIE]
+  if (sid) db.prepare('DELETE FROM sessions WHERE id = ?').run(hash(sid))
+}
+export function whoami(db: Db, cfg: Config, req: IncomingMessage): Who | null {
+  const sid = cookies(req)[SESSION_COOKIE]
+  if (!sid) return null
+  const s = db.prepare('SELECT kind, user_id, expires_at FROM sessions WHERE id = ?').get(hash(sid)) as { kind: string; user_id: string; expires_at: number } | undefined
+  if (!s || s.expires_at < Date.now()) return null
+  if (s.kind === 'teacher') {
+    const t = db.prepare('SELECT t.id, t.name, t.email, t.provider, t.status, t.asked_school, t.school_id, s.name AS school FROM teachers t LEFT JOIN schools s ON s.id = t.school_id WHERE t.id = ?').get(s.user_id) as Record<string, string | null> | undefined
+    if (!t) return null
+    const admin = !!t.email && cfg.adminEmails.includes(t.email)
+    return { kind: 'teacher', id: t.id!, name: t.name!, email: t.email, status: admin ? 'approved' : (t.status as TeacherWho['status']), admin, school: t.school ?? t.asked_school, schoolId: t.school_id }
+  }
+  const st = db.prepare('SELECT id, name, class_id FROM students WHERE id = ?').get(s.user_id) as { id: string; name: string; class_id: string } | undefined
+  return st ? { kind: 'student', id: st.id, name: st.name, classId: st.class_id } : null
+}
+export function requireTeacher(who: Who | null): TeacherWho {
+  if (who?.kind !== 'teacher') throw new HttpError(401, 'Teacher sign-in needed')
+  if (who.status !== 'approved') throw new HttpError(403, 'Your account is waiting for approval')
+  return who
+}
+export function requireAdmin(who: Who | null) {
+  const t = requireTeacher(who)
+  if (!t.admin) throw new HttpError(403, 'Only Glow Group can open this')
+  return t
+}
+export function requireStudent(who: Who | null): StudentWho {
+  if (who?.kind !== 'student') throw new HttpError(401, 'Join a class first')
+  return who
+}
+
+// No I, O, 0 or 1, which are easy to mix up on a poster
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+export const randomCode = (len: number) => [...randomBytes(len)].map((x) => ALPHABET[x % ALPHABET.length]).join('')
+export const normaliseCode = (c: unknown) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^GLOW/, '').slice(0, 12)
+
+// ---------- Google and Microsoft (OpenID Connect, with PKCE) ----------
+function provider(cfg: Config, p: Provider) {
+  if (p === 'google' && cfg.google) return { ...cfg.google, auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token' }
+  if (p === 'microsoft' && cfg.microsoft) {
+    const base = `https://login.microsoftonline.com/${cfg.microsoft.tenant}/oauth2/v2.0`
+    return { ...cfg.microsoft, auth: `${base}/authorize`, token: `${base}/token` }
+  }
+  throw new HttpError(404, 'That sign-in is not set up yet')
+}
+export function startSignIn(db: Db, cfg: Config, p: Provider) {
+  const pc = provider(cfg, p)
+  const state = b64url(randomBytes(24)), verifier = b64url(randomBytes(32))
+  db.prepare('INSERT INTO oauth_states (state, verifier, provider, created_at) VALUES (?, ?, ?, ?)').run(state, verifier, p, Date.now())
+  const q = new URLSearchParams({
+    client_id: pc.clientId, redirect_uri: `${cfg.publicUrl}/auth/${p}/callback`, response_type: 'code', scope: 'openid email profile', state,
+    code_challenge: b64url(createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256', prompt: 'select_account',
+  })
+  return { url: `${pc.auth}?${q}`, state }
+}
+type Claims = { sub?: string; oid?: string; tid?: string; aud?: string; exp?: number; email?: string; preferred_username?: string; email_verified?: boolean; name?: string }
+/** The token comes straight from the provider over TLS, using our secret, so its signature needs no second check. */
+function decode(t: string): Claims {
+  try { return JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString('utf8')) as Claims } catch { throw new HttpError(502, 'Sign-in failed. Please try again.') }
+}
+export async function finishSignIn(db: Db, cfg: Config, p: Provider, code: string, state: string, fromCookie: string | undefined, fetchImpl: typeof fetch = fetch) {
+  const row = db.prepare('SELECT verifier, provider, created_at FROM oauth_states WHERE state = ?').get(state) as { verifier: string; provider: string; created_at: number } | undefined
+  db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state)
+  // The cookie proves that the browser finishing sign-in is the one that started it.
+  if (!row || row.provider !== p || fromCookie !== state || Date.now() - row.created_at > 15 * 60_000) throw new HttpError(400, 'Sign-in ran out of time. Please try again.')
+  const pc = provider(cfg, p)
+  const r = await fetchImpl(pc.token, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(15_000),
+    body: new URLSearchParams({ client_id: pc.clientId, client_secret: pc.clientSecret, code, code_verifier: row.verifier, grant_type: 'authorization_code', redirect_uri: `${cfg.publicUrl}/auth/${p}/callback` }),
+  })
+  if (!r.ok) throw new HttpError(502, 'Sign-in failed. Please try again.')
+  const c = decode(((await r.json()) as { id_token?: string }).id_token ?? '')
+  if (c.aud !== pc.clientId || !c.sub || (c.exp ?? 0) * 1000 < Date.now()) throw new HttpError(502, 'Sign-in failed. Please try again.')
+  if (p === 'google' && !c.email_verified) throw new HttpError(403, 'Verify your Google email first')
+  // Microsoft lets an organisation write any address into "email", so only the sign-in name is trusted there.
+  const email = ((p === 'microsoft' ? c.preferred_username : c.email) ?? '').toLowerCase() || null
+  const sub = p === 'microsoft' && c.oid ? `${c.tid}:${c.oid}` : c.sub
+  return upsertTeacher(db, p, sub, email, c.name || email || 'Teacher')
+}
+export function upsertTeacher(db: Db, p: string, sub: string, email: string | null, name: string) {
+  const old = db.prepare('SELECT id FROM teachers WHERE provider = ? AND sub = ?').get(p, sub) as { id: string } | undefined
+  if (old) { db.prepare('UPDATE teachers SET email = ?, name = ? WHERE id = ?').run(email, name.slice(0, 80), old.id); return old.id }
+  const id = newId()
+  db.prepare('INSERT INTO teachers (id, provider, sub, email, name, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, p, sub, email, name.slice(0, 80), Date.now())
+  return id
+}
