@@ -23,7 +23,7 @@ function Hub() {
     </div>
   )
 }
-const Paper = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <article className={`paper ${cls}`}><img src={asset('logo.png')} alt="Glow Group" height={54} style={{ justifySelf: cls ? 'center' : 'start' }} />{children}</article>
+const Paper = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <article className={`paper ${cls}`} tabIndex={0} aria-label="Page to print"><img src={asset('logo.png')} alt="Glow Group" height={54} style={{ justifySelf: cls ? 'center' : 'start' }} />{children}</article>
 
 function Poster() {
   const { cls, demo } = useClass()
@@ -53,7 +53,7 @@ function LessonDoc({ k, id }: { k: string; id: string }) {
   return (
     <Paper>
       <p>Lesson {m.n + 1} of 12. 40 minutes</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.goal}</p><hr />
-      <table><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
+      <table style={{ minWidth: 560 }}><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
       <h2>If something goes wrong</h2><ul>{l.problems.map((p) => <li key={p.what}><b>{p.what}.</b> {p.fix}</li>)}</ul>
       <h2>Words</h2><p>{l.words.map(([w, d]) => `${w}: ${d}`).join(' ')}</p>
       <small>TY: {l.ty.join(', ')}. Junior Cycle Coding: {l.jc.join(', ')}.</small>
@@ -67,7 +67,7 @@ function Rubric() {
     ['Working with others', 'Works beside others', 'Shares the device and listens', 'Explains ideas and gives useful feedback', 'Helps others improve without doing it for them'],
     ['Designing for people', 'Describes an idea', 'Names who it is for', 'Links the design to a real need and tests it', 'Changes the design because of what the test showed'],
   ]
-  return <Paper><h1>Transition Year rubric</h1><p>Student: ______________________ Date: ______________</p><hr /><table><thead><tr><th>Strand</th><th>1. Starting</th><th>2. Developing</th><th>3. Confident</th><th>4. Going further</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table><h2>Where to find evidence</h2><p>Lab results show thinking in steps. Closed cases show fault finding. The project page and presentation show teamwork and design. Reflections in the portfolio support all four.</p><h2>Comment</h2><Lines n={4} /></Paper>
+  return <Paper><h1>Transition Year rubric</h1><p>Student: ______________________ Date: ______________</p><hr /><table style={{ minWidth: 560 }}><thead><tr><th>Strand</th><th>1. Starting</th><th>2. Developing</th><th>3. Confident</th><th>4. Going further</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table><h2>Where to find evidence</h2><p>Lab results show thinking in steps. Closed cases show fault finding. The project page and presentation show teamwork and design. Reflections in the portfolio support all four.</p><h2>Comment</h2><Lines n={4} /></Paper>
 }
 function Letter() {
   return (
@@ -99,5 +99,5 @@ function Principal() {
   )
 }
 function Map() {
-  return <Paper><h1>Curriculum map</h1><hr /><table><thead><tr><th>Lesson</th>{TY_DIMENSIONS.map((d) => <th key={d}>{d}</th>)}<th>Junior Cycle Coding</th></tr></thead><tbody>{LESSONS.map((l) => <tr key={l.id}><td><b>{moduleById(l.id)!.n + 1}. {moduleById(l.id)!.title}</b></td>{TY_DIMENSIONS.map((d) => <td key={d}>{l.ty.includes(d) ? 'Yes' : ''}</td>)}<td>{l.jc.map((j) => `${j} ${JC_CODING[j]}`).join('. ')}</td></tr>)}</tbody></table><small>{LC_NOTE} Outcome wording is shortened. See curriculumonline.ie for the official text.</small></Paper>
+  return <Paper><h1>Curriculum map</h1><hr /><table style={{ minWidth: 560 }}><thead><tr><th>Lesson</th>{TY_DIMENSIONS.map((d) => <th key={d}>{d}</th>)}<th>Junior Cycle Coding</th></tr></thead><tbody>{LESSONS.map((l) => <tr key={l.id}><td><b>{moduleById(l.id)!.n + 1}. {moduleById(l.id)!.title}</b></td>{TY_DIMENSIONS.map((d) => <td key={d}>{l.ty.includes(d) ? 'Yes' : ''}</td>)}<td>{l.jc.map((j) => `${j} ${JC_CODING[j]}`).join('. ')}</td></tr>)}</tbody></table><small>{LC_NOTE} Outcome wording is shortened. See curriculumonline.ie for the official text.</small></Paper>
 }

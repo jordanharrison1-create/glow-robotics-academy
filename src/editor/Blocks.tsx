@@ -34,15 +34,18 @@ export function varsOf(p: Program) {
 export function Blocks({ program, onChange, blocks, site, active, errorId, onPick, picked }: Props) {
   const edit = !!onChange
   const last = program.main[program.main.length - 1]
-  const [cur, setCur] = useState<Cursor>(last ? { at: 'after', id: last.id } : { at: 'start' })
+  const [cur, setCur0] = useState<Cursor>(last ? { at: 'after', id: last.id } : { at: 'start' })
   const [slot, setSlot] = useState<{ id: string; slot: Slot } | null>(null)
   const [naming, setNaming] = useState<{ kind: 'def' | 'set'; id?: string } | null>(null)
+  const setCur = (c: Cursor) => { setTouched(true); setCur0(c) }
   const list = useRef<HTMLDivElement>(null)
   const focusNext = useRef<string | null>(null)
   // If the cursor's block has gone (undo, reset), fall back to the end of the program
   const known = cur.at === 'start' || (cur.at === 'def' ? hasDef(program, cur.name) : !!find(program, cur.id))
   const cursor: Cursor = known ? cur : last ? { at: 'after', id: last.id } : { at: 'start' }
-  const sel = cursor.at === 'after' || cursor.at === 'in' ? cursor.id : null
+  // The buttons on a block appear once someone has tapped it, so a new program opens tidy.
+  const [touched, setTouched] = useState(false)
+  const sel = touched && (cursor.at === 'after' || cursor.at === 'in') ? cursor.id : null
   const vars = useMemo(() => varsOf(program), [program])
 
   useEffect(() => {

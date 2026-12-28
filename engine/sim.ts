@@ -14,6 +14,8 @@ const BRAKE = 420
 const TURN_RATE = 130
 const TURN_ACCEL = 700
 export const RANGE = 200
+/** Seconds of no movement before a run is called off. */
+const STUCK = 12
 
 export type Ev = {
   t: number
@@ -87,6 +89,10 @@ export class Sim {
   private depth = 0
   private ending = false
   private tick = 0
+  /** True when nothing has moved for a long time and nothing is going to. */
+  stuck = false
+  private still = 0
+  private usesTimer: boolean
   private hasWater: boolean
   private goFrom = 0
   private odo = 0
@@ -94,6 +100,7 @@ export class Sim {
   constructor(site: Site, program: Program, opt: SimOptions = {}) {
     this.site = site
     this.program = program
+    this.usesTimer = JSON.stringify(program).includes('"timer"')
     this.x = site.start.x
     this.y = site.start.y
     this.h = site.start.h
@@ -425,6 +432,7 @@ export class Sim {
       }
     }
     const c = this.cmd
+    const x0 = this.x, y0 = this.y, h0 = this.h
     if (c?.k === 'turn') {
       this.v = 0
       this.w = Math.min(this.w + TURN_ACCEL * DT, TURN_RATE, Math.max(12, Math.sqrt(2 * TURN_ACCEL * c.rem)))
@@ -462,6 +470,10 @@ export class Sim {
     if (this.status !== 'running') return void this.sample()
     if (this.ending && !this.cmd) {
       this.status = 'done'
+      this.sample()
+    } else if ((this.still = this.usesTimer || c?.k === 'wait' || Math.abs(this.x - x0) + Math.abs(this.y - y0) > 1e-6 || this.h !== h0 ? 0 : this.still + 1) >= STUCK * 50) {
+      this.stuck = true
+      this.status = 'timeout'
       this.sample()
     } else if (this.t >= this.maxTime) {
       this.status = 'timeout'

@@ -26,7 +26,7 @@ export function checkLabel(c: Check): string {
     case 'cover': return `Mow ${c.min}% of the grass`
     case 'nobump': return 'No bumps'
     case 'uses': return `Use ${BLOCK_NAMES[c.what] ?? c.what}${c.n && c.n > 1 ? ` ${c.n} times` : ''}`
-    case 'maxBlocks': return `${c.n} blocks or fewer`
+    case 'maxBlocks': return c.n === 1 ? "Just 1 block" : `${c.n} blocks or fewer`
     case 'maxTime': return `${c.s} seconds or less`
     case 'did': return c.what === 'touch' ? 'Touch the dock with the bumper' : `${c.what === 'light' ? `Turn the light ${c.colour ?? 'on'}` : 'Beep'}${c.zone ? ` at ${the(c.zone)}` : ''}`
     case 'gap': return `Stop ${c.min} to ${c.max} cm from what's ahead`
@@ -103,6 +103,7 @@ export function judgeRun(s: Sim, goal: Goal): Verdict {
   const bad = checks.find((c) => !c.ok)
   if (!bad) return { pass: true, headline: '', detail: '', checks: list }
   if (!allStmts(s.program).length) return out('Nothing to run yet', 'Tap a block to add it, then press Run.')
+  if (s.stuck) return out('The robot got stuck', s.bumping ? 'It was pushing against something and going nowhere. Check what is in front of it, and what the program is waiting for.' : 'It stood still for 12 seconds. The program is waiting for something that never happens, or going round a loop that does not move it.')
   if (s.status === 'timeout') return out('Time ran out', `${bad.msg} The robot had ${Math.round(s.t)} seconds. ${s.lawnTotal ? 'Look at the pattern it made, and at the patches it never reached.' : 'Check that every wait and every loop can finish.'}`)
   const bump = s.events.find((e) => e.type === 'bump')
   const usesFail = goal.checks[checks.indexOf(bad)].k === 'uses'

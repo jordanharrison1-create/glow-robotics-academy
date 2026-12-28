@@ -1,0 +1,176 @@
+// Runs the built site against the real server in a real browser. Build first: npm run build.
+//   npm run test:browser              everything
+//   npm run test:browser -- flows     one part: flows, layout or access
+// Uses Playwright from this machine. Set PLAYWRIGHT_DIR if it is installed somewhere else.
+import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/node-tools/')('playwright')
+const PARTS = ['flows', 'layout-dark', 'layout-light', 'access']
+const part = process.argv[2]
+if (!part || part === 'layout') {
+  const run = PARTS.filter((p) => !part || p.startsWith(part))
+  const codes = await Promise.all(run.map((p) => new Promise<number>((r) => spawn(process.execPath, [process.argv[1], p], { stdio: 'inherit' }).on('exit', (c) => r(c ?? 1)))))
+  process.exit(codes.some(Boolean) ? 1 : 0)
+}
+const port = 8800 + PARTS.indexOf(part)
+const base = `http://localhost:${port}`
+const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env: { ...process.env, PORT: String(port), PUBLIC_URL: base, DEV_LOGIN: '1', ADMIN_EMAILS: 'boss@glow.example', DATABASE_PATH: join(mkdtempSync(join(tmpdir(), 'glow-')), 'test.db') }, stdio: ['ignore', 'ignore', 'inherit'] })
+for (let i = 0; i < 50 && !(await fetch(`${base}/api/health`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100))
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let bad = 0
+const say = (ok: boolean, what: string, more = '') => { if (!ok) bad++; if (!ok || part === 'flows') console.log(`${ok ? 'ok  ' : 'FAIL'} ${part}: ${what}${more ? ` (${more})` : ''}`) }
+const outside: string[] = []
+async function open(o: any = {}, settings: any = {}) {
+  const c = await browser.newContext(o)
+  await c.addInitScript((s: any) => { if (!localStorage['glow-settings']) localStorage['glow-settings'] = JSON.stringify({ quality: 'low', view: '2d', motion: false, sound: false, ...s }) }, settings)
+  const p = await c.newPage()
+  p.on('pageerror', (e: Error) => say(false, 'page error', `${p.url()} ${e.message}`))
+  p.on('console', (m: any) => /Content Security|Refused/.test(m.text()) && say(false, 'blocked by our own security rules', m.text()))
+  p.on('request', (r: any) => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) outside.push(r.url()) })
+  return p
+}
+const go = async (p: any, h: string, wait = 350) => { await p.goto(`${base}/#${h}`); await p.waitForFunction(() => !document.querySelector('.spin') && !!document.querySelector('main')?.textContent, null, { timeout: 15000 }); await p.waitForTimeout(wait) }
+const api = (p: any, path: string, body?: any, method = body ? 'POST' : 'GET') => p.evaluate(async ([u, b, m]: any) => { const r = await fetch(u, { method: m, headers: b ? { 'content-type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json() } }, [path, body, method])
+async function makeClass() {
+  const t = await open({ viewport: { width: 1280, height: 800 } })
+  await go(t, 'teacher')
+  await api(t, '/api/dev/teacher', { email: 'boss@glow.example', name: 'Test Boss' })
+  const code = (await api(t, '/api/classes', { name: 'TY Test' })).body.class.code as string
+  await t.reload()
+  return { t, code }
+}
+
+async function flows() {
+  const { t, code } = await makeClass()
+  await go(t, 'teacher-class')
+  const text = () => t.locator('body').innerText() as Promise<string>
+  say(!/Aoife|Sample class|made up/.test(await text()) && /No data yet/.test(await text()), 'a signed-in teacher sees no sample names or numbers')
+
+  // By touch, on a phone
+  const s = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await go(s, `join-${code}`)
+  await s.getByLabel('First name or nickname').fill('Tara')
+  await s.getByRole('button', { name: 'Join', exact: true }).tap()
+  await s.waitForURL(/#home/)
+  say(true, 'a student joins with a code and a first name')
+  await go(s, 'm0-3')
+  const value = async (n: number, i: number) => { await s.locator('.b-val').nth(i).tap(); await s.locator('.sheet input').fill(String(n)); await s.getByRole('button', { name: 'Done' }).tap() }
+  await s.locator('.palette').getByRole('button', { name: /Turn right/ }).tap()
+  await s.locator('.palette').getByRole('button', { name: /Drive/ }).first().tap()
+  await value(50, 0); await value(90, 1); await value(85, 2)
+  await s.locator('.runbar .main').tap()
+  await s.locator('.result.ok').waitFor({ timeout: 25000 })
+  say(true, 'a whole program is built and passed by touch, with no dragging')
+  say(!!(await s.locator('.lab [aria-live]').innerText()).match(/drove|turned/i), 'the run is described in words for screen readers', (await s.locator('.lab [aria-live]').innerText()).slice(0, 90))
+  await s.waitForTimeout(2600)
+  await go(t, 'teacher-class'); await t.reload(); await t.waitForTimeout(900)
+  say(/Tara/.test(await text()) && /The route is blocked|1/.test(await text()), 'the teacher sees the result')
+
+  // Wi-Fi drops in the middle of a lesson
+  await s.evaluate(() => navigator.serviceWorker.ready.then(() => new Promise((r) => setTimeout(r, 1500))))
+  await s.reload(); await s.waitForTimeout(600)
+  await s.context().setOffline(true)
+  await s.reload(); await s.waitForTimeout(900)
+  await go(s, 'm2-3')
+  await s.locator('.b-val').first().tap(); await s.locator('.sheet input').fill('68'); await s.getByRole('button', { name: 'Done' }).tap()
+  await s.locator('.runbar .main').tap()
+  await s.locator('.result.ok').waitFor({ timeout: 25000 })
+  say(/offline/i.test(await s.locator('body').innerText()), 'the lesson reopens and works with no Wi-Fi')
+  await s.context().setOffline(false)
+  await s.waitForTimeout(3500)
+  let st = (await api(s, '/api/progress')).body.state
+  if (!st.done['l:m2-fix']) { await s.waitForTimeout(4000); st = (await api(s, '/api/progress')).body.state }
+  say(!!st.done['l:m2-fix'] && !!st.done['l:m0-bay4'], 'work done offline reaches the server afterwards, and nothing is lost')
+
+  // Shared tablet
+  await go(s, 'home')
+  await s.getByRole('button', { name: 'Settings' }).tap()
+  await s.getByRole('button', { name: 'Sign out' }).tap(); await s.waitForTimeout(700)
+  await go(s, `join-${code}`)
+  await s.getByLabel('First name or nickname').fill('Rob')
+  await s.getByRole('button', { name: 'Join', exact: true }).tap()
+  await s.waitForURL(/#home/); await s.waitForTimeout(1800)
+  st = (await api(s, '/api/progress')).body.state
+  say(Object.keys(st.done).length === 0, 'the next student on a shared tablet starts clean')
+  await go(s, 'teacher')
+  say(/for teachers/.test(await s.locator('main').innerText()), 'a student cannot open teacher pages')
+
+  // Keyboard only
+  const k = await open({ viewport: { width: 1280, height: 800 } })
+  await go(k, 'm0-1')
+  const tabTo = async (sel: string) => { for (let i = 0; i < 70; i++) { await k.keyboard.press('Tab'); if (await k.evaluate((x: string) => !!document.activeElement?.matches(x), sel)) return true } return false }
+  const a = await tabTo('.b-val')
+  await k.keyboard.press('Enter'); await k.waitForTimeout(200)
+  await tabTo('.sheet input'); await k.keyboard.press('Control+A'); await k.keyboard.type('90'); await k.keyboard.press('Enter'); await k.waitForTimeout(150)
+  await k.keyboard.press('Control+Enter')
+  const won = await k.locator('.result.ok').waitFor({ timeout: 20000 }).then(() => true, () => false)
+  say(a && won, 'a challenge is finished with the keyboard only')
+
+  // Python
+  await go(k, 'm8-2')
+  await k.locator('.py-edit textarea').fill('while True:\n    x = 1')
+  await k.keyboard.press('Control+Enter')
+  await k.locator('.result.no').waitFor({ timeout: 25000 })
+  say(true, 'an endless loop stops safely', (await k.locator('.result').innerText()).split('\n').slice(0, 2).join(': '))
+  await k.locator('.py-edit textarea').fill('for i in range(3)\n    robot.drive(30)')
+  await k.waitForTimeout(200)
+  say(/colon/i.test(await k.locator('.py-err').innerText()), 'Python mistakes are explained in plain English', await k.locator('.py-err').innerText())
+  await k.locator('.py-edit textarea').fill('for i in range(3):\n    robot.drive(30)')
+  await k.keyboard.press('Control+Enter')
+  await k.locator('.result.ok').waitFor({ timeout: 25000 })
+  say(true, 'a Python program passes')
+  say(outside.length === 0, 'nothing is loaded from any other company', outside[0])
+}
+
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-4', 'm0-5', 'm1-1', 'm3-1', 'm6-3', 'm7-1', 'm8-3', 'm10-1', 'm11-1', 'debug', 'stop', 'league', 'portfolio', 'certificate', 'join', 'schools', 'privacy', 'speed']
+const TEACHER = ['teacher', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-both']
+const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 } }
+async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {
+  const p = await open({ viewport: { width, height: width < 700 ? 760 : width < 1000 ? 1024 : 800 } }, { theme })
+  await p.addInitScript((d: any) => { localStorage['glow-progress'] = JSON.stringify(d) }, DONE)
+  for (const h of STUDENT) { await go(p, h, 120); await each(p, `#${h}`) }
+  await go(p, 'teacher'); await p.getByRole('button', { name: /sample class/ }).click()
+  for (const h of TEACHER) { await go(p, h, 120); await each(p, `#${h}`) }
+  await p.context().close()
+}
+async function layout(theme: string) {
+  await Promise.all([360, 390, 768, 1280, 1920].map((w) => pages(w, theme, async (p, name) => {
+    const r = await p.evaluate(() => {
+      const out: string[] = []
+      const over = document.documentElement.scrollWidth - innerWidth
+      if (over > 1) out.push(`scrolls sideways by ${over}px`)
+      // Buttons and links must not sit on top of each other or run off the screen.
+      const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr') && !e.matches('.py-edit textarea') })
+      const boxes = els.map((e) => ({ e, b: e.getBoundingClientRect(), fixed: !!e.closest('.tabbar,.top,.palette,.runbar,.player-foot,.result,.stage-tools,.code-bar,.path') }))
+      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.palette,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const x = boxes[i], y = boxes[j]
+        if (x.fixed || y.fixed || x.e.contains(y.e) || y.e.contains(x.e)) continue
+        const w = Math.min(x.b.right, y.b.right) - Math.max(x.b.left, y.b.left), h = Math.min(x.b.bottom, y.b.bottom) - Math.max(x.b.top, y.b.top)
+        if (w > 3 && h > 3) out.push(`overlap: "${x.e.innerText.slice(0, 20)}" and "${y.e.innerText.slice(0, 20)}"`)
+      }
+      // Text cut off inside a button
+      for (const { e } of boxes) if (e.matches('.btn,.chip,.opt') && e.scrollWidth > e.clientWidth + 2) out.push(`cut off: ${e.innerText.slice(0, 30)}`)
+      return [...new Set(out)].slice(0, 4)
+    })
+    say(!r.length, `${name} at ${w}px`, r.join('; '))
+  })))
+}
+async function access() {
+  const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
+  await Promise.all([[390, 'dark'], [390, 'light'], [1280, 'dark'], [1280, 'light']].map(([w, theme]) => pages(w as number, theme as string, async (p, name) => {
+    await p.evaluate(axe)
+    const v = await p.evaluate(() => (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }).then((r: any) => r.violations.map((x: any) => `${x.id}: ${x.nodes.slice(0, 2).map((n: any) => `${n.target} ${(n.any[0]?.message ?? '').slice(0, 110)}`).join(' | ')}`)))
+    say(!v.length, `${name} ${w}px ${theme}`, v.join(' ;; '))
+  })))
+}
+try { await (part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
+console.log(`${part}: ${bad ? `${bad} problems` : 'all clear'}`)
+await browser.close()
+server.kill()
+process.exit(bad ? 1 : 0)

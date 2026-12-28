@@ -47,11 +47,12 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
     return (
       <svg className={`map ${className ?? ''}`} viewBox={`-3 -3 ${site.w + 6} ${site.h + 6}`} role="img" aria-label={label ?? describeSite(site)}>
         <defs>
-          <pattern id="mg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke={print ? '#c9d2df' : 'rgba(255,255,255,.09)'} strokeWidth=".4" /></pattern>
+          <pattern id="mg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke={print ? '#c9d2df' : site.floor === 'green' ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.14)'} strokeWidth=".4" /></pattern>
           <pattern id="ml" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="rgba(255,255,255,.06)" /></pattern>
         </defs>
         <rect width={site.w} height={site.h} fill={print ? '#fff' : site.kind === 'garden' && site.floor === 'white' ? '#c9c2b4' : FILL[site.floor]} stroke={site.walled ? (print ? '#223e7b' : '#8b97ad') : '#54c3c5'} strokeWidth={site.walled ? 2.4 : 1} />
-        <rect width={site.w} height={site.h} fill={site.floor === 'green' && !print ? 'url(#ml)' : 'url(#mg)'} />
+        {site.floor === 'green' && !print && <rect width={site.w} height={site.h} fill="url(#ml)" />}
+        <rect width={site.w} height={site.h} fill="url(#mg)" />
         {site.zones.map((z, i) => <ZoneShape key={i} z={z} print={print} />)}
         {site.kind === 'garden' && !print && <polyline ref={cut} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#c8f08c" strokeOpacity=".35" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" />}
         {site.obstacles.map((o, i) => (

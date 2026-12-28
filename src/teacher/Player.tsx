@@ -39,7 +39,7 @@ export function Player({ id }: { id: string }) {
     <div className="player">
       <div className="player-top">
         <nav className="path" aria-label="Lesson parts">{TIMES.map(([kk, n, mm], j) => <button key={kk} aria-current={j === i ? 'step' : undefined} onClick={() => to(j)}>{n} <span className="mono">{mm}</span></button>)}</nav>
-        <div className="row"><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} aria-label={run ? 'Pause the timer' : 'Start the timer'}><Icon id={run ? 'pause' : 'play'} size={16} />{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
+        <div className="row"><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} ><Icon id={run ? 'pause' : 'play'} size={16} /><span className="sr">{run ? 'Pause the timer' : 'Start the timer'}, time left </span>{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
       </div>
       {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{level(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
         <div className={cx('player-body', !notes && 'wide')}>
