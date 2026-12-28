@@ -43,7 +43,7 @@ export const JOBS: Level[] = [
   }),
   job({
     id: 'j-farm-gate', grade: 2, title: 'Closed gate', client: 'Dairy farmer', skill: 'Distance sensor', sites: [S.farmFence(90), S.farmFence(128)],
-    brief: 'The gate is shut, and nobody remembers which one. Stop 5 to 14 cm from it and beep for someone to open it.',
+    brief: 'One gate along the lane is shut, and nobody remembers which. Stop 5 to 14 cm from it and beep for someone to open it.',
     checks: [{ k: 'gap', min: 5, max: 14 }, { k: 'did', what: 'beep' }, { k: 'uses', what: 'sensor:distance' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 4 }],
     hints: ['Which reading tells you how near the gate is?', 'The robot needs a moment to brake, so it ends up slightly closer than the number you choose.', 'Start driving, wait until distance is less than 11, stop, beep.'],
     model: `${until('robot.distance() >= 11')}\nrobot.beep()`, wrong: ['robot.drive(52)\nrobot.beep()', `${until('robot.distance() >= 40')}\nrobot.beep()`, until('robot.distance() >= 11')],
@@ -52,7 +52,7 @@ export const JOBS: Level[] = [
     id: 'j-farm-scout', grade: 3, title: 'Scout the whole field', client: 'Agronomist', skill: 'Your own blocks', sites: [S.farmScout],
     brief: 'Collect samples 1, 2 and 3 in order, then park in the yard. The lanes are all the same length, so write that part once.',
     checks: [{ k: 'visit', zones: ['sample 1', 'sample 2', 'sample 3', 'yard'] }, { k: 'end', zone: 'yard' }, { k: 'uses', what: 'def' }], stars: [{ k: 'nobump' }, { k: 'maxTime', s: 36 }],
-    hints: ['Look at the shape of the route. Which part happens again and again?', 'Make a block called lane that drives 118. The turns between lanes swap from right to left.', 'Lane, right, drive 50, right, lane, left, drive 50, left, lane, right, drive 50, right, lane.'],
+    hints: ['Look at the shape of the route. Which part happens again and again?', 'Make a block called lane that drives about 119. The turns between lanes swap from right to left.', 'Lane, right, drive 50, right, lane, left, drive 50, left, lane, right, drive 50, right, lane.'],
     model: 'def lane():\n    robot.drive(119)\n\ndef across(way):\n    robot.turn(way)\n    robot.drive(50)\n    robot.turn(way)\n\nlane()\nacross(90)\nlane()\nacross(-90)\nlane()\nacross(90)\nlane()',
     wrong: ['robot.drive(119)\nrobot.turn(90)\nrobot.drive(50)\nrobot.turn(90)\nrobot.drive(119)', 'def lane():\n    robot.drive(119)\nlane()\nrobot.turn(90)\nrobot.drive(50)\nrobot.turn(90)\nlane()', 'def lane():\n    robot.drive(80)\nlane()\nrobot.turn(90)\nlane()'],
   }),
@@ -80,7 +80,7 @@ export const JOBS: Level[] = [
   }),
   job({
     id: 'j-ward-colour', grade: 3, title: 'Follow the colour code', client: 'Infection control', skill: 'Decisions', sites: [S.wardLines(1), S.wardLines(2)],
-    brief: 'A line on the floor tells the robot what to do. Green: carry on to the room. Red: stop and go back to Home. One program for both.',
+    brief: 'A line on the floor tells the robot what to do. Green: carry on to the room. Red: stop and go back to Home. One program for both. Use the grid on the map to work out how far each stop is.',
     start: until('robot.colour() == "white"'), checks: [{ k: 'end', zone: 'right stop' }, { k: 'uses', what: 'if' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 6 }],
     hints: ['The robot must stop on the line before it can decide.', 'Use if and else. One branch drives on, the other reverses.', 'Wait until colour is not white, stop. If colour is green, drive 98. Else drive back 69.'],
     model: `${until('robot.colour() == "white"')}\nif robot.colour() == "green":\n    robot.drive(98)\nelse:\n    robot.drive(-69)`, wrong: [`${until('robot.colour() == "white"')}\nrobot.drive(98)`, `${until('robot.colour() == "white"')}\nif robot.colour() == "red":\n    robot.drive(98)\nelse:\n    robot.drive(-69)`, 'robot.drive(166)'],
