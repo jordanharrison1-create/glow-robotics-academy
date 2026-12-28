@@ -1,3 +1,4 @@
+import { CHECK, checkKey } from '../../content/check.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { CASES } from '../../content/cases.ts'
 import { moduleDone, totalXp } from '../../content/game.ts'
@@ -48,6 +49,7 @@ function demoPupils(): Pupil[] {
       if (s.k === 'reflect') p.reflect[m.id] = { text: 'This is a sample reflection. In a real class you would read the student\'s own words here.', t }
     }))
     BANK.filter((q) => q.m < reach).forEach((q, k) => { if ((k + i) % 2 === 0) p.quiz[q.id] = { ok: r() > (q.id === 'd3' || q.id === 'e3' ? 0.65 : 0.2), t: now } })
+    CHECK.forEach((s, k) => { p.quiz[checkKey('start', s.id)] = { ok: r() * 100 < [64, 55, 50, 22, 14, 66, 26, 34, 10, 24][k], t: now - 45 * 864e5 } })
     return { id: `demo-${i}`, name, comeback: 'SAMPLE', lastSeen: now - (i === 9 ? 9 * 864e5 : (i * 37 % 50) * 6e4), p }
   })
 }

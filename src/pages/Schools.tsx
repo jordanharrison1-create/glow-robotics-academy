@@ -13,6 +13,7 @@ const READERS: Reader[] = [
     ['No kits', 'Nothing to store, charge, lose or replace. The robot is on the screen.'],
     ['Any teacher', 'Each class comes with its script, timer and answers, so a substitute can take it too.'],
     ['A known cost', 'The price depends on student numbers and stops at €1,250 for the school year.'],
+    ['Proof it worked', 'The class answers ten questions in week one and ten new ones at the end. You see the growth in each skill.'],
     ['Something to show', 'Portfolios, student reports and certificates for parents and the school website.'],
   ], links: [['Print the one-page guide', '#teacher-print-principal'], ['Read the letter to parents', '#teacher-print-letter']] },
   { id: 'coordinator', name: 'TY coordinator', lead: 'It fits a ten or twelve-week block, and the paperwork is written.', points: [

@@ -1,3 +1,4 @@
+import { CHECK, checkCount, checkScore, isCheck } from '../../content/check.ts'
 import { modulesDone, rankOf } from '../../content/game.ts'
 import { findLevel } from '../../content/find.ts'
 import { DESCRIPTOR } from '../../content/descriptor.ts'
@@ -19,7 +20,7 @@ export function Report({ id }: { id: string }) {
   if (!pupils) return <div className="wrap mute">Loading</div>
   if (!s || !cls) return <div className="wrap narrow intro"><h1>Student not found</h1><a className="btn" href="#teacher-class">Back to the class</a></div>
   const p = s.p, passed = Object.keys(p.done).filter((k) => k.startsWith('l:')).map((k) => k.slice(2))
-  const can = CAN.filter(([, f]) => passed.some(f)), q = Object.values(p.quiz)
+  const can = CAN.filter(([, f]) => passed.some(f)), q = Object.entries(p.quiz).filter(([k]) => !isCheck(k)).map(([, x]) => x), both = checkCount(p, 'end') === CHECK.length && checkCount(p, 'start') === CHECK.length
   const notes = MODULES.filter((m) => p.reflect[m.id]).slice(-2)
   const hard = Object.entries(p.tries).filter(([k, n]) => p.done[`l:${k}`] && n >= 4 && findLevel(k)).sort((a, b) => b[1] - a[1])[0]
   return (
@@ -34,6 +35,7 @@ export function Report({ id }: { id: string }) {
         {can.length ? <ul>{can.map(([n]) => <li key={n}>{n}</li>)}</ul> : <p>It is too early to say. Finished challenges will add to this list.</p>}
         {hard && <p><b>Kept going:</b> passed {findLevel(hard[0])!.title} after {hard[1]} tries.</p>}
         {q.length >= 4 && <p><b>Remembering earlier work:</b> {q.filter((x) => x.ok).length} of {q.length} warm-up questions right first time.</p>}
+        {both && <p><b>Before and after:</b> {checkScore(p, 'start')} of 10 skills secure in the first week, {checkScore(p, 'end')} of 10 at the end.</p>}
         <h2>Progress by module</h2>
         <div className="prog">{MODULES.map((m) => <div key={m.id}><span>{m.n + 1}. {m.title}</span><i><b style={{ width: `${part(p, m) * 100}%` }} /></i></div>)}</div>
         {notes.length > 0 && <><h2>In {s.name}'s own words</h2>{notes.map((m) => <blockquote key={m.id}>{p.reflect[m.id].text}<cite>{m.title}</cite></blockquote>)}</>}

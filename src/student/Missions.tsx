@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dayKey, moduleDone, modulesDone, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
+import { CHECK, checkCount, endOpen } from '../../content/check.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import { MODULES, stageKey, type Module } from '../../content/modules.ts'
 import type { Progress } from '../../engine/progress.ts'
@@ -57,6 +58,7 @@ export function Missions() {
       {me && <ClassMission />}
       <section className="sec">
         <div className="sec-head"><h2>Course</h2><span className="mono mute">{modulesDone(p)} of {MODULES.length}</span></div>
+        {(checkCount(p, 'start') < CHECK.length || (endOpen(p) && checkCount(p, 'end') < CHECK.length)) && <a className="check-cta c-amber" href="#check"><b className="mono">{checkCount(p, 'start') < CHECK.length ? '0' : '12'}</b><span><b>{checkCount(p, 'start') < CHECK.length ? 'Before you start' : 'How far have you come?'}</b><small>Ten quick questions. No mark, and "I don't know" is fine.</small></span><Icon id="next" /></a>}
         <ol className="weeks">
           {MODULES.map((m) => {
             const done = m.stages.filter((_, i) => p.done[stageKey(m, i)]).length

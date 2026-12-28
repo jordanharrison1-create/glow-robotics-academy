@@ -116,7 +116,7 @@ function Build({ onDone }: { onDone: () => void }) {
           <>
             <p className="note">Part {on.length + 1} of {PARTS.length}</p>
             <h2>{want.ask}</h2>
-            <div className="picks">{tray.filter((p) => !on.includes(p.id)).map((p) => <button key={p.id} onClick={() => { if (p.id === want.id) { setOn([...on, p.id]); setNo(null) } else setNo(`${p.name}: ${p.job.toLowerCase().replace(/\.$/, '')}. Not what it needs right now.`) }}>{p.name}</button>)}</div>
+            <div className="picks parts">{tray.filter((p) => !on.includes(p.id)).map((p) => <button key={p.id} className={`c-${toneOf(tray.indexOf(p))}`} onClick={() => { if (p.id === want.id) { setOn([...on, p.id]); setNo(null) } else setNo(`${p.name}: ${p.job.toLowerCase().replace(/\.$/, '')}. Not what it needs right now.`) }}>{p.name}</button>)}</div>
             {no && <p className="why" role="status">{no}</p>}
             {on.length > 0 && !no && <p className="why" role="status"><b>{PARTS[on.length - 1].name} fitted.</b> {PARTS[on.length - 1].job}</p>}
           </>

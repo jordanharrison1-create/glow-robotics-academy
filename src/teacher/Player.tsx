@@ -72,6 +72,7 @@ export function Player({ id }: { id: string }) {
               {k === 'main' && !l.answers.length && <div><h3>Answers</h3><p>{id === 'm7' ? 'Each case explains itself once it is solved. Ask students to show you the graph, not the answer.' : 'There is no single answer here. Check that the plan names a user, a need and a test.'}</p></div>}
               {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
               {k === 'reflect' && <div><h3>Before the bell</h3><p>Students press Save to my portfolio. You can read their reflections on the class page. {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
+              {(id === 'm0' || id === 'm11') && k === 'hook' && <div><h3>Before and after</h3><p>{id === 'm0' ? 'Ask students to do Before you start at the top of their Course list. It takes five minutes and works well as homework.' : 'Students can now repeat the ten questions from week one. The class page shows the growth.'}</p></div>}
               <div><h3>No Wi-Fi?</h3><p>Use <a href={`#teacher-print-offline-${id}`}>{l.offline.title}</a> instead. It needs: {l.offline.need.toLowerCase()}.</p></div>
             </aside>
           )}

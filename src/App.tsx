@@ -1,3 +1,4 @@
+import { Check } from './student/Check.tsx'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { JOBS } from '../content/jobs.ts'
 import { LEVELS } from '../content/levels.ts'
@@ -49,6 +50,7 @@ function route(h: string): Page {
   const m = /^(m\d+)-(\d+)$/.exec(h)
   const mod = m && moduleById(m[1])
   if (mod) return { el: <ModulePage m={mod} at={+m[2] - 1} />, title: mod.title, tab: 'home', area: 'student', lab: true }
+  if (h === 'check') return { el: <Check />, title: 'Before and after', tab: 'home', area: 'student' }
   if (h === 'python') return { el: <PyPath />, title: 'Python path', tab: 'home', area: 'student' }
   const step = PY_LEVELS.find((x) => `level-${x.id}` === h)
   if (step) return { el: <PyStepPage key={h} id={step.id} />, title: step.title, tab: 'home', area: 'student', lab: true }

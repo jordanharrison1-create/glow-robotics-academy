@@ -31,6 +31,7 @@ Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch 
 - **Job board** (`content/jobs.ts`): 23 extra missions in seven places, tested like the course.
 - **Mission Studio** (`content/studio.ts`, `src/student/Studio.tsx`): students and teachers build missions. A mission travels inside its link. Nobody can share one they haven't solved, and the server runs the answer again before it accepts it.
 - **Live lessons** (`server/`, `src/teacher/Player.tsx`): student screens follow the teacher's, Eyes up pauses them, and the class can vote. No names are kept with votes.
+- **Before and after** (`content/check.ts`, `src/student/Check.tsx`, Growth in `ClassPage.tsx`): ten skills checked in week one and again after ten modules, with different questions. Only the first answer counts, and class growth uses only students who did both.
 - **Python path** (`content/pypath.ts`, `src/student/PyPath.tsx`): twelve own-pace steps, from putting lines in order to a blank page.
 - **For schools** (`src/pages/Schools.tsx`): answers by role, price calculator, invoice request.
 - **Class replay** (`src/teacher/Replay.tsx`): every student's best program at once, grouped by answer.

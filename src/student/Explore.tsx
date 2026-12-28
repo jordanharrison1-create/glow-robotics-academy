@@ -11,7 +11,7 @@ import { PyView } from '../editor/Python.tsx'
 import { SiteMap, type MapHandle } from '../lab/SiteMap.tsx'
 import { answerQuiz, progress, settings } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/Marks.tsx'
 import { burst } from '../ui/motion.ts'
 import { tick } from '../ui/sound.ts'
 import { asset, cx } from '../ui/ui.tsx'
@@ -97,7 +97,6 @@ export function Recall({ m, onDone }: { m: Module; onDone: () => void }) {
   return (
     <div className={`wrap intro recall c-${toneOf(m.n)}`}>
       <img src={asset(`art/${m.id}.webp`)} alt="" />
-      <Marks at={SET_A} />
       <p className="eyebrow">Warm-up, {i + 1} of {qs.length}</p>
       <h1>{q.q}</h1>
       {q.code && <div className="code-card">{m.n >= 8 || q.m >= 8 ? <PyView code={q.code} /> : <Blocks program={programOf(q.code)} blocks={[]} site={IDEAS.m0.site({})} />}</div>}

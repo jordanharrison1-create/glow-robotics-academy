@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { findLevel } from '../../content/find.ts'
+import { CHECK, checkKey, growth } from '../../content/check.ts'
 import { MODULES } from '../../content/modules.ts'
 import { modulesDone, rankOf } from '../../content/game.ts'
 import { teacher, useBackend } from '../api/client.ts'
@@ -32,6 +33,7 @@ export function ClassPage() {
               {list.map((s) => { const st = stuckOn(s.p); return <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td>{MODULES.map((m) => { const n = part(s.p, m), stuck = st.some((x) => findLevel(x.id)?.module === m.n); return <td key={m.id}><span className={cx('cell', n === 1 ? 'full' : n > 0 && 'part', stuck && 'stuck')}>{n === 1 ? <Icon id="check" size={15} /> : n > 0 ? `${Math.round(n * 100)}%` : ''}<span className="sr">{n === 1 ? 'finished' : n > 0 ? '' : 'not started'}{stuck ? ', stuck' : ''}</span></span></td> })}</tr> })}
             </tbody></table></div>
           </div>
+          <Growth list={list} demo={demo} />
           <Gaps list={list} />
           <div className="two even sec">
             <div className="card"><h2>Common slips</h2>{common.length ? <ul className="plain">{common.map((c) => <li key={c.level + c.what}><span>{c.what}<small style={{ display: 'block' }}>{c.title}</small></span><span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><b className="mono">{c.n}</b><a className="btn sm" href={`#teacher-answer-${c.level}`}>Answer</a></span></li>)}</ul> : <p className="mute">No failed runs so far. That is unusual, and fine.</p>}</div>
@@ -42,6 +44,25 @@ export function ClassPage() {
     </div>
   )
 }
+/** What the class could do in week one against what it can do now. */
+function Growth({ list, demo }: { list: Pupil[]; demo: boolean }) {
+  const [later, setLater] = useState(false)
+  const g = growth(list.map((s, i) => (demo && later ? laterOn(s.p, i) : s.p)))
+  if (!g.began) return <section className="sec"><div className="growth c-blue"><div><h2>Before and after</h2><p>Ask the class to do the ten questions at the top of their Course list before lesson one. They repeat them at the end with new questions, and the difference shows here.</p></div></div></section>
+  const few = g.both > 0 && g.both < 4
+  return (
+    <section className="sec"><div className="growth c-blue">
+      <div className="growth-top">
+        <div><h2>Before and after</h2><p>{g.both ? `${g.both} student${g.both === 1 ? '' : 's'} finished both checks.` : `${g.began} of ${list.length} have done the first check. The second opens after ten modules.`}{few && ' With fewer than four, treat this as a rough guide.'}</p></div>
+        <div className="then-now"><div><small>Week one</small><b>{g.start.toFixed(1)}</b></div>{g.end !== null && <><Icon id="next" size={30} /><div className="is-now"><small>Now</small><b>{g.end.toFixed(1)}</b></div></>}<span>average, out of ten</span></div>
+      </div>
+      <ul className="growth-bars">{g.skills.map(({ s, start, end }) => <li key={s.id}><span>{s.name}</span><i role="img" aria-label={`${Math.round(start * 100)}% at the start${end === null ? '' : `, ${Math.round(end * 100)}% now`}`}>{end !== null && <b className="now" style={{ width: `${end * 100}%` }} />}<b style={{ width: `${start * 100}%` }} /></i><span className="mono" aria-hidden="true">{end !== null ? `${Math.round(start * 100)} to ${Math.round(end * 100)}%` : `${Math.round(start * 100)}%`}</span></li>)}</ul>
+      {demo && <button className="btn sm" aria-pressed={later} onClick={() => setLater(!later)}>{later ? 'Back to week six' : 'See an example from the last week'}</button>}
+    </div></section>
+  )
+}
+/** Sample class only: made-up answers to the second check, so a teacher can see what the finished page looks like. */
+const laterOn = (p: Pupil['p'], i: number): Pupil['p'] => ({ ...p, quiz: { ...p.quiz, ...Object.fromEntries(CHECK.map((s, k) => [checkKey('end', s.id), { ok: (i * 37 + k * 61 + i * k * 13) % 100 < [92, 85, 90, 78, 62, 94, 74, 68, 57, 72][k], t: 0 }])) } })
 function Gaps({ list }: { list: Pupil[] }) {
   const g = recallGaps(list).filter((x) => x.right / x.n < 0.7).slice(0, 3)
   if (!g.length) return null

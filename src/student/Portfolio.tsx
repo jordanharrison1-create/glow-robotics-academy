@@ -73,16 +73,16 @@ export function Certificate() {
     <div className="wrap" style={{ maxWidth: 860 }}>
       <div className="row no-print" style={{ marginBottom: 16, alignItems: 'end' }}><label className="field grow">Name on the certificate<input value={name} maxLength={40} onChange={(e) => { setName(e.target.value); ls.set('glow-cert-name', e.target.value) }} /></label><PrintButton /></div>
       <div className="paper cert">
-        <img src={asset('logo.png')} alt="Glow Group" height={92} />
+        <div className="cert-top"><img className="cert-bot" src={asset('art/robot.webp')} alt="" />
         <p>Glow Group Coding and Robotics Academy</p>
         <h1>{n === 12 ? 'Certificate of Completion' : 'Record of Progress'}</h1>
-        <p className="cert-name">{name || ' '}</p>
+        <p className="cert-name">{name || ' '}</p></div>
         <p>{n === 12 ? 'has completed all twelve modules in coding and robotics, programming a robot in blocks and Python.' : `has completed ${n} of 12 modules in coding and robotics.`}</p>
         <hr />
-        <ul className="cert-list">{done.map((m) => <li key={m.id}><b>{m.title}</b>: {m.idea.toLowerCase()}</li>)}</ul>
+        <ul className="cert-list">{done.map((m) => <li key={m.id}><b>{m.title}</b>: {m.idea[0].toLowerCase() + m.idea.slice(1)}</li>)}</ul>
         <p className="mute">{Object.values(p.done).reduce((a, d) => a + (d.stars ?? 0), 0)} stars. {Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of 8 debugging cases closed. {new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <div className="row spread" style={{ marginTop: 22 }}><span className="sign">Teacher</span><span className="sign">School</span></div>
-        <p style={{ color: '#0f6b70', fontWeight: 650 }}>Where Creativity Meets Coding</p>
+        <div className="row spread"><img src={asset('logo.png')} alt="Glow Group" height={70} /><p style={{ color: '#0f6b70', fontWeight: 650 }}>Where Creativity Meets Coding</p></div>
       </div>
     </div>
   )
