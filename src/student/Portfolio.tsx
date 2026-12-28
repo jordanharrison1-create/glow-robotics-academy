@@ -11,7 +11,8 @@ import { useRun } from '../lab/useRun.ts'
 import { ls, patchProgress, useProgress } from '../store.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
-import { asset, Bar, Hex, PrintButton, Sheet, Stars } from '../ui/ui.tsx'
+import { asset, Bar, Hex, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
+import { toneOf } from '../ui/Marks.tsx'
 import { BenchView } from './BenchView.tsx'
 import { PlanCard } from './Project.tsx'
 export function Portfolio() {
@@ -34,14 +35,14 @@ export function Portfolio() {
       </div>
       <section className="sec"><h2>Badges</h2><div className="card"><div className="badges">{BADGES.map((b) => { const h = b.have(p); return <div key={b.id} data-rise={h ? 'mint' : ''}><Hex size={62} off={!h} tone={(['teal', 'coral', 'amber'] as const)[b.id.length % 3]}><Icon id={h ? 'star' : 'lock'} fill={h} /></Hex><b>{b.name}</b><small>{b.line}</small></div> })}</div></div></section>
       <section className="sec"><h2>Golden Runs</h2>
-        {bests.length ? <div className="cards">{bests.map(([id, b]) => <button key={id} className="card" style={{ textAlign: 'left' }} onClick={() => setGolden(id)}><div className="row spread"><h3>{findLevel(id)!.title}</h3><Stars n={b.stars} /></div><span className="mono mute">{b.time.toFixed(1)} s, {b.blocks} blocks</span><span className="row" style={{ color: 'var(--teal-ink)', fontWeight: 650 }}><Icon id="play" size={16} />Replay</span></button>)}</div> : <p className="mute">Your best run of each challenge is saved here, ready to replay. <a href="#home">Go and make one.</a></p>}
+        {bests.length ? <div className="cards">{bests.map(([id, b], i) => <button key={id} className={`card tone c-${toneOf(i)}`} style={{ textAlign: 'left' }} onClick={() => setGolden(id)}><div className="row spread"><h3>{findLevel(id)!.title}</h3><Stars n={b.stars} /></div><span className="mono mute">{b.time.toFixed(1)} s, {b.blocks} blocks</span><span className="row" style={{ fontWeight: 700 }}><Icon id="play" size={16} />Replay</span></button>)}</div> : <p className="mute">Your best run of each challenge is saved here, ready to replay. <a href="#home">Go and make one.</a></p>}
       </section>
       <section className="sec"><h2>Reflections</h2>
         {notes.length ? <div className="stack">{notes.map((m) => <div key={m.id} className="card"><div className="row spread"><h3>{m.title}</h3><a className="btn sm no-print" href={`#${m.id}-${m.stages.length}`}>Edit</a></div><p style={{ whiteSpace: 'pre-wrap' }}>{p.reflect[m.id].text}</p></div>)}</div> : <p className="mute">Each module ends with a short reflection. They collect here, and only you and your teacher can read them.</p>}
       </section>
       <div className="two even sec">
         {p.plan && <section><h2 style={{ marginBottom: 12 }}>Project</h2><PlanCard plan={p.plan} /></section>}
-        <section><h2 style={{ marginBottom: 12 }}>Cases closed</h2><div className="card"><ul>{CASES.map((c) => <li key={c.id} className={p.done[`case:${c.id}`] ? '' : 'mute'}>{p.done[`case:${c.id}`] ? <b>{c.title}</b> : `Case ${c.no}, still open`}</li>)}</ul></div></section>
+        <section><h2 style={{ marginBottom: 12 }}>Cases closed</h2><ul className="closed">{CASES.map((c, i) => { const ok = !!p.done[`case:${c.id}`]; return <li key={c.id} className={cx(ok && `on c-${toneOf(i)}`)}><b>{c.no}</b><span>{ok ? c.title : 'Still open'}</span></li> })}</ul></section>
       </div>
       {golden && <Golden id={golden} onClose={() => setGolden(null)} />}
     </div>

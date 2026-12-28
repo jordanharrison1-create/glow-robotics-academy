@@ -110,3 +110,16 @@ export function judgeRun(s: Sim, goal: Goal): Verdict {
   const hint = bump && !bad.msg.includes('hit') && !usesFail && !goal.checks.some((c) => c.k === 'did' && c.what === 'touch') ? ` It also hit the ${bump.what} ${after(bump.turns)}, which may be why.` : ''
   return out(usesFail ? 'Nearly there' : 'Not yet', bad.msg + hint)
 }
+
+export type Gap = { x: number; y: number; tx: number; ty: number; cm: number }
+/** When the first thing that went wrong is where the robot stopped, the straight line from there to where it should be. */
+export function gapOf(s: Sim, goal: Goal): Gap | null {
+  if (s.status === 'error' || !s.program.main.length) return null
+  const c = goal.checks.find((x) => !runCheck(x, s, goal).ok)
+  if (!c || (c.k !== 'end' && c.k !== 'home')) return null
+  const z = c.k === 'end' ? s.site.zones.find((x) => x.name === c.zone) : null
+  if (c.k === 'end' && !z) return null
+  const tx = z ? z.x + z.w / 2 : s.site.start.x, ty = z ? z.y + z.h / 2 : s.site.start.y
+  const cm = Math.round(Math.sqrt((s.x - tx) ** 2 + (s.y - ty) ** 2))
+  return cm >= 4 ? { x: s.x, y: s.y, tx, ty, cm } : null
+}

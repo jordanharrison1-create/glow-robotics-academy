@@ -8,7 +8,7 @@ import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
 import { useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/Marks.tsx'
 import { asset, Bar, cx, Hex } from '../ui/ui.tsx'
 
 export const nextStage = (p: Progress, m: Module) => { const i = m.stages.findIndex((_, k) => !p.done[stageKey(m, k)]); return i < 0 ? 0 : i }
@@ -47,8 +47,8 @@ export function Missions() {
         <a className="shot c-coral" href="#debug"><img src={asset('art/debug.webp')} alt="" /><div className="in"><span className="tag quiet">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of 8 solved</span><h2>Debugging Detective</h2><p>Eight broken robots. Find the line.</p></div></a>
       </div>
       <div className="two sec">
-        <div className="card">
-          <div className="row"><Hex tone="coral" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono">{xp} XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small><div style={{ marginTop: 8 }}><Bar part={r.part} label="Progress to the next rank" /></div></div></div>
+        <div className="card c-lime rank-card">
+          <div className="row"><Hex tone="navy" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono">{xp} XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small><div style={{ marginTop: 8 }}><Bar part={r.part} label="Progress to the next rank" /></div></div></div>
         </div>
         <div className="card">
           <h3>Today</h3>
@@ -68,11 +68,11 @@ export function Missions() {
           })}
         </ol>
       </section>
-      <a className="py-cta sec" href="#python"><pre className="mono" aria-hidden="true">{'for step in range(12):\n    learn(step)'}</pre><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
+      <a className="py-cta sec" href="#python"><img src={asset('art/python.webp')} alt="" loading="lazy" /><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
         <div className="places">{(['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
-        <section className="studio-cta" style={{ marginTop: 14 }}><Marks at={SET_A} /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
+        <section className="studio-cta" style={{ marginTop: 14 }}><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
       </section>
     </div>
   )

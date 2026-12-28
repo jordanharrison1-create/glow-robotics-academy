@@ -141,9 +141,7 @@ function LessonPage({ id }: { id: string }) {
   const m = moduleById(id)!, l = lessonById(id)!
   return (
     <div className="wrap">
-      <div className="row spread" style={{ marginBottom: 6 }}><p className="note">Lesson {m.n + 1}. 40 minutes. {m.idea}</p></div>
-      <div className="row spread" style={{ marginBottom: 18 }}><h1>{m.title}</h1><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div>
-      <p style={{ fontSize: '1.12rem', maxWidth: '60ch' }}>{l.goal}</p>
+      <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="eyebrow">Lesson {m.n + 1}. 40 minutes. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
       <div className="two sec">
         <div className="card">
           <h2>The 40 minutes</h2>

@@ -84,6 +84,7 @@ export function App() {
   const page = route(h)
   const main = useRef<HTMLElement>(null)
   const [open, setOpen] = useState(false)
+  useEffect(() => { const shut = () => setOpen(false); addEventListener('hashchange', shut); return () => removeEventListener('hashchange', shut) }, [])
   const first = useRef(true)
   const status = useBackend((b) => b.status)
   const isStudent = useBackend((b) => !!student(b)), isTeacher = useBackend((b) => !!teacher(b))

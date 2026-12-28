@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Site } from '../../engine/types.ts'
+import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
 import { Batch, PAINT } from './batch.ts'
 import { obstacle, surround, type Set as Dress } from './dress.ts'
@@ -595,6 +596,35 @@ export class World {
     this.pose = { x: s.x, y: s.y, h: s.h, d: 200, v: 0, light: '', screen: '' }
     this.setPose({ ...this.pose })
     if (this.cut) this.setCut(new Uint8Array(this.site.w * this.site.h))
+  }
+  private ruler: T.Group | null = null
+  private rulerFor: Gap | null = null
+  /** After a miss, a dashed line from the robot to where it should have stopped, with the distance on it. */
+  measure(g: Gap | null) {
+    if (g === this.rulerFor) return
+    this.rulerFor = g
+    if (this.ruler) {
+      this.scene.remove(this.ruler)
+      this.ruler.traverse((o) => { if (o instanceof T.Mesh || o instanceof T.Sprite) { const m = o.material as T.MeshBasicMaterial; m.map?.dispose(); m.dispose(); if (o instanceof T.Mesh) o.geometry.dispose() } })
+      this.ruler = null
+    }
+    if (!g) return
+    const G = (this.ruler = new T.Group()), ax = this.px(g.x), az = this.pz(g.y), bx = this.px(g.tx), bz = this.pz(g.ty)
+    const len = Math.hypot(bx - ax, bz - az), step = 0.16, mat = new T.MeshBasicMaterial({ color: '#ffc234', toneMapped: false })
+    const wide = Math.max(0.045, this.site.w * U * 0.012), dash = new T.PlaneGeometry(wide, step * 0.6).rotateX(-Math.PI / 2)
+    const n = Math.max(1, Math.floor(len / step)), line = new T.InstancedMesh(dash, mat, n), o = new T.Object3D()
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; o.position.set(ax + (bx - ax) * t, 0.024, az + (bz - az) * t); o.rotation.y = Math.atan2(bx - ax, bz - az); o.updateMatrix(); line.setMatrixAt(i, o.matrix) }
+    const ring = new T.Mesh(new T.RingGeometry(wide * 2.4, wide * 3.6, 40).rotateX(-Math.PI / 2), mat.clone())
+    ring.position.set(bx, 0.026, bz)
+    const c = document.createElement('canvas'); c.width = 320; c.height = 128
+    const k = c.getContext('2d')!
+    k.fillStyle = '#ffc234'; k.beginPath(); k.roundRect(6, 6, 308, 116, 44); k.fill()
+    k.fillStyle = '#14215a'; k.font = '800 66px Unbounded Variable, Figtree Variable, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(`${g.cm} cm`, 160, 68, 280)
+    const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, toneMapped: false })), size = Math.max(this.site.w, this.site.h) * U * 0.17
+    ;(tag.material.map as T.Texture).colorSpace = T.SRGBColorSpace
+    tag.scale.set(size, size * 0.4, 1); tag.position.set((ax + bx) / 2, 0.3, (az + bz) / 2); tag.renderOrder = 9
+    G.add(line, ring, tag)
+    this.scene.add(G)
   }
   /** Pale see-through robots, for racing a classmate's best run. */
   setGhosts(list: { x: number; y: number; h: number }[]) {

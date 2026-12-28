@@ -8,7 +8,8 @@ import { createClass, deleteClass, exportUrl, nudgeStudent, removeStudent, renam
 import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { CopyButton, cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
+import { toneOf } from '../ui/Marks.tsx'
+import { asset, CopyButton, cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
 import { CodeSheet } from './Replay.tsx'
 import { ago, caseCount, demoClass, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
 
@@ -91,8 +92,7 @@ export function StudentPage({ id }: { id: string }) {
   return (
     <div className="wrap">
       <a className="btn ghost sm" href="#teacher-class"><Icon id="back" size={16} />Class</a>
-      <div className="row spread" style={{ margin: '14px 0 18px' }}><h1>{s.name}</h1><div className="row"><button className="btn main" onClick={() => setAsk('nudge')}>Send a message</button><a className="btn" href={`#teacher-report-${s.id}`}><Icon id="print" size={18} />Report</a><button className="btn" onClick={() => setAsk('rename')}>Rename</button></div></div>
-      <div className="row" style={{ marginBottom: 16 }}><span className="pill">{modulesDone(s.p)} of 12 modules</span><span className="pill">{starCount(s.p)} stars</span><span className="pill">{caseCount(s.p)} of 8 cases</span><span className="pill">{r.name}</span><span className="pill">Last seen: {ago(s.lastSeen).toLowerCase()}</span></div>
+      <div className={`hero-tile who c-${toneOf(modulesDone(s.p))}`}><img src={asset('art/robot.webp')} alt="" /><div><p className="eyebrow">{r.name}. Last seen: {ago(s.lastSeen).toLowerCase()}</p><h1>{s.name}</h1><div className="facts">{([[modulesDone(s.p), 'of 12 modules'], [starCount(s.p), 'stars'], [caseCount(s.p), 'of 8 cases']] as const).map(([n, t]) => <span key={t}><b>{n}</b>{t}</span>)}</div><div className="row"><button className="btn main" onClick={() => setAsk('nudge')}>Send a message</button><a className="btn" href={`#teacher-report-${s.id}`}><Icon id="print" size={18} />Report</a><button className="btn" onClick={() => setAsk('rename')}>Rename</button></div></div></div>
       <div className="two even">
         <div className="card"><h2>Challenges</h2>{st.length > 0 && <p className="why">Stuck on <b>{st[0].title}</b> after {st[0].n} tries and {st[0].hints} hint{st[0].hints === 1 ? '' : 's'}. <a href={`#teacher-answer-${st[0].id}`}>See the answer</a></p>}
           <Results s={s} /></div>

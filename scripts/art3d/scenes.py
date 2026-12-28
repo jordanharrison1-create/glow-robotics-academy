@@ -206,6 +206,23 @@ def s_trophy():
     rnd = random.Random(3)
     for k in range(70): box(r, rnd.choice([co, t, y, w]), .04, .004, .025, rnd.uniform(-1.05, 1.05), rnd.choice([.005, rnd.uniform(.3, 1.4)]), rnd.uniform(-1.05, 1.05), 0, 1, (rnd.random()*3, rnd.random()*3, rnd.random()*3))
     cam()
+def s_studio():
+    """A site being built: four tiles of ground still coming together, pieces hanging in the air."""
+    w, c, n, y, co, t, _, _ = W(); r = root(); sz = 1.08
+    for (x, z, up, m, e) in ((-.58, .58, 0, mat('floor', '#c9d0dc', .35, coat=.3), n), (.58, .58, .0, mat('mat', '#24387c', .6, bump=.3), t), (-.58, -.58, .0, mat('sand', '#ffd9a0', .8, bump=.4), co), (.66, -.66, .34, mat('turf', '#46b04a', .85, bump=.6), y)):
+        g = group('tile', r); g.location = V(x, up, z); g.rotation_euler = (.06 if up else 0, -.05 if up else 0, 0); slab(g, m, sz, sz, .1, e)
+    for k in range(5): box(r, mat('grid', '#4a62b4', .6), .006, .003, 1.02, .18+k*.2, .001, .58, 0); box(r, mat('grid', '#4a62b4', .6), 1.02, .003, .006, .58, .001, .18+k*.2, 0)
+    g = group('fl', r); g.location = V(.66, .36, -.66)
+    for x, z in ((-.25, .2), (.25, -.2)): cyl(g, mat('leaf', '#1f8a3f', .8), .13, .26, x, .15, z, 'y', .05)
+    crate(r, -.85, 0, .85, .32, .2); crate(r, -.35, .62, .75, .34, .5); crate(r, -.8, .27, .85, .2, -.3); cone(r, -.8, -.75, 1.2); cone(r, -.3, -.85, 1.2)
+    box(r, y, .3, .008, .3, .8, .006, .3, .003); cyl(r, w, .012, .6, .92, .3, .42); box(r, co, .28, .18, .008, .78, .5, .42, .004)
+    R, P = robot(); put(R, -.45, -.3, 25, 1.45); beam(R, .3); cam(at=(0, .05, .22))
+def s_team():
+    """Five of the robots, one for each colour: the picture for a class."""
+    r = root(); m = mat('stage', '#eef3fb', .35, coat=.4); slab(r, m, edge=mat('navy', '#1c2b63', .45, coat=.3))
+    for col, x, z, h, s in (('#27b9c0', -.62, .62, -10, 1.3), ('#ffbf2e', .3, .72, 4, 1.3), ('#7f93ff', .72, -.02, 24, 1.3), ('#b6d334', -.78, -.25, -4, 1.3), ('#f0705c', .02, -.62, 14, 1.6)):
+        R, P = robot(col); put(R, x, z, h, s)
+    cam()
 SCENES = {k[2:]: v for k, v in globals().items() if k.startswith('s_')}
 if __name__ == '__main__':
     a = sys.argv[1:]; size, samples, out = int(a[0]), int(a[1]), a[2]

@@ -6,7 +6,7 @@ import type { SiteKind } from '../../engine/types.ts'
 import { useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
-import { Marks, SET_B, toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/Marks.tsx'
 import { asset, cx, Stars } from '../ui/ui.tsx'
 
 // Work for the robot, chosen by the student. Seven places, real sorts of client, three grades.
@@ -40,7 +40,7 @@ export function Jobs({ at }: { at: string }) {
             )
           })}
         </div>
-        <section className="sec studio-cta"><Marks at={SET_B} /><div><h2>Build your own job</h2><p>Draw a site, set the rules, prove it can be done, then send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Open Mission Studio</a></section>
+        <section className="sec studio-cta"><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Build your own job</h2><p>Draw a site, set the rules, prove it can be done, then send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Open Mission Studio</a></section>
       </div>
     </div>
   )

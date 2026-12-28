@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Level } from '../../content/levels.ts'
 import { programOf } from '../../content/levels.ts'
 import { XP } from '../../content/game.ts'
-import { checkLabel, judgeRun, runCheck, type Verdict } from '../../engine/judge.ts'
+import { checkLabel, gapOf, judgeRun, runCheck, type Gap, type Verdict } from '../../engine/judge.ts'
 import { countBlocks, emptyProgram, fitsBlocks } from '../../engine/program.ts'
 import { parsePython, PythonError, toPython } from '../../engine/python.ts'
 import type { Sim } from '../../engine/sim.ts'
@@ -41,7 +41,7 @@ export type LabProps = {
 /** The path has no blocks, so the shared wording about blocks is put in Python's own words. */
 const inPython = (t: string) => t.replace('a repeat until block', 'a while loop').replace('a repeat block', 'a for loop').replace('an if block', 'an if').replace('your own block', 'a function').replace('Tap a block to add it', 'Add a line').replace(/\bblock(s?)\b/g, 'command$1')
 
-type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; log: string[]; site: number; stars3: { label: string; ok: boolean }[] }
+type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; log: string[]; site: number; gap?: Gap | null; stars3: { label: string; ok: boolean }[] }
 
 export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank }: LabProps) {
   const key = `glow-draft:${level.id}`
@@ -88,7 +88,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
     } else {
       miss()
       if (!quiet) recordFail(level.id, v.headline, toPython(progRef.current).text)
-      setResult({ v, stars: 0, time: s.t, blocks: countBlocks(progRef.current), log: s.log, site: i, stars3: [] })
+      setResult({ v, stars: 0, time: s.t, blocks: countBlocks(progRef.current), log: s.log, site: i, gap: gapOf(s, level), stars3: [] })
     }
     return 'stop'
   }, [level, quiet, base, onPass])
@@ -184,7 +184,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   return (
     <div className={cx('lab', live && 'live')}>
       <div className="lab-view">
-        <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} />
+        <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} gap={result && run.state === 'done' ? result.gap : null} />
         {result && run.state === 'done' && <Result r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
       </div>
       <div className="lab-code">

@@ -3,6 +3,7 @@ import { FINISHES } from '../../content/game.ts'
 import { RANGE, type Sim } from '../../engine/sim.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
+import type { Gap } from '../../engine/judge.ts'
 import type { CameraMode, Level, World } from '../three/world.ts'
 import { motor, splash, thud } from '../ui/sound.ts'
 import { SiteMap, type MapHandle } from './SiteMap.tsx'
@@ -14,7 +15,7 @@ let worldModule: Promise<typeof import('../three/world.ts')> | null = null
 export const loadWorld = () => (worldModule ??= import('../three/world.ts'))
 const QKEY = 'glow-quality'
 
-export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto' }: { run: Run; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
+export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto', gap = null }: { run: Run; gap?: Gap | null; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
   const st = settings.use((s) => s)
   const look = useProgress((p) => p.look)
   const finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#f0806f'
@@ -28,6 +29,8 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   const tel = useRef<HTMLDivElement>(null)
   const clock = useRef<HTMLSpanElement>(null)
   const world = useRef<World | null>(null)
+  const gapRef = useRef(gap)
+  gapRef.current = gap
   const runRef = useRef(run)
   runRef.current = run
   const modeRef = useRef(mode)
@@ -150,6 +153,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
           }
         }
         if (wonRef.current !== won0) { won0 = wonRef.current; if (won0) w.cheer(won0) }
+        w.measure(gapRef.current ?? null)
         moving = w.render(now, busy)
       }
       map.current?.update(s, ghosts)
@@ -165,7 +169,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
     return () => { cancelAnimationFrame(raf); motor(0); removeEventListener('pointerdown', poke); document.removeEventListener('visibilitychange', poke) }
   }, [site, flat])
   useEffect(() => { wonRef.current = won; wake.current() }, [won])
-  useEffect(() => wake.current(), [run.state, run.index, mode, ready])
+  useEffect(() => wake.current(), [run.state, run.index, mode, ready, gap])
 
   const cells: [string, string][] = site.kind === 'garden' ? [['distance', 'Distance'], ['colour', 'Colour'], ['mowed', 'Mowed'], ['heading', 'Heading']] : [['distance', 'Distance'], ['colour', 'Colour'], ['speed', 'Speed'], ['heading', 'Heading']]
   return (
