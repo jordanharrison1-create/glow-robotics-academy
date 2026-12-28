@@ -48,3 +48,10 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - Course text is in `content/`, but button and menu wording sits in the screens, so an Irish version needs that moved first.
 - Video and photos: see `docs/SHOT_LIST.md`.
 - Wide-scale load, security testing by someone outside, and a pilot with a real class.
+
+## Movement
+`src/ui/motion.ts` is the one place it starts; the styles are at the end of `src/styles.css`. No animation library.
+- `data-rise` on any element makes it arrive on scroll, staggered (`data-rise="mint"` spins a badge in). Pages change with the View Transitions API: forward and back inside a module, a lift elsewhere.
+- `Route.tsx` drives a small robot along the twelve weeks as the page scrolls. `burst` throws the logo's shapes, `flyXp` sends XP to the counter, `RankUp` in `ui.tsx` is the new-rank moment.
+- `Recap.tsx` (`#story`) cuts the student's own saved programs into a short film. Numbers come only from their saved work.
+- "Less movement" in Settings, or the device's own reduced-motion setting, stops all of it. Nothing may depend on movement to be understood.
