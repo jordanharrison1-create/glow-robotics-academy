@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { lessonById, TIMES } from '../../content/lessons.ts'
-import { level, programOf } from '../../content/levels.ts'
+import { findLevel } from '../../content/find.ts'
+import { programOf } from '../../content/levels.ts'
 import { moduleById, MODULES } from '../../content/modules.ts'
 import { toPython } from '../../engine/python.ts'
 import { Blocks } from '../editor/Blocks.tsx'
@@ -41,7 +42,7 @@ export function Player({ id }: { id: string }) {
         <nav className="path" aria-label="Lesson parts">{TIMES.map(([kk, n, mm], j) => <button key={kk} aria-current={j === i ? 'step' : undefined} onClick={() => to(j)}>{n} <span className="mono">{mm}</span></button>)}</nav>
         <div className="row"><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} ><Icon id={run ? 'pause' : 'play'} size={16} /><span className="sr">{run ? 'Pause the timer' : 'Start the timer'}, time left </span>{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
       </div>
-      {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{level(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
+      {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{findLevel(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
         <div className={cx('player-body', !notes && 'wide')}>
           <section className="board">
             <p className="note">{m.title}. {name}, {min} minutes</p>
@@ -56,7 +57,7 @@ export function Player({ id }: { id: string }) {
               {k === 'hook' && <div><h3>Do</h3><p>{l.hook.do}</p></div>}
               {(k === 'predict' || k === 'main') && <div><h3>Students should see</h3><p>{l[k].see}</p></div>}
               {(k === 'main' || k === 'predict') && <div><h3>If something goes wrong</h3>{l.problems.map((p) => <details key={p.what}><summary>{p.what}</summary><p>{p.fix}</p></details>)}</div>}
-              {k === 'main' && l.answers.length > 0 && <div><h3>Show me the answer</h3><p>Runs our tested answer on the board.</p><div className="row" style={{ marginTop: 8 }}>{l.answers.map((a) => <button key={a} className="btn sm" onClick={() => setAnswer(a)}><Icon id="play" size={14} />{level(a)!.title}</button>)}</div></div>}
+              {k === 'main' && l.answers.length > 0 && <div><h3>Show me the answer</h3><p>Runs our tested answer on the board.</p><div className="row" style={{ marginTop: 8 }}>{l.answers.map((a) => <button key={a} className="btn sm" onClick={() => setAnswer(a)}><Icon id="play" size={14} />{findLevel(a)!.title}</button>)}</div></div>}
               {k === 'main' && !l.answers.length && <div><h3>Answers</h3><p>{id === 'm7' ? 'Each case explains itself once it is solved. Ask students to show you the graph, not the answer.' : 'There is no single answer here. Check that the plan names a user, a need and a test.'}</p></div>}
               {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
               {k === 'reflect' && <div><h3>Before the bell</h3><p>Students press Save to my portfolio. You can read their reflections on the class page. {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
@@ -71,7 +72,7 @@ export function Player({ id }: { id: string }) {
 }
 
 export function Answer({ id, bare }: { id: string; bare?: boolean }) {
-  const l = level(id)!
+  const l = findLevel(id)!
   const prog = useMemo(() => programOf(l.model), [l])
   const py = useMemo(() => toPython(prog), [prog])
   const [lang, setLang] = useState<'blocks' | 'python'>(l.module >= 8 && id !== 'boss' ? 'python' : 'blocks')

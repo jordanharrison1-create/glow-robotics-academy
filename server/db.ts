@@ -39,6 +39,10 @@ export function openDb(path: string): Db {
       entry_id TEXT NOT NULL REFERENCES league(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, PRIMARY KEY (entry_id, student_id)
     );
+    CREATE TABLE IF NOT EXISTS missions (
+      id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      student_id TEXT REFERENCES students(id) ON DELETE CASCADE, mission TEXT NOT NULL, created_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS quotes (
       id TEXT PRIMARY KEY, school TEXT NOT NULL, contact TEXT NOT NULL, email TEXT NOT NULL, students INTEGER NOT NULL,
       workshop INTEGER NOT NULL, total REAL NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL

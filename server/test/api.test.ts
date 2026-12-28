@@ -8,7 +8,8 @@ import { parsePython } from '../../engine/python.ts'
 import { buildApp, newWork } from '../app.ts'
 import type { Config } from '../config.ts'
 import { openDb, purgeExpired, retainUntil } from '../db.ts'
-import { cleanName, nameAllowed } from '../names.ts'
+import { SAMPLES } from '../../content/studio.ts'
+import { cleanName, nameAllowed, textAllowed } from '../names.ts'
 
 const cfg: Config = { port: 0, publicUrl: 'http://localhost:1', databasePath: ':memory:', staticDir: './nowhere', google: { clientId: 'gid', clientSecret: 's' }, microsoft: null, adminEmails: ['boss@glow.example'], proxies: 0, devLogin: true, sessionDays: 1 }
 const db = openDb(':memory:')
@@ -207,4 +208,27 @@ test('Google sign-in checks the state, the audience and the verified email', asy
 
 test('test sign-in refuses to run on a public address', () => {
   assert.throws(() => buildApp({ ...cfg, publicUrl: 'https://robots.example.ie' }, openDb(':memory:')), /DEV_LOGIN/)
+})
+
+test('Studio missions: solved ones only, kept to one class, and either side can take them down', async () => {
+  const t = await approved('studio@school.example'), other = await approved('studio2@school.example')
+  const c = await klass(t), c2 = await klass(other)
+  const s = await pupil(c.code, 'Aoife'), mate = await pupil(c.code, 'Ben'), stranger = await pupil(c2.code, 'Cian')
+  const mission = SAMPLES[0], post = (as: string, m: unknown, path = '/api/studio') => call(path, { as, body: { mission: m } })
+  assert.equal((await post(s, { ...mission, proof: 'robot.drive(5)' })).status, 400)
+  assert.equal((await post(s, { ...mission, title: '' })).status, 400)
+  assert.equal((await post(s, { ...mission, brief: 'you shit robot' })).status, 400)
+  assert.equal((await post('', mission)).status, 401)
+  assert.equal((await post(s, mission)).status, 200)
+  assert.equal((await post(t, mission, `/api/classes/${c.id}/studio`)).status, 200)
+  assert.equal((await post(other, mission, `/api/classes/${c.id}/studio`)).status, 404)
+  const list = (await call('/api/studio', { as: mate })).body.missions
+  assert.deepEqual(list.map((x: { by: string; staff: boolean; mine: boolean }) => [x.by, x.staff, x.mine]), [['Teacher', true, false], ['Aoife', false, false]])
+  assert.equal((await call('/api/studio', { as: stranger })).body.missions.length, 0)
+  await call(`/api/studio/${list[1].id}`, { as: mate, method: 'DELETE' })
+  assert.equal((await call('/api/studio', { as: mate })).body.missions.length, 2, 'only the maker or the teacher can remove it')
+  await call(`/api/classes/${c.id}/studio/${list[1].id}`, { as: t, method: 'DELETE' })
+  assert.equal((await call('/api/studio', { as: mate })).body.missions.length, 1)
+  for (const x of ['f u c k this', 'total shit']) assert.ok(!textAllowed(x), x)
+  for (const x of ['Ask your teacher. It was hit by a crate, was it?', 'Get to A, then B']) assert.ok(textAllowed(x), x)
 })

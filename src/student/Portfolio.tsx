@@ -1,7 +1,7 @@
+import { findLevel } from '../../content/find.ts'
 import { useMemo, useState } from 'react'
 import { BADGES, FINISHES, moduleDone, modulesDone, rankOf, ROBOT_PARTS, totalXp } from '../../content/game.ts'
 import { CASES } from '../../content/cases.ts'
-import { level, LEVELS } from '../../content/levels.ts'
 import { MODULES } from '../../content/modules.ts'
 import { parsePython } from '../../engine/python.ts'
 import { student, useBackend } from '../api/client.ts'
@@ -13,8 +13,6 @@ import { Icon } from '../ui/icons.tsx'
 import { asset, Bar, Hex, PrintButton, Sheet, Stars } from '../ui/ui.tsx'
 import { BenchView } from './BenchView.tsx'
 import { PlanCard } from './Project.tsx'
-import { leagueLevel } from './League.tsx'
-
 export function Portfolio() {
   const p = useProgress((x) => x)
   const me = useBackend(student)
@@ -48,7 +46,6 @@ export function Portfolio() {
     </div>
   )
 }
-const findLevel = (id: string) => (id.startsWith('league-') ? { ...leagueLevel(id.slice(7)), title: 'Robot League' } : LEVELS.find((l) => l.id === id) ?? (id === 'boss' ? level('boss') : undefined))
 
 function Golden({ id, onClose }: { id: string; onClose: () => void }) {
   const b = useProgress((p) => p.best[id])

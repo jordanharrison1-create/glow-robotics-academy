@@ -1,18 +1,22 @@
 import { lazy, useEffect, useState, type ReactNode } from 'react'
 import { moduleDone } from '../../content/game.ts'
 import { LESSONS, lessonById, TIMES } from '../../content/lessons.ts'
-import { level } from '../../content/levels.ts'
+import { findLevel } from '../../content/find.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { JC_CODING, LC_NOTE } from '../../content/curriculum.ts'
 import { api, teacher, useBackend } from '../api/client.ts'
 import { devTeacher, refreshMe, updateClass } from '../api/sync.ts'
 import { go } from '../nav.ts'
 import { Icon } from '../ui/icons.tsx'
+import { toneOf } from '../ui/Marks.tsx'
 import { asset, Bar } from '../ui/ui.tsx'
 import { Answer, Player } from './Player.tsx'
 import { ClassPage, Setup, StudentPage } from './ClassPage.tsx'
 import { currentModule, demoOn, isLive, part, stuckOn, suggest, useClass, useDemo } from './data.ts'
 const Print = lazy(() => import('./Print.tsx').then((m) => ({ default: m.Print })))
+const Replay = lazy(() => import('./Replay.tsx').then((m) => ({ default: m.Replay })))
+const Report = lazy(() => import('./Report.tsx').then((m) => ({ default: m.Report })))
+const Training = lazy(() => import('./Training.tsx').then((m) => ({ default: m.Training })))
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })))
 
 export function Teacher({ at }: { at: string }) {
@@ -31,9 +35,12 @@ export function Teacher({ at }: { at: string }) {
     if (kind === 'lesson' && lessonById(id)) return <LessonPage id={id} />
     if (kind === 'lessons') return <Lessons />
     if (kind === 'play' && lessonById(id)) return <Player id={id} />
-    if (kind === 'answer' && level(id)) return <Answer id={id} />
+    if (kind === 'answer' && findLevel(id)) return <Answer id={id} />
     if (kind === 'class') return <ClassPage />
     if (kind === 'student') return <StudentPage id={id} />
+    if (kind === 'replay') return <Replay id={id} />
+    if (kind === 'report') return <Report id={id} />
+    if (kind === 'training') return <Training />
     if (kind === 'setup') return <Setup />
     if (kind === 'print') return <Print what={id} />
     if (kind === 'admin' && t?.admin) return <Admin />
@@ -115,6 +122,10 @@ function Today() {
         </div>
       </div>
       {tips.length > 0 && <section className="sec"><h2>Worth doing next</h2><div className="cards">{tips.map((t) => <div key={t.text} className="card"><p>{t.text}</p><a className="btn sm" style={{ justifySelf: 'start' }} href={t.href}>{t.link}</a></div>)}</div></section>}
+      <section className="sec quick">
+        {([['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
+        <a href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
+      </section>
       <section className="sec"><h2>All lessons</h2><LessonList pupils={list} /></section>
     </div>
   )
@@ -142,7 +153,7 @@ function LessonPage({ id }: { id: string }) {
         <div className="stack">
           <div className="card"><h3>Three words to know</h3><dl className="words">{l.words.map(([w, d]) => <div key={w}><dt>{w}</dt><dd>{d}</dd></div>)}</dl></div>
           <div className="card"><h3>If something goes wrong</h3>{l.problems.map((p) => <details key={p.what}><summary>{p.what}</summary><p className="mute">{p.fix}</p></details>)}</div>
-          {l.answers.length > 0 && <div className="card"><h3>Answers</h3><div className="row">{l.answers.map((a) => <a key={a} className="btn sm" href={`#teacher-answer-${a}`}><Icon id="play" size={14} />{level(a)!.title}</a>)}</div></div>}
+          {l.answers.length > 0 && <div className="card"><h3>Answers</h3><div className="row">{l.answers.map((a) => <a key={a} className="btn sm" href={`#teacher-answer-${a}`}><Icon id="play" size={14} />{findLevel(a)!.title}</a>)}</div></div>}
           <div className="card"><h3>Printables</h3><div className="row">{[['sheet', 'Worksheet'], ['offline', 'No Wi-Fi activity'], ['kit', 'Own a kit?'], ['plan', 'Lesson plan']].map(([k, n]) => <a key={k} className="btn sm" href={`#teacher-print-${k}-${id}`}>{n}</a>)}</div></div>
           <div className="card"><h3>Curriculum links</h3><p><b>TY student dimensions:</b> {l.ty.join(', ')}</p><p><b>Junior Cycle Coding:</b> {l.jc.map((j) => `${j} ${JC_CODING[j].toLowerCase()}`).join('; ')}</p><p><b>Leads towards Leaving Cert Computer Science:</b> {l.lc}</p><small>{LC_NOTE}</small></div>
         </div>

@@ -17,6 +17,8 @@ import { Logo, Toasts } from './ui/ui.tsx'
 const ModulePage = lazy(() => import('./student/ModulePage.tsx').then((m) => ({ default: m.ModulePage })))
 const Lab = lazy(() => import('./lab/Lab.tsx').then((m) => ({ default: m.Lab })))
 const Jobs = lazy(() => import('./student/Jobs.tsx').then((m) => ({ default: m.Jobs })))
+const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
+const Play = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.PlayMission })))
 const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default: m.Daily })))
 const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.CasePage })))
 const DebugHome = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.DebugHome })))
@@ -45,6 +47,8 @@ function route(h: string): Page {
     if (l) return { el: <Lab key={l.id} level={l} base={XP.stretch} onNext={() => { location.hash = 'home' }} nextLabel="Back to missions" />, title: l.title, tab: 'home', area: 'student', lab: true }
   }
   if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
+  if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'jobs', area: 'student', lab: true }
+  if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'jobs', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
   if (h === 'debug') return { el: <DebugHome />, title: 'Debugging Detective', tab: 'debug', area: 'student' }
   if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'home', area: 'student', lab: true }
@@ -54,7 +58,7 @@ function route(h: string): Page {
   if (h === 'join' || h.startsWith('join-')) return { el: <Join code={h.slice(5)} />, title: 'Join your class', area: 'site' }
   if (h === 'speed') return { el: <Speed />, title: 'Speed test', area: 'site' }
   if (INFO.includes(h)) return { el: <Info key={h} page={h} />, title: 'About', area: 'site' }
-  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h === 'teacher-setup' ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: h.startsWith('teacher-play') }
+  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h === 'teacher-setup' ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
   return { el: <Missions />, title: 'Missions', tab: 'home', area: 'student' }
 }
 

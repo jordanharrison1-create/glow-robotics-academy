@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { JC_CODING, LC_NOTE, TY_DIMENSIONS } from '../../content/curriculum.ts'
+import { DESCRIPTOR as D } from '../../content/descriptor.ts'
 import { LEGO_LINE, LESSONS, lessonById, TIMES } from '../../content/lessons.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { asset, PrintButton } from '../ui/ui.tsx'
@@ -10,7 +11,7 @@ import { useClass } from './data.ts'
 
 export function Print({ what }: { what: string }) {
   const [, k, id] = /^([a-z]+)(?:-(m\d+))?$/.exec(what) ?? []
-  const page = k === 'poster' ? <Poster /> : k === 'rubric' ? <Rubric /> : k === 'letter' ? <Letter /> : k === 'principal' ? <Principal /> : k === 'map' ? <Map /> : id && lessonById(id) ? <LessonDoc k={k} id={id} /> : null
+  const page = k === 'poster' ? <Poster /> : k === 'rubric' ? <Rubric /> : k === 'letter' ? <Letter /> : k === 'principal' ? <Principal /> : k === 'map' ? <Map /> : k === 'module' ? <ModuleDoc /> : id && lessonById(id) ? <LessonDoc k={k} id={id} /> : null
   if (!page) return <Hub />
   return <div className="wrap" style={{ maxWidth: 860 }}><div className="row spread no-print" style={{ marginBottom: 16 }}><a className="btn ghost sm" href={id ? `#teacher-lesson-${id}` : '#teacher-print'}>Back</a><PrintButton /></div>{page}</div>
 }
@@ -18,7 +19,7 @@ function Hub() {
   return (
     <div className="wrap">
       <h1 style={{ marginBottom: 18 }}>Print</h1>
-      <div className="cards">{[['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l]) => <a key={k} className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p></a>)}</div>
+      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l]) => <a key={k} className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p></a>)}</div>
       <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
     </div>
   )
@@ -100,4 +101,23 @@ function Principal() {
 }
 function Map() {
   return <Paper><h1>Curriculum map</h1><hr /><table style={{ minWidth: 560 }}><thead><tr><th>Lesson</th>{TY_DIMENSIONS.map((d) => <th key={d}>{d}</th>)}<th>Junior Cycle Coding</th></tr></thead><tbody>{LESSONS.map((l) => <tr key={l.id}><td><b>{moduleById(l.id)!.n + 1}. {moduleById(l.id)!.title}</b></td>{TY_DIMENSIONS.map((d) => <td key={d}>{l.ty.includes(d) ? 'Yes' : ''}</td>)}<td>{l.jc.map((j) => `${j} ${JC_CODING[j]}`).join('. ')}</td></tr>)}</tbody></table><small>{LC_NOTE} Outcome wording is shortened. See curriculumonline.ie for the official text.</small></Paper>
+}
+
+function ModuleDoc() {
+  const row = (n: string, x: ReactNode) => <section key={n}><h2>{n}</h2>{x}</section>
+  return (
+    <Paper>
+      <p>Transition Year module descriptor</p><h1>{D.title}</h1><p>{D.provider}</p><hr />
+      {row('Time allocation', <p>{D.time}</p>)}{row('Rationale', <p>{D.rationale}</p>)}{row('Aim', <p>{D.aim}</p>)}
+      {row('Key competencies of senior cycle', <table><tbody>{D.competencies.map(([a, b]) => <tr key={a}><td><b>{a}</b></td><td>{b}</td></tr>)}</tbody></table>)}
+      {row('Student dimensions', <table><tbody>{D.dimensions.map(([a, b]) => <tr key={a}><td><b>{a}</b></td><td><ul>{b.map((x) => <li key={x}>{x}</li>)}</ul></td></tr>)}</tbody></table>)}
+      {row('Learning outcomes', <><p>Students should be able to:</p><ol>{D.outcomes.map((x) => <li key={x}>{x}</li>)}</ol></>)}
+      {row('Teaching for student learning', <p>{D.teaching}</p>)}
+      {row('Lesson sequence', <table><thead><tr><th>Lesson</th><th>Idea</th><th>By the end</th></tr></thead><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td><td>{m.idea}</td><td>{lessonById(m.id)!.goal}</td></tr>)}</tbody></table>)}
+      {row('Assessment', <ul>{D.assessment.map((x) => <li key={x}>{x}</li>)}</ul>)}
+      {row('Features of quality', <table><tbody>{D.features.map(([a, b]) => <tr key={a}><td><b>{a}</b></td><td>{b}</td></tr>)}</tbody></table>)}
+      {row('Reporting', <p>{D.reporting}</p>)}{row('Evaluating the module', <p>{D.evaluating}</p>)}{row('Resources', <p>{D.resources}</p>)}
+      <small>Written by Glow Group to help with planning. It is not an NCCA document. Check it against your own TY programme.</small>
+    </Paper>
+  )
 }

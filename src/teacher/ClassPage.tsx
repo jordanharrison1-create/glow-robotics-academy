@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { level } from '../../content/levels.ts'
+import { findLevel } from '../../content/find.ts'
 import { MODULES } from '../../content/modules.ts'
 import { modulesDone, rankOf } from '../../content/game.ts'
 import { teacher, useBackend } from '../api/client.ts'
@@ -8,7 +8,8 @@ import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { CopyButton, cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
-import { ago, caseCount, demoClass, part, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
+import { CodeSheet } from './Replay.tsx'
+import { ago, caseCount, demoClass, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
 
 export function ClassPage() {
   const { cls, pupils, err, demo } = useClass()
@@ -20,7 +21,7 @@ export function ClassPage() {
     <div className="wrap">
       <div className="row spread" style={{ marginBottom: 16 }}>
         <h1>{cls.name}</h1>
-        <div className="row">{!demo && classes.length > 1 && <select aria-label="Class" value={cls.id} onChange={(e) => setActiveClass(e.target.value)} style={{ width: 'auto' }}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}<span className="pill mono">{cls.code}</span><a className="btn sm" href="#teacher-setup">Set-up</a></div>
+        <div className="row">{!demo && classes.length > 1 && <select aria-label="Class" value={cls.id} onChange={(e) => setActiveClass(e.target.value)} style={{ width: 'auto' }}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}<span className="pill mono">{cls.code}</span><a className="btn sm main" href="#teacher-replay"><Icon id="play" size={16} />Class replay</a><a className="btn sm" href="#teacher-setup">Set-up</a></div>
       </div>
       {err && <p className="note warn">{err}</p>}
       {!pupils ? <p className="mute">Loading</p> : !list.length ? <div className="card"><h2>No data yet</h2><p className="mute">Nobody has joined this class. Results show here once students start work.</p><a className="btn main" style={{ justifySelf: 'start' }} href="#teacher-print-poster">Open the join poster</a></div> : (
@@ -28,19 +29,36 @@ export function ClassPage() {
           <div className="card">
             <div className="row spread"><h2>Progress</h2><span className="note row"><i className="cell full" style={{ width: 18, height: 18, margin: 0 }} />Finished <i className="cell part" style={{ width: 18, height: 18, margin: 0 }} />Started <i className="cell stuck" style={{ width: 18, height: 18, margin: 0 }} />Stuck</span></div>
             <div className="scroll"><table className="heat"><thead><tr><th>Student</th>{MODULES.map((m) => <th key={m.id} title={m.title}><span aria-hidden="true">{m.n + 1}</span><span className="sr">{m.title}</span></th>)}</tr></thead><tbody>
-              {list.map((s) => { const st = stuckOn(s.p); return <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td>{MODULES.map((m) => { const n = part(s.p, m), stuck = st.some((x) => level(x.id)?.module === m.n); return <td key={m.id}><span className={cx('cell', n === 1 ? 'full' : n > 0 && 'part', stuck && 'stuck')}>{n === 1 ? <Icon id="check" size={15} /> : n > 0 ? `${Math.round(n * 100)}%` : ''}<span className="sr">{n === 1 ? 'finished' : n > 0 ? '' : 'not started'}{stuck ? ', stuck' : ''}</span></span></td> })}</tr> })}
+              {list.map((s) => { const st = stuckOn(s.p); return <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td>{MODULES.map((m) => { const n = part(s.p, m), stuck = st.some((x) => findLevel(x.id)?.module === m.n); return <td key={m.id}><span className={cx('cell', n === 1 ? 'full' : n > 0 && 'part', stuck && 'stuck')}>{n === 1 ? <Icon id="check" size={15} /> : n > 0 ? `${Math.round(n * 100)}%` : ''}<span className="sr">{n === 1 ? 'finished' : n > 0 ? '' : 'not started'}{stuck ? ', stuck' : ''}</span></span></td> })}</tr> })}
             </tbody></table></div>
           </div>
+          <Gaps list={list} />
           <div className="two even sec">
             <div className="card"><h2>Common slips</h2>{common.length ? <ul className="plain">{common.map((c) => <li key={c.level + c.what}><span>{c.what}<small style={{ display: 'block' }}>{c.title}</small></span><span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><b className="mono">{c.n}</b><a className="btn sm" href={`#teacher-answer-${c.level}`}>Answer</a></span></li>)}</ul> : <p className="mute">No failed runs so far. That is unusual, and fine.</p>}</div>
-            <div className="card"><h2>Everyone</h2><div className="scroll"><table><thead><tr><th>Name</th><th className="num">XP</th><th className="num">Stars</th><th className="num">Tries</th><th className="num">Hints</th><th>Last seen</th></tr></thead><tbody>{list.map((s) => <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td><td className="num mono">{xpOf(s.p)}</td><td className="num mono">{starCount(s.p)}</td><td className="num mono">{Object.values(s.p.tries).reduce((a, b) => a + b, 0)}</td><td className="num mono">{Object.values(s.p.hints).reduce((a, b) => a + b, 0)}</td><td className="mute">{ago(s.lastSeen)}</td></tr>)}</tbody></table></div></div>
+            <div className="card"><div className="row spread"><h2>Everyone</h2><button className="btn sm" onClick={() => csv(cls.name, list)}>Download as a spreadsheet</button></div><div className="scroll"><table><thead><tr><th>Name</th><th className="num">XP</th><th className="num">Stars</th><th className="num">Tries</th><th className="num">Hints</th><th>Last seen</th></tr></thead><tbody>{list.map((s) => <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td><td className="num mono">{xpOf(s.p)}</td><td className="num mono">{starCount(s.p)}</td><td className="num mono">{Object.values(s.p.tries).reduce((a, b) => a + b, 0)}</td><td className="num mono">{Object.values(s.p.hints).reduce((a, b) => a + b, 0)}</td><td className="mute">{ago(s.lastSeen)}</td></tr>)}</tbody></table></div></div>
           </div>
         </>
       )}
     </div>
   )
 }
+function Gaps({ list }: { list: Pupil[] }) {
+  const g = recallGaps(list).filter((x) => x.right / x.n < 0.7).slice(0, 3)
+  if (!g.length) return null
+  return <section className="sec"><div className="sec-head"><h2>Worth going over again</h2><span className="note">From the warm-up questions</span></div><div className="cards">{g.map(({ q, n, right }) => <div key={q.id} className="card"><p><b className="mono big-n">{Math.round((right / n) * 100)}%</b> got this right first time</p><h3>{q.q}</h3>{q.code && <pre className="py mini">{q.code}</pre>}<details><summary>What to say</summary><p className="mute">{q.options[q.answer]}. {q.why}</p></details></div>)}</div></section>
+}
 const None = () => <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Make a class first</h1><p>It takes about a minute. Give it a name and you get a code for your students.</p><a className="btn main" href="#teacher-setup">Make a class</a></div>
+
+/** A plain CSV for the school's own records. Built on this device. */
+function csv(name: string, list: Pupil[]) {
+  const safe = (v: string | number) => { const t = String(v); return `"${(/^[=+@-]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"` }
+  const rows = [['Name', 'Modules finished', 'XP', 'Stars', 'Cases closed', 'Reflections', ...MODULES.map((m) => `${m.n + 1}. ${m.title}`)], ...list.map((s) => [s.name, modulesDone(s.p), xpOf(s.p), starCount(s.p), caseCount(s.p), Object.keys(s.p.reflect).length, ...MODULES.map((m) => `${Math.round(part(s.p, m) * 100)}%`)])]
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob(['\ufeff', rows.map((r) => r.map(safe).join(',')).join('\r\n')], { type: 'text/csv' }))
+  a.download = `${name.replace(/[^\w -]/g, '') || 'class'}.csv`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
 
 export function StudentPage({ id }: { id: string }) {
   const { cls, pupils, demo, reload } = useClass()
@@ -52,7 +70,7 @@ export function StudentPage({ id }: { id: string }) {
   return (
     <div className="wrap">
       <a className="btn ghost sm" href="#teacher-class"><Icon id="back" size={16} />Class</a>
-      <div className="row spread" style={{ margin: '14px 0 18px' }}><h1>{s.name}</h1><div className="row"><button className="btn main" onClick={() => setAsk('nudge')}>Send a message</button><button className="btn" onClick={() => setAsk('rename')}>Rename</button></div></div>
+      <div className="row spread" style={{ margin: '14px 0 18px' }}><h1>{s.name}</h1><div className="row"><button className="btn main" onClick={() => setAsk('nudge')}>Send a message</button><a className="btn" href={`#teacher-report-${s.id}`}><Icon id="print" size={18} />Report</a><button className="btn" onClick={() => setAsk('rename')}>Rename</button></div></div>
       <div className="row" style={{ marginBottom: 16 }}><span className="pill">{modulesDone(s.p)} of 12 modules</span><span className="pill">{starCount(s.p)} stars</span><span className="pill">{caseCount(s.p)} of 8 cases</span><span className="pill">{r.name}</span><span className="pill">Last seen: {ago(s.lastSeen).toLowerCase()}</span></div>
       <div className="two even">
         <div className="card"><h2>Challenges</h2>{st.length > 0 && <p className="why">Stuck on <b>{st[0].title}</b> after {st[0].n} tries and {st[0].hints} hint{st[0].hints === 1 ? '' : 's'}. <a href={`#teacher-answer-${st[0].id}`}>See the answer</a></p>}
@@ -68,9 +86,10 @@ export function StudentPage({ id }: { id: string }) {
   )
 }
 function Results({ s }: { s: Pupil }) {
-  const rows = Object.entries(s.p.tries).filter(([id]) => level(id)).sort((a, b) => level(a[0])!.module - level(b[0])!.module)
+  const [open, setOpen] = useState<string | null>(null)
+  const rows = Object.entries(s.p.tries).filter(([id]) => findLevel(id)).sort((a, b) => findLevel(a[0])!.module - findLevel(b[0])!.module)
   if (!rows.length) return <p className="mute">No runs yet.</p>
-  return <div className="scroll"><table><thead><tr><th>Challenge</th><th>Stars</th><th className="num">Tries</th><th className="num">Hints</th></tr></thead><tbody>{rows.map(([id, n]) => <tr key={id}><td>{level(id)!.title}</td><td>{s.p.done[`l:${id}`] ? <Stars n={s.p.done[`l:${id}`].stars ?? 1} size={15} /> : <span className="mute">Not yet</span>}</td><td className="num mono">{n}</td><td className="num mono">{s.p.hints[id] ?? 0}</td></tr>)}</tbody></table></div>
+  return <>{open && <CodeSheet s={s} id={open} onClose={() => setOpen(null)} />}<div className="scroll"><table><thead><tr><th>Challenge</th><th>Stars</th><th className="num">Tries</th><th className="num">Hints</th></tr></thead><tbody>{rows.map(([id, n]) => <tr key={id}><td>{s.p.best[id] || s.p.last[id] ? <button className="link" onClick={() => setOpen(id)}>{findLevel(id)!.title}</button> : findLevel(id)!.title}</td><td>{s.p.done[`l:${id}`] ? <Stars n={s.p.done[`l:${id}`].stars ?? 1} size={15} /> : <span className="mute">Not yet</span>}</td><td className="num mono">{n}</td><td className="num mono">{s.p.hints[id] ?? 0}</td></tr>)}</tbody></table></div></>
 }
 function Ask({ kind, s, classId, demo, onClose }: { kind: 'delete' | 'rename' | 'nudge'; s: Pupil; classId: string; demo: boolean; onClose: (changed: boolean) => void }) {
   const [v, setV] = useState(kind === 'rename' ? s.name : ''), [err, setErr] = useState('')

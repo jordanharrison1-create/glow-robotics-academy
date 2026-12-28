@@ -14,3 +14,8 @@ export function nameAllowed(name: string) {
   const flat = n.replace(/(.)\1{2,}/g, '$1')
   return !ANYWHERE.some((w) => n.includes(w) || flat.includes(w)) && !EXACT.includes(n)
 }
+/** The same check for a mission's name or brief, word by word, and with l e t t e r s spaced out. */
+export function textAllowed(t: string) {
+  const words = t.split(/\s+/), spaced = words.map((w) => (w.length === 1 ? w : ' ')).join('').split(' ')
+  return [...words, ...spaced].every((w) => nameAllowed(w) || /^(teachers?|admin)\W*$/i.test(w))
+}

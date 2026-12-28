@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { leagueMission, validWeek, weekOf } from '../content/daily.ts'
-import { MODULES } from '../content/modules.ts'
+import { MODULES, stageKey } from '../content/modules.ts'
 import { quote } from '../content/pricing.ts'
 import { judgeRun, stopEarly } from '../engine/judge.ts'
 import { countBlocks, fitsBlocks, validProgram } from '../engine/program.ts'
@@ -13,7 +13,8 @@ import type { Config } from './config.ts'
 import { purgeExpired, retainUntil, type Db } from './db.ts'
 import { clientIp, cookies, HttpError, json, limiter, readJson, redirect, setCookie, str } from './http.ts'
 import { createSession, endSession, finishSignIn, newId, normaliseCode, randomCode, requireAdmin, requireStudent, requireTeacher, SESSION_COOKIE, STATE_COOKIE, startSignIn, upsertTeacher, whoami, type Who } from './auth.ts'
-import { cleanName, nameAllowed } from './names.ts'
+import { cleanMission, problem, solved } from '../content/studio.ts'
+import { cleanName, nameAllowed, textAllowed } from './names.ts'
 
 type Settings = { league: boolean; pace: 'together' | 'own'; open: number }
 const DEFAULTS: Settings = { league: true, pace: 'together', open: 0 }
@@ -33,7 +34,7 @@ export function newWork(before: Progress, after: Progress): Progress {
   for (const [k, d] of Object.entries(after.done)) {
     const old = before.done[k]
     if (old && (old.stars ?? 0) >= (d.stars ?? 0)) continue
-    if (k.startsWith('m') && MODULES.some((m) => m.stages.some((s, i) => s.k === 'reflect' && k === `${m.id}:${i}`))) continue
+    if (k.startsWith('m') && MODULES.some((m) => m.stages.some((s, i) => s.k === 'reflect' && k === stageKey(m, i)))) continue
     out.done[k] = d
     if (after.xp[k]) out.xp[k] = after.xp[k]
     const id = k.slice(2)
@@ -50,7 +51,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   if (cfg.devLogin && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(cfg.publicUrl)) throw new Error('DEV_LOGIN lets anyone in as a teacher, so it only works on localhost. Remove it.')
   // Generous, because a whole school can share one address.
   const joinLimit = limiter(120, 10 * 60_000), badCode = limiter(40, 10 * 60_000), pairLimit = limiter(10, 10 * 60_000)
-  const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000)
+  const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000), postLimit = limiter(10, 10 * 60_000)
   const cookie = (sid: string) => setCookie(SESSION_COOKIE, sid, { maxAge: cfg.sessionDays * 86_400, secure })
 
   function ownClass(who: Who | null, id: string) {
@@ -91,6 +92,20 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     const id = newId()
     db.prepare('INSERT INTO students (id, class_id, name, comeback, last_seen, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, c.id, name, randomCode(6), Date.now(), Date.now())
     return id
+  }
+
+  // ---------- Mission Studio ----------
+  type MissionRow = { id: string; student_id: string | null; mission: string; name: string | null }
+  const missionsOf = (classId: string, me: string | null) => (db.prepare('SELECT m.id, m.student_id, m.mission, s.name FROM missions m LEFT JOIN students s ON s.id = m.student_id WHERE m.class_id = ? ORDER BY m.student_id IS NOT NULL, m.created_at DESC').all(classId) as MissionRow[]).map((r) => ({ id: r.id, by: r.name ?? 'Teacher', staff: !r.student_id, mine: r.student_id === me, mission: JSON.parse(r.mission) }))
+  function postMission(classId: string, studentId: string | null, raw: unknown) {
+    const x = cleanMission(raw)
+    if (!x || x.title.trim().length < 3) throw new HttpError(400, 'Give the mission a name first')
+    if (!textAllowed(x.title) || !textAllowed(x.brief)) throw new HttpError(400, 'Change the words in the name or the brief')
+    // As with the league, nothing is taken on trust: the maker's answer has to work here too.
+    if (problem(x) || !solved(x)) throw new HttpError(400, 'Solve your own mission first, then post it')
+    const n = (db.prepare('SELECT COUNT(*) AS n FROM missions WHERE class_id = ? AND student_id IS ?').get(classId, studentId) as { n: number }).n
+    if (n >= (studentId ? 5 : 20)) throw new HttpError(403, 'Take one of your missions down before you post another')
+    db.prepare('INSERT INTO missions (id, class_id, student_id, mission, created_at) VALUES (?, ?, ?, ?, ?)').run(newId(), classId, studentId, JSON.stringify(x), Date.now())
   }
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string, url: URL): Promise<void> {
@@ -199,6 +214,17 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
       return ok({ projects: plans.filter((p) => { const k = `${p.team}|${p.need}`; return !seen.has(k) && !!seen.add(k) }).map((plan, i) => ({ id: String(i), plan })) })
     }
 
+    if (a === 'studio') {
+      const s = requireStudent(who)
+      if (!b && m === 'GET') return ok({ missions: missionsOf(s.classId, s.id) })
+      if (!b && m === 'POST') {
+        if (!postLimit(s.id)) throw new HttpError(429, 'Give it a few minutes before you post another')
+        postMission(s.classId, s.id, (await readJson(req, 20_000)).mission)
+        return ok()
+      }
+      if (b && m === 'DELETE') { db.prepare('DELETE FROM missions WHERE id = ? AND student_id = ?').run(b, s.id); return ok() }
+    }
+
     // ---------- league ----------
     if (a === 'league') {
       const s = requireStudent(who)
@@ -285,6 +311,11 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
           return ok({ class: classOut(ownClass(who, b)) })
         }
       }
+      if (c === 'studio') {
+        if (!d && m === 'GET') return ok({ missions: missionsOf(cls.id, null) })
+        if (!d && m === 'POST') { postMission(cls.id, null, (await readJson(req, 20_000)).mission); return ok() }
+        if (d && m === 'DELETE') { db.prepare('DELETE FROM missions WHERE id = ? AND class_id = ?').run(d, cls.id); return ok() }
+      }
       if (c === 'students' && !d && m === 'GET') {
         const rows = db.prepare('SELECT * FROM students WHERE class_id = ? ORDER BY name COLLATE NOCASE, created_at').all(b) as StudentRow[]
         return ok({ students: rows.map((r) => ({ id: r.id, name: r.name, comeback: r.comeback, lastSeen: r.last_seen, state: progressOf(r.progress) })) })
@@ -299,7 +330,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         }
         if (act === 'export' && m === 'GET') {
           const league = db.prepare('SELECT week, time, blocks, bumps, program, created_at FROM league WHERE student_id = ?').all(s.id) as { program: string }[]
-          return json(res, 200, { exportedAt: new Date().toISOString(), name: s.name, class: cls.name, comebackCode: s.comeback, joined: new Date(s.created_at).toISOString(), lastSeen: s.last_seen && new Date(s.last_seen).toISOString(), message: s.nudge ? JSON.parse(s.nudge) : null, progress: progressOf(s.progress), league: league.map((l) => ({ ...l, program: toPython(JSON.parse(l.program)).text })) }, { 'content-disposition': 'attachment; filename="student-data.json"' })
+          return json(res, 200, { exportedAt: new Date().toISOString(), name: s.name, class: cls.name, comebackCode: s.comeback, joined: new Date(s.created_at).toISOString(), lastSeen: s.last_seen && new Date(s.last_seen).toISOString(), message: s.nudge ? JSON.parse(s.nudge) : null, progress: progressOf(s.progress), league: league.map((l) => ({ ...l, program: toPython(JSON.parse(l.program)).text })), missions: (db.prepare('SELECT mission FROM missions WHERE student_id = ?').all(s.id) as { mission: string }[]).map((r) => JSON.parse(r.mission)) }, { 'content-disposition': 'attachment; filename="student-data.json"' })
         }
         if (!act && m === 'DELETE') { db.prepare('DELETE FROM students WHERE id = ?').run(s.id); purgeExpired(db); return ok() }
         if (!act && m === 'PATCH') {
