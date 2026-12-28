@@ -1,0 +1,166 @@
+import { useEffect, useMemo, useState } from 'react'
+import { moduleDone, XP } from '../../content/game.ts'
+import { level, programOf } from '../../content/levels.ts'
+import { MODULES, PARTS, stageKey, STAGE_NAME, type Module, type PartId, type Question, type Stage } from '../../content/modules.ts'
+import { toPython } from '../../engine/python.ts'
+import { Blocks } from '../editor/Blocks.tsx'
+import { PyView } from '../editor/Python.tsx'
+import { Lab } from '../lab/Lab.tsx'
+import { Stage as View } from '../lab/Stage.tsx'
+import { useRun } from '../lab/useRun.ts'
+import { completeStage, countRun, patchProgress, saveReflection, useProgress } from '../store.ts'
+import { Icon } from '../ui/icons.tsx'
+import { cx, Hex } from '../ui/ui.tsx'
+import { go } from '../nav.ts'
+import { BenchView } from './BenchView.tsx'
+import { caseById, CaseView } from './Case.tsx'
+import { PredictRound } from './Predict.tsx'
+import { OpenRun, PlanForm, Present } from './Project.tsx'
+import { useOpenTo } from './Missions.tsx'
+
+export function ModulePage({ m, at }: { m: Module; at: number }) {
+  const p = useProgress((x) => x)
+  const openTo = useOpenTo()
+  const i = Math.min(m.stages.length, Math.max(0, at))
+  const next = () => go(`${m.id}-${i + 2}`)
+  if (m.n > openTo) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Not open yet</h1><p>Your class is working through this together. Your teacher opens each module when it is time.</p><a className="btn main" href="#home">Back to missions</a></div>
+  return (
+    <div className="with-path">
+      <nav className="path" aria-label={`Steps in ${m.title}`}>
+        {m.stages.map((s, k) => { const d = !!p.done[stageKey(m, k)]; return <a key={k} href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}{s.k === 'level' ? s.role : STAGE_NAME[s.k]}{d && <span className="sr"> done</span>}</a> })}
+        <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}>Finish</a>
+      </nav>
+      {i === m.stages.length ? <Finish m={m} /> : <StageView key={`${m.id}${i}`} m={m} s={m.stages[i]} k={stageKey(m, i)} next={next} />}
+    </div>
+  )
+}
+
+function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: () => void }) {
+  const [done, setDone] = useState<{ score: number; cm: number } | null>(null)
+  if (s.k === 'level') return <Lab level={level(s.id)!} onNext={next} />
+  if (s.k === 'boss') return <Lab level={level('boss')!} onNext={next} base={XP.boss} extra={<BossNote />} />
+  if (s.k === 'case') return <CaseView c={caseById(s.id)!} onDone={next} doneLabel="Next" />
+  if (s.k === 'watch') return <Watch s={s} onDone={() => { completeStage(k, XP.watch); next() }} />
+  if (s.k === 'build') return <Build onDone={() => { completeStage(k, XP.build); next() }} />
+  if (s.k === 'passport') return <Passport onDone={() => { completeStage(k, XP.passport); next() }} />
+  if (s.k === 'plan') return <PlanForm onDone={() => { completeStage(k, XP.plan); next() }} />
+  if (s.k === 'openrun') return <OpenRun onDone={() => { completeStage(k, XP.openrun); next() }} />
+  if (s.k === 'present') return <Present onDone={() => { completeStage(k, XP.present); next() }} />
+  if (s.k === 'reflect') return <Reflect m={m} s={s} k={k} next={next} />
+  return (
+    <div style={{ position: 'relative' }}>
+      <PredictRound site={s.site} code={s.code} ask={s.ask} onDone={(score, cm) => { setDone({ score, cm }); completeStage(k, XP.predict) }} />
+      {done && <div className="result ok" style={{ position: 'fixed' }} role="status"><h3>{done.cm < 8 ? 'Spot on' : done.cm < 20 ? 'Close' : 'Worth a second look'}: {Math.round(done.cm)} cm out</h3><p>{s.learn}</p><button className="btn main" autoFocus onClick={next}>Next<Icon id="next" size={18} /></button></div>}
+    </div>
+  )
+}
+const BossNote = () => <div className="why"><b>Boss.</b> One program, three sites, no map. Runs one after another. Take as long as you like: there is no clock on you, only on the robot.</div>
+
+export function Quiz({ qs, onDone, doneLabel = 'Next' }: { qs: Question[]; onDone: () => void; doneLabel?: string }) {
+  const [i, setI] = useState(0)
+  const [pick, setPick] = useState<number>()
+  const q = qs[i]
+  const right = pick === q.answer
+  return (
+    <div className="quiz">
+      {qs.length > 1 && <p className="note">Question {i + 1} of {qs.length}</p>}
+      <h2>{q.q}</h2>
+      <div className="opts">{q.options.map((o, k) => <button key={o} className={cx('opt', pick === k && (right ? 'right' : 'wrong'))} disabled={right} onClick={() => setPick(k)} aria-pressed={pick === k}>{o}{pick === k && <Icon id={right ? 'check' : 'x'} />}</button>)}</div>
+      {pick !== undefined && <p className="why" role="status">{right ? q.why : 'Not that one. Run it again and watch closely, then have another go.'}</p>}
+      {right && <button className="btn main" onClick={() => { if (i + 1 < qs.length) { setI(i + 1); setPick(undefined) } else onDone() }}>{i + 1 < qs.length ? 'Next question' : doneLabel}<Icon id="next" size={18} /></button>}
+    </div>
+  )
+}
+function Watch({ s, onDone }: { s: Extract<Stage, { k: 'watch' }>; onDone: () => void }) {
+  const prog = useMemo(() => programOf(s.code), [s])
+  const py = useMemo(() => toPython(prog), [prog])
+  const [seen, setSeen] = useState(false)
+  const run = useRun(useMemo(() => [s.site], [s]), { onEnd: () => { setSeen(true); return 'stop' } })
+  const start = () => { run.start(prog); countRun() }
+  return (
+    <div className="split">
+      <div className="view"><View run={run} title={s.site.name} /></div>
+      <div className="side">
+        <h2>{s.ask}</h2>
+        <div className="code-card">{s.python ? <PyView code={py.text} active={py.lines[run.active]} /> : <Blocks program={prog} blocks={[]} site={s.site} active={run.active} />}</div>
+        <div className="row"><button className={cx('btn', seen ? 'quiet' : 'main')} onClick={start} disabled={run.state === 'running'}><Icon id="play" size={18} />{seen ? 'Run it again' : 'Run'}</button><button className="btn quiet" onClick={() => run.setSpeed(run.speed === 1 ? 0.5 : 1)} aria-pressed={run.speed !== 1}>{run.speed === 1 ? 'Slow motion' : 'Normal speed'}</button></div>
+        {seen && <Quiz qs={s.questions} onDone={onDone} />}
+      </div>
+    </div>
+  )
+}
+function Build({ onDone }: { onDone: () => void }) {
+  const [on, setOn] = useState<PartId[]>([])
+  const [no, setNo] = useState<string | null>(null)
+  const [test, setTest] = useState<PartId | null>(null)
+  const [tested, setTested] = useState<PartId[]>([])
+  const want = PARTS[on.length]
+  // A fixed shuffle, so the answer isn't always the first one left
+  const tray = useMemo(() => [3, 5, 0, 6, 2, 4, 1].map((i) => PARTS[i]), [])
+  return (
+    <div className="split">
+      <div className="view"><BenchView parts={on} added={on[on.length - 1]} test={test} /></div>
+      <div className="side">
+        {want ? (
+          <>
+            <p className="note">Part {on.length + 1} of {PARTS.length}</p>
+            <h2>{want.ask}</h2>
+            <div className="picks">{tray.filter((p) => !on.includes(p.id)).map((p) => <button key={p.id} onClick={() => { if (p.id === want.id) { setOn([...on, p.id]); setNo(null) } else setNo(`${p.name}: ${p.job.toLowerCase().replace(/\.$/, '')}. Not what it needs right now.`) }}>{p.name}</button>)}</div>
+            {no && <p className="why" role="status">{no}</p>}
+            {on.length > 0 && !no && <p className="why" role="status"><b>{PARTS[on.length - 1].name} fitted.</b> {PARTS[on.length - 1].job}</p>}
+          </>
+        ) : (
+          <>
+            <h2>Built. Now test every part.</h2>
+            <div className="opts">{PARTS.map((p) => <button key={p.id} className={cx('opt', tested.includes(p.id) && 'right')} onClick={() => { setTest(p.id); if (!tested.includes(p.id)) setTested([...tested, p.id]) }}><span>{p.name}{test === p.id && <small style={{ display: 'block' }}>{p.job}</small>}</span>{tested.includes(p.id) && <Icon id="check" />}</button>)}</div>
+            <button className="btn main" disabled={tested.length < PARTS.length} onClick={onDone}>{tested.length < PARTS.length ? `${PARTS.length - tested.length} still to test` : 'Next'}</button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+const PASSPORT = ['Built a robot from a kit', 'Named the hub, motors and sensors', 'Ran a first program on a tablet', 'Used a colour or force sensor', 'Drove a square on the garden mat', 'Steered around the pool']
+function Passport({ onDone }: { onDone: () => void }) {
+  const got = useProgress((p) => p.passport)
+  return (
+    <div className="wrap narrow stack">
+      <h1>Were you at the workshop?</h1>
+      <p className="mute">If Glow Group came to your school, tick what you did on the day. If not, skip this. You will cover all of it here.</p>
+      <div className="opts">{PASSPORT.map((t) => { const on = got.includes(t); return <button key={t} className={cx('opt', on && 'right')} aria-pressed={on} onClick={() => patchProgress({ passport: on ? got.filter((x) => x !== t) : [...got, t] })}>{t}{on && <Icon id="check" />}</button> })}</div>
+      <button className="btn main" onClick={onDone}>{got.length ? 'Stamp my Workshop Passport' : 'I was not there. Carry on'}</button>
+    </div>
+  )
+}
+function Reflect({ m, s, k, next }: { m: Module; s: Extract<Stage, { k: 'reflect' }>; k: string; next: () => void }) {
+  const old = useProgress((p) => p.reflect[m.id]?.text ?? '')
+  const [t, setT] = useState(old)
+  const words = t.trim().split(/\s+/).filter(Boolean).length
+  return (
+    <div className="wrap narrow stack reflect">
+      <h1>Reflect</h1>
+      <p style={{ fontSize: '1.1rem' }}>{s.prompt}</p>
+      <div className="picks">{s.starters.map((x) => <button key={x} onClick={() => setT((o) => `${o.trimEnd()}${o.trim() ? ' ' : ''}${x} `)}>{x}...</button>)}</div>
+      <label className="field">Your reflection<textarea value={t} onChange={(e) => setT(e.target.value)} maxLength={2000} /></label>
+      <p className="note">Only you and your teacher can read this. Leave out anything private, such as surnames, addresses or health details.</p>
+      <button className="btn main" disabled={words < 8} onClick={() => { saveReflection(m.id, k, t.trim()); next() }}>{words < 8 ? `${8 - words} more word${words === 7 ? '' : 's'} to save` : 'Save to my portfolio'}</button>
+    </div>
+  )
+}
+function Finish({ m }: { m: Module }) {
+  const p = useProgress((x) => x)
+  const full = moduleDone(p, m.id)
+  const left = m.stages.map((_, i) => i).filter((i) => !p.done[stageKey(m, i)])
+  const nextM = MODULES[m.n + 1]
+  const stars = m.stages.reduce((a, s) => a + (s.k === 'level' ? (p.done[`l:${s.id}`]?.stars ?? 0) : 0), 0), max = m.stages.filter((s) => s.k === 'level').length * 3
+  useEffect(() => { document.querySelector('main')?.scrollTo?.(0, 0) }, [])
+  return (
+    <div className="wrap narrow intro" style={{ minHeight: '66dvh' }}>
+      <div className="row"><Hex size={84} off={!full} tone="teal"><Icon id={full ? 'star' : 'lock'} size={28} fill={full} /></Hex><div><p className="note">{full ? 'Badge earned' : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{m.badge.line}</p></div></div>
+      {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
+      {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
+      {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
+      <div className="row"><a className="btn" href="#home">Missions</a>{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}</div>
+    </div>
+  )
+}

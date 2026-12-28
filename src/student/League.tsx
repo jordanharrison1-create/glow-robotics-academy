@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { leagueMission, weekOf } from '../../content/daily.ts'
+import type { Level } from '../../content/levels.ts'
+import { parsePython } from '../../engine/python.ts'
+import type { Program } from '../../engine/types.ts'
+import { api, student, useBackend, type LeagueRow } from '../api/client.ts'
+import { Lab } from '../lab/Lab.tsx'
+import { SiteMap } from '../lab/SiteMap.tsx'
+import { recordPass, toast, useProgress } from '../store.ts'
+import { Icon } from '../ui/icons.tsx'
+import { Hex, Seg } from '../ui/ui.tsx'
+import { XP } from '../../content/game.ts'
+import { go } from '../nav.ts'
+
+const REACTS: [string, string][] = [['clever', 'Clever'], ['fast', 'Quick'], ['clean', 'Tidy code']]
+type Board = 'time' | 'blocks' | 'clean'
+
+export function leagueLevel(week: string): Level {
+  const m = leagueMission(week)
+  return { ...m, id: `league-${week}`, module: 9, sites: [m.site], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 12 }], hints: ['What does this mission reward: speed, short code or no bumps?', 'Get any version to finish first. Then improve one thing at a time.', 'Look back at the module that used the same site. The same idea works here.'], wrong: ['', '', ''], start: '' }
+}
+
+export function League({ playing }: { playing?: boolean }) {
+  const week = weekOf()
+  const mission = useMemo(() => leagueMission(week), [week])
+  const level = useMemo(() => leagueLevel(week), [week])
+  const me = useBackend(student)
+  const on = !me || me.class.settings.league
+  const mine = useProgress((p) => p.best[level.id])
+  const [rows, setRows] = useState<LeagueRow[] | null>(null)
+  const [board, setBoard] = useState<Board>('time')
+  const [ghost, setGhost] = useState<{ id: string; name: string; p: Program } | null>(null)
+  const load = useCallback(() => { if (me && on) api<{ rows: LeagueRow[] }>(`/api/league?week=${week}`).then((r) => setRows(r.rows), () => null) }, [me?.user?.id, on, week]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [load])
+  if (!on) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>The league is off</h1><p>Your teacher has switched the league off for your class. Your own bests are still saved on each challenge.</p><a className="btn main" href="#home">Back to missions</a></div>
+  if (playing)
+    return <Lab level={level} base={XP.stretch} quiet ghosts={ghost ? [ghost.p] : undefined} startWith={mine?.py ?? ''} onNext={() => go('league')} nextLabel="See the board"
+      extra={ghost ? <p className="note"><Icon id="ghost" size={16} /> Racing {ghost.name}'s run</p> : undefined}
+      onPass={(p, py, s, stars) => {
+        recordPass(level.id, p, py, s.t, stars, XP.stretch)
+        if (me) api<{ ok: boolean }>('/api/league', { body: { week, program: p } }).then(() => { toast('Run sent to the league', 'Our server ran your program again to check the score.'); load() }, (e: Error) => toast('Not sent yet', e.message))
+      }} />
+  const sorted = rows && [...rows].filter((r) => board !== 'clean' || r.bumps === 0).sort((a, b) => (board === 'blocks' ? a.blocks - b.blocks || a.time - b.time : a.time - b.time))
+  const end = new Date(`${week}T12:00:00Z`)
+  end.setUTCDate(end.getUTCDate() + 6)
+  return (
+    <div className="wrap">
+      <div className="row spread" style={{ marginBottom: 14 }}><h1>Robot League</h1><span className="pill">Ends {end.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+      <div className="two">
+        <div className="card"><div style={{ maxHeight: 420, display: 'grid', placeItems: 'center' }}><SiteMap site={mission.site} className="league-map" /></div><h2>{mission.title}</h2><p className="mute">{mission.brief}</p><a className="btn main" href="#league-play" onClick={() => setGhost(null)}><Icon id="play" size={18} />{mine ? 'Improve my run' : 'Enter this week'}</a></div>
+        <div className="card">
+          <h3>Your best</h3>
+          {mine ? <div className="row mono"><span className="pill">{mine.time.toFixed(1)} s</span><span className="pill">{mine.blocks} blocks</span></div> : <p className="mute">No run yet this week.</p>}
+          <h3>Three ways to win</h3><p className="mute">Fastest, shortest program and cleanest run. Few people hold all three, because short code is rarely the fastest.</p>
+        </div>
+      </div>
+      <section className="sec card">
+        <div className="row spread"><h2>Class board</h2><Seg label="Board" value={board} onChange={setBoard} options={[['time', 'Fastest'], ['blocks', 'Shortest'], ['clean', 'No bumps']]} /></div>
+        {!me ? <p className="mute">Join your class to see the board. Only your own class can see your runs, and only with the name you joined with.</p>
+          : !sorted ? <p className="mute">Loading</p> : !sorted.length ? <p className="mute">Nobody has finished this week's mission yet. The board fills up as real runs come in.</p>
+          : <div className="scroll"><table><thead><tr><th>#</th><th>Name</th><th className="num">Time</th><th className="num">Blocks</th><th>React</th><th><span className="sr">Race</span></th></tr></thead><tbody>
+            {sorted.map((r, i) => <tr key={r.id} style={r.me ? { background: 'var(--card2)' } : undefined}><td>{i < 3 ? <Hex size={32} tone={(['amber', 'teal', 'coral'] as const)[i]}>{i + 1}</Hex> : i + 1}</td><td><b>{r.name}</b>{r.me && ' (you)'}</td><td className="num mono">{r.time.toFixed(1)}</td><td className="num mono">{r.blocks}</td>
+              <td><span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>{REACTS.map(([k, n]) => <button key={k} className="pill" disabled={r.me} aria-pressed={r.mine === k} style={r.mine === k ? { boxShadow: 'inset 0 0 0 2px var(--teal)' } : undefined} onClick={() => void api('/api/league/react', { body: { entry: r.id, kind: k } }).then(load, () => null)}>{n}{r.reacts[k] ? ` ${r.reacts[k]}` : ''}</button>)}</span></td>
+              <td>{!r.me && <button className="btn sm" onClick={() => void api<{ py: string }>(`/api/league/run/${r.id}`).then((x) => { setGhost({ id: r.id, name: r.name, p: parsePython(x.py) }); go('league-play') }, (e: Error) => toast('Not available', e.message))}>Race</button>}</td></tr>)}
+          </tbody></table></div>}
+      </section>
+      <p className="note sec">The league is optional. {me ? 'Runs are checked by our server, so nobody can send a made-up score.' : ''}</p>
+    </div>
+  )
+}

@@ -1,0 +1,129 @@
+import { useSyncExternalStore } from 'react'
+import { cleanProgress, emptyProgress, type Best, type Progress } from '../engine/progress.ts'
+import { countBlocks } from '../engine/program.ts'
+import type { Program } from '../engine/types.ts'
+import { BADGES, dayKey, questsFor, rankOf, streak, totalXp, XP } from '../content/game.ts'
+
+// Everything the student has done, kept on this device first. api/sync.ts copies it to the school's
+// server when there is one. Settings stay on the device and are never uploaded.
+
+export const ls = {
+  get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } },
+  del: (k: string) => { try { localStorage.removeItem(k) } catch { /* private mode */ } },
+}
+export function makeStore<T>(initial: T, onChange?: (v: T) => void) {
+  let value = initial
+  const subs = new Set<() => void>()
+  return {
+    get: () => value,
+    set(next: T) {
+      value = next
+      onChange?.(next)
+      subs.forEach((f) => f())
+    },
+    subscribe(f: () => void) {
+      subs.add(f)
+      return () => void subs.delete(f)
+    },
+    use<U>(sel: (v: T) => U): U {
+      return useSyncExternalStore((f) => { subs.add(f); return () => void subs.delete(f) }, () => sel(value))
+    },
+  }
+}
+const parse = (s: string | null) => { try { return JSON.parse(s ?? 'null') as unknown } catch { return null } }
+
+// ---------- progress ----------
+const KEY = 'glow-progress'
+export const progress = makeStore<Progress>(cleanProgress(parse(ls.get(KEY)) ?? emptyProgress()), (p) => ls.set(KEY, JSON.stringify(p)))
+export const useProgress = <U,>(f: (p: Progress) => U) => progress.use(f)
+
+// ---------- settings (this device only) ----------
+export type Settings = {
+  theme: 'dark' | 'light' | 'auto'; size: number; font: 'default' | 'lexend'; contrast: boolean; motion: boolean; sound: boolean
+  view: '3d' | '2d'; quality: 'auto' | 'high' | 'low'; pair: boolean; relaxed: boolean
+}
+const SKEY = 'glow-settings'
+const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const settings = makeStore<Settings>(
+  { theme: 'auto', size: 100, font: 'default', contrast: false, motion: !calm, sound: true, view: '3d', quality: 'auto', pair: false, relaxed: false, ...(parse(ls.get(SKEY)) as object | null) },
+  (s) => ls.set(SKEY, JSON.stringify(s)),
+)
+export const setSettings = (p: Partial<Settings>) => settings.set({ ...settings.get(), ...p })
+
+// ---------- celebrations and small messages ----------
+export type Toast = { id: number; title: string; line: string; kind: 'badge' | 'rank' | 'quest' | 'info' }
+export const toasts = makeStore<Toast[]>([])
+let tid = 0
+export function toast(title: string, line = '', kind: Toast['kind'] = 'info') {
+  const t = { id: ++tid, title, line, kind }
+  toasts.set([...toasts.get(), t].slice(-3))
+  setTimeout(() => toasts.set(toasts.get().filter((x) => x.id !== t.id)), 5200)
+}
+
+// ---------- changes ----------
+/** Every change goes through here, so rank-ups, badges and quests are noticed in one place. */
+function change(f: (p: Progress) => Progress) {
+  const a = progress.get()
+  let b = f(a)
+  if (b === a) return
+  const day = dayKey()
+  for (const q of questsFor(day)) {
+    const k = `quest:${day}:${q.id}`
+    if (!b.xp[k] && (b.counts[day]?.[q.count] ?? 0) >= q.need) {
+      b = { ...b, xp: { ...b.xp, [k]: q.xp } }
+      toast('Daily quest done', `${q.text} · +${q.xp} XP`, 'quest')
+    }
+  }
+  progress.set(b)
+  for (const x of BADGES) if (!x.have(a) && x.have(b)) toast(`Badge: ${x.name}`, x.line, 'badge')
+  const r0 = rankOf(totalXp(a)), r1 = rankOf(totalXp(b))
+  if (r1.level > r0.level) toast(`Rank ${r1.level}: ${r1.name}`, 'New robot options may be open on your portfolio.', 'rank')
+}
+function active(p: Progress, count?: string, n = 1): Progress {
+  const day = dayKey()
+  const today = p.counts[day] ?? {}
+  return {
+    ...p,
+    days: p.days.includes(day) ? p.days : [...p.days, day],
+    // Only the last fortnight of daily counts is kept.
+    counts: count ? { ...Object.fromEntries(Object.entries(p.counts).sort().slice(-14)), [day]: { ...today, [count]: (today[count] ?? 0) + n } } : p.counts,
+  }
+}
+const withXp = (p: Progress, key: string, n: number): Progress => ({ ...p, xp: { ...p.xp, [key]: Math.max(n, p.xp[key] ?? 0) } })
+
+export function completeStage(key: string, xp: number, count?: string) {
+  change((p) => active(withXp({ ...p, done: p.done[key] ? p.done : { ...p.done, [key]: { t: Date.now() } } }, key, xp), count))
+}
+export function saveReflection(id: string, key: string, text: string) {
+  change((p) => active(withXp({ ...p, reflect: { ...p.reflect, [id]: { text: text.slice(0, 2000), t: Date.now() } }, done: p.done[key] ? p.done : { ...p.done, [key]: { t: Date.now() } } }, key, XP.reflect), 'reflect'))
+}
+export function recordFail(id: string, headline: string) {
+  change((p) => active({ ...p, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + 1 }, slips: { ...p.slips, [id]: { ...p.slips[id], [headline]: (p.slips[id]?.[headline] ?? 0) + 1 } } }, 'run'))
+}
+export const countRun = () => change((p) => active(p, 'run'))
+
+export function recordPass(id: string, program: Program, py: string, time: number, stars: number, base: number) {
+  const key = `l:${id}`
+  const blocks = countBlocks(program)
+  const old = progress.get().best[id]
+  const best: Best = { py, time, blocks, stars, t: Date.now() }
+  const better = !old || stars > old.stars || (stars === old.stars && (time < old.time - 0.05 || blocks < old.blocks))
+  change((p) => {
+    const was = p.done[key]?.stars ?? 0
+    let q: Progress = { ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(was, stars) } }, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + (was ? 0 : 1) } }
+    q = withXp(q, key, base + (stars - 1) * XP.star)
+    if (better) q = { ...q, best: { ...q.best, [id]: best } }
+    q = active(active(q, 'run'), 'pass')
+    if (!was && (p.tries[id] ?? 0) > 0) q = active(q, 'fix')
+    if (stars > was) q = active(q, 'star', stars - was)
+    if (old && better) q = active(q, 'better')
+    return q
+  })
+  return { better: !!old && better, old }
+}
+export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
+export const saveDaily = (day: string, score: number) =>
+  change((p) => (p.daily[day] !== undefined ? p : active(withXp({ ...p, daily: { ...p.daily, [day]: score } }, `daily:${day}`, Math.round(score / 20)), 'daily')))
+export const patchProgress = (f: Partial<Progress>) => change((p) => active({ ...p, ...f }))
+export const currentStreak = () => streak(progress.get().days)

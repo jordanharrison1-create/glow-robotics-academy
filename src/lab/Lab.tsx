@@ -1,0 +1,268 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Level } from '../../content/levels.ts'
+import { programOf } from '../../content/levels.ts'
+import { XP } from '../../content/game.ts'
+import { checkLabel, judgeRun, runCheck, type Verdict } from '../../engine/judge.ts'
+import { countBlocks, emptyProgram, fitsBlocks } from '../../engine/program.ts'
+import { parsePython, PythonError, toPython } from '../../engine/python.ts'
+import type { Sim } from '../../engine/sim.ts'
+import type { Program } from '../../engine/types.ts'
+import { Blocks } from '../editor/Blocks.tsx'
+import { PyEdit, PyView } from '../editor/Python.tsx'
+import { countRun, ls, recordFail, recordPass, setSettings, settings, takeHint, useProgress } from '../store.ts'
+import { Icon } from '../ui/icons.tsx'
+import { win } from '../ui/sound.ts'
+import { cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
+import { Stage } from './Stage.tsx'
+import { PairBar } from './Pair.tsx'
+import { useRun } from './useRun.ts'
+
+// One challenge from brief to stars. The robot stays in view while the code runs, on every size of screen.
+
+export type LabProps = {
+  level: Level
+  onNext?: () => void
+  nextLabel?: string
+  /** Called with a passing program. The league uses it to send the run to the server. */
+  onPass?: (p: Program, py: string, s: Sim, stars: number) => void
+  base?: number
+  /** Practice runs (the league, a teacher's preview) don't write to the student's record. */
+  quiet?: boolean
+  startWith?: string
+  ghosts?: Program[]
+  extra?: React.ReactNode
+  oneChange?: string
+}
+
+type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; log: string[]; site: number; stars3: { label: string; ok: boolean }[] }
+
+export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange }: LabProps) {
+  const key = `glow-draft:${level.id}`
+  const first = useMemo(() => {
+    const saved = startWith ?? ls.get(key)
+    try { return saved !== null && saved !== undefined ? parsePython(saved) : programOf(level.start ?? '') } catch { return programOf(level.start ?? '') }
+  }, [level.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [program, setProgram] = useState<Program>(first)
+  const [text, setText] = useState(() => { const s = startWith ?? ls.get(key); return s ?? level.start ?? toPython(first).text })
+  const [lang, setLang] = useState<'blocks' | 'python'>(level.python ? 'python' : 'blocks')
+  const [err, setErr] = useState<{ line: number; message: string } | null>(null)
+  const [past, setPast] = useState<{ p: Program; t: string }[]>([])
+  const [sheet, setSheet] = useState<'hints' | 'more' | null>(null)
+  const [result, setResult] = useState<RunResult | null>(null)
+  const [real, setReal] = useState(false)
+  const [ghostOn, setGhostOn] = useState(false)
+  const st = settings.use((s) => s)
+  const tries = useProgress((p) => p.tries[level.id] ?? 0)
+  const best = useProgress((p) => p.best[level.id])
+  const passed = useRef<Sim[]>([])
+  const progRef = useRef(program)
+  progRef.current = program
+  const say = useRef<HTMLDivElement>(null)
+
+  const onEnd = useCallback((s: Sim, i: number): 'next' | 'stop' => {
+    const v = judgeRun(s, level)
+    if (say.current) say.current.textContent = `${s.log.slice(-12).join(' ')} ${v.pass ? 'Passed.' : `${v.headline}. ${v.detail}`}`
+    if (v.pass) {
+      passed.current.push(s)
+      if (i + 1 < level.sites.length) return 'next'
+      const all = passed.current
+      const extraStars = level.stars.map((c) => ({ label: checkLabel(c), ok: all.every((x) => runCheck(c, x, level).ok) }))
+      const stars = 1 + extraStars.filter((x) => x.ok).length
+      const time = Math.round(all.reduce((a, x) => a + x.t, 0) * 100) / 100
+      const py = toPython(progRef.current).text
+      const r = quiet ? { better: false } : recordPass(level.id, progRef.current, py, time, stars, base)
+      setResult({ v, stars, time, blocks: countBlocks(progRef.current), better: r.better, log: s.log, site: i, stars3: extraStars })
+      win()
+      onPass?.(progRef.current, py, s, stars)
+    } else {
+      if (!quiet) recordFail(level.id, v.headline)
+      setResult({ v, stars: 0, time: s.t, blocks: countBlocks(progRef.current), log: s.log, site: i, stars3: [] })
+    }
+    return 'stop'
+  }, [level, quiet, base, onPass])
+  const run = useRun(level.sites, { goal: level, onEnd })
+
+  const change = (p: Program) => {
+    setPast((h) => [...h, { p: program, t: text }].slice(-60))
+    setProgram(p)
+    const t = toPython(p).text
+    setText(t)
+    setErr(null)
+    if (!quiet) ls.set(key, t)
+    if (run.state !== 'idle') { run.reset(); setResult(null) }
+  }
+  const typed = (t: string) => {
+    setText(t)
+    if (!quiet) ls.set(key, t)
+    if (run.state !== 'idle') { run.reset(); setResult(null) }
+    try {
+      setProgram(parsePython(t))
+      setErr(null)
+    } catch (e) {
+      setErr(e instanceof PythonError ? { line: e.line, message: e.message } : { line: 1, message: 'Something is wrong here.' })
+    }
+  }
+  const undo = () => {
+    const h = past[past.length - 1]
+    if (!h) return
+    setPast(past.slice(0, -1))
+    setProgram(h.p)
+    setText(h.t)
+    setErr(null)
+    if (!quiet) ls.set(key, h.t)
+    run.reset()
+    setResult(null)
+  }
+  const ready = () => {
+    if (lang !== 'python') return true
+    try {
+      const p = parsePython(text)
+      progRef.current = p
+      setProgram(p)
+      return true
+    } catch (e) {
+      if (e instanceof PythonError) setErr({ line: e.line, message: e.message })
+      return false
+    }
+  }
+  const ghostList = useMemo(() => {
+    if (ghosts?.length) return ghosts
+    try { return ghostOn && best?.py ? [parsePython(best.py)] : [] } catch { return [] }
+  }, [ghosts, ghostOn, best?.py])
+  const go = () => {
+    if (!ready()) return
+    passed.current = []
+    setResult(null)
+    run.start(progRef.current, { real, seed: 5, ghosts: ghostList })
+    if (level.checks.length === 0 && !quiet) countRun()
+  }
+  const step = () => {
+    if (!ready()) return
+    if (run.state === 'idle' || run.state === 'done') { passed.current = []; setResult(null) }
+    run.step(progRef.current, { real, seed: 5 })
+  }
+  const lines = useMemo(() => toPython(program).lines, [program])
+  const srcLine = (id: string) => {
+    if (!id) return undefined
+    // While typing, line numbers come from what was typed, not from our tidy version
+    let n: number | undefined
+    const look = (l: Program['main']) => l.forEach((s) => { if (s.id === id) n = s.line; if ('body' in s) look(s.body); if (s.t === 'if' && s.else) look(s.else) })
+    look(program.main)
+    program.defs.forEach((d) => look(d.body))
+    return n ?? lines[id]
+  }
+  const canBlocks = fitsBlocks(program) && !err
+  const showPy = level.python || level.module >= 8
+  const busy = run.state === 'running'
+  const live = busy || run.state === 'paused'
+  const nudge = tries >= 3 && !result?.v.pass && !!level.easier
+  const changed = oneChange ? diff(oneChange, toPython(program).text) : 0
+
+  // Space or Ctrl+Enter runs the program from the keyboard
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goRef.current() } }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
+  const goRef = useRef(go)
+  goRef.current = go
+
+  return (
+    <div className={cx('lab', live && 'live')}>
+      <div className="lab-view">
+        <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} />
+        {result && run.state === 'done' && <Result r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
+      </div>
+      <div className="lab-code">
+        <div className="brief">
+          <div><h2>{level.title}</h2><p>{level.brief}</p></div>
+          {st.pair && <PairBar />}
+          {extra}
+          {oneChange && <p className="note">Lines changed: <b className="mono">{changed}</b>. {changed > 1 ? 'Engineers change one thing at a time, so they know what fixed it.' : 'Change one thing, then test.'}</p>}
+        </div>
+        <div className="code-bar">
+          {showPy ? <Seg label="Language" value={lang} options={[['blocks', 'Blocks'], ['python', 'Python']]} onChange={(l) => { if (l === 'blocks' && !canBlocks) return; if (l === 'python') setText(toPython(program).text); setLang(l) }} /> : <b className="code-name">Your program</b>}
+          <span className="grow" />
+          <button className="ib" onClick={undo} disabled={!past.length || lang === 'python'} aria-label="Undo"><Icon id="undo" /></button>
+          <button className={cx('ib', nudge && 'pulse')} onClick={() => setSheet('hints')} aria-label="Hints"><Icon id="hint" /></button>
+          <button className="ib" onClick={() => setSheet('more')} aria-label="Options"><Icon id="gear" /></button>
+        </div>
+        {lang === 'python' && showPy && !canBlocks && !err && <p className="note tight">This program uses Python that blocks can't show, so it stays in Python.</p>}
+        {lang === 'blocks'
+          ? <Blocks key={level.id} program={program} onChange={live ? undefined : change} blocks={level.blocks} site={run.site} active={live ? run.active : ''} errorId={run.live.current.sim?.status === 'error' ? run.live.current.sim.active : undefined} />
+          : live ? <PyView code={text} active={srcLine(run.active)} /> : <PyEdit code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
+      </div>
+      <div className="runbar">
+        {live ? (
+          <>
+            <button className="btn quiet" onClick={() => { run.reset(); setResult(null) }}><Icon id="stop" size={16} />Reset</button>
+            <button className="btn quiet speed mono" onClick={() => run.setSpeed(run.speed === 0.5 ? 1 : run.speed === 1 ? 2 : run.speed === 2 ? 4 : run.speed === 4 ? 8 : 0.5)} aria-label={`Speed ${run.speed} times. Tap to change.`}>{run.speed === 0.5 ? '½' : run.speed}×</button>
+            {busy ? <button className="btn main" onClick={run.pause}><Icon id="pause" size={18} />Pause</button> : <><button className="btn quiet" onClick={step}><Icon id="step" size={18} />Step</button><button className="btn main" onClick={run.resume}><Icon id="play" size={18} />Go on</button></>}
+          </>
+        ) : (
+          <>
+            <button className="btn quiet" onClick={step}><Icon id="step" size={18} />Step</button>
+            <button className="btn main" onClick={go}><Icon id="play" size={18} />Run</button>
+          </>
+        )}
+      </div>
+      <div className="sr" aria-live="polite" ref={say} />
+      {sheet === 'hints' && <Hints level={level} quiet={quiet} nudge={nudge} onEasier={level.easier ? () => { change(programOf(level.easier!)); setText(level.easier!); setSheet(null) } : undefined} onClose={() => setSheet(null)} />}
+      {sheet === 'more' && (
+        <Sheet title="Options" onClose={() => setSheet(null)}>
+          <Switch on={run.speed === 0.5} onChange={(v) => run.setSpeed(v ? 0.5 : 1)} label="Slow motion" line="Runs at half speed so you can watch each block" />
+          {level.module >= 7 && <Switch on={real} onChange={setReal} label="Real world" line="The wheels slip a little and the sensors wobble, as they do on a real robot" />}
+          {best && !ghosts?.length && <Switch on={ghostOn} onChange={setGhostOn} label="Race your best run" line={`Shows a ghost of your ${best.time.toFixed(1)} second run`} />}
+          <Switch on={st.pair} onChange={(pair) => setSettings({ pair })} label="Work as a pair" line="Driver and Navigator, swapping every 5 minutes" />
+          <Switch on={st.sound} onChange={(sound) => setSettings({ sound })} label="Sound" />
+          <button className="btn ghost wide" onClick={() => { change(level.start ? programOf(level.start) : emptyProgram()); if (level.start) setText(level.start); setSheet(null) }}>Start this program again</button>
+        </Sheet>
+      )}
+    </div>
+  )
+}
+/** How many lines of the original have been changed, added or taken away. */
+export function diff(a: string, b: string) {
+  const x = a.split('\n').map((l) => l.trimEnd()).filter(Boolean), y = b.split('\n').map((l) => l.trimEnd()).filter(Boolean)
+  const d = Array.from({ length: x.length + 1 }, (_, i) => Array.from({ length: y.length + 1 }, (_, j) => (i ? (j ? 0 : i) : j)))
+  for (let i = 1; i <= x.length; i++) for (let j = 1; j <= y.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1))
+  return d[x.length][y.length]
+}
+
+function Result({ r, level, onNext, nextLabel, onAgain, onReplay, onHint }: { r: RunResult; level: Level; onNext?: () => void; nextLabel: string; onAgain: () => void; onReplay: () => void; onHint: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => ref.current?.focus({ preventScroll: true }), [])
+  return (
+    <div className={cx('result', r.v.pass ? 'ok' : 'no')} ref={ref} tabIndex={-1} role="group" aria-label="Result">
+      {r.v.pass ? (
+        <>
+          <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} block{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p></div></div>
+          <ul className="checks">{r.stars3.map((c) => <li key={c.label} className={c.ok ? 'ok' : ''}><Icon id={c.ok ? 'check' : 'star'} size={16} />{c.label}</li>)}</ul>
+          <div className="res-btns"><button className="btn quiet" onClick={onAgain}>{r.stars < 3 ? 'Improve it' : 'Close'}</button><button className="btn quiet" onClick={onReplay} aria-label="Watch again"><Icon id="undo" size={18} /></button>{onNext && <button className="btn main" onClick={onNext}>{nextLabel}<Icon id="next" size={18} /></button>}</div>
+        </>
+      ) : (
+        <>
+          <h3>{level.sites.length > 1 && r.site > 0 ? `Site ${r.site + 1}: ${r.v.headline.toLowerCase()}` : r.v.headline}</h3>
+          <p>{r.v.detail}</p>
+          {open && <ol className="log">{r.log.slice(-14).map((l, i) => <li key={i}>{l}</li>)}</ol>}
+          <div className="res-btns"><button className="btn quiet" onClick={() => setOpen(!open)} aria-expanded={open}>What it did</button><button className="btn quiet" onClick={onHint}>Hint</button><button className="btn main" onClick={onAgain}>Fix it</button></div>
+        </>
+      )}
+    </div>
+  )
+}
+function Hints({ level, onClose, onEasier, nudge, quiet }: { level: Level; onClose: () => void; onEasier?: () => void; nudge: boolean; quiet?: boolean }) {
+  const seen = useProgress((p) => p.hints[level.id] ?? 0)
+  const [n, setN] = useState(Math.max(1, seen))
+  useEffect(() => { if (!quiet) takeHint(level.id, n) }, [n, level.id, quiet])
+  const names = ['A question', 'A clue', 'A worked piece']
+  return (
+    <Sheet title="Hints" onClose={onClose}>
+      <p className="note">Using a hint never costs XP.</p>
+      <ol className="hints">{level.hints.slice(0, n).map((h, i) => <li key={i}><b>{names[i]}</b>{h}</li>)}</ol>
+      {n < 3 && <button className="btn quiet wide" onClick={() => setN(n + 1)}>Show {names[n].toLowerCase()}</button>}
+      {onEasier && (n >= 2 || nudge) && <button className="btn ghost wide" onClick={onEasier}>Start from a partly built program</button>}
+    </Sheet>
+  )
+}

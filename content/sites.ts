@@ -1,0 +1,142 @@
+import { rng } from '../engine/maths.ts'
+import type { Obstacle, ObstacleKind, Site, SiteKind, Zone } from '../engine/types.ts'
+
+// Every site is data, in centimetres from the top left. Add a site here and the simulator,
+// the 3D view, the flat view and the marking all pick it up.
+
+const TALL: Record<ObstacleKind, number> = { rack: 46, crate: 20, wall: 15, rubble: 18, plant: 14, lounger: 7, hedge: 15, dock: 16 }
+export const ob = (kind: ObstacleKind, x: number, y: number, w: number, h: number, name: string = kind): Obstacle => ({ kind, name, x, y, w, h, tall: TALL[kind] })
+const zone = (name: string, x: number, y: number, w: number, h: number, o: Partial<Zone> = {}): Zone => ({ name, x, y, w, h, ...o })
+
+// ---------- Test track ----------
+export const trackMark: Site = {
+  id: 'track-mark', name: 'Test track', kind: 'track', w: 100, h: 100, floor: 'grey', start: { x: 50, y: 88, h: 0 }, walled: false,
+  zones: [zone('mark', 42, 12, 16, 16, { colour: 'yellow', role: 'goal', label: 'Mark' })], obstacles: [],
+}
+export const trackOpen: Site = { ...trackMark, id: 'track-open', zones: [], start: { x: 20, y: 80, h: 0 } }
+export const trackCorner: Site = {
+  ...trackMark, id: 'track-corner', start: { x: 20, y: 86, h: 0 },
+  zones: [zone('mark', 72, 18, 16, 16, { colour: 'yellow', role: 'goal', label: 'Mark' })],
+}
+export const trackGate: Site = {
+  ...trackMark, id: 'track-gate', start: { x: 16, y: 86, h: 0 },
+  zones: [zone('gate', 40, 14, 20, 16, { colour: 'blue', role: 'mark', label: 'Gate' }), zone('mark', 76, 70, 16, 16, { colour: 'yellow', role: 'goal', label: 'Mark' })],
+  obstacles: [ob('crate', 40, 48, 20, 20)],
+}
+export const trackCheck: Site = {
+  ...trackMark, id: 'track-check', start: { x: 50, y: 86, h: 0 },
+  zones: [zone('blue square', 38, 22, 24, 24, { colour: 'blue', role: 'goal', label: 'Blue' })],
+  obstacles: [ob('crate', 38, 2, 24, 12)],
+}
+
+// ---------- Warehouse, 200 by 160 cm: three rows of racking either side of a main aisle ----------
+const racks = (skip: string[] = []) =>
+  [['a', 24, 24], ['b', 24, 62], ['c', 24, 114], ['d', 134, 24], ['e', 134, 62], ['f', 134, 114]]
+    .filter(([k]) => !skip.includes(k as string))
+    // The rows get lower towards the front so the camera can always see over them.
+    .map(([, x, y]) => ({ ...ob('rack', x as number, y as number, 42, 14), tall: y === 24 ? 46 : y === 62 ? 31 : 16 }))
+const aisle = [zone('aisle line', 76, 0, 1.6, 160, { colour: 'yellow', role: 'line' }), zone('aisle line', 122.4, 0, 1.6, 160, { colour: 'yellow', role: 'line' })]
+const wh = (id: string, o: Partial<Site>): Site => ({ id, name: 'Warehouse', kind: 'warehouse', w: 200, h: 160, floor: 'grey', start: { x: 100, y: 144, h: 0 }, walled: true, zones: aisle, obstacles: racks(), ...o })
+const bay = (n: string, x: number, y: number, label = n[0].toUpperCase() + n.slice(1)) => zone(n, x, y, 24, 24, { colour: 'white', role: 'goal', label })
+
+export const whFirst = wh('wh-first', { zones: [...aisle, bay('loading bay', 88, 42, 'Loading bay')] })
+export const whBlocked = wh('wh-blocked', { zones: [...aisle, bay('bay 4', 172, 84)], obstacles: [...racks(), ob('crate', 86, 46, 28, 20), ob('crate', 92, 28, 16, 14)] })
+export const whTwoBays = wh('wh-two', {
+  zones: [...aisle, { ...bay('bay 2', 4, 84), role: 'goal' }, bay('bay 4', 172, 84)],
+  obstacles: [...racks(), ob('crate', 86, 46, 28, 20)],
+})
+export const whSense = (off: number) => wh(`wh-sense-${off}`, {
+  zones: [...aisle, zone('blue line', 150 - off, 78, 5, 36, { colour: 'blue', role: 'mark', label: 'Scan line' }), zone('dock', 170, 78, 30, 36, { colour: 'white', role: 'goal', label: 'Dock' })],
+  obstacles: [...racks(), ob('crate', 82, 40 + off, 36, 26), ob('dock', 194, 78, 6, 36)],
+})
+export const whStop = (y: number) => wh(`wh-stop-${y}`, { obstacles: [...racks(), ob('crate', 84, y, 32, 18)] })
+export const whLine = (y: number) => wh(`wh-line-${y}`, { zones: [...aisle, zone('blue line', 78, y, 44, 5, { colour: 'blue', role: 'mark', label: 'Scan line' }), zone('scan area', 78, y - 6, 44, 24, { role: 'goal' })] })
+export const whDeliver = wh('wh-deliver', {
+  zones: [...aisle, zone('pickup', 150, 84, 24, 24, { colour: 'blue', role: 'mark', label: 'Pick up' }), bay('bay 2', 6, 84)],
+  obstacles: [...racks(), ob('crate', 86, 44, 28, 20)],
+})
+export const whPatrol = wh('wh-patrol', {
+  zones: [...aisle, zone('checkpoint 1', 88, 84, 24, 24, { colour: 'white', role: 'mark', label: '1' }), zone('checkpoint 2', 88, 40, 24, 24, { colour: 'white', role: 'mark', label: '2' }), zone('checkpoint 3', 88, 6, 24, 18, { colour: 'white', role: 'goal', label: '3' })],
+})
+
+// ---------- Search and rescue ----------
+/** A T-junction in a damaged building. One side is blocked, and the robot has to find out which. */
+export function junction(blocked: 'left' | 'right', id = `rescue-${blocked}`): Site {
+  const right = blocked === 'left'
+  return {
+    id, name: 'Search and rescue', kind: 'rescue', w: 160, h: 150, floor: 'black', start: { x: 80, y: 134, h: 0 }, walled: true, dark: true,
+    zones: [zone('survivor', right ? 126 : 10, 16, 24, 32, { colour: 'red', role: 'goal', label: 'Survivor' })],
+    obstacles: [
+      ob('wall', 0, 0, 160, 16), ob('wall', 0, 48, 62, 102), ob('wall', 98, 48, 62, 102), ob('wall', 0, 16, 6, 32), ob('wall', 154, 16, 6, 32),
+      ob('rubble', right ? 24 : 112, 16, 24, 32),
+    ],
+  }
+}
+/** A winding building made from a path of squares. The robot can only find the way with its sensors. */
+export function maze(id: string, kind: SiteKind, path: [number, number][], face: number, name: string, dark = true): Site {
+  const C = 36
+  const cols = Math.max(...path.map((p) => p[0])) + 1, rows = Math.max(...path.map((p) => p[1])) + 1
+  const open = new Set(path.map((p) => p.join()))
+  const fill: ObstacleKind = kind === 'garden' ? 'hedge' : kind === 'warehouse' ? 'rack' : 'wall'
+  const obstacles: Obstacle[] = []
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (open.has(`${c},${r}`)) continue
+      let n = 1
+      while (c + n < cols && !open.has(`${c + n},${r}`)) n++
+      obstacles.push({ ...ob(fill, c * C, r * C, n * C, C, fill === 'rack' ? 'racking' : fill), tall: 15 })
+      c += n - 1
+    }
+  const [sx, sy] = path[0], [ex, ey] = path[path.length - 1]
+  return {
+    id, name, kind, w: cols * C, h: rows * C, floor: kind === 'garden' ? 'green' : kind === 'rescue' ? 'black' : 'grey', walled: true, dark,
+    start: { x: (sx + 0.5) * C, y: (sy + 0.5) * C, h: face },
+    zones: [zone('exit', ex * C + 4, ey * C + 4, C - 8, C - 8, { colour: 'white', role: 'goal', label: 'Exit' })],
+    obstacles,
+  }
+}
+/** Draws a random winding path with no branches, the same every time for the same seed. */
+export function mazePath(seed: number, cols: number, rows: number, len: number): [number, number][] {
+  const R = rng(seed)
+  for (;;) {
+    const path: [number, number][] = [[Math.floor(R() * cols), rows - 1]]
+    const used = new Set([path[0].join()])
+    const near = (x: number, y: number) => [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([a, b]) => used.has(`${x + a},${y + b}`)).length
+    while (path.length < len) {
+      const [x, y] = path[path.length - 1]
+      const next = ([[0, -1], [1, 0], [-1, 0], [0, 1]] as const).map(([a, b]) => [x + a, y + b] as [number, number])
+        .filter(([a, b], i) => a >= 0 && b >= 0 && a < cols && b < rows && !used.has(`${a},${b}`) && near(a, b) === 1 && (path.length > 1 || i === 0))
+      if (!next.length) break
+      const n = next[Math.floor(R() * next.length)]
+      path.push(n)
+      used.add(n.join())
+    }
+    const turns = path.filter((p, i) => i > 1 && (p[0] - path[i - 1][0] !== path[i - 1][0] - path[i - 2][0])).length
+    if (path.length === len && turns >= 3) return path
+  }
+}
+export const rescueMaze = maze('rescue-maze', 'rescue', [[0, 3], [0, 2], [0, 1], [1, 1], [2, 1], [2, 2], [3, 2], [4, 2]], 0, 'Search and rescue')
+export const rescueMaze2 = maze('rescue-maze-2', 'rescue', [[3, 3], [3, 2], [2, 2], [1, 2], [1, 1], [1, 0], [2, 0], [3, 0]], 0, 'Search and rescue')
+
+// ---------- Robot mower: the workshop mat, 100 by 100 cm ----------
+const corner = (n: string, x: number, y: number, role: Zone['role'] = 'mark') => zone(n, x - 9, y - 9, 18, 18, { role, label: n.replace(/\D+/, '') })
+const lawn = (id: string, o: Partial<Site>): Site => ({ id, name: 'Robot mower', kind: 'garden', w: 100, h: 100, floor: 'green', start: { x: 14, y: 14, h: 90 }, walled: false, zones: [], obstacles: [], ...o })
+export const mower1 = lawn('mower-1', { zones: [corner('corner 1', 84, 14), corner('corner 2', 84, 84), corner('corner 3', 14, 84)] })
+export const mowerOpen = lawn('mower-open', {})
+export const mowerCentre = lawn('mower-centre', { start: { x: 46, y: 56, h: 0 } })
+const patio: Zone[] = [
+  zone('lawn', 65, 6, 29, 88, { colour: 'green', role: 'lawn' }), zone('lawn', 6, 50, 59, 44, { colour: 'green', role: 'lawn' }),
+  zone('pool edge', 13, 22, 49, 21, { colour: 'white', role: 'paving' }), zone('pool', 17, 26, 41, 13, { colour: 'blue', role: 'water' }),
+]
+const furniture = [ob('plant', 7, 7, 9, 9, 'plants'), ob('lounger', 20, 7, 9, 12, 'sun lounger'), ob('lounger', 32, 7, 9, 12, 'sun lounger'), ob('plant', 45, 7, 9, 9, 'plants')]
+const poolside = (id: string, extra: Zone[]) => lawn(id, { floor: 'white', start: { x: 80, y: 16, h: 180 }, zones: [...patio, ...extra], obstacles: furniture })
+export const mower2 = poolside('mower-2', [corner('checkpoint 1', 80, 84), corner('checkpoint 2', 16, 84), corner('checkpoint 3', 16, 60), corner('checkpoint 4', 54, 60, 'goal')])
+export const mower2b = poolside('mower-2b', [corner('checkpoint 1', 80, 82), corner('checkpoint 2', 80, 60), corner('checkpoint 3', 16, 60, 'goal')])
+export const mower3 = poolside('mower-3', [])
+
+export const SITE_KINDS: Record<SiteKind, { name: string; line: string }> = {
+  track: { name: 'Test track', line: 'A plain floor for first runs and fair tests.' },
+  warehouse: { name: 'Warehouse', line: 'Reach the bay. The route is blocked.' },
+  rescue: { name: 'Search and rescue', line: 'Find a way through with sensors only.' },
+  garden: { name: 'Robot mower', line: 'The workshop challenge, now autonomous.' },
+}

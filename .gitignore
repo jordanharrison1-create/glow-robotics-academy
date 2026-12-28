@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-preview
+data/
+*.db
+*.db-*
+*.log
+.DS_Store
+test-results
