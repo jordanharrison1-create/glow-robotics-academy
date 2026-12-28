@@ -120,14 +120,14 @@ function Build({ onDone }: { onDone: () => void }) {
           <>
             <p className="note">Part {on.length + 1} of {PARTS.length}</p>
             <h2>{want.ask}</h2>
-            <div className="picks parts">{tray.filter((p) => !on.includes(p.id)).map((p) => <button key={p.id} className={`c-${toneOf(tray.indexOf(p))}`} onClick={() => { if (p.id === want.id) { setOn([...on, p.id]); setNo(null) } else setNo(`${p.name}: ${p.job.toLowerCase().replace(/\.$/, '')}. Not what it needs right now.`) }}>{p.name}</button>)}</div>
+            <div className="picks parts">{tray.filter((p) => !on.includes(p.id)).map((p) => <button key={p.id} className={`c-${toneOf(tray.indexOf(p))}`} onClick={(e) => { if (p.id === want.id) { fit(e.currentTarget); setOn([...on, p.id]); setNo(null) } else setNo(`${p.name}: ${p.job.toLowerCase().replace(/\.$/, '')}. Not what it needs right now.`) }}><img src={asset(`art/part-${p.id}.webp`)} alt="" width={76} height={76} />{p.name}</button>)}</div>
             {no && <p className="why" role="status">{no}</p>}
             {on.length > 0 && !no && <p className="why" role="status"><b>{PARTS[on.length - 1].name} fitted.</b> {PARTS[on.length - 1].job}</p>}
           </>
         ) : (
           <>
             <h2>Built. Now test every part.</h2>
-            <div className="opts">{PARTS.map((p) => <button key={p.id} className={cx('opt', tested.includes(p.id) && 'right')} onClick={() => { setTest(p.id); if (!tested.includes(p.id)) setTested([...tested, p.id]) }}><span>{p.name}{test === p.id && <small style={{ display: 'block' }}>{p.job}</small>}</span>{tested.includes(p.id) && <Icon id="check" />}</button>)}</div>
+            <div className="opts tests">{PARTS.map((p) => <button key={p.id} className={cx('opt', tested.includes(p.id) && 'right')} onClick={() => { setTest(p.id); if (!tested.includes(p.id)) setTested([...tested, p.id]) }}><img src={asset(`art/part-${p.id}.webp`)} alt="" width={52} height={52} /><span>{p.name}{test === p.id && <small style={{ display: 'block' }}>{p.job}</small>}</span>{tested.includes(p.id) && <Icon id="check" />}</button>)}</div>
             <button className="btn main" disabled={tested.length < PARTS.length} onClick={onDone}>{tested.length < PARTS.length ? `${PARTS.length - tested.length} still to test` : 'Next'}</button>
           </>
         )}
@@ -135,14 +135,25 @@ function Build({ onDone }: { onDone: () => void }) {
     </div>
   )
 }
+/** The part you chose crosses the screen to the robot. */
+function fit(b: HTMLElement) {
+  const img = b.querySelector('img'), to = document.querySelector('.split .view')?.getBoundingClientRect()
+  if (!img || !to || !settings.get().motion || !img.animate) return
+  const a = img.getBoundingClientRect(), c = img.cloneNode() as HTMLElement
+  c.style.cssText = `position:fixed;z-index:60;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;pointer-events:none`
+  document.body.append(c)
+  const x = to.left + to.width / 2 - a.left - a.width / 2, y = Math.max(to.top, 60) + to.height * 0.45 - a.top - a.height / 2
+  c.animate([{ transform: 'none' }, { transform: `translate(${x * 0.55}px, ${y * 0.75 - 40}px) scale(1.7) rotate(-14deg)`, offset: 0.55 }, { transform: `translate(${x}px, ${y}px) scale(.7)`, opacity: 0.1 }], { duration: 560, easing: 'cubic-bezier(.4, 0, .3, 1)' }).onfinish = () => c.remove()
+}
 const PASSPORT = ['Built a robot from a kit', 'Named the hub, motors and sensors', 'Ran a first program on a tablet', 'Used a colour or force sensor', 'Drove a square on the garden mat', 'Steered around the pool']
+const PASS_ART = ['m1', 'part-motors', 'part-hub', 'part-colour', 'm3', 'm4']
 function Passport({ onDone }: { onDone: () => void }) {
   const got = useProgress((p) => p.passport)
   return (
     <div className="flood c-amber"><div className="wrap narrow stack">
       <h1>Were you at the workshop?</h1>
       <p className="mute">If Glow Group came to your school, tick what you did on the day. If not, skip this. You will cover all of it here.</p>
-      <div className="opts">{PASSPORT.map((t) => { const on = got.includes(t); return <button key={t} className={cx('opt', on && 'right')} aria-pressed={on} onClick={() => patchProgress({ passport: on ? got.filter((x) => x !== t) : [...got, t] })}>{t}{on && <Icon id="check" />}</button> })}</div>
+      <div className="opts pass">{PASSPORT.map((t, i) => { const on = got.includes(t); return <button key={t} className={cx('opt', on && 'right')} aria-pressed={on} onClick={() => patchProgress({ passport: on ? got.filter((x) => x !== t) : [...got, t] })}><img src={asset(`art/${PASS_ART[i]}.webp`)} alt="" width={64} height={64} /><span>{t}</span>{on && <i className="stamp" aria-hidden="true"><Icon id="check" size={22} /></i>}</button> })}</div>
       <button className="btn main" onClick={onDone}>{got.length ? 'Stamp my Workshop Passport' : 'I was not there. Carry on'}</button>
     </div></div>
   )

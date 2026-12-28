@@ -38,8 +38,22 @@ export class Bench {
       m.position.y = y
       this.stand.add(m)
     }
-    disc(0.62, 0.06, -0.035, '#2b3a58')
-    disc(0.625, 0.012, -0.04, '#54c3c5', '#2f8b8d')
+    disc(0.62, 0.07, -0.042, '#f4f8ff', '#28303c')
+    disc(0.632, 0.02, -0.07, '#1a2a6c', '#0a1231')
+    // The top is a cutting mat: centimetre rings and angle marks, so it reads as a workbench
+    const k = document.createElement('canvas'), n = 1024
+    k.width = k.height = n
+    const g = k.getContext('2d')!
+    g.fillStyle = '#1d3f9e'; g.fillRect(0, 0, n, n); g.translate(n / 2, n / 2)
+    g.strokeStyle = '#6f92f2'
+    for (let r = 1; r < 6; r++) { g.lineWidth = r === 5 ? 5 : 2; g.beginPath(); g.arc(0, 0, r * 88, 0, 7); g.stroke() }
+    for (let i = 0; i < 72; i++) { const big = i % 9 === 0; g.lineWidth = big ? 6 : 2.5; g.beginPath(); g.moveTo(0, big ? -400 : -452); g.lineTo(0, -486); g.stroke(); g.rotate(Math.PI / 36) }
+    g.lineWidth = 2; g.beginPath(); g.moveTo(-440, 0); g.lineTo(440, 0); g.moveTo(0, -440); g.lineTo(0, 440); g.stroke()
+    const t = new T.CanvasTexture(k)
+    t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4
+    const top = new T.Mesh(new T.CircleGeometry(0.585, 64), low ? new T.MeshLambertMaterial({ map: t }) : new T.MeshStandardMaterial({ map: t, roughness: 0.55 }))
+    top.rotation.x = -Math.PI / 2; top.position.y = -0.0055
+    this.stand.add(top)
     this.robot = makeRobot(low)
     this.robot.setFinish(finish)
     this.robot.setExtra(part)

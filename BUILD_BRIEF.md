@@ -87,3 +87,4 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - `COACH` in `Lab.tsx` points at one thing at a time in the first programs, then goes away.
 - Every badge has its own medal, rendered by `scripts/art3d/medals.py`. A new badge needs a new medal (a test checks).
 - Teacher, Class: a lesson number opens a grid of every step (`StepGrid`), and a star count or number of tries opens that student's code.
+- Round eleven: every robot part has a picture (`scripts/art3d/parts.py`), used in Build the Robot and the Workshop Passport. Parts fly to the bench when chosen; the bench top is a cutting mat drawn in `src/three/bench.ts`.
