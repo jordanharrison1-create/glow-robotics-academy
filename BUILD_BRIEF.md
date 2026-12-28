@@ -15,7 +15,14 @@ For whoever works on this next. Updated 28 December 2026.
 2. **Our own reader for a small part of Python, not a full Python in a worker.** A full Python is a download of several megabytes on a tablet. Ours loads at once, gives errors in plain English, highlights each line, stops endless loops, and turns into the same program as the blocks. It covers variables, if, while, for, functions, comparisons, `random` and the robot commands. It does not cover lists, dictionaries, classes or imports of other libraries.
 
 ## Look
-Jordan asked for the Glow Group logo and website as the starting point, but more mature. So: the logo's navy as the ground, its teal, coral and amber as light, plus a lifted blue where navy would vanish. Its small shapes (triangle, plus, cross, wave, diamond, dot) are redrawn as fine lit lines in `src/ui/Marks.tsx`. Headings are Bricolage Grotesque. Modules and places each keep one of the four colours. One coral action on each screen.
+Bright by default. The page is pale sky, type is the logo's navy, and whole screens or tiles are filled with one solid colour: teal, coral, amber, blue or lime (`c-${toneOf(n)}`). Each module and place keeps its colour. Headings are Unbounded, very large; text is Figtree. The main button runs from lime to cyan, taken from the website's Book now. One big idea and one main button on each screen. Dark is a setting (`data-theme`), and the 3D rescue sites stay dark because the job needs it. An earlier dark navy version was rejected: do not drift back to it.
+
+### Artwork
+The miniature scenes and the robot film are path traced in Blender (`pip install bpy`), from `scripts/art3d/`:
+- `bot.py` is the robot, `scenes.py` the 17 scenes, `seq.py` the 48 frames of it coming apart.
+- `python3 scenes.py 960 56 out` and `python3 seq.py 700 24 seqout`, about a minute a scene on four cores.
+- `python3 scripts/pack-art.py out seqout` crops them and writes `public/art` and `public/spin`.
+The live 3D robot in `src/three/robot.ts` is built to match. The lettering font used on the renders is Unbounded.
 
 ## What each module holds
 Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch and code steps (`content/modules.ts`), Real world (`content/world.ts`), Reflect. Warm-up, Explore and Real world save under a name, not a number (`m3:idea`), so adding a step never moves anyone's progress.
@@ -23,6 +30,9 @@ Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch 
 ## Beyond the course
 - **Job board** (`content/jobs.ts`): 23 extra missions in seven places, tested like the course.
 - **Mission Studio** (`content/studio.ts`, `src/student/Studio.tsx`): students and teachers build missions. A mission travels inside its link. Nobody can share one they haven't solved, and the server runs the answer again before it accepts it.
+- **Live lessons** (`server/`, `src/teacher/Player.tsx`): student screens follow the teacher's, Eyes up pauses them, and the class can vote. No names are kept with votes.
+- **Python path** (`content/pypath.ts`, `src/student/PyPath.tsx`): twelve own-pace steps, from putting lines in order to a blank page.
+- **For schools** (`src/pages/Schools.tsx`): answers by role, price calculator, invoice request.
 - **Class replay** (`src/teacher/Replay.tsx`): every student's best program at once, grouped by answer.
 - **TY module descriptor** (`content/descriptor.ts`): our wording, under the usual headings. Not an NCCA document.
 - **Real world pages** quote course and industry facts checked in December 2026. Check them each summer.
@@ -53,5 +63,6 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 `src/ui/motion.ts` is the one place it starts; the styles are at the end of `src/styles.css`. No animation library.
 - `data-rise` on any element makes it arrive on scroll, staggered (`data-rise="mint"` spins a badge in). Pages change with the View Transitions API: forward and back inside a module, a lift elsewhere.
 - `Route.tsx` drives a small robot along the twelve weeks as the page scrolls. `burst` throws the logo's shapes, `flyXp` sends XP to the counter, `RankUp` in `ui.tsx` is the new-rank moment.
+- `Spin.tsx` is the front page's scroll film: 48 frames drawn on a canvas, driven by scroll position. Lesson steps wipe across like a page (`data-go`), answers nudge or shake, and artwork drifts a little as its tile passes (CSS `view()` timeline, so it costs no script).
 - `Recap.tsx` (`#story`) cuts the student's own saved programs into a short film. Numbers come only from their saved work.
 - "Less movement" in Settings, or the device's own reduced-motion setting, stops all of it. Nothing may depend on movement to be understood.

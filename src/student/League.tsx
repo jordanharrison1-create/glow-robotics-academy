@@ -8,7 +8,7 @@ import { Lab } from '../lab/Lab.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
 import { recordPass, toast, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Hex, Seg } from '../ui/ui.tsx'
+import { asset, Hex, Seg } from '../ui/ui.tsx'
 import { XP } from '../../content/game.ts'
 import { go } from '../nav.ts'
 
@@ -47,10 +47,10 @@ export function League({ playing }: { playing?: boolean }) {
   end.setUTCDate(end.getUTCDate() + 6)
   return (
     <div className="wrap">
-      <div className="row spread" style={{ marginBottom: 14 }}><h1>Robot League</h1><span className="pill">Ends {end.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+      <div className="row spread" style={{ marginBottom: 14 }}><h1>Robot League</h1><img className="cup" src={asset('art/trophy.webp')} alt="" /><span className="pill">Ends {end.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
       <div className="two">
-        <div className="card"><div style={{ maxHeight: 420, display: 'grid', placeItems: 'center' }}><SiteMap site={mission.site} className="league-map" /></div><h2>{mission.title}</h2><p className="mute">{mission.brief}</p><a className="btn main" href="#league-play" onClick={() => setGhost(null)}><Icon id="play" size={18} />{mine ? 'Improve my run' : 'Enter this week'}</a></div>
-        <div className="card">
+        <div className="card lg"><div style={{ maxHeight: 420, display: 'grid', placeItems: 'center' }}><SiteMap site={mission.site} className="league-map" /></div><h2>{mission.title}</h2><p className="mute">{mission.brief}</p><a className="btn main" href="#league-play" onClick={() => setGhost(null)}><Icon id="play" size={18} />{mine ? 'Improve my run' : 'Enter this week'}</a></div>
+        <div className="card c-amber lg-you">
           <h3>Your best</h3>
           {mine ? <div className="row mono"><span className="pill">{mine.time.toFixed(1)} s</span><span className="pill">{mine.blocks} blocks</span></div> : <p className="mute">No run yet this week.</p>}
           <h3>Three ways to win</h3><p className="mute">Fastest, shortest program and cleanest run. Few people hold all three, because short code is rarely the fastest.</p>
