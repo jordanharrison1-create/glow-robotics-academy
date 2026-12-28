@@ -18,6 +18,10 @@ export const trackCorner: Site = {
   ...trackMark, id: 'track-corner', start: { x: 20, y: 86, h: 0 },
   zones: [zone('mark', 72, 18, 16, 16, { colour: 'yellow', role: 'goal', label: 'Mark' })],
 }
+export const trackSwap: Site = {
+  ...trackMark, id: 'track-swap', start: { x: 20, y: 86, h: 0 },
+  zones: [zone('mark', 72, 18, 16, 16, { colour: 'yellow', role: 'goal', label: 'Mark' })], obstacles: [ob('crate', 42, 64, 20, 20)],
+}
 export const trackGate: Site = {
   ...trackMark, id: 'track-gate', start: { x: 16, y: 86, h: 0 },
   zones: [zone('gate', 40, 14, 20, 16, { colour: 'blue', role: 'mark', label: 'Gate' }), zone('mark', 76, 70, 16, 16, { colour: 'yellow', role: 'goal', label: 'Mark' })],

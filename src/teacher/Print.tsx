@@ -49,13 +49,14 @@ function LessonDoc({ k, id }: { k: string; id: string }) {
   if (k === 'sheet')
     return <><Paper><p>Name: ______________________</p><h1>{m.title}</h1><hr />{l.sheet.map((q, i) => <div key={q.task}><h3>{i + 1}. {q.task}</h3><Lines n={q.lines} /></div>)}</Paper>{l.sheetAnswers.some(Boolean) && <div style={{ marginTop: 18 }}><Paper><h1>Answers: {m.title}</h1><p>For the teacher.</p><hr /><ol>{l.sheetAnswers.map((a, i) => <li key={i}>{a || 'Open answer.'}</li>)}</ol></Paper></div>}</>
   if (k === 'offline')
-    return <Paper><p>No Wi-Fi activity. Works in place of the main task, about 20 minutes</p><h1>{l.offline.title}</h1><hr /><p><b>Links to:</b> {m.title}. {l.goal}</p><p><b>You need:</b> {l.offline.need}</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.offline.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>Finish with</h2><ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul></Paper>
+    return <Paper><p>No Wi-Fi activity. Works in place of the main task, about 20 minutes</p><h1>{l.offline.title}</h1><hr /><p><b>Links to:</b> {m.title}. {l.goal}</p><p><b>You need:</b> {l.offline.need}</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.offline.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>Finish with</h2><ul>{l.share.ask.map((s, i) => <li key={s}>{s}<br /><i>{l.share.listen[i]}</i></li>)}</ul></Paper>
   if (k === 'kit')
     return <Paper><p>Optional. You don't need a kit for any part of this course</p><h1>Own a kit? {l.kit.title}</h1><hr /><p>Works with any classroom robot that has two motors, such as LEGO® Education SPIKE™ Prime. Use the building guide and app that came with your kit.</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.kit.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>What we found</h2><Lines n={4} /><small>{LEGO_LINE} SPIKE is also a trademark of the LEGO Group.</small></Paper>
   return (
     <Paper>
-      <p>Lesson {m.n + 1} of 12. 40 minutes</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.goal}</p><hr />
+      <p>Lesson {m.n + 1} of 12. 40 minutes</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.goal}</p><p><b>If you only read one thing:</b> {l.brief}</p><hr />
       <table style={{ minWidth: 560 }}><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}{openNext(id, p) && <><br /><i>{openNext(id, p)}</i></>}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
+      <h2>What good answers sound like</h2><ol>{l.share.listen.map((x) => <li key={x}>{x}</li>)}</ol><p><b>Short of time?</b> {l.short}</p>
       <h2>If something goes wrong</h2><ul>{l.problems.map((p) => <li key={p.what}><b>{p.what}.</b> {p.fix}</li>)}</ul>
       <h2>Words</h2><p>{l.words.map(([w, d]) => `${w}: ${d}`).join(' ')}</p>
       <small>TY: {l.ty.join(', ')}. Junior Cycle Coding: {l.jc.join(', ')}.</small>

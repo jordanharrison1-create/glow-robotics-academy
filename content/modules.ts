@@ -8,13 +8,14 @@ export type Question = { q: string; options: string[]; answer: number; why: stri
 export type Stage =
   | { k: 'level'; id: string; role: 'Change' | 'Make' }
   | { k: 'predict'; site: Site; code: string; ask: string; learn: string }
-  | { k: 'watch'; site: Site; code: string; ask: string; questions: Question[]; python?: boolean }
+  | { k: 'watch'; site: Site; code: string; ask: string; questions: Question[]; python?: boolean; key?: string; maxTime?: number; speed?: number }
   | { k: 'recall' }
   | { k: 'idea' }
   | { k: 'world' }
   | { k: 'build' }
   | { k: 'passport' }
   | { k: 'case'; id: string }
+  | { k: 'meet' }
   | { k: 'plan' }
   | { k: 'openrun' }
   | { k: 'present' }
@@ -146,9 +147,10 @@ const COURSE: Module[] = [
     hook: 'Professional programmers spend a large part of their time finding faults. Today you do it the way they do.',
     stages: [
       { k: 'case', id: 'c1' }, { k: 'case', id: 'c2' }, { k: 'case', id: 'c3' },
+      { k: 'level', id: 'm7-two', role: 'Make' },
       reflect('Describe one bug you found: what you saw, what you guessed, what you changed and how you proved it was fixed.', 'What I saw was', 'I guessed that', 'I changed', 'I knew it was fixed when'),
     ],
-    badge: { id: 'detective', name: 'Detective', line: 'Closed three cases' },
+    badge: { id: 'detective', name: 'Detective', line: 'Closed three cases and fixed two faults at once' },
   },
   {
     n: 8, id: 'm8', title: 'Same Robot, New Language', site: 'warehouse', idea: 'Variables and Python', minutes: 40,
@@ -172,6 +174,15 @@ const COURSE: Module[] = [
     n: 9, id: 'm9', title: 'Robot Mower 3: On Its Own', site: 'garden', idea: 'Autonomy', minutes: 40,
     hook: 'No route, no map, no help. Mow the lawn and stay out of the pool.',
     stages: [
+      {
+        k: 'watch', key: 'm9:pattern', python: true, maxTime: 40, speed: 4, site: S.mower3, code: 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(90)', ask: 'This mower turns exactly 90 at every edge. Guess the pattern, then run it and keep an eye on Mowed.',
+        questions: [
+          { q: 'What does "while True" do here?', options: ['Runs the lines inside it once', 'Runs the lines inside it again and again, for ever', 'Checks whether the grass is wet'], answer: 1, why: 'In blocks it is called forever. A mower has no last step, so its program has no end.' },
+          { q: 'What happened to the Mowed figure?', options: ['It kept climbing', 'It got stuck at about 62%', 'It went back down'], answer: 1, why: 'It reached 62% in about 20 seconds and never got any further. Neat turns of 90 lead it round the same few lines, even if you leave it for an hour.' },
+          { q: 'What would help it reach the parts it missed?', options: ['A turn that is different every time', 'A faster motor', 'A longer reverse'], answer: 0, why: 'A turn it cannot repeat keeps sending it somewhere new. In Python, randint(95, 160) picks a whole number between 95 and 160. In blocks, tap a number and choose Random.' },
+        ],
+      },
+      { k: 'idea' },
       { k: 'level', id: 'm9-edge', role: 'Change' },
       { k: 'level', id: 'm9-auto', role: 'Make' },
       reflect('Your mower works without you. When is it fair to call a machine "smart"?', 'My mower decides', 'It does not know', 'I would call it smart if'),
@@ -182,7 +193,7 @@ const COURSE: Module[] = [
     n: 10, id: 'm10', title: 'Robots for People', site: 'warehouse', idea: 'Design for a real need', minutes: 40,
     hook: 'The best robots start with a person who has a problem, not with a cool gadget.',
     stages: [
-      { k: 'plan' }, { k: 'openrun' },
+      { k: 'meet' }, { k: 'plan' }, { k: 'openrun' },
       reflect('Who did you design for, and what did you change once you thought about what they really need?', 'We designed for', 'At first we thought', 'We changed it because'),
     ],
     badge: { id: 'designer', name: 'Designer', line: 'Planned a robot for a real person' },
@@ -191,7 +202,7 @@ const COURSE: Module[] = [
     n: 11, id: 'm11', title: 'Showcase and Boss', site: 'rescue', idea: 'Explain your thinking', minutes: 40,
     hook: 'Show what you made. Then the power goes out.',
     stages: [
-      { k: 'present' }, { k: 'boss' },
+      { k: 'present' }, { k: 'level', id: 'm11-train', role: 'Change' }, { k: 'boss' },
       reflect('Look back at your first program. What can you do now that you could not do then?', 'In week one I', 'Now I can', 'Next I would like to'),
     ],
     badge: { id: 'showcase', name: 'Showcase', line: 'Presented a robot project' },
@@ -201,16 +212,17 @@ const COURSE: Module[] = [
  *  The very first one starts with the robot, because nothing beats making it move. */
 export const MODULES: Module[] = COURSE.map((m) => {
   const main = m.stages.slice(0, -1), last = m.stages[m.stages.length - 1]
-  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : main.splice(0, 1)), ...(IDEAS[m.id] ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, last] }
+  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : main.splice(0, 1)), ...(IDEAS[m.id] && !main.some((s) => s.k === 'idea') ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, last] }
 })
 export const moduleById = (id: string) => MODULES.find((m) => m.id === id)
 // Named, not numbered, so adding one never moves the saved progress of the others
-const EXTRA = new Set<Stage['k']>(['recall', 'idea', 'world'])
+const EXTRA = new Set<Stage['k']>(['recall', 'idea', 'world', 'meet'])
+const named = (s: Stage) => EXTRA.has(s.k) || (s.k === 'watch' && !!s.key)
 export const stageKey = (m: Module, i: number) => {
   const s = m.stages[i]
-  return s.k === 'level' ? `l:${s.id}` : s.k === 'case' ? `case:${s.id}` : s.k === 'boss' ? 'l:boss' : EXTRA.has(s.k) ? `${m.id}:${s.k}` : `${m.id}:${m.stages.slice(0, i).filter((x) => !EXTRA.has(x.k)).length}`
+  return s.k === 'level' ? `l:${s.id}` : s.k === 'case' ? `case:${s.id}` : s.k === 'boss' ? 'l:boss' : s.k === 'watch' && s.key ? s.key : EXTRA.has(s.k) ? `${m.id}:${s.k}` : `${m.id}:${m.stages.slice(0, i).filter((x) => !named(x)).length}`
 }
-export const STAGE_NAME: Record<Stage['k'], string> = { recall: 'Warm-up', idea: 'Explore', world: 'Real world', level: 'Code', predict: 'Predict', watch: 'Investigate', build: 'Build', passport: 'Passport', case: 'Case', plan: 'Plan', openrun: 'Test', present: 'Present', boss: 'Boss', reflect: 'Reflect' }
+export const STAGE_NAME: Record<Stage['k'], string> = { recall: 'Warm-up', idea: 'Explore', world: 'Real world', level: 'Code', predict: 'Predict', watch: 'Investigate', build: 'Build', passport: 'Passport', case: 'Case', meet: 'Interview', plan: 'Plan', openrun: 'Test', present: 'Present', boss: 'Boss', reflect: 'Reflect' }
 
 export const PARTS = [
   { id: 'hub', name: 'Hub', job: 'Runs your program and tells every other part what to do.', ask: 'The robot needs something to run the program. Which part?' },

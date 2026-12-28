@@ -87,6 +87,6 @@ export type Check =
   | { k: 'uses'; what: StmtKind | `sensor:${SensorName}` | 'var' | 'def'; n?: number }
   | { k: 'maxBlocks'; n: number }
   | { k: 'maxTime'; s: number }
-  | { k: 'did'; what: 'light' | 'beep' | 'touch'; zone?: string; colour?: string }
+  | { k: 'did'; what: 'light' | 'beep' | 'touch'; zone?: string; colour?: string; n?: number }
   | { k: 'gap'; min: number; max: number }
   | { k: 'real' }

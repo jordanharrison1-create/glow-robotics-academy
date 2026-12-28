@@ -142,6 +142,7 @@ function LessonPage({ id }: { id: string }) {
   return (
     <div className="wrap">
       <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="eyebrow">Lesson {m.n + 1}. 40 minutes. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
+      <div className="two even sec brief-row"><div className="card tone c-lime"><h2>If you only read one thing</h2><p>{l.brief}</p></div><div className="card"><h2>Short of time?</h2><p>{l.short}</p></div></div>
       <div className="two sec">
         <div className="card">
           <h2>The 40 minutes</h2>
@@ -150,6 +151,7 @@ function LessonPage({ id }: { id: string }) {
         <div className="stack">
           <div className="card"><h3>Three words to know</h3><dl className="words">{l.words.map(([w, d]) => <div key={w}><dt>{w}</dt><dd>{d}</dd></div>)}</dl></div>
           <div className="card"><h3>If something goes wrong</h3>{l.problems.map((p) => <details key={p.what}><summary>{p.what}</summary><p className="mute">{p.fix}</p></details>)}</div>
+          <div className="card"><h3>Discussion questions, with good answers</h3>{l.share.ask.map((q, n) => <details key={q}><summary>{q}</summary><p className="mute">{l.share.listen[n]}</p></details>)}</div>
           {l.answers.length > 0 && <div className="card"><h3>Answers</h3><div className="row">{l.answers.map((a) => <a key={a} className="btn sm" href={`#teacher-answer-${a}`}><Icon id="play" size={14} />{findLevel(a)!.title}</a>)}</div></div>}
           <div className="card"><h3>Printables</h3><div className="row">{[['sheet', 'Worksheet'], ['offline', 'No Wi-Fi activity'], ['kit', 'Own a kit?'], ['plan', 'Lesson plan']].map(([k, n]) => <a key={k} className="btn sm" href={`#teacher-print-${k}-${id}`}>{n}</a>)}</div></div>
           <div className="card"><h3>Curriculum links</h3><p><b>TY student dimensions:</b> {l.ty.join(', ')}</p><p><b>Junior Cycle Coding:</b> {l.jc.map((j) => `${j} ${JC_CODING[j].toLowerCase()}`).join('; ')}</p><p><b>Leads towards Leaving Cert Computer Science:</b> {l.lc}</p><small>{LC_NOTE}</small></div>

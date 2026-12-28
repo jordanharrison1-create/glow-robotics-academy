@@ -81,18 +81,18 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'm1-stretch', module: 1, title: 'Parking sensor', sites: [S.trackCheck], blocks: ['drive', 'back', 'light', 'beep'], stretch: true,
-    brief: 'Use the live distance reading to stop between 4 and 8 cm from the crate, without touching it. Then beep.',
+    brief: 'Stop between 4 and 8 cm from the crate without touching it, then beep. Run it once, read the distance, and work out how much further to go.',
     checks: [{ k: 'gap', min: 4, max: 8 }, { k: 'did', what: 'beep' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 2 }],
     hints: ['Run it once. What does distance say when it stops?', 'If distance says 20 and you want 6, how much further can it go?', 'Drive 58, then beep.'],
     model: 'robot.drive(58)\nrobot.beep()', wrong: ['robot.drive(72)\nrobot.beep()', 'robot.drive(40)\nrobot.beep()', 'robot.drive(58)'],
   },
   // ---------- 2 First Code ----------
   {
-    id: 'm2-fix', module: 2, title: 'Too far', sites: [S.trackMark], blocks: ['drive'],
-    brief: 'This program drives 120 cm, but the track is only 100 cm long. Fix it so the robot stops on the mark.',
-    start: 'robot.drive(120)', checks: [{ k: 'end', zone: 'mark' }], stars: [{ k: 'maxBlocks', n: 1 }, { k: 'maxTime', s: 4 }],
-    hints: ['The track is 100 cm long and the robot starts near the bottom. Is 120 possible?', 'The mark is near the top, but not at the very edge.', 'Try 68.'],
-    model: 'robot.drive(68)', wrong: ['robot.drive(120)', 'robot.drive(82)', 'robot.drive(20)'],
+    id: 'm2-fix', module: 2, title: 'One block out of place', sites: [S.trackSwap], blocks: MOVE,
+    brief: 'All five blocks are right and so are the numbers, but one block is in the wrong place. Move it so the robot misses the crate and stops on the mark.',
+    start: 'robot.turn(90)\nrobot.drive(40)\nrobot.drive(60)\nrobot.turn(-90)\nrobot.drive(20)', checks: [{ k: 'end', zone: 'mark' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 5 }],
+    hints: ['Run it. Which block sends the robot towards the crate, and when should that happen?', 'The robot has to drive up past the crate before it turns.', 'Tap turn right 90, then use the arrow to move it below drive 40.'],
+    model: 'robot.drive(40)\nrobot.turn(90)\nrobot.drive(60)\nrobot.turn(-90)\nrobot.drive(20)', wrong: ['robot.turn(90)\nrobot.drive(40)\nrobot.drive(60)\nrobot.turn(-90)\nrobot.drive(20)', 'robot.drive(40)\nrobot.drive(60)\nrobot.turn(90)\nrobot.turn(-90)\nrobot.drive(20)', 'robot.drive(40)\nrobot.turn(-90)\nrobot.drive(60)\nrobot.turn(90)\nrobot.drive(20)'],
   },
   {
     id: 'm2-corner', module: 2, title: 'Up and across', sites: [S.trackCorner], blocks: ['drive', 'right', 'left'],
@@ -141,19 +141,19 @@ export const LEVELS: Level[] = [
     model: 'robot.drive(66)\nrobot.drive(-22)\nrobot.turn(90)\nrobot.drive(64)', wrong: ['robot.drive(20)\nrobot.turn(90)\nrobot.drive(64)', 'robot.drive(66)\nrobot.drive(-22)\nrobot.turn(-90)\nrobot.drive(64)', 'robot.drive(66)\nrobot.turn(90)\nrobot.drive(64)'],
   },
   {
-    id: 'm4-block', module: 4, title: 'Around the pool', sites: [S.mower2], blocks: [...LOOP, 'def'],
-    brief: 'Visit all four checkpoints in order. Every leg is "drive, then turn", so make your own block for the part that repeats.',
-    easier: 'def corner():\n    robot.turn(90)\n    robot.beep()\nrobot.drive(68)\ncorner()', checks: [{ k: 'visit', zones: ['checkpoint 1', 'checkpoint 2', 'checkpoint 3', 'checkpoint 4'] }, { k: 'end', zone: 'checkpoint 4' }, { k: 'uses', what: 'def' }], stars: [{ k: 'nobump' }, { k: 'maxTime', s: 14 }],
-    hints: ['What happens at every corner of this route?', 'Make a block that turns right 90. You could make it drive as well.', 'Drive 68, corner, drive 64, corner, drive 24, corner, drive 38.'],
-    model: 'def corner():\n    robot.turn(90)\n\nrobot.drive(68)\ncorner()\nrobot.drive(64)\ncorner()\nrobot.drive(24)\ncorner()\nrobot.drive(38)',
-    wrong: ['robot.drive(68)\nrobot.turn(90)\nrobot.drive(64)\nrobot.turn(90)\nrobot.drive(24)\nrobot.turn(90)\nrobot.drive(38)', 'def corner():\n    robot.turn(90)\nrobot.drive(68)\ncorner()\nrobot.drive(64)\ncorner()\nrobot.drive(60)\ncorner()\nrobot.drive(38)', 'def corner():\n    robot.turn(90)\nrobot.drive(68)\ncorner()\nrobot.drive(64)'],
+    id: 'm4-block', module: 4, title: 'Around the pool', sites: [S.mower2], blocks: [...LOOP, 'beep', 'def'],
+    brief: 'Visit all four checkpoints in order. At each one the robot beeps, then turns right. Make your own block for that, so you write it once and use it four times.',
+    easier: 'def corner():\n    robot.beep()\n    robot.turn(90)\n\nrobot.drive(68)\ncorner()', checks: [{ k: 'visit', zones: ['checkpoint 1', 'checkpoint 2', 'checkpoint 3', 'checkpoint 4'] }, { k: 'end', zone: 'checkpoint 4' }, { k: 'did', what: 'beep', n: 4 }, { k: 'uses', what: 'def' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 11 }],
+    hints: ['Which two things happen at every checkpoint?', 'Make a block called corner with beep and turn right 90 inside it. Then add corner after each drive.', 'Drive 68, corner, drive 64, corner, drive 24, corner, drive 38, corner.'],
+    model: 'def corner():\n    robot.beep()\n    robot.turn(90)\n\nrobot.drive(68)\ncorner()\nrobot.drive(64)\ncorner()\nrobot.drive(24)\ncorner()\nrobot.drive(38)\ncorner()',
+    wrong: ['robot.drive(68)\nrobot.beep()\nrobot.turn(90)\nrobot.drive(64)\nrobot.beep()\nrobot.turn(90)\nrobot.drive(24)\nrobot.beep()\nrobot.turn(90)\nrobot.drive(38)\nrobot.beep()', 'def corner():\n    robot.turn(90)\n\nrobot.drive(68)\ncorner()\nrobot.drive(64)\ncorner()\nrobot.drive(24)\ncorner()\nrobot.drive(38)', 'def corner():\n    robot.beep()\n    robot.turn(90)\n\nrobot.drive(68)\ncorner()\nrobot.drive(64)\ncorner()\nrobot.drive(60)\ncorner()\nrobot.drive(38)\ncorner()'],
   },
   {
     id: 'm4-stretch', module: 4, title: 'Finish the job', sites: [S.mower3], blocks: [...LOOP, 'def'], stretch: true,
     brief: 'No checkpoints this time. Mow at least 60% of the grass and stay out of the pool.',
     checks: [{ k: 'cover', min: 60 }], stars: [{ k: 'nobump' }, { k: 'cover', min: 75 }],
     hints: ['The lawn is an L shape. Which part would you mow first?', 'Do the tall strip on the right, then stripe the area under the pool.', 'Go down the right side and back up 12 cm across. Come down again, then stripe left and right.'],
-    model: 'robot.drive(68)\nrobot.drive(-68)\nrobot.turn(90)\nrobot.drive(4)\nrobot.turn(-90)\nrobot.drive(68)\nrobot.turn(90)\nrobot.drive(62)\nfor i in range(1):\n    robot.turn(90)\n    robot.drive(12)\n    robot.turn(90)\n    robot.drive(70)\n    robot.turn(-90)\n    robot.drive(13)\n    robot.turn(-90)\n    robot.drive(72)',
+    model: 'robot.drive(68)\nrobot.drive(-68)\nrobot.turn(90)\nrobot.drive(4)\nrobot.turn(-90)\nrobot.drive(68)\nrobot.turn(90)\nrobot.drive(62)\nrobot.turn(90)\nrobot.drive(12)\nrobot.turn(90)\nrobot.drive(70)\nrobot.turn(-90)\nrobot.drive(13)\nrobot.turn(-90)\nrobot.drive(72)',
     wrong: ['robot.drive(68)\nrobot.turn(90)\nrobot.drive(64)', 'robot.drive(20)\nrobot.turn(90)\nrobot.drive(60)', 'for i in range(4):\n    robot.drive(68)\n    robot.turn(90)'],
   },
   // ---------- 5 Sense ----------
@@ -166,7 +166,7 @@ export const LEVELS: Level[] = [
   },
   {
     id: 'm5-dock', module: 5, title: 'Three sensors, one delivery', sites: [S.whSense(0), S.whSense(6)], blocks: SENSE,
-    brief: 'Stop when the crate is near and turn the light on. Turn right. Beep at the blue line. Stop when the bumper touches the dock.',
+    brief: 'Four steps. Stop near the crate and turn the light on. Turn right. Beep when you cross the blue line. Stop when the bumper touches the dock. The first stop is written for you.',
     start: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()', easier: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()',
     checks: [{ k: 'did', what: 'light' }, { k: 'did', what: 'beep', zone: 'blue line' }, { k: 'did', what: 'touch' }, { k: 'uses', what: 'sensor:distance' }, { k: 'uses', what: 'sensor:colour' }, { k: 'uses', what: 'sensor:touch' }], stars: [{ k: 'end', zone: 'dock' }, { k: 'maxBlocks', n: 11 }],
     hints: ['Which sensor answers each question: how near, what colour, have I arrived?', 'Three times you need the same shape: start driving, wait until a sensor says something, then act.', 'After the turn: start driving, wait until colour is blue, beep, wait until touching, stop.'],
@@ -204,12 +204,20 @@ export const LEVELS: Level[] = [
     hints: ['At every corner, only one side is open. How can the robot find out which?', 'Drive to the wall, turn right, and check the distance. If it is blocked, turn all the way round.', 'Repeat until at exit: start driving, wait until distance is less than 10, stop, turn right 90, if distance is less than 20 turn right 180.'],
     model: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(180)', wrong: ['while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)', 'robot.drive(72)\nrobot.turn(90)\nrobot.drive(72)\nrobot.turn(90)\nrobot.drive(36)\nrobot.turn(-90)\nrobot.drive(72)', 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() > 20:\n        robot.turn(180)'],
   },
+  // ---------- 7 Debugging Detective ----------
+  {
+    id: 'm7-two', module: 7, title: 'Two faults, one robot', sites: [S.wardOne], blocks: [...LOOP, ...OUT],
+    brief: 'Bed 3 is waiting for clean linen. This program has two faults, so fixing one will not look like success. Find them one at a time, then beep at bed 3.',
+    start: 'robot.light("blue")\nfor i in range(2):\n    robot.drive(34)\nrobot.turn(90)\nrobot.drive(25)\nrobot.beep()', checks: [{ k: 'end', zone: 'bed 3' }, { k: 'did', what: 'beep', zone: 'bed 3' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 6 }],
+    hints: ['Forget the end of the run. Where does the robot turn, and is that beside bed 3?', 'First fault: it turns too soon, so check how many times the loop runs. Then watch which way it turns.', 'Change repeat 2 to repeat 3. Then change turn right 90 to turn left 90.'],
+    model: 'robot.light("blue")\nfor i in range(3):\n    robot.drive(34)\nrobot.turn(-90)\nrobot.drive(25)\nrobot.beep()', wrong: ['robot.light("blue")\nfor i in range(3):\n    robot.drive(34)\nrobot.turn(90)\nrobot.drive(25)\nrobot.beep()', 'robot.light("blue")\nfor i in range(2):\n    robot.drive(34)\nrobot.turn(-90)\nrobot.drive(25)\nrobot.beep()', 'robot.light("blue")\nfor i in range(4):\n    robot.drive(34)\nrobot.turn(-90)\nrobot.drive(25)\nrobot.beep()'],
+  },
   // ---------- 8 Python ----------
   {
     id: 'm8-edit', module: 8, title: 'Read it, change it', sites: [S.whFirst], blocks: ALL, python: true,
-    brief: 'This is the program from day one, now in Python. Change one number so the robot stops in the loading bay.',
+    brief: 'The same loading bay as day one, now in Python. The loop drives a few short steps. Change one number so the robot stops in the bay.',
     start: 'steps = 3\n\nfor i in range(steps):\n    robot.drive(20)', checks: [{ k: 'end', zone: 'loading bay' }], stars: [{ k: 'uses', what: 'var' }, { k: 'maxTime', s: 6 }],
-    hints: ['How far does the robot drive now? Multiply it out.', 'The bay is about 90 cm away. Each step is 20 cm.', 'Change the 20 to 30.'],
+    hints: ['How far does the robot drive now? Multiply it out.', 'The bay is about 90 cm away. Three steps have to add up to that.', 'Change the 20 to 30. Three steps of 30 make 90.'],
     model: 'steps = 3\n\nfor i in range(steps):\n    robot.drive(30)', wrong: ['steps = 3\n\nfor i in range(steps):\n    robot.drive(20)', 'steps = 9\n\nfor i in range(steps):\n    robot.drive(20)', 'steps = 3\n\nfor i in range(step):\n    robot.drive(30)'],
   },
   {
@@ -224,15 +232,15 @@ export const LEVELS: Level[] = [
     id: 'm8-stretch', module: 8, title: 'Spiral mower', sites: [S.mowerCentre], blocks: ALL, python: true, stretch: true,
     brief: 'Start in the middle and mow outwards in a spiral. The side gets longer every turn, so it needs a variable that changes.',
     start: 'side = 10\n\nfor i in range(4):\n    robot.drive(side)\n    robot.turn(90)', checks: [{ k: 'cover', min: 50 }, { k: 'uses', what: 'var' }], stars: [{ k: 'cover', min: 60 }, { k: 'maxBlocks', n: 5 }],
-    hints: ['What has to change after each turn?', 'Add side += 6 inside the loop, and repeat more times.', 'Try range(11) with side += 6.'],
+    hints: ['What has to change after each turn?', 'Add side += 6 inside the loop, and repeat more times.', 'Change range(4) to range(12), and add side += 6 as the last line inside the loop.'],
     model: 'side = 10\n\nfor i in range(12):\n    robot.drive(side)\n    robot.turn(90)\n    side += 6', wrong: ['side = 10\n\nfor i in range(12):\n    robot.drive(side)\n    robot.turn(90)', 'side = 10\n\nfor i in range(30):\n    robot.drive(side)\n    robot.turn(90)\n    side += 6', 'side = 10\n\nfor i in range(12):\n    robot.drive(side)\n    robot.turn(90)\nside += 6'],
   },
   // ---------- 9 Mower 3 ----------
   {
     id: 'm9-edge', module: 9, title: 'Know your edges', sites: [S.mower3], blocks: ALL, python: true,
-    brief: 'Mow without a route. When the colour sensor stops seeing green, stop, reverse a little and turn. Do that four times.',
+    brief: 'Mow without a route. When the colour sensor stops seeing green, stop, reverse a little and turn. Do that six times and see how much lawn you cover.',
     start: 'robot.forward()\nwhile robot.colour() == "green":\n    pass\nrobot.stop()', checks: [{ k: 'cover', min: 25 }, { k: 'uses', what: 'sensor:colour' }], stars: [{ k: 'cover', min: 35 }, { k: 'nobump' }],
-    hints: ['What colour does the sensor see at the edge of the grass?', 'Wrap the program in a repeat, and add reverse 5 and a turn at the end.', 'Repeat 5 times: start driving, wait until colour is not green, stop, reverse 5, turn right 100.'],
+    hints: ['What colour does the sensor see at the edge of the grass?', 'Wrap the program in a repeat, and add reverse 5 and a turn at the end.', 'Repeat 6 times: start driving, wait until colour is not green, stop, reverse 5, turn right 100.'],
     model: 'for i in range(6):\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(100)', wrong: ['robot.forward()\nwhile robot.colour() == "green":\n    pass\nrobot.stop()', 'for i in range(6):\n    robot.drive(60)\n    robot.turn(100)', 'for i in range(6):\n    robot.forward()\n    while robot.colour() != "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(100)'],
   },
   {
@@ -252,6 +260,15 @@ export const LEVELS: Level[] = [
   },
   // ---------- 11 Boss ----------
   {
+    id: 'm11-train', module: 11, title: 'Which way is open?', blocks: ALL, python: true, early: true, maxTime: 25,
+    sites: [S.maze('train-right', 'rescue', [[0, 3], [0, 2], [0, 1], [1, 1], [2, 1]], 0, 'Training corridor 1'), S.maze('train-left', 'rescue', [[2, 3], [2, 2], [2, 1], [1, 1], [0, 1]], 0, 'Training corridor 2')],
+    brief: 'Warm up for the boss. One corridor bends right and the other bends left. The loop is written and it always turns right. Add the decision: if the way ahead is blocked after that turn, turn all the way round.',
+    start: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)', checks: [{ k: 'end', zone: 'exit' }], stars: [{ k: 'maxTime', s: 10 }, { k: 'maxBlocks', n: 7 }],
+    hints: ['Run it as it is. Which corridor works, and what does the distance say in the other one?', 'After the turn, a small distance means a wall. Put an if block at the end, inside the loop.', 'If distance is less than 20, turn right 180. It goes last, inside the repeat until.'],
+    model: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(180)',
+    wrong: ['while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)', 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() > 20:\n        robot.turn(180)', 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(90)'],
+  },
+  {
     id: 'boss', module: 11, title: 'Blackout', blocks: ALL, python: true, early: true, maxTime: 150,
     sites: [
       S.maze('dark-warehouse', 'warehouse', [[2, 3], [2, 2], [3, 2], [4, 2], [4, 1], [4, 0], [3, 0], [2, 0]], 0, 'Dark warehouse'),
@@ -260,7 +277,7 @@ export const LEVELS: Level[] = [
     ],
     brief: 'The power is out and the robot is on its own. Write one program that finds the exit in three sites you have not seen.',
     easier: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)', checks: [{ k: 'end', zone: 'exit' }], stars: [{ k: 'nobump' }, { k: 'real' }],
-    hints: ['You solved this once already, in search and rescue. What was the rule at each corner?', 'Keep looping until the robot is at the exit. Never write a fixed distance.', 'Repeat until at exit: start driving, wait until distance is less than 10, stop, turn right 90, and if distance is less than 20 turn right 180.'],
+    hints: ['You did this in the warm-up. What was the rule at each corner?', 'Keep looping until the robot is at the exit. Never write a fixed distance.', 'Repeat until at exit: start driving, wait until distance is less than 10, stop, turn right 90, and if distance is less than 20 turn right 180.'],
     model: FINDWAY, wrong: ['robot.drive(36)\nrobot.turn(90)\nrobot.drive(72)', 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)', 'while not robot.at("exit"):\n    robot.forward()'],
   },
 ]

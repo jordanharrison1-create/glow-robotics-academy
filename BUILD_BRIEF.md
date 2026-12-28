@@ -67,3 +67,9 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - `Spin.tsx` is the front page's scroll film: 48 frames drawn on a canvas, driven by scroll position. Lesson steps wipe across like a page (`data-go`), answers nudge or shake, and artwork drifts a little as its tile passes (CSS `view()` timeline, so it costs no script).
 - `Recap.tsx` (`#story`) cuts the student's own saved programs into a short film. Numbers come only from their saved work.
 - "Less movement" in Settings, or the device's own reduced-motion setting, stops all of it. Nothing may depend on movement to be understood.
+
+## Lessons (round seven)
+
+- Module 2 opens with a sequence fault (`m2-fix`: move one block), module 4's own block has a reason to exist (beep and turn, four times), module 7 ends with two faults that hide each other (`m7-two`), module 9 starts by watching a 90 degree mower get stuck at 62%, module 10 starts with an interview (`content/people.ts`, `src/student/Meet.tsx`), and module 11 has a warm-up before the boss (`m11-train`).
+- Every lesson has `brief` (one thing to know), `short` (what to skip) and `share.listen` (a good answer for each discussion question). `tests/lessons.test.ts` keeps them complete, and checks that "Open ..." names the step live lessons go to.
+- New stages: give a `watch` a `key`, or add the kind to `EXTRA` in `content/modules.ts`, so saved progress never shifts.

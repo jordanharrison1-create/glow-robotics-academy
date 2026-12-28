@@ -26,7 +26,7 @@ export function PyLine({ text }: { text: string }) {
 
 export function PyView({ code, active, picked, onPick, bad }: { code: string; active?: number; picked?: number; onPick?: (n: number) => void; bad?: number }) {
   return (
-    <div className="py ro mono" role="group" aria-label="Python program">
+    <div className="py ro mono" role="group" tabIndex={onPick ? undefined : 0} aria-label="Python program">
       {code.split('\n').map((l, i) => {
         const cls = cx('py-row', active === i + 1 && 'run', bad === i + 1 && 'err', picked === i + 1 && 'picked')
         const inner = <><i>{i + 1}</i><code><PyLine text={l} />{'\n'}</code></>

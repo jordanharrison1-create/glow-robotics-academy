@@ -17,6 +17,7 @@ import { BenchView } from './BenchView.tsx'
 import { caseById, CaseView } from './Case.tsx'
 import { IdeaView, RealWorldView, Recall } from './Explore.tsx'
 import { PredictRound } from './Predict.tsx'
+import { Meet } from './Meet.tsx'
 import { OpenRun, PlanForm, Present } from './Project.tsx'
 import { useOpenTo } from './Missions.tsx'
 
@@ -50,6 +51,7 @@ function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: ()
   if (s.k === 'world') return <RealWorldView m={m} onDone={() => { completeStage(k, XP.world); next() }} />
   if (s.k === 'build') return <Build onDone={() => { completeStage(k, XP.build); next() }} />
   if (s.k === 'passport') return <Passport onDone={() => { completeStage(k, XP.passport); next() }} />
+  if (s.k === 'meet') return <Meet onDone={() => { completeStage(k, XP.meet); next() }} />
   if (s.k === 'plan') return <PlanForm onDone={() => { completeStage(k, XP.plan); next() }} />
   if (s.k === 'openrun') return <OpenRun onDone={() => { completeStage(k, XP.openrun); next() }} />
   if (s.k === 'present') return <Present onDone={() => { completeStage(k, XP.present); next() }} />
@@ -86,7 +88,9 @@ function Watch({ s, onDone }: { s: Extract<Stage, { k: 'watch' }>; onDone: () =>
   const prog = useMemo(() => programOf(s.code), [s])
   const py = useMemo(() => toPython(prog), [prog])
   const [seen, setSeen] = useState(false)
-  const run = useRun(useMemo(() => [s.site], [s]), { onEnd: () => { setSeen(true); return 'stop' } })
+  const run = useRun(useMemo(() => [s.site], [s]), { goal: useMemo(() => ({ checks: [], maxTime: s.maxTime }), [s]), onEnd: () => { setSeen(true); return 'stop' } })
+  const pace = s.speed ?? 1
+  useEffect(() => run.setSpeed(pace), [pace]) // eslint-disable-line react-hooks/exhaustive-deps
   const start = () => { run.start(prog); countRun() }
   return (
     <div className="split">
@@ -94,7 +98,7 @@ function Watch({ s, onDone }: { s: Extract<Stage, { k: 'watch' }>; onDone: () =>
       <div className="side">
         <h2>{s.ask}</h2>
         <div className="code-card">{s.python ? <PyView code={py.text} active={py.lines[run.active]} /> : <Blocks program={prog} blocks={[]} site={s.site} active={run.active} />}</div>
-        <div className="row"><button className={cx('btn', seen ? 'quiet' : 'main')} onClick={start} disabled={run.state === 'running'}><Icon id="play" size={18} />{seen ? 'Run it again' : 'Run'}</button><button className="btn quiet" onClick={() => run.setSpeed(run.speed === 1 ? 0.5 : 1)} aria-pressed={run.speed !== 1}>{run.speed === 1 ? 'Slow motion' : 'Normal speed'}</button></div>
+        <div className="row"><button className={cx('btn', seen ? 'quiet' : 'main')} onClick={start} disabled={run.state === 'running'}><Icon id="play" size={18} />{seen ? 'Run it again' : 'Run'}</button><button className="btn quiet" onClick={() => run.setSpeed(run.speed === pace ? (pace > 1 ? 1 : 0.5) : pace)} aria-pressed={run.speed !== pace}>{run.speed !== pace ? (pace > 1 ? `${pace} times speed` : 'Normal speed') : pace > 1 ? 'Real speed' : 'Slow motion'}</button></div>
         {seen && <Quiz qs={s.questions} onDone={onDone} />}
       </div>
     </div>

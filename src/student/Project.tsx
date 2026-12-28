@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { PROJECT_ZONES } from '../../content/people.ts'
+import { moduleById } from '../../content/modules.ts'
 import { mower3, trackMark, whTwoBays, junction } from '../../content/sites.ts'
 import { type Level } from '../../content/levels.ts'
 import type { Plan } from '../../engine/progress.ts'
@@ -14,10 +16,10 @@ import { parsePython } from '../../engine/python.ts'
 
 const spot = (name: string, x: number, y: number) => ({ name, x: x - 9, y: y - 9, w: 18, h: 18, role: 'goal' as const, colour: 'white' as const, label: name[0].toUpperCase() + name.slice(1) })
 export const PROJECT_SITES: Record<string, { site: Site; label: string; zones: string[] }> = {
-  warehouse: { label: 'Warehouse', site: { ...whTwoBays, id: 'project-wh' }, zones: ['bay 2', 'bay 4'] },
-  home: { label: 'Test track', site: { ...trackMark, id: 'project-tr', start: { x: 16, y: 84, h: 0 }, zones: [spot('kitchen', 18, 16), spot('person', 82, 18), spot('door', 82, 82)] }, zones: ['kitchen', 'person', 'door'] },
-  garden: { label: 'Garden', site: { ...mower3, id: 'project-ga', zones: [...mower3.zones, spot('gate', 80, 84), spot('shed', 16, 84)] }, zones: ['gate', 'shed'] },
-  rescue: { label: 'Damaged building', site: junction('left', 'project-re'), zones: ['survivor'] },
+  warehouse: { label: 'Warehouse', site: { ...whTwoBays, id: 'project-wh' }, zones: PROJECT_ZONES.warehouse },
+  home: { label: 'Test track', site: { ...trackMark, id: 'project-tr', start: { x: 16, y: 84, h: 0 }, zones: [spot('kitchen', 18, 16), spot('person', 82, 18), spot('door', 82, 82)] }, zones: PROJECT_ZONES.home },
+  garden: { label: 'Garden', site: { ...mower3, id: 'project-ga', zones: [...mower3.zones, spot('gate', 80, 84), spot('shed', 16, 84)] }, zones: PROJECT_ZONES.garden },
+  rescue: { label: 'Damaged building', site: junction('left', 'project-re'), zones: PROJECT_ZONES.rescue },
 }
 const NEEDS: [string, string, string][] = [
   ['Access', 'Someone who finds it hard to carry things around their home', 'Bringing a drink from the kitchen without spilling it'],
@@ -25,7 +27,7 @@ const NEEDS: [string, string, string][] = [
   ['Rescue', 'A fire crew outside a damaged building', 'Finding out whether a corridor is safe before a person goes in'],
   ['Environment', 'Volunteers who look after a beach', 'Collecting litter from the same strip every morning'],
 ]
-const blank: Plan = { team: '', user: '', need: '', job: '', steps: '', sensors: [], test: '', site: 'home', zone: 'person', t: 0 }
+export const blank: Plan = { team: '', user: '', need: '', job: '', steps: '', sensors: [], test: '', site: 'home', zone: 'person', t: 0 }
 
 export function PlanForm({ onDone }: { onDone: () => void }) {
   const saved = useProgress((p) => p.plan)
@@ -86,7 +88,7 @@ export function Present({ onDone }: { onDone: () => void }) {
   const me = useBackend(student)
   const [others, setOthers] = useState<{ id: string; plan: Plan }[] | null>(null)
   useEffect(() => { if (me) api<{ projects: { id: string; plan: Plan }[] }>('/api/class/projects').then((r) => setOthers(r.projects), () => null) }, [me])
-  if (!plan) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Nothing to show yet</h1><p>Your project starts in Robots for People. Plan it there, then come back to present it.</p><a className="btn main" href="#m10-1">Go to Robots for People</a></div>
+  if (!plan) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Nothing to show yet</h1><p>Your project starts in Robots for People. Plan it there, then come back to present it.</p><a className="btn main" href={`#m10-${moduleById('m10')!.stages.findIndex((s) => s.k === 'plan') + 1}`}>Go to Robots for People</a></div>
   return (
     <div className="wrap stack">
       <div><h1>Showcase</h1><p className="mute">Two minutes a team. Say who it is for, what they need, what you tried first and what you changed.</p></div>

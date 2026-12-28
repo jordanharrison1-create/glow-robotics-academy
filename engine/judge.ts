@@ -11,7 +11,7 @@ export type Verdict = { pass: boolean; headline: string; detail: string; checks:
 const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth']
 const after = (turns: number) => (turns === 0 ? 'before the first turn' : `after the ${ORD[turns] ?? `${turns}th`} turn`)
 const secs = (t: number) => `${t.toFixed(1)} seconds in`
-const the = (s: string) => (/^(bay|checkpoint|corner)/i.test(s) ? s : `the ${s}`)
+const the = (s: string) => (/^(bay|bed|checkpoint|corner)/i.test(s) ? s : `the ${s}`)
 
 const BLOCK_NAMES: Partial<Record<StmtKind | string, string>> = {
   repeat: 'a repeat block', until: 'a repeat until block', forever: 'a forever block', if: 'an if block', waitUntil: 'a wait until block', def: 'your own block', var: 'a variable',
@@ -28,7 +28,7 @@ export function checkLabel(c: Check): string {
     case 'uses': return `Use ${BLOCK_NAMES[c.what] ?? c.what}${c.n && c.n > 1 ? ` ${c.n} times` : ''}`
     case 'maxBlocks': return c.n === 1 ? "Just 1 block" : `${c.n} blocks or fewer`
     case 'maxTime': return `${c.s} seconds or less`
-    case 'did': return c.what === 'touch' ? 'Touch the dock with the bumper' : `${c.what === 'light' ? `Turn the light ${c.colour ?? 'on'}` : 'Beep'}${c.zone ? ` at ${the(c.zone)}` : ''}`
+    case 'did': return c.what === 'touch' ? 'Touch the dock with the bumper' : `${c.what === 'light' ? `Turn the light ${c.colour ?? 'on'}` : c.n ? `Beep ${c.n} times` : 'Beep'}${c.zone ? ` at ${the(c.zone)}` : ''}`
     case 'gap': return `Stop ${c.min} to ${c.max} cm from what's ahead`
     case 'real': return 'Still works with real-world wobble'
   }
@@ -69,14 +69,14 @@ export function runCheck(c: Check, s: Sim, goal: Goal): CheckResult {
     case 'maxBlocks': return { ok: countBlocks(p) <= c.n, msg: `Your program has ${countBlocks(p)} blocks. Can you do it in ${c.n}?` }
     case 'maxTime': return { ok: s.t <= c.s, msg: `It took ${s.t.toFixed(1)} seconds. Aim for ${c.s}.` }
     case 'did': {
-      const ok = s.events.some((e) => {
+      const hits = s.events.filter((e) => {
         if (e.type !== c.what || (e.what === 'off' && c.what === 'light')) return false
         if (c.colour && e.what !== c.colour) return false
         const z = c.zone && c.what !== 'touch' ? s.site.zones.filter((x) => x.name === c.zone) : null
         return !z || z.some((r) => e.x >= r.x - 8 && e.x <= r.x + r.w + 8 && e.y >= r.y - 8 && e.y <= r.y + r.h + 8)
       })
-      const where = c.zone ? ` at ${the(c.zone)}` : ''
-      return { ok, msg: c.what === 'touch' ? "The bumper never touched the dock." : c.what === 'light' ? `The light needs to turn ${c.colour ?? 'on'}${where}.` : `The robot didn't beep${where}.` }
+      const ok = hits.length >= (c.n ?? 1), where = c.zone ? ` at ${the(c.zone)}` : ''
+      return { ok, msg: c.what === 'touch' ? "The bumper never touched the dock." : c.what === 'light' ? `The light needs to turn ${c.colour ?? 'on'}${where}.` : c.n && hits.length ? `The robot beeped ${hits.length === 1 ? 'once' : `${hits.length} times`}. It needs to beep ${c.n} times.` : `The robot didn't beep${where}.` }
     }
     case 'gap': return { ok: s.distance >= c.min && s.distance <= c.max, msg: `The robot stopped ${Math.round(s.distance)} cm away. Aim for ${c.min} to ${c.max} cm.` }
     case 'real': {

@@ -62,14 +62,17 @@ export function Player({ id }: { id: string }) {
           {notes && (
             <aside className="notes" aria-label="Teacher notes">
               <h2>Your notes</h2>
+              {k === 'hook' && <div className="brief"><h3>If you only read one thing</h3><p>{l.brief}</p></div>}
               {!live.on && live.id && <div><h3>New: go live</h3><p>Press Go live and every student's screen follows this lesson. Eyes up pauses all of them while you talk.</p></div>}
               {live.on && live.demo && <div><h3>See what students see</h3><p>Open <a href="#home">the student side</a> in this demo. Your lesson stays live.</p></div>}
               <div><h3>Say</h3><p>Read the large text aloud, or put it in your own words.</p></div>
               {k === 'hook' && <div><h3>Do</h3><p>{l.hook.do}</p></div>}
               {(k === 'predict' || k === 'main') && <div><h3>Students should see</h3><p>{l[k].see}</p></div>}
               {(k === 'main' || k === 'predict') && <div><h3>If something goes wrong</h3>{l.problems.map((p) => <details key={p.what}><summary>{p.what}</summary><p>{p.fix}</p></details>)}</div>}
+              {k === 'main' && <div><h3>Short of time?</h3><p>{l.short}</p></div>}
               {k === 'main' && l.answers.length > 0 && <div><h3>Show me the answer</h3><p>Runs our tested answer on the board.</p><div className="row" style={{ marginTop: 8 }}>{l.answers.map((a) => <button key={a} className="btn sm" onClick={() => setAnswer(a)}><Icon id="play" size={14} />{findLevel(a)!.title}</button>)}</div></div>}
-              {k === 'main' && !l.answers.length && <div><h3>Answers</h3><p>{id === 'm7' ? 'Each case explains itself once it is solved. Ask students to show you the graph, not the answer.' : 'There is no single answer here. Check that the plan names a user, a need and a test.'}</p></div>}
+              {k === 'main' && !l.answers.length && <div><h3>Answers</h3><p>There is no single answer here. Check that the plan names a user, a need and a test.</p></div>}
+              {k === 'share' && <div><h3>What good answers sound like</h3>{l.share.ask.map((q, n) => <details key={q}><summary>{q}</summary><p>{l.share.listen[n]}</p></details>)}</div>}
               {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
               {k === 'reflect' && <div><h3>Before the bell</h3><p>Students press Save to my portfolio. You can read their reflections on the class page. {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
               {(id === 'm0' || id === 'm11') && k === 'hook' && <div><h3>Before and after</h3><p>{id === 'm0' ? 'Ask students to do Before you start at the top of their Course list. It takes five minutes and works well as homework.' : 'Students can now repeat the ten questions from week one. The class page shows the growth.'}</p></div>}
@@ -87,7 +90,7 @@ export function Answer({ id, bare }: { id: string; bare?: boolean }) {
   const l = findLevel(id)!
   const prog = useMemo(() => programOf(l.model), [l])
   const py = useMemo(() => toPython(prog), [prog])
-  const [lang, setLang] = useState<'blocks' | 'python'>(l.module >= 8 && id !== 'boss' ? 'python' : 'blocks')
+  const [lang, setLang] = useState<'blocks' | 'python'>(l.module >= 8 && l.module < 11 ? 'python' : 'blocks')
   const run = useRun(l.sites, { goal: l, onEnd: (_, i) => (i + 1 < l.sites.length ? 'next' : 'stop') })
   return (
     <div className={bare ? 'split in-player' : 'split'}>
