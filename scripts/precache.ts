@@ -14,6 +14,12 @@ const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).r
 writeFileSync('dist/sw.js', sw)
 for (const f of files) if (/\.(js|css|html|webmanifest|svg)$/.test(f)) { const b = readFileSync(f); writeFileSync(`${f}.br`, brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } })) }
 
+// iPads that stop at iPadOS 15 cannot read these, and would show no robot at all.
+for (const f of files) if (/\.js$/.test(f)) {
+  const bad = /\bstatic\s*\{|\(\?<[=!]|\.(?:findLast|toSorted|toReversed|toSpliced)\(|Object\.groupBy|\.roundRect\(/.exec(readFileSync(f, 'utf8'))
+  if (bad) { console.error(`${f} uses "${bad[0]}", which iPadOS 15 cannot run.`); process.exit(1) }
+}
+
 // The first page must stay small. This stops the build if it grows past the limit in the brief.
 const html = readFileSync('dist/index.html', 'utf8')
 const first = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])

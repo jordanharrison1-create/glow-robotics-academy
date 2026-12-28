@@ -73,3 +73,9 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - Module 2 opens with a sequence fault (`m2-fix`: move one block), module 4's own block has a reason to exist (beep and turn, four times), module 7 ends with two faults that hide each other (`m7-two`), module 9 starts by watching a 90 degree mower get stuck at 62%, module 10 starts with an interview (`content/people.ts`, `src/student/Meet.tsx`), and module 11 has a warm-up before the boss (`m11-train`).
 - Every lesson has `brief` (one thing to know), `short` (what to skip) and `share.listen` (a good answer for each discussion question). `tests/lessons.test.ts` keeps them complete, and checks that "Open ..." names the step live lessons go to.
 - New stages: give a `watch` a `key`, or add the kind to `EXTRA` in `content/modules.ts`, so saved progress never shifts.
+
+## Older devices (round eight)
+
+- The build targets Safari 15, because iPad Air 2 and mini 4 stop there. `scripts/precache.ts` fails the build if code they cannot read gets in (three.js ships some). `public/old.js` shows a plain message on anything older.
+- CSS that needs `color-mix` has a fallback under `@supports not`. A plain line before it is not enough when the value contains `var()`.
+- Checked by taking those features away in Chromium, not on a real iPad.

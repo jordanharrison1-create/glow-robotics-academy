@@ -618,7 +618,7 @@ export class World {
     ring.position.set(bx, 0.026, bz)
     const c = document.createElement('canvas'); c.width = 320; c.height = 128
     const k = c.getContext('2d')!
-    k.fillStyle = '#ffc234'; k.beginPath(); k.roundRect(6, 6, 308, 116, 44); k.fill()
+    k.fillStyle = '#ffc234'; k.beginPath(); k.moveTo(50, 6); k.arcTo(314, 6, 314, 122, 44); k.arcTo(314, 122, 6, 122, 44); k.arcTo(6, 122, 6, 6, 44); k.arcTo(6, 6, 314, 6, 44); k.fill()
     k.fillStyle = '#14215a'; k.font = '800 66px Unbounded Variable, Figtree Variable, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(`${g.cm} cm`, 160, 68, 280)
     const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, toneMapped: false })), size = Math.max(this.site.w, this.site.h) * U * 0.17
     ;(tag.material.map as T.Texture).colorSpace = T.SRGBColorSpace
