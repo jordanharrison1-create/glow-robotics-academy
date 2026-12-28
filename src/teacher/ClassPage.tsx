@@ -148,9 +148,9 @@ export function Setup() {
       <div className="two even">
         {cls && (
           <div className="stack">
-            <div className="card">
+            <div className="card join-card">
               <div className="row spread"><h2>{cls.name}</h2>{!demo && classes.length > 1 && <select aria-label="Class" value={cls.id} onChange={(e) => setActiveClass(e.target.value)} style={{ width: 'auto' }}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</div>
-              <p className="mono" style={{ fontSize: '2rem', fontWeight: 700 }}>{cls.code}</p>
+              <p className="big-code">{cls.code}</p>
               <p className="mute">Students type this and their first name. Send them the link, or put the poster on the board.</p>
               <div className="row"><a className="btn main" href="#teacher-print-poster">Join poster</a>{!demo && <CopyButton text={link}>Copy the link</CopyButton>}</div>
             </div>

@@ -8,6 +8,7 @@ import { Lab } from '../lab/Lab.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
 import { patchProgress, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
+import { asset } from '../ui/ui.tsx'
 import { runAll } from '../../engine/sim.ts'
 import { parsePython } from '../../engine/python.ts'
 
@@ -34,8 +35,8 @@ export function PlanForm({ onDone }: { onDone: () => void }) {
   useEffect(() => { const t = setTimeout(() => f !== saved && (f.user || f.need || f.team) && patchProgress({ plan: { ...f, t: Date.now() } }), 900); return () => clearTimeout(t) }, [f]) // eslint-disable-line react-hooks/exhaustive-deps
   const s = PROJECT_SITES[f.site] ?? PROJECT_SITES.home
   return (
-    <div className="wrap stack">
-      <div><h1>Plan your robot</h1><p className="mute">Start with a person, not a robot. Work in a team of two to four on one device.</p></div>
+    <div className="flood c-amber plan"><div className="wrap stack">
+      <div className="plan-top"><div><h1>Plan your robot</h1><p>Start with a person, not a robot. Work in a team of two to four on one device.</p></div><img src={asset('art/m10.webp')} alt="" /></div>
       <div className="picks">{NEEDS.map(([n, user, need]) => <button key={n} onClick={() => set({ user, need })}>Idea: {n}</button>)}</div>
       <div className="two even">
         <div className="stack">
@@ -52,7 +53,7 @@ export function PlanForm({ onDone }: { onDone: () => void }) {
         </div>
       </div>
       <button className="btn main" disabled={!ok} onClick={() => { patchProgress({ plan: { ...f, t: Date.now() } }); onDone() }}>{ok ? 'Build and test it' : 'Fill in who, the need and the test first'}</button>
-    </div>
+    </div></div>
   )
 }
 const siteOf = (p: Plan | null) => PROJECT_SITES[p?.site ?? 'home'] ?? PROJECT_SITES.home
@@ -85,7 +86,7 @@ export function Present({ onDone }: { onDone: () => void }) {
   const me = useBackend(student)
   const [others, setOthers] = useState<{ id: string; plan: Plan }[] | null>(null)
   useEffect(() => { if (me) api<{ projects: { id: string; plan: Plan }[] }>('/api/class/projects').then((r) => setOthers(r.projects), () => null) }, [me])
-  if (!plan) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Nothing to show yet</h1><p>Plan your project in the last module first.</p><a className="btn main" href="#m10-1">Go to Robots for People</a></div>
+  if (!plan) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Nothing to show yet</h1><p>Your project starts in Robots for People. Plan it there, then come back to present it.</p><a className="btn main" href="#m10-1">Go to Robots for People</a></div>
   return (
     <div className="wrap stack">
       <div><h1>Showcase</h1><p className="mute">Two minutes a team. Say who it is for, what they need, what you tried first and what you changed.</p></div>

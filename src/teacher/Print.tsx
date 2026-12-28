@@ -4,6 +4,7 @@ import { JC_CODING, LC_NOTE, TY_DIMENSIONS } from '../../content/curriculum.ts'
 import { DESCRIPTOR as D } from '../../content/descriptor.ts'
 import { LEGO_LINE, LESSONS, lessonById, openNext, TIMES } from '../../content/lessons.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
+import { toneOf } from '../ui/Marks.tsx'
 import { asset, PrintButton } from '../ui/ui.tsx'
 import { useClass } from './data.ts'
 
@@ -19,7 +20,7 @@ function Hub() {
   return (
     <div className="wrap">
       <h1 style={{ marginBottom: 18 }}>Print</h1>
-      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l]) => <a key={k} className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p></a>)}</div>
+      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l], i) => <a key={k} className={`card tone c-${toneOf(i)}`} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p></a>)}</div>
       <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
     </div>
   )
