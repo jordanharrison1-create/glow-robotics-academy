@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { FINISHES } from '../../content/game.ts'
-import type { Site } from '../../engine/types.ts'
 import { RANGE, type Sim } from '../../engine/sim.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
@@ -68,7 +67,7 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
         const q = settings.get().quality
         build(m, q === 'auto' ? ((ls.get(QKEY) as Level | null) ?? m.guessLevel()) : q)
         ro = new ResizeObserver(() => {
-          world.current?.resize(box.current!.clientWidth, box.current!.clientHeight)
+          if (box.current) world.current?.resize(box.current.clientWidth, box.current.clientHeight)
           wake.current()
         })
         ro.observe(box.current!)

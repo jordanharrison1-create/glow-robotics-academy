@@ -1,0 +1,17 @@
+import { Component, StrictMode, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { App } from './App.tsx'
+import { startBackend } from './api/sync.ts'
+import './styles.css'
+
+/** If one screen breaks, the student gets a way back instead of a blank page. Their work is already saved. */
+class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
+  state = { bad: false }
+  static getDerivedStateFromError() { return { bad: true } }
+  render() {
+    return this.state.bad ? <main className="wrap narrow intro" style={{ minHeight: '80dvh' }}><h1>That screen stopped working</h1><p>Your work is saved. Reload to carry on.</p><button className="btn main" onClick={() => location.reload()}>Reload</button></main> : this.props.children
+  }
+}
+createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>)
+void startBackend()
+if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'preview') addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => null))

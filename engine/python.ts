@@ -301,7 +301,8 @@ export function parsePython(src: string): Program {
       const b = { id: id(), line }
       const body = suite('the while loop')
       if (c.t === 'bool' && c.v) return [{ ...b, t: 'forever', body }]
-      if (c.t === 'not') return [body.length ? { ...b, t: 'until', c: c.a, body } : { ...b, t: 'waitUntil', c: c.a }]
+      const stop = opposite(c)
+      if (stop) return [body.length ? { ...b, t: 'until', c: stop, body } : { ...b, t: 'waitUntil', c: stop }]
       return [body.length ? { ...b, t: 'while', c, body } : { ...b, t: 'waitUntil', c: { t: 'not', a: c } }]
     }
     if (eat('for')) {
@@ -369,6 +370,17 @@ const wrapIf = (s: string, y: boolean) => (y ? `(${s})` : s)
 const neg = (e: Expr): string => (e.t === 'num' ? String(-e.v) : `-${exprPy(e, 7)}`)
 
 /** Turns a program into Python, and says which line each block became. */
+// Blocks say "wait until distance < 10". Python says "while distance >= 10", which means the same
+// thing and is how a programmer would write it. These turn one into the other, both ways.
+const FLIP: Record<string, string> = { '<': '>=', '>=': '<', '>': '<=', '<=': '>', '==': '!=', '!=': '==' }
+function opposite(c: Expr): Expr | null {
+  if (c.t === 'not') return c.a
+  return c.t === 'op' && FLIP[c.op] ? ({ ...c, op: FLIP[c.op] } as Expr) : null
+}
+function untilPy(c: Expr) {
+  const o = c.t === 'not' ? null : opposite(c)
+  return o ? exprPy(o) : `not ${exprPy(c, 3)}`
+}
 export function toPython(prog: Program): { text: string; lines: Record<string, number> } {
   const out: string[] = []
   const lines: Record<string, number> = {}
@@ -407,7 +419,7 @@ export function toPython(prog: Program): { text: string; lines: Record<string, n
       case 'return': return one(s.v ? `return ${exprPy(s.v)}` : 'return')
       case 'if': return ifs(s, d, 'if')
       case 'waitUntil':
-        one(`while not ${exprPy(s.c, 3)}:`)
+        one(`while ${untilPy(s.c)}:`)
         return put(d + 1, 'pass')
       case 'repeat':
         one(`for ${'ijkmn'[loop % 5]} in range(${exprPy(s.n)}):`)
@@ -416,7 +428,7 @@ export function toPython(prog: Program): { text: string; lines: Record<string, n
         loop--
         return
       case 'forever': one('while True:'); return body(s.body, d + 1)
-      case 'until': one(`while not ${exprPy(s.c, 3)}:`); return body(s.body, d + 1)
+      case 'until': one(`while ${untilPy(s.c)}:`); return body(s.body, d + 1)
       case 'while': one(`while ${exprPy(s.c)}:`); return body(s.body, d + 1)
       case 'for': {
         const from = s.from.t === 'num' && s.from.v === 0, by = s.by.t === 'num' && s.by.v === 1

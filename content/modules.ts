@@ -108,7 +108,7 @@ export const MODULES: Module[] = [
     hook: 'So far the robot has been driving blind. Time to let it look where it is going.',
     stages: [
       {
-        k: 'watch', site: S.whStop(40), code: 'robot.forward()\nwhile not robot.distance() < 30:\n    pass\nrobot.stop()', ask: 'Nobody told this robot how far to drive. Watch the distance reading as it goes.',
+        k: 'watch', site: S.whStop(40), code: 'robot.forward()\nwhile robot.distance() >= 30:\n    pass\nrobot.stop()', ask: 'Nobody told this robot how far to drive. Watch the distance reading as it goes.',
         questions: [
           { q: 'How did the robot know when to stop?', options: ['The program gave it a distance to drive', 'It waited for a sensor reading to change', 'It hit something'], answer: 1, why: 'The program says: keep going until the distance is less than 30, then stop.' },
           { q: 'If someone moves the crate 20 cm closer, what happens?', options: ['It crashes', 'It stops 20 cm sooner, at the same gap', 'It stops at the same place as before'], answer: 1, why: 'It reacts to the crate, not to a number you guessed. That is the point of a sensor.' },
@@ -125,7 +125,7 @@ export const MODULES: Module[] = [
     hook: 'A building has partly collapsed. The map is wrong. The robot has to work it out for itself.',
     stages: [
       {
-        k: 'watch', site: S.junction('right'), code: 'robot.forward()\nwhile not robot.distance() < 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.light("red")\nelse:\n    robot.light("green")', ask: 'The robot reaches a junction and looks left. Watch the light.',
+        k: 'watch', site: S.junction('right'), code: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.light("red")\nelse:\n    robot.light("green")', ask: 'The robot reaches a junction and looks left. Watch the light.',
         questions: [
           { q: 'Why did the light turn green?', options: ['The way on the left was clear', 'The way on the left was blocked', 'It always turns green'], answer: 0, why: 'The distance was more than 40, so the robot skipped the first part and ran the else part.' },
           { q: 'In a building where the left is blocked, what would the same program do?', options: ['Green light', 'Red light', 'Nothing'], answer: 1, why: 'Same program, different building, different result. That is a decision.' },

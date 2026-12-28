@@ -28,13 +28,13 @@ export const CASES: Case[] = [
   c({
     id: 'c1', no: '01', title: 'It hit the crate. Why?', site: S.whStop(60), graph: 'distance', mark: 2,
     report: 'Night shift says the robot was meant to stop short of the crate. It did not.',
-    code: 'robot.speed(45)\nrobot.forward()\nwhile not robot.distance() < 2:\n    pass\nrobot.stop()\nrobot.light("red")', line: 3,
+    code: 'robot.speed(45)\nrobot.forward()\nwhile robot.distance() >= 2:\n    pass\nrobot.stop()\nrobot.light("red")', line: 3,
     causes: [
       { label: 'Stopping distance', reply: 'Yes. At 45 cm a second the robot needs a few centimetres to brake. It only started braking at 2.' },
       { label: 'The light', reply: 'The light comes on after the robot has stopped, so it cannot cause the bump.' },
       { label: 'It never stops', reply: 'Look at the end of the graph. It did stop, just too late.' },
     ],
-    cause: 0, fix: 'robot.speed(45)\nrobot.forward()\nwhile not robot.distance() < 15:\n    pass\nrobot.stop()\nrobot.light("red")',
+    cause: 0, fix: 'robot.speed(45)\nrobot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")',
     explain: 'The robot reacted too late. Anything that moves needs room to stop, and the faster it goes, the more room it needs.', checks: [{ k: 'gap', min: 4, max: 25 }, { k: 'nobump' }],
   }),
   c({
@@ -52,25 +52,25 @@ export const CASES: Case[] = [
   c({
     id: 'c3', no: '03', title: 'Stuck at the door', site: S.junction('left'), graph: 'distance', mark: 40,
     report: 'The rescue robot reaches the junction, looks left at a pile of rubble, and drives straight into it.',
-    code: 'robot.forward()\nwhile not robot.distance() < 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() > 40:\n    robot.turn(180)\nrobot.drive(58)', line: 6,
+    code: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() > 40:\n    robot.turn(180)\nrobot.drive(58)', line: 6,
     causes: [
       { label: 'It stops too late', reply: 'It stops cleanly before the first wall. Look at what happens after the turn.' },
       { label: 'The sensor is broken', reply: 'The reading was right: about 22 cm. The robot measured it and then made the wrong choice.' },
       { label: 'The decision is backwards', reply: 'Yes. It turns round when the way is clear, and carries on when it is blocked.' },
     ],
-    cause: 2, fix: 'robot.forward()\nwhile not robot.distance() < 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.turn(180)\nrobot.drive(58)',
+    cause: 2, fix: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.turn(180)\nrobot.drive(58)',
     explain: 'One character, the wrong way round. When a robot does the exact opposite of what you want, check your less than and greater than signs.', checks: [{ k: 'end', zone: 'survivor' }],
   }),
   c({
     id: 'c4', no: '04', title: 'The silent scanner', site: S.whLine(80), graph: 'distance', maxTime: 20,
     report: 'It should stop on the blue line and beep. It drives over the line and keeps going.',
-    code: 'robot.forward()\nwhile not robot.colour() == "red":\n    pass\nrobot.stop()\nrobot.beep()', line: 2,
+    code: 'robot.forward()\nwhile robot.colour() != "red":\n    pass\nrobot.stop()\nrobot.beep()', line: 2,
     causes: [
       { label: 'Wrong colour', reply: 'Yes. It is waiting for red, and there is no red on this floor, so the wait never ends.' },
       { label: 'Too fast', reply: 'The sensor checks 50 times a second. At this speed it cannot miss a 5 cm line.' },
       { label: 'The beep is broken', reply: 'The program never got as far as the beep.' },
     ],
-    cause: 0, fix: 'robot.forward()\nwhile not robot.colour() == "blue":\n    pass\nrobot.stop()\nrobot.beep()',
+    cause: 0, fix: 'robot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.stop()\nrobot.beep()',
     explain: 'If a program gets stuck, look at what it is waiting for, and ask whether that can ever happen.', checks: [{ k: 'end', zone: 'scan area' }, { k: 'did', what: 'beep', zone: 'blue line' }],
   }),
   c({
@@ -88,13 +88,13 @@ export const CASES: Case[] = [
   c({
     id: 'c6', no: '06', title: 'Wet wheels', site: { ...S.mower3, id: 'mower-west', start: { x: 80, y: 32, h: 270 } }, graph: 'distance', maxTime: 60,
     report: 'The mower ended up in the pool on its first evening out. The distance sensor never saw it coming.',
-    code: 'for i in range(6):\n    robot.forward()\n    while not robot.distance() < 20:\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(120)', line: 3,
+    code: 'for i in range(6):\n    robot.forward()\n    while robot.distance() >= 20:\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(120)', line: 3,
     causes: [
       { label: 'Wrong sensor', reply: 'Yes. A pool is flat, so the distance sensor looks straight over it. The colour sensor looks down.' },
       { label: 'Turn angle', reply: 'It never got as far as a turn. Look at which line was running.' },
       { label: 'It reverses too far', reply: 'It never reversed. The run ended first.' },
     ],
-    cause: 0, fix: 'for i in range(6):\n    robot.forward()\n    while not robot.colour() != "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(120)',
+    cause: 0, fix: 'for i in range(6):\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(120)',
     explain: 'The code did what it said. It asked the wrong sensor. Choose the sensor that can actually notice the problem.', checks: [{ k: 'cover', min: 15 }],
   }),
   c({
@@ -112,13 +112,13 @@ export const CASES: Case[] = [
   c({
     id: 'c8', no: '08', title: 'Round and round', site: S.rescueMaze, graph: 'heading', maxTime: 60, early: true,
     report: 'The robot finds the first corner, then spends the rest of its battery bumping about in the corridor.',
-    code: 'while not robot.at("exit"):\n    robot.forward()\n    while not robot.distance() < 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(90)', line: 8,
+    code: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(90)', line: 8,
     causes: [
       { label: 'It stops too close', reply: 'It stops in the middle of each square, which is right.' },
       { label: 'The loop ends early', reply: 'The loop never ends. That is why the battery ran out.' },
       { label: 'The second turn', reply: 'Yes. After looking right, turning 90 more points it back the way it came. It needs 180 to look left.' },
     ],
-    cause: 2, fix: 'while not robot.at("exit"):\n    robot.forward()\n    while not robot.distance() < 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(180)',
+    cause: 2, fix: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(180)',
     explain: 'Turns add up. Stand up, act it out, and count which way you are facing.', checks: [{ k: 'end', zone: 'exit' }],
   }),
 ]

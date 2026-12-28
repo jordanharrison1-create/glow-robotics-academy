@@ -114,3 +114,9 @@ export function DebugHome() {
   )
 }
 export const caseById = (id: string) => CASES.find((c) => c.id === id)
+export function CasePage({ id }: { id: string }) {
+  const c = caseById(id)
+  if (!c) return <DebugHome />
+  const next = CASES[CASES.indexOf(c) + 1]
+  return <div className="with-path"><nav className="path" aria-label="Cases">{CASES.map((x) => <a key={x.id} href={`#case-${x.id}`} aria-current={x === c ? 'page' : undefined}>Case {x.no}</a>)}</nav><CaseView c={c} onDone={() => { location.hash = next ? `case-${next.id}` : 'debug' }} doneLabel={next ? 'Next case' : 'All cases'} /></div>
+}

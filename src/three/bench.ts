@@ -29,7 +29,7 @@ export class Bench {
       this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture
       this.scene.environmentIntensity = 0.55
       pm.dispose()
-    } else this.scene.add(new T.HemisphereLight('#cfdcf5', '#3a4356', 2.2))
+    } else this.scene.add(new T.HemisphereLight('#dfe8fb', '#55607a', 4))
     const l = new T.DirectionalLight('#fff3e2', 2.4)
     l.position.set(-2, 4, 3)
     this.scene.add(l)
@@ -38,8 +38,8 @@ export class Bench {
       m.position.y = y
       this.stand.add(m)
     }
-    disc(0.62, 0.06, -0.035, '#1c2940')
-    disc(0.625, 0.012, -0.008, '#54c3c5', '#2f8b8d')
+    disc(0.62, 0.06, -0.035, '#2b3a58')
+    disc(0.625, 0.012, -0.04, '#54c3c5', '#2f8b8d')
     this.robot = makeRobot(low)
     this.robot.setFinish(finish)
     this.robot.setExtra(part)

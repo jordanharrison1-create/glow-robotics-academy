@@ -63,7 +63,7 @@ export function leagueMission(week: string): LeagueMission {
     return {
       week, title: `Mow ${min}%`, brief: `Mow ${min}% of the grass and stay out of the pool. The clock stops when you get there.`, blocks: BLOCKS, maxTime: 180, early: true, checks: [{ k: 'cover', min }],
       site: { ...S.mower3, id: `league-${week}` },
-      model: 'while True:\n    robot.forward()\n    while not robot.colour() != "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(110)',
+      model: 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(110)',
     }
   }
   if (type === 2) {

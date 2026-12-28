@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { moduleDone, XP } from '../../content/game.ts'
 import { level, programOf } from '../../content/levels.ts'
 import { MODULES, PARTS, stageKey, STAGE_NAME, type Module, type PartId, type Question, type Stage } from '../../content/modules.ts'
@@ -8,7 +8,7 @@ import { PyView } from '../editor/Python.tsx'
 import { Lab } from '../lab/Lab.tsx'
 import { Stage as View } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
-import { completeStage, countRun, patchProgress, saveReflection, useProgress } from '../store.ts'
+import { completeStage, countRun, patchProgress, saveReflection, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { cx, Hex } from '../ui/ui.tsx'
 import { go } from '../nav.ts'
@@ -23,10 +23,12 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
   const openTo = useOpenTo()
   const i = Math.min(m.stages.length, Math.max(0, at))
   const next = () => go(`${m.id}-${i + 2}`)
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => { const a = nav.current?.querySelector<HTMLElement>('[aria-current]'); if (a) nav.current!.scrollLeft = a.offsetLeft - 60 }, [i, m.id])
   if (m.n > openTo) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Not open yet</h1><p>Your class is working through this together. Your teacher opens each module when it is time.</p><a className="btn main" href="#home">Back to missions</a></div>
   return (
     <div className="with-path">
-      <nav className="path" aria-label={`Steps in ${m.title}`}>
+      <nav ref={nav} className="path" aria-label={`Steps in ${m.title}`}>
         {m.stages.map((s, k) => { const d = !!p.done[stageKey(m, k)]; return <a key={k} href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}{s.k === 'level' ? s.role : STAGE_NAME[s.k]}{d && <span className="sr"> done</span>}</a> })}
         <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}>Finish</a>
       </nav>
@@ -38,7 +40,7 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
 function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: () => void }) {
   const [done, setDone] = useState<{ score: number; cm: number } | null>(null)
   if (s.k === 'level') return <Lab level={level(s.id)!} onNext={next} />
-  if (s.k === 'boss') return <Lab level={level('boss')!} onNext={next} base={XP.boss} extra={<BossNote />} />
+  if (s.k === 'boss') return <Boss next={next} />
   if (s.k === 'case') return <CaseView c={caseById(s.id)!} onDone={next} doneLabel="Next" />
   if (s.k === 'watch') return <Watch s={s} onDone={() => { completeStage(k, XP.watch); next() }} />
   if (s.k === 'build') return <Build onDone={() => { completeStage(k, XP.build); next() }} />
@@ -54,7 +56,11 @@ function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: ()
     </div>
   )
 }
-const BossNote = () => <div className="why"><b>Boss.</b> One program, three sites, no map. Runs one after another. Take as long as you like: there is no clock on you, only on the robot.</div>
+function Boss({ next }: { next: () => void }) {
+  const relaxed = settings.use((s) => s.relaxed)
+  const l = useMemo(() => { const b = level('boss')!; return relaxed ? { ...b, maxTime: 900 } : b }, [relaxed])
+  return <Lab key={String(relaxed)} level={l} onNext={next} base={XP.boss} extra={<div className="why"><b>Boss mission.</b> One program has to work in three buildings, one after another. {relaxed ? 'Relaxed mode is on, so there is no time limit.' : 'The robot has a time limit in each one. You can turn that off in Settings with relaxed mode.'}</div>} />
+}
 
 export function Quiz({ qs, onDone, doneLabel = 'Next' }: { qs: Question[]; onDone: () => void; doneLabel?: string }) {
   const [i, setI] = useState(0)

@@ -1,0 +1,124 @@
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { LEVELS } from '../content/levels.ts'
+import { moduleById } from '../content/modules.ts'
+import { rankOf, streak, totalXp, XP } from '../content/game.ts'
+import { student, teacher, useBackend } from './api/client.ts'
+import { useHash } from './nav.ts'
+import { Settings } from './Settings.tsx'
+import { settings, useProgress } from './store.ts'
+import { Missions } from './student/Missions.tsx'
+import { Landing } from './pages/Landing.tsx'
+import { Icon } from './ui/icons.tsx'
+import { Logo, Toasts } from './ui/ui.tsx'
+
+// The first download holds only the home pages. The editor, the 3D robot and the teacher side each
+// load when someone opens them.
+const ModulePage = lazy(() => import('./student/ModulePage.tsx').then((m) => ({ default: m.ModulePage })))
+const Lab = lazy(() => import('./lab/Lab.tsx').then((m) => ({ default: m.Lab })))
+const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default: m.Daily })))
+const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.CasePage })))
+const DebugHome = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.DebugHome })))
+const League = lazy(() => import('./student/League.tsx').then((m) => ({ default: m.League })))
+const Portfolio = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Portfolio })))
+const Certificate = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Certificate })))
+const Join = lazy(() => import('./pages/Join.tsx').then((m) => ({ default: m.Join })))
+const Speed = lazy(() => import('./pages/Speed.tsx').then((m) => ({ default: m.Speed })))
+const Info = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Info })))
+const Teacher = lazy(() => import('./teacher/Teacher.tsx').then((m) => ({ default: m.Teacher })))
+
+const TABS = [['home', 'Missions', 'home'], ['debug', 'Debug', 'bug'], ['league', 'League', 'trophy'], ['portfolio', 'Portfolio', 'folder']] as const
+const T_TABS = [['teacher', 'Today', 'home'], ['teacher-lessons', 'Lessons', 'book'], ['teacher-class', 'Class', 'chart'], ['teacher-print', 'Print', 'print']] as const
+const INFO = ['schools', 'privacy', 'privacy-students', 'credits', 'about']
+
+type Page = { el: ReactNode; title: string; tab?: string; area: 'student' | 'teacher' | 'site'; lab?: boolean }
+function route(h: string): Page {
+  if (h === '') return { el: <Landing />, title: 'Glow Group Coding and Robotics Academy', area: 'site' }
+  const m = /^(m\d+)-(\d+)$/.exec(h)
+  const mod = m && moduleById(m[1])
+  if (mod) return { el: <ModulePage m={mod} at={+m[2] - 1} />, title: mod.title, tab: 'home', area: 'student', lab: true }
+  if (h.startsWith('level-')) {
+    const l = LEVELS.find((x) => x.id === h.slice(6))
+    if (l) return { el: <Lab key={l.id} level={l} base={XP.stretch} onNext={() => { location.hash = 'home' }} nextLabel="Back to missions" />, title: l.title, tab: 'home', area: 'student', lab: true }
+  }
+  if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
+  if (h === 'debug') return { el: <DebugHome />, title: 'Debugging Detective', tab: 'debug', area: 'student' }
+  if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'home', area: 'student', lab: true }
+  if (h === 'league' || h === 'league-play') return { el: <League playing={h === 'league-play'} />, title: 'Robot League', tab: 'league', area: 'student', lab: h === 'league-play' }
+  if (h === 'portfolio') return { el: <Portfolio />, title: 'Portfolio', tab: 'portfolio', area: 'student' }
+  if (h === 'certificate') return { el: <Certificate />, title: 'Certificate', tab: 'portfolio', area: 'student' }
+  if (h === 'join' || h.startsWith('join-')) return { el: <Join code={h.slice(5)} />, title: 'Join your class', area: 'site' }
+  if (h === 'speed') return { el: <Speed />, title: 'Speed test', area: 'site' }
+  if (INFO.includes(h)) return { el: <Info key={h} page={h} />, title: 'About', area: 'site' }
+  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h === 'teacher-setup' ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: h.startsWith('teacher-play') }
+  return { el: <Missions />, title: 'Missions', tab: 'home', area: 'student' }
+}
+
+export function App() {
+  const h = useHash()
+  const st = settings.use((s) => s)
+  const page = route(h)
+  const main = useRef<HTMLElement>(null)
+  const [open, setOpen] = useState(false)
+  const first = useRef(true)
+  const status = useBackend((b) => b.status)
+  const isStudent = useBackend((b) => !!student(b)), isTeacher = useBackend((b) => !!teacher(b))
+  const offline = status === 'offline'
+
+  // Teacher pages are light unless someone chooses otherwise. Student pages are dark.
+  useEffect(() => {
+    const d = document.documentElement
+    d.dataset.theme = st.theme === 'auto' ? (page.area === 'teacher' ? 'light' : 'dark') : st.theme
+    d.dataset.contrast = st.contrast ? 'on' : 'off'
+    d.dataset.motion = st.motion ? 'on' : 'off'
+    d.dataset.font = st.font
+    d.style.setProperty('--zoom', String(st.size / 100))
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#0c1320' : '#eef2f8')
+    if (st.font === 'lexend') void import('./lexend.ts')
+  }, [st, page.area])
+  useEffect(() => {
+    document.title = page.title === 'Glow Group Coding and Robotics Academy' ? page.title : `${page.title} | Glow Group Robotics Academy`
+    if (first.current) { first.current = false; return }
+    scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [h]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // While the join screen opens a class, students and teachers never see each other's pages.
+  const tabs = page.area === 'teacher' ? T_TABS : page.area === 'student' ? TABS : null
+  return (
+    <>
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
+      {status === 'demo' && page.area === 'teacher' && <p className="demo no-print">Demo. The class shown here is made up.</p>}
+      {offline && <p className="demo no-print" role="status">You are offline. Everything you do is saved on this device.</p>}
+      <header className="top no-print">
+        {page.lab && <a className="ib back" href={page.area === 'teacher' ? '#teacher' : `#${page.tab}`} aria-label={page.area === 'teacher' ? 'Back to today' : 'Back to missions'}><Icon id="back" /></a>}
+        <a className="logo" href={page.area === 'teacher' ? '#teacher' : isStudent ? '#home' : '#'} aria-label="Glow Group Coding and Robotics Academy, home"><Logo /></a>
+        {tabs && <nav className="tabs" aria-label="Main">{tabs.map(([id, n, i]) => <a key={id} href={`#${id}`} aria-current={page.tab === id ? 'page' : undefined}><Icon id={i} />{n}</a>)}</nav>}
+        <span className="grow" />
+        {page.area === 'student' && <Level />}
+        {page.area === 'student' && status === 'online' && !isStudent && !isTeacher && <a className="btn sm" href="#join">Join class</a>}
+        {page.area === 'site' && <><a className="lv" href="#home">Students</a><a className="lv" href="#teacher">Teachers</a></>}
+        <button className="ib" onClick={() => setOpen(true)} aria-label="Settings"><Icon id="gear" /></button>
+      </header>
+      <main id="main" ref={main} tabIndex={-1} className={tabs && !page.lab ? 'has-tabs' : undefined}>
+        <Suspense fallback={<div className="stage-wait" style={{ position: 'static', minHeight: '70dvh', background: 'none' }} role="status"><i className="spin" />Loading</div>}>{page.el}</Suspense>
+      </main>
+      {!page.lab && <Foot />}
+      {tabs && !page.lab && <nav className="tabbar no-print" aria-label="Main">{tabs.map(([id, n, i]) => <a key={id} href={`#${id}`} aria-current={page.tab === id ? 'page' : undefined}><Icon id={i} size={23} />{n}</a>)}</nav>}
+      {open && <Settings onClose={() => setOpen(false)} />}
+      <Toasts />
+    </>
+  )
+}
+function Level() {
+  const xp = useProgress((p) => totalXp(p)), days = useProgress((p) => p.days)
+  const r = rankOf(xp), s = streak(days)
+  return <a className="lv" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP${s ? `, ${s} day streak` : ''}`}>{s > 1 && <><Icon id="flame" size={18} />{s}</>}<Icon id="bolt" size={18} />{xp}</a>
+}
+function Foot() {
+  return (
+    <footer className="foot no-print"><div className="wrap">
+      <nav aria-label="More"><a href="#schools">For schools</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
+      <p>Glow Group Coding and Robotics Academy. Where Creativity Meets Coding.</p>
+    </div></footer>
+  )
+}
