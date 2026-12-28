@@ -107,7 +107,7 @@ export function Logo({ size = 28 }: { size?: number }) {
 export const asset = (p: string) => `${import.meta.env.BASE_URL}${p}`
 const LOGO = asset('logo.png')
 /** Printing is blocked inside the private preview page, so say so there instead of doing nothing. */
-export function PrintButton({ children = 'Print' }: { children?: ReactNode }) {
+export function PrintButton({ children = 'Print', small }: { children?: ReactNode; small?: boolean }) {
   const [no, setNo] = useState(false)
-  return <button className="btn main no-print" onClick={() => (import.meta.env.MODE === 'preview' ? setNo(true) : print())}><Icon id="print" size={18} />{no ? 'Printing works on the live site' : children}</button>
+  return <button className={cx('btn no-print', small ? 'sm' : 'main')} onClick={() => (import.meta.env.MODE === 'preview' ? setNo(true) : print())}><Icon id="print" size={18} />{no ? 'Printing works on the live site' : children}</button>
 }

@@ -23,7 +23,7 @@ export function Portfolio() {
   const notes = MODULES.filter((m) => p.reflect[m.id])
   return (
     <div className="wrap">
-      <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm main" href="#story"><Icon id="play" size={16} />Play your story</a><a className="btn sm" href="#certificate">Certificate</a><PrintButton /></div></div>
+      <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm main" href="#story"><Icon id="play" size={16} />Play your story</a><a className="btn sm" href="#certificate">Certificate</a><PrintButton small /></div></div>
       <div className="two">
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">

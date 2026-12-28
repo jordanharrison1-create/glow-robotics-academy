@@ -124,7 +124,7 @@ function Today() {
       {tips.length > 0 && <section className="sec"><h2>Worth doing next</h2><div className="cards">{tips.map((t) => <div key={t.text} className="card"><p>{t.text}</p><a className="btn sm" style={{ justifySelf: 'start' }} href={t.href}>{t.link}</a></div>)}</div></section>}
       <section className="sec quick">
         {([['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
-        <a href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
+        <a data-rise href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
       </section>
       <section className="sec"><h2>All lessons</h2><LessonList pupils={list} /></section>
     </div>
