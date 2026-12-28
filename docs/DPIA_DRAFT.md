@@ -1,0 +1,47 @@
+# Data protection impact assessment
+
+**DRAFT. For review by a solicitor. Not legal advice and not signed off.** Written on 28 December 2026 to describe the software as built.
+
+## 1. Why this is needed
+The Academy handles data about people aged about 15 to 17, who are children in data protection law. It is used in class, so students can't freely refuse. The Data Protection Commission expects an assessment in this situation.
+
+## 2. What happens to the data
+| Data | Whose | Why | Kept until |
+| --- | --- | --- | --- |
+| First name or nickname, class, comeback code | Student | So work can be saved and returned to them | 30 September after the school year, or sooner if deleted |
+| Programs, results, stars, hints, dates used | Student | Marking, progress and teaching | Same |
+| Reflections and project plan | Student | Portfolio | Same |
+| League runs and fixed reactions | Student | Weekly class mission | Same |
+| Name, email, sign-in number, school, role | Teacher | Approve and open an account | While the account is open |
+| School, contact name, email, note | School contact | Answer an invoice request | One year at most |
+
+Flow: browser, to one server in the EU, to one database file on that server. Work is also saved on the student's own device. No analytics, advertising, AI service or other company receives student data. Teachers sign in through Google or Microsoft.
+
+## 3. Is it necessary and proportionate?
+- Email, surname, age, photo and location are not asked for.
+- Names are cut to the first word and anything that is not a letter is removed.
+- Deletion is automatic.
+- To confirm: the school's legal basis, the controller and processor roles, and how the school tells families.
+
+## 4. Risks
+| Risk | Likely | Harm | What the software does | What is left |
+| --- | --- | --- | --- | --- |
+| A student writes private details in a reflection | Medium | Medium | Reminder beside the box. Only the teacher can read it. The teacher can delete it | Low to medium |
+| Someone outside guesses a class code | Low | Medium | About 33 million codes, limits on wrong tries, and new names show on the teacher's list | Low |
+| A student uses another's comeback code | Medium | Low | Codes work only inside the class. The teacher can see and remove | Low |
+| Hurtful nickname | Medium | Medium | Word filter. The teacher can rename | Low to medium |
+| Comparison in the league causes upset | Medium | Low | Class only, three ways to win, can be switched off, no comments | Low |
+| Stranger poses as a teacher | Low | High | Every teacher approved by hand into a school. Teachers see only their own classes | Low if checks are done properly |
+| Server or backup is breached | Low | Medium | Little data held, encrypted connections, sign-in tokens stored as hashes | Low |
+| Shared tablet shows someone else's work | Medium | Low | Signing out clears the device. A different student starts clean | Low |
+
+## 5. To do before launch
+- [ ] Solicitor review of this document, the agreement and both privacy notices
+- [ ] Name a data protection contact at Glow Group
+- [ ] Sign a data processing agreement with the hosting company
+- [ ] Ask two or three TY students and one parent to read the notices and say what is unclear
+- [ ] Write down how you check that a teacher is who they say they are
+- [ ] Independent security test
+- [ ] Write a breach plan (72 hours to tell the Data Protection Commission)
+
+Signed: ______________________ Date: ______________

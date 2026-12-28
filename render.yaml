@@ -1,0 +1,18 @@
+# Set-up for Render (New > Blueprint). EU region, with a disk for the database.
+services:
+  - type: web
+    name: glow-robotics-academy
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /api/health
+    disk: { name: academy-data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: PUBLIC_URL, sync: false }
+      - { key: ADMIN_EMAILS, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: MS_CLIENT_ID, sync: false }
+      - { key: MS_CLIENT_SECRET, sync: false }
+      - { key: MS_TENANT, sync: false }
