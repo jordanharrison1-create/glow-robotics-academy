@@ -12,16 +12,14 @@
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.server.json",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts server/test/*.test.ts",
     "test:browser": "node scripts/browser-test.ts",
-    "art": "node scripts/render-art.ts",
+    "art": "python3 scripts/pack-art.py",
     "lint": "oxlint"
   },
   "engines": {
     "node": ">=22.18"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "@fontsource-variable/figtree": "^6.0.0",
-    "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
     "@fontsource-variable/unbounded": "^6.0.1",
     "@fontsource/lexend": "^6.0.1",

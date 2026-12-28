@@ -4,8 +4,7 @@ import { Lab } from '../lab/Lab.tsx'
 import { PyLine } from '../editor/Python.tsx'
 import { useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A } from '../ui/Marks.tsx'
-import { cx, Stars } from '../ui/ui.tsx'
+import { asset, cx, Stars } from '../ui/ui.tsx'
 
 // The Python path: twelve short steps for anyone who wants more Python than the weekly lessons have time for.
 
@@ -17,7 +16,7 @@ export function PyPath() {
   const next = PY_PATH.find((s) => !done[`l:${s.level.id}`])
   return (
     <div className="wrap">
-      <section className="py-hero"><Marks at={SET_A} />
+      <section className="py-hero"><img src={asset('art/python.webp')} alt="" />
         <div><p className="eyebrow">Python path, {n} of {PY_PATH.length} done</p><h1>From one command to a blank page</h1><p>Twelve short steps, at your own pace. In the first ones the lines are ready and you put them in order. By the last, you write the program yourself.</p>
           {next ? <a className="btn main" href={`#level-${next.level.id}`}>{n ? `Carry on: ${next.level.title}` : 'Start step 1'}<Icon id="next" size={18} /></a> : <p><b>All twelve done.</b> The league and the job board both take Python.</p>}
         </div>

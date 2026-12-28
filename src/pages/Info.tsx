@@ -41,7 +41,7 @@ function Credits() {
     <div className="wrap narrow prose">
       <h1>Credits</h1>
       <p>Designed and built for Glow Group. The robot, the sites and all the pictures here are our own work.</p>
-      <h2>Open source</h2><ul><li>React, by Meta and contributors (MIT)</li><li>three.js, by its authors (MIT)</li><li>qrcode-generator, by Kazuhiko Arase (MIT)</li><li>Inter, by Rasmus Andersson (SIL Open Font License)</li><li>Bricolage Grotesque, by Mathieu Triay (SIL Open Font License)</li><li>JetBrains Mono, by JetBrains (SIL Open Font License)</li><li>Lexend, by its authors (SIL Open Font License)</li></ul>
+      <h2>Open source</h2><ul><li>React, by Meta and contributors (MIT)</li><li>three.js, by its authors (MIT)</li><li>qrcode-generator, by Kazuhiko Arase (MIT)</li><li>Unbounded, by NaN and the Unbounded project (SIL Open Font License)</li><li>Figtree, by Erik Kennedy (SIL Open Font License)</li><li>JetBrains Mono, by JetBrains (SIL Open Font License)</li><li>Lexend, by its authors (SIL Open Font License)</li></ul>
       <h2>Trademarks</h2><p>{LEGO_LINE}</p>
       <p>Python is a registered trademark of the Python Software Foundation. The Academy uses a small part of the Python language, written for our robot.</p>
     </div>

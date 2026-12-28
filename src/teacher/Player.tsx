@@ -8,6 +8,7 @@ import { Blocks } from '../editor/Blocks.tsx'
 import { PyView } from '../editor/Python.tsx'
 import { Stage } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
+import { toneOf } from '../ui/Marks.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { liveCount } from '../api/live.ts'
 import { LiveButtons, useLive, VoteBoard } from './LiveControls.tsx'
@@ -48,7 +49,7 @@ export function Player({ id }: { id: string }) {
       </div>
       {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{findLevel(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
         <div className={cx('player-body', !notes && 'wide')}>
-          <section className="board">
+          <section className={`board c-${toneOf(i)}`} key={i}>
             <p className="note">{m.title}. {name}, {min} minutes</p>
             <p className="say">{k === 'hook' ? l.hook.say : k === 'predict' ? l.predict.say : k === 'main' ? l.main.say : k === 'share' ? l.share.say : l.reflect.say}</p>
             {openNext(id, k) && <p className="open-next"><Icon id="eye" size={26} />{openNext(id, k)}</p>}

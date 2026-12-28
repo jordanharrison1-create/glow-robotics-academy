@@ -23,4 +23,5 @@ for name, f in USE.items():
 frames = sorted(x for x in os.listdir(spin) if x.endswith('.png'))
 for f in frames: save(Image.open(f'{spin}/{f}').convert('RGBA'), f'public/spin/{f[:-4]}.webp', 640, 78)
 if frames: save(Image.open(f'{spin}/{frames[0]}').convert('RGBA'), 'public/art/hero.webp', 700, 86)
+if frames: im = Image.open(f'{spin}/{frames[0]}').convert('RGBA'); save(im.crop(im.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()), 'public/art/robot.webp', 640, 86)
 print('art', sum(os.path.getsize(f'public/art/{x}') for x in os.listdir('public/art')) // 1024, 'KB, spin', sum(os.path.getsize(f'public/spin/{x}') for x in os.listdir('public/spin')) // 1024, 'KB')

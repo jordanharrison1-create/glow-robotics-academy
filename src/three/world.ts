@@ -153,7 +153,7 @@ function floorCanvas(site: Site, low: boolean) {
       g.setLineDash([])
       const size = Math.min(z.h * 0.42, (z.w * 1.45) / Math.max(2, z.label.length))
       g.fillStyle = z.colour === 'yellow' ? '#17233a' : '#fff'
-      g.font = `700 ${size * px}px Inter Variable, sans-serif`
+      g.font = `700 ${size * px}px Figtree Variable, sans-serif`
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText(z.label, (z.x + z.w / 2) * px, (z.y + z.h / 2) * px)

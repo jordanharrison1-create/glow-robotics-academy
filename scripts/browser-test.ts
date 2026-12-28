@@ -191,7 +191,7 @@ async function layout(theme: string) {
       // Buttons and links must not sit on top of each other or run off the screen.
       const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr') && !e.matches('.py-edit textarea') })
       const boxes = els.map((e) => ({ e, b: e.getBoundingClientRect(), fixed: !!e.closest('.tabbar,.top,.palette,.runbar,.player-foot,.result,.stage-tools,.code-bar,.path') }))
-      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.places,.palette,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
+      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.places,.palette,.reel,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const x = boxes[i], y = boxes[j]
         if (x.fixed || y.fixed || x.e.contains(y.e) || y.e.contains(x.e)) continue

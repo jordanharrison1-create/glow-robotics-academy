@@ -69,7 +69,7 @@ export function Landing() {
         <div className="stack" style={{ alignContent: 'center' }}><h2>A first name. That is all we ask.</h2><p className="lead">Students join with a class code. No email, no photo, no date of birth and no adverts. Everything is deleted at the end of the school year.</p><div><a className="btn" href="#privacy">Read the privacy notice</a></div></div>
       </div></section>
 
-      <section className="last tread"><div className="wrap"><h2 className="loud" data-rise>Your first program takes one minute</h2><a className="btn dark" href="#m0-1"><Icon id="play" size={18} />Drive it now</a></div><img src={asset('art/hero.webp')} alt="" loading="lazy" /></section>
+      <section className="last tread"><div className="wrap"><h2 className="loud" data-rise>Your first program takes one minute</h2><a className="btn dark" href="#m0-1"><Icon id="play" size={18} />Drive it now</a></div><img src={asset('art/robot.webp')} alt="" loading="lazy" /></section>
     </div>
   )
 }
