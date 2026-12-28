@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { lessonById, TIMES } from '../../content/lessons.ts'
+import { lessonById, openNext, TIMES } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
 import { programOf } from '../../content/levels.ts'
 import { moduleById, MODULES } from '../../content/modules.ts'
@@ -47,6 +47,7 @@ export function Player({ id }: { id: string }) {
           <section className="board">
             <p className="note">{m.title}. {name}, {min} minutes</p>
             <p className="say">{k === 'hook' ? l.hook.say : k === 'predict' ? l.predict.say : k === 'main' ? l.main.say : k === 'share' ? l.share.say : l.reflect.say}</p>
+            {openNext(id, k) && <p className="open-next"><Icon id="eye" size={26} />{openNext(id, k)}</p>}
             {board && <ol className="board-list">{board.map((x) => <li key={x}>{x}</li>)}</ol>}
             {k === 'hook' && <dl className="words big">{l.words.map(([w, d]) => <div key={w}><dt>{w}</dt><dd>{d}</dd></div>)}</dl>}
           </section>

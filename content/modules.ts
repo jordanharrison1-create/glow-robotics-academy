@@ -197,10 +197,11 @@ const COURSE: Module[] = [
     badge: { id: 'showcase', name: 'Showcase', line: 'Presented a robot project' },
   },
 ]
-/** Every module opens with a warm-up and a hands-on idea, and ends by looking at the world outside. */
+/** Every module opens with a warm-up and a hands-on idea, and ends by looking at the world outside.
+ *  The very first one starts with the robot, because nothing beats making it move. */
 export const MODULES: Module[] = COURSE.map((m) => {
   const main = m.stages.slice(0, -1), last = m.stages[m.stages.length - 1]
-  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : []), ...(IDEAS[m.id] ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, last] }
+  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : main.splice(0, 1)), ...(IDEAS[m.id] ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, last] }
 })
 export const moduleById = (id: string) => MODULES.find((m) => m.id === id)
 // Named, not numbered, so adding one never moves the saved progress of the others

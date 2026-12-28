@@ -12,6 +12,7 @@ import { SiteMap, type MapHandle } from '../lab/SiteMap.tsx'
 import { answerQuiz, progress, settings } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
+import { burst } from '../ui/motion.ts'
 import { tick } from '../ui/sound.ts'
 import { asset, cx } from '../ui/ui.tsx'
 
@@ -38,7 +39,8 @@ export function IdeaBench({ d, python, onDone, doneLabel = 'Next' }: { d: Idea; 
     if (!need) return setWon(true)
     setMet((o) => { const n = new Set(o).add(`${rest}|${v[d.every!]}`); if (need.every((x) => n.has(`${rest}|${x}`))) setWon(true); return n })
   }, [ok, v]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (won) tick() }, [won])
+  useEffect(() => { if (!won) return; tick(); const b = wonRef.current?.getBoundingClientRect(); if (b) burst(b.left + 60, b.top + 10, 22, 0.8) }, [won])
+  const wonRef = useRef<HTMLDivElement>(null)
   const py = useMemo(() => toPython(prog), [prog])
   return (
     <div className="split idea">
@@ -56,7 +58,7 @@ export function IdeaBench({ d, python, onDone, doneLabel = 'Next' }: { d: Idea; 
         </div>
         {d.read && <div className="reads">{d.read(sim, v).map(([n, x]) => <div key={n}><small>{n}</small><b className="mono">{x}</b></div>)}</div>}
         <div className="code-card">{python ? <PyView code={py.text} /> : <Blocks program={prog} blocks={[]} site={site} />}</div>
-        <div role="status">{won ? <div className="won"><b><Icon id="check" size={20} />That works</b><p>{d.learn}</p></div> : <p className="note">{ok && need ? 'Works here. Now try the other one with the same number.' : sim.events.some((e) => e.type === 'bump') ? 'It bumps into something.' : sim.status === 'water' ? 'It is in the pool.' : sim.status === 'edge' ? 'It drives off the edge.' : 'Not there yet.'}</p>}</div>
+        <div role="status">{won ? <div className="won" ref={wonRef}><b><Icon id="check" size={20} />That works</b><p>{d.learn}</p></div> : <p className="note">{ok && need ? 'Works here. Now try the other one with the same number.' : sim.events.some((e) => e.type === 'bump') ? 'It bumps into something.' : sim.status === 'water' ? 'It is in the pool.' : sim.status === 'edge' ? 'It drives off the edge.' : 'Not there yet.'}</p>}</div>
         {onDone && <button className={cx('btn', won ? 'main' : 'quiet')} onClick={onDone}>{won ? doneLabel : 'Skip for now'}<Icon id="next" size={18} /></button>}
       </div>
     </div>
@@ -114,7 +116,7 @@ export function RealWorldView({ m, onDone }: { m: Module; onDone: () => void }) 
       <div className="real-top"><img src={asset(`art/${w.art}.webp`)} alt="" /><div className="wrap"><p className="eyebrow">Real world</p><h1>{w.title}</h1></div></div>
       <div className="wrap two">
         <div className="stack">
-          {w.facts.map(([n, t]) => <div key={n} className="fact"><h2>{n}</h2><p>{t}</p></div>)}
+          {w.facts.map(([n, t]) => <div key={n} data-rise className="fact"><h2>{n}</h2><p>{t}</p></div>)}
           <div className="card ask"><h2>{w.ask}</h2><div className="picks">{w.options.map((o) => <button key={o} aria-pressed={pick === o} onClick={() => setPick(o)}>{o}</button>)}</div><p className="note" role="status">{pick ? 'Compare with the person beside you. Can you change their mind in one minute?' : 'No right answer here. Pick one and be ready to defend it.'}</p></div>
         </div>
         <aside className="card career"><p className="eyebrow">Who does this</p><h2>{w.role}</h2><p>{w.does}</p><h3>How people get there</h3><p className="mute">{w.route}</p>{w.link && <a href={w.link[1]} target="_blank" rel="noreferrer">{w.link[0]}</a>}</aside>

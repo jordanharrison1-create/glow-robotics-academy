@@ -11,6 +11,8 @@ The Academy handles data about people aged about 15 to 17, who are children in d
 | First name or nickname, class, comeback code | Student | So work can be saved and returned to them | 30 September after the school year, or sooner if deleted |
 | Programs, results, stars, hints, dates used | Student | Marking, progress and teaching | Same |
 | Reflections and project plan | Student | Portfolio | Same |
+| Missions built in Mission Studio (a map, a name and up to 200 characters) | Student | Shared with the class if the student posts it | Same |
+| First answers to warm-up questions | Student | Shows the teacher what to go over again | Same |
 | League runs and fixed reactions | Student | Weekly class mission | Same |
 | Name, email, sign-in number, school, role | Teacher | Approve and open an account | While the account is open |
 | School, contact name, email, note | School contact | Answer an invoice request | One year at most |
@@ -30,6 +32,9 @@ Flow: browser, to one server in the EU, to one database file on that server. Wor
 | Someone outside guesses a class code | Low | Medium | About 33 million codes, limits on wrong tries, and new names show on the teacher's list | Low |
 | A student uses another's comeback code | Medium | Low | Codes work only inside the class. The teacher can see and remove | Low |
 | Hurtful nickname | Medium | Medium | Word filter. The teacher can rename | Low to medium |
+| A posted mission has unkind or private words | Medium | Medium | Web links, emails and a list of words are refused. Class only. The student or the teacher can take it down at once | Low to medium |
+| A student's answer is shown to the class in class replay | Medium | Low | Names are off by default. Answers are grouped. Runs that failed are left out unless the teacher adds them | Low |
+| A mission link is passed outside the class | Medium | Low | The link holds only the map, the name of the mission, the brief and one answer. Nothing says who made it | Low |
 | Comparison in the league causes upset | Medium | Low | Class only, three ways to win, can be switched off, no comments | Low |
 | Stranger poses as a teacher | Low | High | Every teacher approved by hand into a school. Teachers see only their own classes | Low if checks are done properly |
 | Server or backup is breached | Low | Medium | Little data held, encrypted connections, sign-in tokens stored as hashes | Low |

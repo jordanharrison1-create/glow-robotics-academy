@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { XP } from '../../content/game.ts'
 import { JOBS } from '../../content/jobs.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import type { SiteKind } from '../../engine/types.ts'
@@ -30,10 +31,10 @@ export function Jobs({ at }: { at: string }) {
           {list.map((j) => {
             const d = done[`l:${j.id}`], g = j.job!.grade
             return (
-              <a key={j.id} className="ticket" href={`#level-${j.id}`}>
+              <a key={j.id} data-rise className="ticket" href={`#level-${j.id}`}>
                 <SiteMap site={j.sites[0]} className="thumb" label="" />
                 <div><p className="eyebrow">{j.job!.client}</p><h2>{j.title}</h2><p>{j.brief}</p>
-                  <div className="row"><span className="grade" title={`Level ${g} of 3`}>{[1, 2, 3].map((x) => <i key={x} className={cx(x <= g && 'on')} />)}<span className="sr">Level {g} of 3. </span>{GRADE[g]}</span>{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+{25 + (g - 1) * 10} XP</span>}</div>
+                  <div className="row"><span className="grade" title={`Level ${g} of 3`}>{[1, 2, 3].map((x) => <i key={x} className={cx(x <= g && 'on')} />)}<span className="sr">Level {g} of 3. </span>{GRADE[g]}</span>{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+{XP.job + (g - 1) * 10} XP</span>}</div>
                 </div>
               </a>
             )

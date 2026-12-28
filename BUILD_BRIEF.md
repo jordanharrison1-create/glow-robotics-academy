@@ -14,6 +14,19 @@ For whoever works on this next. Updated 28 December 2026.
 1. **Our own block editor, not Blockly.** Blockly is built around dragging, and the brief says nothing may need dragging. Ours is tap first, works by keyboard, matches the look and is a small part of the size.
 2. **Our own reader for a small part of Python, not a full Python in a worker.** A full Python is a download of several megabytes on a tablet. Ours loads at once, gives errors in plain English, highlights each line, stops endless loops, and turns into the same program as the blocks. It covers variables, if, while, for, functions, comparisons, `random` and the robot commands. It does not cover lists, dictionaries, classes or imports of other libraries.
 
+## Look
+Jordan asked for the Glow Group logo and website as the starting point, but more mature. So: the logo's navy as the ground, its teal, coral and amber as light, plus a lifted blue where navy would vanish. Its small shapes (triangle, plus, cross, wave, diamond, dot) are redrawn as fine lit lines in `src/ui/Marks.tsx`. Headings are Bricolage Grotesque. Modules and places each keep one of the four colours. One coral action on each screen.
+
+## What each module holds
+Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch and code steps (`content/modules.ts`), Real world (`content/world.ts`), Reflect. Warm-up, Explore and Real world save under a name, not a number (`m3:idea`), so adding a step never moves anyone's progress.
+
+## Beyond the course
+- **Job board** (`content/jobs.ts`): 23 extra missions in seven places, tested like the course.
+- **Mission Studio** (`content/studio.ts`, `src/student/Studio.tsx`): students and teachers build missions. A mission travels inside its link. Nobody can share one they haven't solved, and the server runs the answer again before it accepts it.
+- **Class replay** (`src/teacher/Replay.tsx`): every student's best program at once, grouped by answer.
+- **TY module descriptor** (`content/descriptor.ts`): our wording, under the usual headings. Not an NCCA document.
+- **Real world pages** quote course and industry facts checked in December 2026. Check them each summer.
+
 ## Where things are
 | Folder | What |
 | --- | --- |

@@ -8,6 +8,7 @@ Everything here is served from our own site. Nothing is loaded from another comp
 | three.js | Drawing the 3D robot and sites | MIT |
 | qrcode-generator | QR code on the join poster | MIT |
 | Inter | Main font | SIL Open Font License 1.1 |
+| Bricolage Grotesque | Headings | SIL Open Font License 1.1 |
 | JetBrains Mono | Code and numbers | SIL Open Font License 1.1 |
 | Lexend | Easier-to-read font option | SIL Open Font License 1.1 |
 

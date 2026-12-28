@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { JC_CODING, LC_NOTE, TY_DIMENSIONS } from '../../content/curriculum.ts'
 import { DESCRIPTOR as D } from '../../content/descriptor.ts'
-import { LEGO_LINE, LESSONS, lessonById, TIMES } from '../../content/lessons.ts'
+import { LEGO_LINE, LESSONS, lessonById, openNext, TIMES } from '../../content/lessons.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { asset, PrintButton } from '../ui/ui.tsx'
 import { useClass } from './data.ts'
@@ -54,7 +54,7 @@ function LessonDoc({ k, id }: { k: string; id: string }) {
   return (
     <Paper>
       <p>Lesson {m.n + 1} of 12. 40 minutes</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.goal}</p><hr />
-      <table style={{ minWidth: 560 }}><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
+      <table style={{ minWidth: 560 }}><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}{openNext(id, p) && <><br /><i>{openNext(id, p)}</i></>}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
       <h2>If something goes wrong</h2><ul>{l.problems.map((p) => <li key={p.what}><b>{p.what}.</b> {p.fix}</li>)}</ul>
       <h2>Words</h2><p>{l.words.map(([w, d]) => `${w}: ${d}`).join(' ')}</p>
       <small>TY: {l.ty.join(', ')}. Junior Cycle Coding: {l.jc.join(', ')}.</small>

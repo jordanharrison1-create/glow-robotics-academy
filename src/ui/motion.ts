@@ -1,0 +1,99 @@
+import { flushSync } from 'react-dom'
+
+// Movement for the whole site, in one place. Everything here does nothing when "Less movement" is on.
+// It is all native browser work: no animation library to download.
+
+export const moving = () => document.documentElement.dataset.motion !== 'off'
+
+// ---------- page changes ----------
+type Doc = Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }
+/** Steps in a module slide the way you are going. Other pages lift into place, and pictures travel with you. */
+const place = (h: string) => { const m = /^(m\d+)-(\d+)$/.exec(h); return m ? { m: m[1], n: +m[2] } : null }
+let from = typeof location === 'undefined' ? '' : location.hash.slice(1)
+export function movePage(update: () => void) {
+  const to = location.hash.slice(1), d = document as Doc, a = place(from), b = place(to)
+  from = to
+  if (!d.startViewTransition || !moving() || document.hidden || scrollY > innerHeight * 1.5) return update()
+  d.documentElement.dataset.go = a && b && a.m === b.m ? (b.n > a.n ? 'next' : 'prev') : 'page'
+  d.startViewTransition(() => flushSync(update)).finished.catch(() => null)
+}
+
+// ---------- things arriving as you scroll, and light that follows the pointer ----------
+export function startMotion() {
+  const seen = new IntersectionObserver((list) => {
+    let i = 0
+    for (const e of list) if (e.isIntersecting) { const el = e.target as HTMLElement; el.style.setProperty('--wait', `${Math.min(i++, 8) * 70}ms`); el.classList.add('in'); seen.unobserve(el) }
+  }, { rootMargin: '0px 0px -6% 0px' })
+  const scan = (n: ParentNode) => n.querySelectorAll('[data-rise]:not(.in)').forEach((e) => seen.observe(e))
+  scan(document)
+  new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n instanceof HTMLElement) { if (n.matches('[data-rise]:not(.in)')) seen.observe(n); scan(n) } }).observe(document.getElementById('root')!, { childList: true, subtree: true })
+  let hot: HTMLElement | null = null, raf = 0, x = 0, y = 0
+  const LIT = '.ticket,.weeks a,.six a,.shot,.quick a,.places button,.places a'
+  const paint = () => {
+    raf = 0
+    if (!hot?.isConnected) return
+    const r = hot.getBoundingClientRect(), px = (x - r.left) / r.width, py = (y - r.top) / r.height
+    hot.style.setProperty('--mx', `${px * 100}%`)
+    hot.style.setProperty('--my', `${py * 100}%`)
+    hot.style.setProperty('--ry', `${(px - 0.5) * 7}deg`)
+    hot.style.setProperty('--rx', `${(0.5 - py) * 7}deg`)
+  }
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !moving()) return
+    const el = (e.target as Element).closest?.<HTMLElement>(LIT) ?? null
+    if (el !== hot) { hot?.classList.remove('lit'); hot = el; el?.classList.add('lit') }
+    x = e.clientX; y = e.clientY
+    if (el && !raf) raf = requestAnimationFrame(paint)
+  }, { passive: true })
+}
+
+// ---------- celebrations ----------
+const SHAPES = ['M0-7 7 6H-7Z', 'M0-6V6M-6 0H6', 'M-5-5 5 5M5-5-5 5', 'M-9 0q2.200-6 4.500 0t4.500 0 4.500 0 4.500 0', 'M0-6 6 0 0 6-6 0Z', 'M-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0']
+const COLOURS = ['#54c3c5', '#f59688', '#f3b541', '#8ea6ff']
+/** The logo's shapes, thrown from a point on the screen. */
+export function burst(x: number, y: number, n = 34, power = 1) {
+  if (!moving()) return
+  const c = document.createElement('canvas'), s = Math.min(2, devicePixelRatio)
+  c.width = innerWidth * s; c.height = innerHeight * s
+  c.setAttribute('aria-hidden', 'true')
+  c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:90;pointer-events:none'
+  document.body.append(c)
+  const g = c.getContext('2d')
+  if (!g) return c.remove()
+  const paths = SHAPES.map((d) => new Path2D(d))
+  const bits = Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5, v = (300 + Math.random() * 460) * power; return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 9, p: paths[i % 6], k: COLOURS[(i * 7) % 4], z: 0.9 + Math.random() * 0.9 } })
+  const t0 = performance.now()
+  let last = t0
+  const f = (t: number) => {
+    const dt = Math.min(0.04, (t - last) / 1000), age = (t - t0) / 1000
+    last = t
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, c.width, c.height)
+    g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'
+    g.globalAlpha = Math.max(0, Math.min(1, (1.9 - age) * 1.6))
+    for (const b of bits) {
+      b.vy += 900 * dt; b.vx *= 1 - 1.1 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt
+      const q = b.z * s
+      g.setTransform(Math.cos(b.r) * q, Math.sin(b.r) * q, -Math.sin(b.r) * q, Math.cos(b.r) * q, b.x * s, b.y * s)
+      g.strokeStyle = b.k
+      g.stroke(b.p)
+    }
+    if (age < 1.9) requestAnimationFrame(f)
+    else c.remove()
+  }
+  requestAnimationFrame(f)
+}
+/** XP leaves the result and lands on the counter at the top. */
+export function flyXp(n: number) {
+  const to = document.querySelector('.lv .xp-n')?.getBoundingClientRect()
+  if (!to || !moving()) return
+  const from = (document.querySelector('.result .stars, .won, .opt.right, main .btn.main') ?? document.querySelector('main'))?.getBoundingClientRect()
+  if (!from) return
+  const e = document.createElement('b')
+  e.className = 'xp-fly'
+  e.textContent = `+${n}`
+  e.setAttribute('aria-hidden', 'true')
+  document.body.append(e)
+  const x0 = from.left + from.width / 2, y0 = Math.min(innerHeight - 80, from.top), x1 = to.left + to.width / 2, y1 = to.top + to.height / 2
+  e.animate([{ transform: `translate(${x0}px,${y0}px) scale(.4)`, opacity: 0 }, { transform: `translate(${x0}px,${y0 - 46}px) scale(1.5)`, opacity: 1, offset: 0.3 }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) + 20}px) scale(1.2)`, opacity: 1, offset: 0.7 }, { transform: `translate(${x1}px,${y1}px) scale(.5)`, opacity: 0.2 }], { duration: 1150, delay: 350, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)' }).finished.finally(() => e.remove())
+}

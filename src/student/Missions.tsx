@@ -35,7 +35,7 @@ export function Missions() {
       <div className="shot-grid">
         {next ? (
           <a className="shot big" href={`#${next.id}-${nextStage(p, next) + 1}`}>
-            <img src={asset(`art/${next.id}.webp`)} alt="" />
+            <img src={asset(`art/${next.id}.webp`)} alt="" className="travel" />
             <span className="tag">Up next</span>
             <div className="in"><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={next.stages.filter((_, i) => p.done[stageKey(next, i)]).length / next.stages.length} label="Progress in this module" />}</div>
           </a>
@@ -62,7 +62,7 @@ export function Missions() {
             const done = m.stages.filter((_, i) => p.done[stageKey(m, i)]).length
             const full = done === m.stages.length, locked = m.n > openTo
             const body = <><b className="wk">{full ? <Icon id="check" size={26} /> : m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
-            return <li key={m.id} className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
+            return <li key={m.id} data-rise className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
         </ol>
       </section>

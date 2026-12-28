@@ -45,7 +45,7 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
     const s = site.start
     const at = end ?? s
     return (
-      <svg className={`map ${className ?? ''}`} viewBox={`-3 -3 ${site.w + 6} ${site.h + 6}`} role="img" aria-label={label ?? describeSite(site)}>
+      <svg className={`map ${className ?? ''}`} viewBox={`-3 -3 ${site.w + 6} ${site.h + 6}`} {...(label === '' ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label ?? describeSite(site) })}>
         <defs>
           <pattern id="mg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke={print ? '#c9d2df' : site.floor === 'green' ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.14)'} strokeWidth=".4" /></pattern>
           <pattern id="ml" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="rgba(255,255,255,.06)" /></pattern>

@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { encodeMission, SAMPLES } from '../content/studio.ts'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/node-tools/')('playwright')
 const PARTS = ['flows', 'layout-dark', 'layout-light', 'access']
@@ -58,7 +59,7 @@ async function flows() {
   await s.getByRole('button', { name: 'Join', exact: true }).tap()
   await s.waitForURL(/#home/)
   say(true, 'a student joins with a code and a first name')
-  await go(s, 'm0-3')
+  await go(s, 'm0-4')
   const value = async (n: number, i: number) => { await s.locator('.b-val').nth(i).tap(); await s.locator('.sheet input').fill(String(n)); await s.getByRole('button', { name: 'Done' }).tap() }
   await s.locator('.palette').getByRole('button', { name: /Turn right/ }).tap()
   await s.locator('.palette').getByRole('button', { name: /Drive/ }).first().tap()
@@ -76,7 +77,7 @@ async function flows() {
   await s.reload(); await s.waitForTimeout(600)
   await s.context().setOffline(true)
   await s.reload(); await s.waitForTimeout(900)
-  await go(s, 'm2-3')
+  await go(s, 'm2-5')
   await s.locator('.b-val').first().tap(); await s.locator('.sheet input').fill('68'); await s.getByRole('button', { name: 'Done' }).tap()
   await s.locator('.runbar .main').tap()
   await s.locator('.result.ok').waitFor({ timeout: 25000 })
@@ -86,6 +87,23 @@ async function flows() {
   let st = (await api(s, '/api/progress')).body.state
   if (!st.done['l:m2-fix']) { await s.waitForTimeout(4000); st = (await api(s, '/api/progress')).body.state }
   say(!!st.done['l:m2-fix'] && !!st.done['l:m0-bay4'], 'work done offline reaches the server afterwards, and nothing is lost')
+
+  // Build a mission, prove it, post it, and the teacher sees it
+  await go(s, 'studio')
+  await s.getByRole('button', { name: 'Test track' }).tap()
+  await s.getByRole('button', { name: /Prove it can be done/ }).tap()
+  await s.locator('.palette').getByRole('button', { name: 'Drive', exact: true }).tap()
+  await s.locator('.palette').getByRole('button', { name: /Turn right/ }).tap()
+  await s.locator('.palette').getByRole('button', { name: 'Drive', exact: true }).tap()
+  await value(60, 0); await value(90, 1); await value(60, 2)
+  await s.locator('.runbar .main').tap()
+  await s.locator('.result.ok').waitFor({ timeout: 25000 })
+  await s.getByRole('button', { name: /Share it/ }).tap()
+  await s.getByLabel('Name').fill('Corner shop')
+  await s.getByRole('button', { name: /Post it to your class/ }).tap()
+  await s.getByRole('button', { name: /Your class can see it/ }).waitFor({ timeout: 8000 })
+  await go(t, 'studio'); await t.waitForTimeout(700)
+  say(/Corner shop/.test(await text()), 'a student builds, solves and posts a mission, and the teacher sees it')
 
   // Shared tablet
   await go(s, 'home')
@@ -112,7 +130,7 @@ async function flows() {
   say(a && won, 'a challenge is finished with the keyboard only')
 
   // Python
-  await go(k, 'm8-2')
+  await go(k, 'm8-4')
   await k.locator('.py-edit textarea').fill('while True:\n    x = 1')
   await k.keyboard.press('Control+Enter')
   await k.locator('.result.no').waitFor({ timeout: 25000 })
@@ -124,18 +142,27 @@ async function flows() {
   await k.keyboard.press('Control+Enter')
   await k.locator('.result.ok').waitFor({ timeout: 25000 })
   say(true, 'a Python program passes')
+
+  // Movement on: everything on the front page must have arrived by the time it has been scrolled past
+  const f = await open({ viewport: { width: 390, height: 760 } }, { motion: true })
+  await go(f, '')
+  for (let y = 0; y < (await f.evaluate(() => document.documentElement.scrollHeight)); y += 600) { await f.evaluate((n: number) => scrollTo(0, n), y); await f.waitForTimeout(150) }
+  await f.waitForTimeout(1200)
+  const late = await f.evaluate(() => [document.querySelectorAll('[data-rise]').length, [...document.querySelectorAll('[data-rise]')].filter((e) => getComputedStyle(e).opacity !== '1').length, document.querySelectorAll('.route li:not(.passed)').length])
+  say(late[0] > 10 && !late[1] && !late[2], 'with movement on, everything arrives as you scroll', late.join(', '))
   say(outside.length === 0, 'nothing is loaded from any other company', outside[0])
 }
 
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-4', 'm0-5', 'm1-1', 'm3-1', 'm6-3', 'm7-1', 'm8-3', 'm10-1', 'm11-1', 'debug', 'stop', 'league', 'portfolio', 'certificate', 'join', 'schools', 'privacy', 'speed']
-const TEACHER = ['teacher', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-both']
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm10-2', 'm11-2', 'jobs', 'jobs-hospital', 'level-j-port-lap', 'studio', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'join', 'schools', 'privacy', 'speed']
+const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-both']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 } }
+const only = process.argv[3]?.split(',')
 async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {
   const p = await open({ viewport: { width, height: width < 700 ? 760 : width < 1000 ? 1024 : 800 } }, { theme })
   await p.addInitScript((d: any) => { localStorage['glow-progress'] = JSON.stringify(d) }, DONE)
-  for (const h of STUDENT) { await go(p, h, 120); await each(p, `#${h}`) }
+  for (const h of STUDENT) if (!only || only.includes(h)) { await go(p, h, 120); await each(p, `#${h}`) }
   await go(p, 'teacher'); await p.getByRole('button', { name: /sample class/ }).click()
-  for (const h of TEACHER) { await go(p, h, 120); await each(p, `#${h}`) }
+  for (const h of TEACHER) if (!only || only.includes(h)) { await go(p, h, 120); await each(p, `#${h}`) }
   await p.context().close()
 }
 async function layout(theme: string) {
@@ -147,7 +174,7 @@ async function layout(theme: string) {
       // Buttons and links must not sit on top of each other or run off the screen.
       const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr') && !e.matches('.py-edit textarea') })
       const boxes = els.map((e) => ({ e, b: e.getBoundingClientRect(), fixed: !!e.closest('.tabbar,.top,.palette,.runbar,.player-foot,.result,.stage-tools,.code-bar,.path') }))
-      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.palette,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
+      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.places,.palette,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const x = boxes[i], y = boxes[j]
         if (x.fixed || y.fixed || x.e.contains(y.e) || y.e.contains(x.e)) continue

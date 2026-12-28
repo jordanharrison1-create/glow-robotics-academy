@@ -12,6 +12,7 @@ import { PyEdit, PyView } from '../editor/Python.tsx'
 import { countRun, ls, recordFail, recordPass, setSettings, settings, takeHint, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { miss, wakeSound, win } from '../ui/sound.ts'
+import { burst } from '../ui/motion.ts'
 import { cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
 import { Stage } from './Stage.tsx'
 import { PairBar } from './Pair.tsx'
@@ -73,6 +74,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       const r = quiet ? { better: false } : recordPass(level.id, progRef.current, py, time, stars, base)
       setResult({ v, stars, time, blocks: countBlocks(progRef.current), better: r.better, log: s.log, site: i, stars3: extraStars })
       win()
+      setTimeout(() => { const b = document.querySelector('.result .stars')?.getBoundingClientRect(); if (b) burst(b.left + b.width / 2, b.top, 14 + stars * 14, 0.7 + stars * 0.13) }, 380)
       onPass?.(progRef.current, py, s, stars)
     } else {
       miss()

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './icons.tsx'
 import { toasts } from '../store.ts'
+import { burst } from './motion.ts'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
@@ -74,16 +75,26 @@ export function Switch({ on, onChange, label, line }: { on: boolean; onChange: (
 }
 export function Toasts() {
   const list = toasts.use((t) => t)
+  const rank = list.find((t) => t.kind === 'rank')
   return (
-    <div className="toasts" role="status" aria-live="polite">
-      {list.map((t) => (
-        <div key={t.id} className={`toast k-${t.kind}`}>
-          <Hex size={40} tone={t.kind === 'rank' ? 'coral' : t.kind === 'quest' ? 'amber' : 'teal'}><Icon id={t.kind === 'rank' ? 'bolt' : t.kind === 'quest' ? 'check' : 'star'} size={16} /></Hex>
-          <div><b>{t.title}</b>{t.line && <small>{t.line}</small>}</div>
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="toasts" role="status" aria-live="polite">
+        {list.filter((t) => t.kind !== 'rank').map((t) => (
+          <div key={t.id} className={`toast k-${t.kind}`}>
+            <Hex size={40} tone={t.kind === 'quest' ? 'amber' : 'teal'}><Icon id={t.kind === 'quest' ? 'check' : 'star'} size={16} /></Hex>
+            <div><b>{t.title}</b>{t.line && <small>{t.line}</small>}</div>
+          </div>
+        ))}
+      </div>
+      <div role="status" aria-live="polite">{rank && <RankUp key={rank.id} title={rank.title} line={rank.line} />}</div>
+    </>
   )
+}
+/** A new rank gets a moment of its own. It never blocks the page: taps go straight through. */
+function RankUp({ title, line }: { title: string; line: string }) {
+  const [, n, name] = /^Rank (\d+): (.*)$/.exec(title) ?? [null, '', title]
+  useEffect(() => { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.42, 70, 1.15), 500); return () => clearTimeout(t) }, [])
+  return <div className="rankup"><div><svg viewBox="-100 -100 200 200" className="rays" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <path key={i} d="M0-66V-92" transform={`rotate(${i * 22.5})`} />)}</svg><Hex tone="coral" size={120}>{n}</Hex><p>New rank</p><h2>{name}</h2><small>{line}</small></div></div>
 }
 /** Shows a short "copied" message. Works inside the click that asked for it. */
 export function CopyButton({ text, children = 'Copy' }: { text: string; children?: ReactNode }) {

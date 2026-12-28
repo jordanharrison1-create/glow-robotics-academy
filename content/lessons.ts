@@ -1,6 +1,9 @@
 // The teacher's side of each module: 40 minutes, written for someone who has never coded.
 // "say" is read aloud, "see" is what should be on students' screens.
 
+import { IDEAS } from './ideas.ts'
+import { WORLD } from './world.ts'
+
 export type Lesson = {
   id: string
   goal: string
@@ -265,7 +268,15 @@ export const LESSONS: Lesson[] = [
   },
 ]
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id)
-export const TIMES = [['hook', 'Hook', 3], ['predict', 'Predict', 5], ['main', 'Main task', 20], ['share', 'Share', 7], ['reflect', 'Reflect', 5]] as const
+export const TIMES = [['hook', 'Hook', 5], ['predict', 'Predict', 7], ['main', 'Main task', 17], ['share', 'Share', 6], ['reflect', 'Reflect', 5]] as const
 export type Part = (typeof TIMES)[number][0]
+/** What to open on screens in each part of the class, beyond the main task. */
+export function openNext(id: string, part: Part): string {
+  const idea = IDEAS[id]
+  if (part === 'hook') return id === 'm0' ? '' : 'Open Warm-up. Two quick questions from earlier lessons, on your own.'
+  if (part === 'predict') return idea ? `Open Explore, ${idea.title}. ${idea.ask}${id === 'm9' || id === 'm7' ? '' : ' Then open the next step.'}` : ''
+  if (part === 'share') return `Open Real world, ${WORLD[id].title}. ${WORLD[id].ask}`
+  return ''
+}
 
 export const LEGO_LINE = 'LEGO® is a trademark of the LEGO Group, which does not sponsor, authorise or endorse this site.'

@@ -9,6 +9,7 @@ import { PyView } from '../editor/Python.tsx'
 import { Stage } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { ls, patchProgress, useProgress } from '../store.ts'
+import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { asset, Bar, Hex, PrintButton, Sheet, Stars } from '../ui/ui.tsx'
 import { BenchView } from './BenchView.tsx'
@@ -22,16 +23,16 @@ export function Portfolio() {
   const notes = MODULES.filter((m) => p.reflect[m.id])
   return (
     <div className="wrap">
-      <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm" href="#certificate">Certificate</a><PrintButton /></div></div>
+      <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm main" href="#story"><Icon id="play" size={16} />Play your story</a><a className="btn sm" href="#certificate">Certificate</a><PrintButton /></div></div>
       <div className="two">
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">
-          <div className="row"><Hex tone="coral" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono">{xp} XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
+          <div className="row"><Hex tone="coral" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono"><CountUp start={0} to={xp} /> XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
           <h3>Finish</h3><div className="picks">{FINISHES.map((f) => <button key={f.id} className="swatch" disabled={r.level < f.rank} aria-pressed={p.look.finish === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, finish: f.id, t: Date.now() } })}><i style={{ background: f.hex }} />{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
           <h3>Add-on</h3><div className="picks">{ROBOT_PARTS.map((f) => <button key={f.id} disabled={r.level < f.rank} aria-pressed={p.look.part === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, part: f.id, t: Date.now() } })}>{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
         </div>
       </div>
-      <section className="sec"><h2>Badges</h2><div className="card"><div className="badges">{BADGES.map((b) => { const h = b.have(p); return <div key={b.id}><Hex size={62} off={!h} tone={(['teal', 'coral', 'amber'] as const)[b.id.length % 3]}><Icon id={h ? 'star' : 'lock'} fill={h} /></Hex><b>{b.name}</b><small>{b.line}</small></div> })}</div></div></section>
+      <section className="sec"><h2>Badges</h2><div className="card"><div className="badges">{BADGES.map((b) => { const h = b.have(p); return <div key={b.id} data-rise={h ? 'mint' : ''}><Hex size={62} off={!h} tone={(['teal', 'coral', 'amber'] as const)[b.id.length % 3]}><Icon id={h ? 'star' : 'lock'} fill={h} /></Hex><b>{b.name}</b><small>{b.line}</small></div> })}</div></div></section>
       <section className="sec"><h2>Golden Runs</h2>
         {bests.length ? <div className="cards">{bests.map(([id, b]) => <button key={id} className="card" style={{ textAlign: 'left' }} onClick={() => setGolden(id)}><div className="row spread"><h3>{findLevel(id)!.title}</h3><Stars n={b.stars} /></div><span className="mono mute">{b.time.toFixed(1)} s, {b.blocks} blocks</span><span className="row" style={{ color: 'var(--teal-ink)', fontWeight: 650 }}><Icon id="play" size={16} />Replay</span></button>)}</div> : <p className="mute">Your best run of each challenge is saved here, ready to replay. <a href="#home">Go and make one.</a></p>}
       </section>
