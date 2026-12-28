@@ -4,8 +4,8 @@ import type { Colour, Obstacle, Site, Zone } from '../../engine/types.ts'
 
 // The flat view of a site, in SVG. Used for the 2D option, Where Will It Stop?, replays and printing.
 
-const FILL: Record<Colour, string> = { red: '#c8493e', green: '#4b8a43', blue: '#2f7fd6', yellow: '#eab23d', white: '#dfe3e9', black: '#262a33', grey: '#3c4658' }
-const OB: Record<Obstacle['kind'], string> = { rack: '#34549c', crate: '#b98c5c', wall: '#7d7670', rubble: '#6f625c', plant: '#2f6a3a', lounger: '#2f8f92', hedge: '#2f5a36', dock: '#f3b541', crop: '#5b8f3e', bale: '#d9b45c', trough: '#7f8b98', bed: '#8fb7d9', cabinet: '#7d8fa8', container: '#b5523f', barrier: '#f0806f' }
+const FILL: Record<Colour, string> = { red: '#e8503f', green: '#5aa642', blue: '#2f7fd6', yellow: '#ffc234', white: '#dfe3e9', black: '#262a33', grey: '#2c4190' }
+const OB: Record<Obstacle['kind'], string> = { rack: '#5d78d8', crate: '#c8935a', wall: '#7d7670', rubble: '#6f625c', plant: '#2f7f46', lounger: '#27b9c0', hedge: '#2f7f46', dock: '#f3b541', crop: '#5b8f3e', bale: '#d9b45c', trough: '#7f8b98', bed: '#8fb7d9', cabinet: '#7d8fa8', container: '#b5523f', barrier: '#f0806f' }
 const LIGHT: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue: '#5b8cff', yellow: '#ffd35c', teal: '#54e0e2', white: '#fff' }
 
 export type MapHandle = { update(s: Sim | null, ghosts?: Sim[]): void }
@@ -50,7 +50,7 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
           <pattern id="mg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke={print ? '#c9d2df' : site.floor === 'green' ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.14)'} strokeWidth=".4" /></pattern>
           <pattern id="ml" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="rgba(255,255,255,.06)" /></pattern>
         </defs>
-        <rect width={site.w} height={site.h} fill={print ? '#fff' : site.kind === 'garden' && site.floor === 'white' ? '#c9c2b4' : FILL[site.floor]} stroke={site.walled ? (print ? '#223e7b' : '#8b97ad') : '#54c3c5'} strokeWidth={site.walled ? 2.4 : 1} />
+        <rect width={site.w} height={site.h} fill={print ? '#fff' : site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : FILL[site.floor]} stroke={site.walled ? (print ? '#223e7b' : '#8b97ad') : '#54c3c5'} strokeWidth={site.walled ? 2.4 : 1} />
         {site.floor === 'green' && !print && <rect width={site.w} height={site.h} fill="url(#ml)" />}
         <rect width={site.w} height={site.h} fill="url(#mg)" />
         {site.zones.map((z, i) => <ZoneShape key={i} z={z} print={print} />)}

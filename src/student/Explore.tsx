@@ -95,7 +95,8 @@ export function Recall({ m, onDone }: { m: Module; onDone: () => void }) {
   const done = pick !== undefined
   const choose = (k: number) => { setPick(k); setFirst([...first, k === q.answer]); answerQuiz(q.id, k === q.answer) }
   return (
-    <div className="wrap narrow intro recall">
+    <div className={`wrap intro recall c-${toneOf(m.n)}`}>
+      <img src={asset(`art/${m.id}.webp`)} alt="" />
       <Marks at={SET_A} />
       <p className="eyebrow">Warm-up, {i + 1} of {qs.length}</p>
       <h1>{q.q}</h1>

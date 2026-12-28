@@ -35,16 +35,15 @@ export function Missions() {
       </div>
       <div className="shot-grid">
         {next ? (
-          <a className="shot big" href={`#${next.id}-${nextStage(p, next) + 1}`}>
+          <a className={`shot big c-${toneOf(next.n)}`} href={`#${next.id}-${nextStage(p, next) + 1}`}>
             <img src={asset(`art/${next.id}.webp`)} alt="" className="travel" />
-            <span className="tag">Up next</span>
-            <div className="in"><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={next.stages.filter((_, i) => p.done[stageKey(next, i)]).length / next.stages.length} label="Progress in this module" />}</div>
+            <div className="in"><span className="tag">{nextStage(p, next) ? 'Carry on' : `Week ${next.n + 1}`}</span><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={next.stages.filter((_, i) => p.done[stageKey(next, i)]).length / next.stages.length} label="Progress in this module" />}<span className="btn dark go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="next" size={18} /></span></div>
           </a>
         ) : (
-          <a className="shot big" href="#portfolio"><img src={asset('art/hero.webp')} alt="" /><span className="tag teal">All done</span><div className="in"><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
+          <a className="shot big c-amber" href="#portfolio"><img src={asset('art/trophy.webp')} alt="" /><div className="in"><span className="tag">All done</span><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
         )}
-        <a className="shot" href="#stop"><img src={asset('art/stop.webp')} alt="" /><span className={cx('tag', p.daily[day] !== undefined ? 'quiet' : 'teal')}>{p.daily[day] !== undefined ? <><Icon id="check" size={16} />{p.daily[day]} of 500 today</> : 'Daily'}</span><div className="in"><h2>Where Will It Stop?</h2><p>Read the code. Tap the spot.</p></div></a>
-        <a className="shot" href="#debug"><img src={asset('art/debug.webp')} alt="" /><span className="tag quiet">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of 8 solved</span><div className="in"><h2>Debugging Detective</h2><p>Eight broken robots. Find the line.</p></div></a>
+        <a className="shot c-amber" href="#stop"><img src={asset('art/stop.webp')} alt="" /><div className="in"><span className={cx('tag', p.daily[day] !== undefined ? 'quiet' : 'teal')}>{p.daily[day] !== undefined ? <><Icon id="check" size={16} />{p.daily[day]} of 500 today</> : 'Daily'}</span><h2>Where Will It Stop?</h2><p>Read the code. Tap the spot.</p></div></a>
+        <a className="shot c-coral" href="#debug"><img src={asset('art/debug.webp')} alt="" /><div className="in"><span className="tag quiet">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of 8 solved</span><h2>Debugging Detective</h2><p>Eight broken robots. Find the line.</p></div></a>
       </div>
       <div className="two sec">
         <div className="card">
@@ -62,7 +61,7 @@ export function Missions() {
           {MODULES.map((m) => {
             const done = m.stages.filter((_, i) => p.done[stageKey(m, i)]).length
             const full = done === m.stages.length, locked = m.n > openTo
-            const body = <><b className="wk">{full ? <Icon id="check" size={26} /> : m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
+            const body = <><b className="wk"><img src={asset(`art/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
             return <li key={m.id} data-rise className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
         </ol>
@@ -70,7 +69,7 @@ export function Missions() {
       <a className="py-cta sec" href="#python"><pre className="mono" aria-hidden="true">{'for step in range(12):\n    learn(step)'}</pre><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
-        <div className="places">{(['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue'] as const).map((k) => <a key={k} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
+        <div className="places">{(['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
         <section className="studio-cta" style={{ marginTop: 14 }}><Marks at={SET_A} /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
       </section>
     </div>

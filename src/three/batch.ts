@@ -25,8 +25,8 @@ export class Batch {
 }
 /** Name: colour, roughness, metalness. */
 export const PAINT: Record<string, [string, number, number?, object?]> = {
-  c0: ['#b5523f', 0.6, 0.2], c1: ['#2f6f8f', 0.6, 0.2], c2: ['#d59a3a', 0.6, 0.2], c3: ['#4b7a5a', 0.6, 0.2], c4: ['#8a94a5', 0.6, 0.2],
+  c0: ['#ff6f5b', 0.55, 0.1], c1: ['#27b9c0', 0.55, 0.1], c2: ['#ffbf2e', 0.55, 0.1], c3: ['#24387c', 0.55, 0.1], c4: ['#e6ebf2', 0.55, 0.1],
   leaf: ['#5f9a3e', 1], leaf2: ['#7bb04a', 1], soil: ['#5a4130', 1], hay: ['#d9b45c', 1], hay2: ['#c59d45', 1], barn: ['#9c3f33', 0.9], barn2: ['#8a362c', 0.9], roof: ['#4a4f5a', 0.7, 0.2], white: ['#f2f4f6', 0.6], pane: ['#cfe6ea', 0.2, 0.1, { transparent: true, opacity: 0.55 }],
   sheet: ['#f6fafc', 0.8], blanket: ['#6fb7c4', 0.9], blanket2: ['#8fa9d9', 0.9], rail: ['#b9c4cf', 0.35, 0.6], unit: ['#c5d1dc', 0.6], unit2: ['#7f9bb5', 0.6], top: ['#eef2f5', 0.5], curtain: ['#9fd0d6', 0.95], door: ['#6d8fae', 0.7],
-  hull: ['#7a2f34', 0.7, 0.2], hull2: ['#1f2f4d', 0.7, 0.2], crane: ['#e0a02f', 0.6, 0.2], tar: ['#232936', 0.9], lit: ['#fff3cf', 0.4, 0, { emissive: '#ffdf9a', emissiveIntensity: 2.2 }], cool: ['#e8fbff', 0.4, 0, { emissive: '#bff4ff', emissiveIntensity: 1.8 }], warnA: ['#f0806f', 0.6], warnB: ['#f7f7f7', 0.6],
+  hull: ['#7a2f34', 0.7, 0.2], hull2: ['#1f2f4d', 0.7, 0.2], crane: ['#ffbf2e', 0.6, 0.2], tar: ['#5d6a85', 0.9], lit: ['#fff3cf', 0.4, 0, { emissive: '#ffdf9a', emissiveIntensity: 2.2 }], cool: ['#e8fbff', 0.4, 0, { emissive: '#bff4ff', emissiveIntensity: 1.8 }], warnA: ['#f0806f', 0.6], warnB: ['#f7f7f7', 0.6],
 }

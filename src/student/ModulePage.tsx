@@ -10,7 +10,8 @@ import { Stage as View } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { completeStage, countRun, patchProgress, saveReflection, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { cx, Hex } from '../ui/ui.tsx'
+import { toneOf } from '../ui/Marks.tsx'
+import { asset, cx, Hex } from '../ui/ui.tsx'
 import { go } from '../nav.ts'
 import { BenchView } from './BenchView.tsx'
 import { caseById, CaseView } from './Case.tsx'
@@ -134,12 +135,12 @@ const PASSPORT = ['Built a robot from a kit', 'Named the hub, motors and sensors
 function Passport({ onDone }: { onDone: () => void }) {
   const got = useProgress((p) => p.passport)
   return (
-    <div className="wrap narrow stack">
+    <div className="flood c-amber"><div className="wrap narrow stack">
       <h1>Were you at the workshop?</h1>
       <p className="mute">If Glow Group came to your school, tick what you did on the day. If not, skip this. You will cover all of it here.</p>
       <div className="opts">{PASSPORT.map((t) => { const on = got.includes(t); return <button key={t} className={cx('opt', on && 'right')} aria-pressed={on} onClick={() => patchProgress({ passport: on ? got.filter((x) => x !== t) : [...got, t] })}>{t}{on && <Icon id="check" />}</button> })}</div>
       <button className="btn main" onClick={onDone}>{got.length ? 'Stamp my Workshop Passport' : 'I was not there. Carry on'}</button>
-    </div>
+    </div></div>
   )
 }
 function Reflect({ m, s, k, next }: { m: Module; s: Extract<Stage, { k: 'reflect' }>; k: string; next: () => void }) {
@@ -147,14 +148,14 @@ function Reflect({ m, s, k, next }: { m: Module; s: Extract<Stage, { k: 'reflect
   const [t, setT] = useState(old)
   const words = t.trim().split(/\s+/).filter(Boolean).length
   return (
-    <div className="wrap narrow stack reflect">
-      <h1>Reflect</h1>
+    <div className={`flood c-${toneOf(m.n)}`}><div className="wrap narrow stack reflect">
+      <h1>Look back</h1>
       <p style={{ fontSize: '1.1rem' }}>{s.prompt}</p>
       <div className="picks">{s.starters.map((x) => <button key={x} onClick={() => setT((o) => `${o.trimEnd()}${o.trim() ? ' ' : ''}${x} `)}>{x}...</button>)}</div>
       <label className="field">Your reflection<textarea value={t} onChange={(e) => setT(e.target.value)} maxLength={2000} /></label>
       <p className="note">Only you and your teacher can read this. Leave out anything private, such as surnames, addresses or health details.</p>
       <button className="btn main" disabled={words < 8} onClick={() => { saveReflection(m.id, k, t.trim()); next() }}>{words < 8 ? `${8 - words} more word${words === 7 ? '' : 's'} to save` : 'Save to my portfolio'}</button>
-    </div>
+    </div></div>
   )
 }
 function Finish({ m }: { m: Module }) {
@@ -165,12 +166,12 @@ function Finish({ m }: { m: Module }) {
   const stars = m.stages.reduce((a, s) => a + (s.k === 'level' ? (p.done[`l:${s.id}`]?.stars ?? 0) : 0), 0), max = m.stages.filter((s) => s.k === 'level').length * 3
   useEffect(() => { document.querySelector('main')?.scrollTo?.(0, 0) }, [])
   return (
-    <div className="wrap narrow intro" style={{ minHeight: '66dvh' }}>
-      <div className="row"><Hex size={84} off={!full} tone="teal"><Icon id={full ? 'star' : 'lock'} size={28} fill={full} /></Hex><div><p className="note">{full ? 'Badge earned' : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{m.badge.line}</p></div></div>
+    <div className={cx('flood end', `c-${toneOf(m.n)}`)}>{full && <img src={asset(`art/${m.id}.webp`)} alt="" className="end-art" />}<div className="wrap narrow intro">
+      <div className="row"><Hex size={96} off={!full} tone="navy"><Icon id={full ? 'star' : 'lock'} size={28} fill={full} /></Hex><div><p className="note">{full ? 'Badge earned' : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{m.badge.line}</p></div></div>
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
       {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
       <div className="row"><a className="btn" href="#home">Missions</a>{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}</div>
-    </div>
+    </div></div>
   )
 }

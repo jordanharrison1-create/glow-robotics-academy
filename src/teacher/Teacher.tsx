@@ -106,10 +106,9 @@ function Today() {
       <div className="row spread" style={{ marginBottom: 16 }}><h1>{cls ? cls.name : 'Welcome'}</h1><div className="row">{admin && <a className="btn sm" href="#teacher-admin">Admin</a>}<a className="btn sm" href="#teacher-setup"><Icon id="users" size={18} />{cls ? 'Class set-up' : 'Make a class'}</a></div></div>
       {err && <p className="note warn">{err}</p>}
       <div className="two">
-        <div className="shot big" style={{ minHeight: 330 }}>
+        <div className={`shot big wide c-${toneOf(m.n)}`}>
           <img src={asset(`art/${m.id}.webp`)} alt="" />
-          <span className="tag quiet">Lesson {m.n + 1} of 12</span>
-          <div className="in"><h2>{m.title}</h2><p>{l.goal}</p><div className="row" style={{ marginTop: 12 }}><button className="btn main" onClick={() => void start()}><Icon id="play" size={18} />Start lesson</button><a className="btn" href={`#teacher-lesson-${m.id}`}>Read the plan</a></div></div>
+          <div className="in"><span className="tag">Lesson {m.n + 1} of 12</span><h2>{m.title}</h2><p>{l.goal}</p><div className="row" style={{ marginTop: 12 }}><button className="btn main" onClick={() => void start()}><Icon id="play" size={18} />Start lesson</button><a className="btn" href={`#teacher-lesson-${m.id}`}>Read the plan</a></div></div>
         </div>
         <div className="card">
           {!cls ? <><h2>Start with a class</h2><p className="mute">Give it a name and you get a code. Students type the code and their first name. That's all they need.</p><a className="btn main" href="#teacher-setup">Make a class</a></>
@@ -131,7 +130,7 @@ function Today() {
   )
 }
 function LessonList({ pupils }: { pupils: { p: Parameters<typeof part>[0] }[] }) {
-  return <div className="mods">{MODULES.map((m) => <a key={m.id} className="mod" href={`#teacher-lesson-${m.id}`}><img src={asset(`art/${m.id}.webp`)} alt="" width={72} height={54} style={{ borderRadius: 9, objectFit: 'cover' }} loading="lazy" /><span><b>{m.n + 1}. {m.title}</b><small>{m.idea}</small></span><span className="mono mute">{pupils.length ? `${pupils.filter((s) => part(s.p, m) === 1).length}/${pupils.length}` : ''}</span></a>)}</div>
+  return <div className="mods">{MODULES.map((m) => <a key={m.id} className={`mod c-${toneOf(m.n)}`} href={`#teacher-lesson-${m.id}`}><img src={asset(`art/${m.id}.webp`)} alt="" width={84} height={76} loading="lazy" /><span><b>{m.n + 1}. {m.title}</b><small>{m.idea}</small></span><span className="mono mute">{pupils.length ? `${pupils.filter((s) => part(s.p, m) === 1).length}/${pupils.length}` : ''}</span></a>)}</div>
 }
 function Lessons() {
   const { pupils } = useClass()

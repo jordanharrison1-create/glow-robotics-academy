@@ -57,13 +57,13 @@ function floorCanvas(site: Site, low: boolean) {
     g.rect(x * px, y * px, w * px, h * px)
     g.clip()
     for (let i = Math.floor(x / 10); i <= (x + w) / 10; i++) {
-      g.fillStyle = i % 2 ? '#457a3b' : '#4f8743'
+      g.fillStyle = i % 2 ? '#4c9a3a' : '#5cae46'
       g.fillRect(i * 10 * px, y * px, 10 * px + 1, h * px)
     }
     speckle(x, y, w, h, (w * h) / (low ? 2 : 0.8), 0.16, 3)
     g.restore()
   }
-  const base = site.kind === 'garden' && site.floor === 'white' ? '#c9c2b4' : (site.kind === 'farm' && site.floor === 'grey') ? '#988d78' : site.kind === 'hospital' && site.floor === 'white' ? '#b9c9d3' : site.kind === 'port' && site.floor === 'grey' ? '#5b6271' : FLOOR[site.floor]
+  const base = site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : (site.kind === 'farm' && site.floor === 'grey') ? '#c9b184' : site.kind === 'hospital' && site.floor === 'white' ? '#cfe6ea' : site.kind === 'port' && site.floor === 'grey' ? '#9ba8bd' : site.kind === 'warehouse' && site.floor === 'grey' ? '#a9b5c8' : site.kind === 'rescue' && site.floor === 'grey' ? '#59637a' : FLOOR[site.floor]
   g.fillStyle = base
   g.fillRect(0, 0, c.width, c.height)
   if (site.floor === 'green') grass(0, 0, site.w, site.h)
@@ -250,8 +250,8 @@ export class World {
     r.shadowMap.enabled = true
     r.shadowMap.type = T.PCFShadowMap
     r.shadowMap.autoUpdate = false
-    r.toneMapping = T.ACESFilmicToneMapping
-    r.toneMappingExposure = 1.08
+    r.toneMapping = T.NeutralToneMapping
+    r.toneMappingExposure = 1.05
     this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.4 : 1)
     r.setPixelRatio(this.ratio)
     const dark = !!site.dark
@@ -303,9 +303,9 @@ export class World {
     const b = new Batch()
     const mats: typeof PAINT = {
       ...PAINT,
-      steel: ['#34549c', 0.45, 0.4], beam: ['#e0705f', 0.5, 0.2], deck: ['#566175', 0.6, 0.3], card0: ['#b58a5c', 0.9], card1: ['#c39a6b', 0.9], card2: ['#a67c50', 0.9], tub: ['#2f8f92', 0.5],
+      steel: ['#24387c', 0.45, 0.3], beam: ['#ff6f5b', 0.5, 0.1], deck: ['#566175', 0.6, 0.3], card0: ['#c8935a', 0.85], card1: ['#d6a46c', 0.85], card2: ['#b9824c', 0.85], tub: ['#27b9c0', 0.45],
       tape: ['#d9c3a0', 0.8], wall: [dark ? '#6d6660' : '#8a93a5', 0.95], cap: [dark ? '#a59a90' : '#b9c1cf', 0.9], rubA: ['#7f7a76', 1], rubB: ['#8d5446', 1], rubC: ['#5c5f66', 1], wood: ['#a97f4e', 0.9],
-      hedge: ['#2f5a36', 1], hedge2: ['#3c6e42', 1], pot: ['#b9674a', 0.9], coping: ['#ece6da', 0.8], frame: ['#dfe4ea', 0.5], cushion: ['#2f8f92', 0.8], fence: ['#8f7455', 0.9], fence2: ['#7d6449', 0.9], stripeB: ['#1b222e', 0.7], stripeY: ['#f3b541', 0.7], slab: ['#1a2334', 0.8], edge: ['#54c3c5', 0.5], trunk: ['#5e4a38', 1],
+      hedge: ['#2f7f46', 1], hedge2: ['#3f9553', 1], pot: ['#b9674a', 0.9], coping: ['#ece6da', 0.8], frame: ['#dfe4ea', 0.5], cushion: ['#27b9c0', 0.8], fence: ['#8f7455', 0.9], fence2: ['#7d6449', 0.9], stripeB: ['#1b222e', 0.7], stripeY: ['#f3b541', 0.7], slab: ['#1a2334', 0.8], edge: ['#54c3c5', 0.5], trunk: ['#5e4a38', 1],
     }
     const look = this.lookAt, night = dark && s.kind === 'garden'
     this.scene.background = night ? new T.Color('#0b1420') : sky(look)

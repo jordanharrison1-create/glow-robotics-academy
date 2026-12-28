@@ -22,10 +22,10 @@ export function Jobs({ at }: { at: string }) {
   const n = PLACES.indexOf(place as (typeof PLACES)[number])
   return (
     <div className={`jobs c-${toneOf(n)}`}>
-      <div className="place"><img src={asset(`art/${place === 'track' ? 'm3' : place}.webp`)} alt="" key={place} /><div className="wrap"><p className="eyebrow">Job board, {total} of {JOBS.length} done</p><h1>{SITE_KINDS[place as SiteKind].name}</h1><p>{SITE_KINDS[place as SiteKind].line}</p></div></div>
+      <div className="place"><img src={asset(`art/${place}.webp`)} alt="" key={place} /><div className="wrap"><p className="eyebrow">Job board, {total} of {JOBS.length} done</p><h1>{SITE_KINDS[place as SiteKind].name}</h1><p>{SITE_KINDS[place as SiteKind].line}</p></div></div>
       <div className="wrap">
         <div className="places" role="group" aria-label="Places">
-          {PLACES.map((k) => <button key={k} aria-pressed={k === place} onClick={() => { setPlace(k); history.replaceState(null, '', `#jobs-${k}`) }}><img src={asset(`art/${k === 'track' ? 'm3' : k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></button>)}
+          {PLACES.map((k, i) => <button key={k} className={`c-${toneOf(i)}`} aria-pressed={k === place} onClick={() => { setPlace(k); history.replaceState(null, '', `#jobs-${k}`) }}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></button>)}
         </div>
         <div className="tickets">
           {list.map((j) => {

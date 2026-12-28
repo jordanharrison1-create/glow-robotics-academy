@@ -10,6 +10,7 @@ import { Blocks, varsOf } from '../editor/Blocks.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
 import { Lab } from '../lab/Lab.tsx'
 import { completeStage, useProgress } from '../store.ts'
+import { toneOf } from '../ui/Marks.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { asset, cx, Hex } from '../ui/ui.tsx'
 
@@ -108,7 +109,7 @@ export function DebugHome() {
       <h1>Debugging Detective</h1>
       <p className="mute" style={{ margin: '8px 0 20px', maxWidth: '60ch' }}>Each case is a real robot run that went wrong. Watch it, read the data, find the block, change one thing and prove it works.</p>
       <div className="cards">
-        {CASES.map((c, i) => <a key={c.id} className="shot" href={`#case-${c.id}`} style={{ minHeight: 170 }}><img src={asset(`art/${['m5', 'm3', 'rescue', 'm5', 'm3', 'm9', 'm8', 'rescue'][i]}.webp`)} alt="" loading="lazy" /><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><div className="in"><h2>{c.title}</h2></div></a>)}
+        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/${['m5', 'm3', 'rescue', 'warehouse', 'garden', 'm9', 'm8', 'port'][i]}.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2></div></a>)}
       </div>
     </div>
   )

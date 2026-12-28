@@ -90,15 +90,15 @@ export function App() {
   const meId = useBackend((b) => student(b)?.user?.id)
   useEffect(listenLive, [meId, status])
 
-  // Teacher pages are light unless someone chooses otherwise. Student pages are dark.
+  // Bright unless someone chooses the dark colours.
   useEffect(() => {
     const d = document.documentElement
-    d.dataset.theme = st.theme === 'auto' ? (page.area === 'teacher' ? 'light' : 'dark') : st.theme
+    d.dataset.theme = st.theme === 'dark' ? 'dark' : 'light'
     d.dataset.contrast = st.contrast ? 'on' : 'off'
     d.dataset.motion = st.motion ? 'on' : 'off'
     d.dataset.font = st.font
     d.style.setProperty('--zoom', String(st.size / 100))
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#0a1231' : '#eef2f8')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#0a1231' : '#f0f8fe')
     if (st.font === 'lexend') void import('./lexend.ts')
   }, [st, page.area])
   useEffect(() => {

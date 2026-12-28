@@ -36,7 +36,7 @@ const LIGHTS: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue:
 export function makeRobot(low = false): RobotModel {
   const mat = (color: string, roughness: number, metalness = 0, x: object = {}) =>
     low ? new T.MeshLambertMaterial({ color, ...x }) : new T.MeshStandardMaterial({ color, roughness, metalness, ...x })
-  const dark = mat('#1b222e', 0.5, 0.3), shell = mat('#e9edf2', 0.35, 0.1), stripe = mat('#f0806f', 0.4), rubber = mat('#0f1217', 0.9)
+  const dark = mat('#1b222e', 0.5, 0.3), shell = mat('#f3f5f8', 0.3, 0.02), stripe = mat('#f0806f', 0.4), rubber = mat('#0f1217', 0.9)
   const metal = mat('#9aa4b2', 0.3, low ? 0 : 0.9), lens = mat('#c9fbff', 0.2, 0, { emissive: '#8ff2f4', emissiveIntensity: 1.6 })
   const led = mat('#f3b541', 0.3, 0, { emissive: '#f3b541', emissiveIntensity: 2 })
   const root = new T.Group()
@@ -55,8 +55,12 @@ export function makeRobot(low = false): RobotModel {
   add(parts.hub, shell, box(0.3, 0.1, 0.4, 0, 0.215, 0.02, 0.035))
   add(parts.hub, stripe, box(0.306, 0.028, 0.404, 0, 0.2, 0.02, 0.012))
   add(parts.hub, dark, box(0.2, 0.03, 0.22, 0, 0.275, 0.04, 0.012))
-  add(parts.hub, metal, box(0.012, 0.13, 0.012, 0.11, 0.34, 0.17))
-  add(parts.hub, led, cyl(0.015, 0.024, 0.11, 0.412, 0.17))
+  add(parts.hub, dark, cyl(0.006, 0.13, 0.11, 0.34, 0.17, 'y', 10))
+  add(parts.hub, led, cyl(0.014, 0.026, 0.11, 0.412, 0.17, 'y', 16))
+  // Three buttons, the way the pictures show them
+  add(parts.hub, mat('#3fc8cc', 0.4), cyl(0.012, 0.01, -0.05, 0.27, -0.125, 'y', 16))
+  add(parts.hub, stripe, cyl(0.012, 0.01, 0, 0.27, -0.125, 'y', 16), ...[-1, 1].map((e) => box(0.03, 0.006, 0.12, e * 0.198, 0.287, 0, 0.002)))
+  add(parts.hub, mat('#ffc234', 0.4), cyl(0.012, 0.01, 0.05, 0.27, -0.125, 'y', 16))
   const cv = document.createElement('canvas')
   cv.width = 128
   cv.height = 128
@@ -75,21 +79,25 @@ export function makeRobot(low = false): RobotModel {
   const wheels = [-1, 1].map((i) => {
     const g = new T.Group()
     g.position.set(i * 0.225, 0.13, 0)
-    const tread: Geo[] = [cyl(0.13, 0.075, 0, 0, 0, 'x', 28)]
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2
-      tread.push(plain(new T.BoxGeometry(0.078, 0.016, 0.022).rotateX(-a + Math.PI / 2).translate(0, Math.sin(a) * 0.131, Math.cos(a) * 0.131)))
+    const tread: Geo[] = [cyl(0.122, 0.076, 0, 0, 0, 'x', 32)]
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2, e = k % 2 ? 1 : -1
+      tread.push(plain(new T.BoxGeometry(0.036, 0.02, 0.021).rotateY(e * 0.28).rotateX(-a + Math.PI / 2).translate(e * 0.02, Math.sin(a) * 0.127, Math.cos(a) * 0.127)))
     }
     add(g, rubber, ...tread)
-    add(g, metal, cyl(0.074, 0.08, 0, 0, 0, 'x'))
-    add(g, stripe, cyl(0.03, 0.09, 0, 0, 0, 'x', 16), box(0.084, 0.018, 0.12, 0, 0, 0), box(0.084, 0.12, 0.018, 0, 0, 0))
+    add(g, stripe, cyl(0.084, 0.079, 0, 0, 0, 'x', 32), cyl(0.024, 0.094, 0, 0, 0, 'x', 20))
+    add(g, dark, cyl(0.074, 0.082, 0, 0, 0, 'x', 32))
+    add(g, shell, ...[0, 1, 2, 3, 4].map((k) => plain(new RoundedBoxGeometry(0.088, 0.066, 0.024, 1, 0.005).translate(0, 0.037, 0).rotateX((k / 5) * Math.PI * 2))))
+    add(g, metal, cyl(0.01, 0.1, 0, 0, 0, 'x', 6), ...[0, 1, 2, 3, 4].map((k) => cyl(0.0055, 0.092, 0, Math.cos((k / 5) * Math.PI * 2) * 0.058, Math.sin((k / 5) * Math.PI * 2) * 0.058, 'x', 8)))
     parts.wheels.add(g)
     return g
   })
   add(parts.caster, metal, cyl(0.045, 0.03, 0, 0.045, 0.2, 'x', 18), box(0.05, 0.05, 0.05, 0, 0.085, 0.2, 0.01))
   add(parts.distance, dark, box(0.26, 0.07, 0.05, 0, 0.185, -0.235, 0.02))
-  add(parts.distance, lens, cyl(0.026, 0.02, -0.075, 0.19, -0.265, 'z'), cyl(0.026, 0.02, 0.075, 0.19, -0.265, 'z'))
-  add(parts.distance, metal, ...[-1, 1].map((e) => plain(new T.TorusGeometry(0.03, 0.006, 8, 20).translate(e * 0.075, 0.19, -0.262))))
+  add(parts.distance, stripe, box(0.274, 0.012, 0.042, 0, 0.226, -0.232, 0.004))
+  add(parts.distance, mat('#05070c', 0.08, 0.2), ...[-1, 1].map((e) => cyl(0.031, 0.02, e * 0.075, 0.19, -0.262, 'z')))
+  add(parts.distance, lens, ...[-1, 1].map((e) => plain(new T.TorusGeometry(0.021, 0.0038, 8, 28).translate(e * 0.075, 0.19, -0.273))))
+  add(parts.distance, metal, ...[-1, 1].map((e) => plain(new T.TorusGeometry(0.033, 0.004, 8, 28).translate(e * 0.075, 0.19, -0.27))), ...[-1, 1].map((e) => cyl(0.008, 0.006, e * 0.075, 0.19, -0.274, 'z', 14)))
   add(parts.colour, dark, box(0.07, 0.06, 0.06, 0, 0.065, -0.225, 0.012))
   add(parts.colour, lens, cyl(0.02, 0.012, 0, 0.032, -0.225))
   add(parts.bumper, stripe, box(0.32, 0.028, 0.022, 0, 0.115, -0.285, 0.01))
