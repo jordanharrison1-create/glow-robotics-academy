@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { dayKey, moduleDone, modulesDone, questsFor, rankOf, SITE_ORDER, streak, totalXp } from '../../content/game.ts'
+import { dayKey, moduleDone, modulesDone, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import { MODULES, stageKey, type Module } from '../../content/modules.ts'
 import type { Progress } from '../../engine/progress.ts'
@@ -7,6 +7,7 @@ import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
 import { useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
+import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
 import { asset, Bar, cx, Hex } from '../ui/ui.tsx'
 
 export const nextStage = (p: Progress, m: Module) => { const i = m.stages.findIndex((_, k) => !p.done[stageKey(m, k)]); return i < 0 ? 0 : i }
@@ -14,7 +15,7 @@ export function useOpenTo() {
   const s = useBackend((b) => student(b)?.class.settings)
   return s?.pace === 'together' ? s.open : 99
 }
-const ART: Record<string, string> = { warehouse: 'art/warehouse.webp', garden: 'art/garden.webp', rescue: 'art/rescue.webp' }
+const JOB_COUNT = 23
 
 export function Missions() {
   const p = useProgress((x) => x)
@@ -23,13 +24,13 @@ export function Missions() {
   const xp = totalXp(p), r = rankOf(xp), day = dayKey()
   const next = MODULES.find((m) => !moduleDone(p, m.id) && m.n <= openTo) ?? null
   const counts = p.counts[day] ?? {}
-  const st = streak(p.days)
+  const st = streak(p.days), jobsDone = Object.keys(p.done).filter((k) => k.startsWith('l:j-')).length
   return (
     <div className="wrap">
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
-      <div className="row spread" style={{ marginBottom: 16 }}>
+      <div className="me-row">
         <h1>{me ? `Missions, ${me.user!.name}` : 'Missions'}</h1>
-        <span className="row" style={{ gap: 18 }}>{st > 0 && <span className="lv"><Icon id="flame" />{st} day{st === 1 ? '' : 's'}</span>}</span>
+        <span className="row">{st > 0 && <span className="lv"><Icon id="flame" />{st} day{st === 1 ? '' : 's'}</span>}</span>
       </div>
       <div className="shot-grid">
         {next ? (
@@ -55,28 +56,20 @@ export function Missions() {
       </div>
       {me && <ClassMission />}
       <section className="sec">
-        <h2>Sites</h2>
-        <div className="cards">
-          {SITE_ORDER.map((s) => {
-            const open = !s.needs || moduleDone(p, s.needs)
-            const mods = MODULES.filter((m) => m.site === s.kind && m.n < 10)
-            const done = mods.filter((m) => moduleDone(p, m.id)).length
-            const to = mods.find((m) => !moduleDone(p, m.id) && m.n <= openTo) ?? mods[0]
-            const inner = <><img src={asset(ART[s.kind])} alt="" loading="lazy" /><span className={cx('tag', 'quiet')}>{open ? `${done} of ${mods.length} missions` : <><Icon id="lock" size={16} />Locked</>}</span><div className="in"><h2>{SITE_KINDS[s.kind].name}</h2><p>{open ? SITE_KINDS[s.kind].line : s.open}</p></div></>
-            return open ? <a key={s.kind} className="shot" href={`#${to.id}-1`}>{inner}</a> : <div key={s.kind} className="shot locked">{inner}</div>
-          })}
-        </div>
-      </section>
-      <section className="sec">
-        <h2>All modules</h2>
-        <div className="mods">
+        <div className="sec-head"><h2>Course</h2><span className="mono mute">{modulesDone(p)} of {MODULES.length}</span></div>
+        <ol className="weeks">
           {MODULES.map((m) => {
             const done = m.stages.filter((_, i) => p.done[stageKey(m, i)]).length
             const full = done === m.stages.length, locked = m.n > openTo
-            const body = <><Hex size={46} tone={full ? 'teal' : 'navy'} off={!full && !done && m !== next}>{full ? <Icon id="check" size={20} /> : m.n}</Hex><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono mute">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
-            return locked ? <div key={m.id} className="mod mute">{body}</div> : <a key={m.id} className={cx('mod', m === next && 'now')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>
+            const body = <><b className="wk">{full ? <Icon id="check" size={26} /> : m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
+            return <li key={m.id} className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
-        </div>
+        </ol>
+      </section>
+      <section className="sec">
+        <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
+        <div className="places">{(['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue'] as const).map((k) => <a key={k} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
+        <section className="studio-cta" style={{ marginTop: 14 }}><Marks at={SET_A} /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
       </section>
     </div>
   )

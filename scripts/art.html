@@ -13,7 +13,7 @@ window.shot = async (o) => {
   if (o.trail) for (const [x, y] of o.trail) w.setPose({ x, y, h: 0, d: 200, v: 0, light: '', screen: '' })
   if (o.pose) w.setPose({ d: 45, v: 0, light: '', screen: '', ...o.pose })
   if (o.cut) { const l = new Uint8Array(site.w * site.h); for (let i = 0; i < l.length; i++) { const x = i % site.w, y = i / site.w | 0; if (o.cut.some(([a, b, cc, d]) => x >= a && x < a + cc && y >= b && y < b + d)) l[i] = 2 } w.setCut(l) }
-  w.render()
+  w.still = false; for (let i = 0; i < 90; i++) w.render(1000 + i * 33); w.still = true; w.render(4000)
   if (o.cam) { w.camera.fov = o.cam.fov ?? 32; w.camera.updateProjectionMatrix(); w.camera.position.set(...o.cam.at); w.camera.lookAt(...o.cam.look); w.renderer.render(w.scene, w.camera) }
   const n = w.renderer.info.render
   const url = c.toDataURL('image/webp', o.q ?? 0.85)

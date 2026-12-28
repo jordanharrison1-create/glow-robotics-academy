@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { JOBS } from '../content/jobs.ts'
 import { LEVELS } from '../content/levels.ts'
 import { moduleById } from '../content/modules.ts'
 import { rankOf, streak, totalXp, XP } from '../content/game.ts'
@@ -15,6 +16,7 @@ import { Logo, Toasts } from './ui/ui.tsx'
 // load when someone opens them.
 const ModulePage = lazy(() => import('./student/ModulePage.tsx').then((m) => ({ default: m.ModulePage })))
 const Lab = lazy(() => import('./lab/Lab.tsx').then((m) => ({ default: m.Lab })))
+const Jobs = lazy(() => import('./student/Jobs.tsx').then((m) => ({ default: m.Jobs })))
 const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default: m.Daily })))
 const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.CasePage })))
 const DebugHome = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.DebugHome })))
@@ -26,7 +28,7 @@ const Speed = lazy(() => import('./pages/Speed.tsx').then((m) => ({ default: m.S
 const Info = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Info })))
 const Teacher = lazy(() => import('./teacher/Teacher.tsx').then((m) => ({ default: m.Teacher })))
 
-const TABS = [['home', 'Missions', 'home'], ['debug', 'Debug', 'bug'], ['league', 'League', 'trophy'], ['portfolio', 'Portfolio', 'folder']] as const
+const TABS = [['home', 'Missions', 'home'], ['jobs', 'Jobs', 'board'], ['debug', 'Debug', 'bug'], ['league', 'League', 'trophy'], ['portfolio', 'Portfolio', 'folder']] as const
 const T_TABS = [['teacher', 'Today', 'home'], ['teacher-lessons', 'Lessons', 'book'], ['teacher-class', 'Class', 'chart'], ['teacher-print', 'Print', 'print']] as const
 const INFO = ['schools', 'privacy', 'privacy-students', 'credits', 'about']
 
@@ -38,8 +40,11 @@ function route(h: string): Page {
   if (mod) return { el: <ModulePage m={mod} at={+m[2] - 1} />, title: mod.title, tab: 'home', area: 'student', lab: true }
   if (h.startsWith('level-')) {
     const l = LEVELS.find((x) => x.id === h.slice(6))
+    const j = l ? undefined : JOBS.find((x) => x.id === h.slice(6))
+    if (j) return { el: <Lab key={j.id} level={j} base={XP.job + (j.job!.grade - 1) * 10} onNext={() => { location.hash = `jobs-${j.sites[0].kind}` }} nextLabel="Back to the job board" />, title: j.title, tab: 'jobs', area: 'student', lab: true }
     if (l) return { el: <Lab key={l.id} level={l} base={XP.stretch} onNext={() => { location.hash = 'home' }} nextLabel="Back to missions" />, title: l.title, tab: 'home', area: 'student', lab: true }
   }
+  if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
   if (h === 'debug') return { el: <DebugHome />, title: 'Debugging Detective', tab: 'debug', area: 'student' }
   if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'home', area: 'student', lab: true }
@@ -72,7 +77,7 @@ export function App() {
     d.dataset.motion = st.motion ? 'on' : 'off'
     d.dataset.font = st.font
     d.style.setProperty('--zoom', String(st.size / 100))
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#0c1320' : '#eef2f8')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#0a1231' : '#eef2f8')
     if (st.font === 'lexend') void import('./lexend.ts')
   }, [st, page.area])
   useEffect(() => {

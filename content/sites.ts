@@ -4,7 +4,7 @@ import type { Obstacle, ObstacleKind, Site, SiteKind, Zone } from '../engine/typ
 // Every site is data, in centimetres from the top left. Add a site here and the simulator,
 // the 3D view, the flat view and the marking all pick it up.
 
-const TALL: Record<ObstacleKind, number> = { rack: 46, crate: 20, wall: 15, rubble: 18, plant: 14, lounger: 7, hedge: 15, dock: 16 }
+const TALL: Record<ObstacleKind, number> = { rack: 46, crate: 20, wall: 15, rubble: 18, plant: 14, lounger: 7, hedge: 15, dock: 16, crop: 12, bale: 22, trough: 10, bed: 17, cabinet: 26, container: 34, barrier: 13 }
 export const ob = (kind: ObstacleKind, x: number, y: number, w: number, h: number, name: string = kind): Obstacle => ({ kind, name, x, y, w, h, tall: TALL[kind] })
 const zone = (name: string, x: number, y: number, w: number, h: number, o: Partial<Zone> = {}): Zone => ({ name, x, y, w, h, ...o })
 
@@ -134,9 +134,51 @@ export const mower2 = poolside('mower-2', [corner('checkpoint 1', 80, 84), corne
 export const mower2b = poolside('mower-2b', [corner('checkpoint 1', 80, 82), corner('checkpoint 2', 80, 60), corner('checkpoint 3', 16, 60, 'goal')])
 export const mower3 = poolside('mower-3', [])
 
+const dot = (n: string, x: number, y: number, role: Zone['role'] = 'mark', r = 7) => zone(n, x - r, y - r, r * 2, r * 2, { role, colour: 'blue', label: n.replace(/\D+/, '') })
+export const trackHex: Site = { ...trackMark, id: 'track-hex', start: { x: 20, y: 76, h: 0 }, zones: [dot('point 1', 46, 31), dot('point 2', 72, 76)] }
+export const trackStairs: Site = { ...trackMark, id: 'track-stairs', start: { x: 20, y: 84, h: 0 }, zones: [dot('step 1', 40, 64), dot('step 2', 60, 44), { ...dot('step 3', 80, 24, 'goal') }] }
+export const trackStar: Site = { ...trackMark, id: 'track-star', start: { x: 15, y: 42, h: 90 }, zones: [dot('point 1', 85, 42), dot('point 2', 50, 17), dot('point 3', 72, 83)] }
+
+export const trackOrders: Site = { ...trackMark, id: 'track-orders', start: { x: 20, y: 84, h: 0 }, zones: [zone('square', 56, 55, 18, 18, { colour: 'yellow', role: 'goal', label: 'Stop' })] }
+
+// ---------- Farm: a vegetable plot, 180 by 150 cm, beds with lanes between them ----------
+const bed3 = [ob('crop', 30, 26, 24, 84, 'lettuce bed'), ob('crop', 78, 26, 24, 84, 'bean bed'), ob('crop', 126, 26, 24, 84, 'beet bed')]
+const farm = (id: string, o: Partial<Site>): Site => ({ id, name: 'Farm', kind: 'farm', w: 180, h: 150, floor: 'grey', start: { x: 15, y: 134, h: 0 }, walled: false, zones: [], obstacles: bed3, ...o })
+const spot = (n: string, x: number, y: number, o: Partial<Zone> = {}) => zone(n, x - 10, y - 10, 20, 20, { role: 'mark', colour: 'white', label: n.replace(/[^\d]+/, '') || n, ...o })
+export const farmLane = farm('farm-lane', { zones: [spot('sample 1', 15, 40), spot('yard', 66, 132, { role: 'goal', label: 'Yard' })] })
+export const farmScout = farm('farm-scout', { zones: [spot('sample 1', 15, 14), spot('sample 2', 66, 132), spot('sample 3', 114, 14), spot('yard', 165, 132, { role: 'goal', label: 'Yard' })] })
+export const farmDry = (y: number) => farm(`farm-dry-${y}`, { zones: [zone('dry patch', 4, y, 22, 14, { colour: 'red', role: 'mark', label: 'Dry' }), spot('yard', 66, 14, { role: 'goal', label: 'Tap' })] })
+export const farmBales = farm('farm-bales', {
+  start: { x: 20, y: 130, h: 0 }, obstacles: [ob('bale', 10, 10, 22, 22), ob('bale', 66, 60, 22, 22), ob('bale', 120, 96, 22, 22), ob('trough', 104, 22, 46, 14, 'water trough')],
+  zones: [spot('feed store', 20, 60, { role: 'mark', label: 'Feed' }), spot('trough', 127, 56, { role: 'goal', label: 'Cattle' })],
+})
+export const farmFence = (x: number) => farm(`farm-fence-${x}`, { start: { x: 20, y: 75, h: 90 }, obstacles: [ob('barrier', x, 30, 8, 90, 'gate'), ...bed3.slice(0, 0)], zones: [] })
+
+// ---------- Hospital: a ward and its corridor, 200 by 140 cm ----------
+const wardBeds = [24, 66, 108, 150].map((x, i) => ob('bed', x, 6, 20, 34, `bed ${i + 1}`))
+const stores = [ob('cabinet', 30, 118, 44, 16, 'store'), ob('cabinet', 96, 118, 44, 16, 'store')]
+const ward = (id: string, o: Partial<Site>): Site => ({ id, name: 'Hospital', kind: 'hospital', w: 200, h: 140, floor: 'white', start: { x: 16, y: 80, h: 90 }, walled: true, zones: [], obstacles: [...wardBeds, ...stores], ...o })
+const door = (n: number, role: Zone['role'] = 'goal') => zone(`bed ${n}`, 24 + (n - 1) * 42 - 1, 44, 22, 22, { role, colour: 'blue', label: `Bed ${n}` })
+export const wardOne = ward('ward-one', { zones: [door(3)] })
+export const wardRound = ward('ward-round', { zones: [door(1, 'mark'), door(2, 'mark'), door(3, 'mark'), door(4)] })
+export const wardPerson = (x: number) => ward(`ward-person-${x}`, { obstacles: [...wardBeds, ...stores, ob('cabinet', x, 62, 14, 34, 'trolley')], zones: [] })
+export const wardLines = (n: number) => ward(`ward-lines-${n}`, { zones: [zone(n === 1 ? 'red line' : 'green line', 92, 60, 6, 40, { colour: n === 1 ? 'red' : 'green', role: 'line' }), zone(n === 1 ? 'room' : 'right stop', 170, 66, 26, 28, { role: n === 1 ? 'mark' : 'goal', colour: 'yellow', label: 'Room' }), zone(n === 1 ? 'right stop' : 'home bay', 4, 66, 26, 28, { role: n === 1 ? 'goal' : 'mark', label: 'Home' })] })
+
+// ---------- Port: container stacks on the quay, 220 by 160 cm ----------
+const stack = (skip: number[] = []) => [[30, 20, 56, 20], [30, 62, 56, 20], [30, 104, 56, 20], [130, 20, 56, 20], [130, 62, 56, 20], [130, 104, 56, 20]].filter((_, i) => !skip.includes(i)).map(([x, y, w, h], i) => ({ ...ob('container', x, y, w, h), tall: y < 40 ? 38 : y < 80 ? 26 : 15, name: `container ${i + 1}` }))
+const quay = [zone('lane line', 94, 0, 1.6, 160, { colour: 'yellow', role: 'line' }), zone('lane line', 120.4, 0, 1.6, 160, { colour: 'yellow', role: 'line' })]
+const port = (id: string, o: Partial<Site>): Site => ({ id, name: 'Port', kind: 'port', w: 220, h: 160, floor: 'grey', start: { x: 108, y: 144, h: 0 }, walled: false, zones: quay, obstacles: stack(), ...o })
+export const portBerth = port('port-berth', { zones: [...quay, spot('berth 2', 206, 50, { role: 'goal', label: 'B2' })] })
+export const portScan = port('port-scan', { zones: [...quay, spot('scan 1', 108, 92), spot('scan 2', 16, 92), spot('scan 3', 16, 50), spot('gate', 108, 50, { role: 'goal', label: 'Gate' })] })
+export const portGate = (y: number) => port(`port-gate-${y}`, { obstacles: [...stack(), ob('barrier', 92, y, 32, 8)], zones: [...quay] })
+export const portLap = port('port-lap', { start: { x: 16, y: 144, h: 0 }, zones: [spot('north', 16, 10, { label: 'N' }), spot('east', 204, 10, { label: 'E' }), spot('south', 204, 144, { label: 'S' })] })
+
 export const SITE_KINDS: Record<SiteKind, { name: string; line: string }> = {
   track: { name: 'Test track', line: 'A plain floor for first runs and fair tests.' },
   warehouse: { name: 'Warehouse', line: 'Reach the bay. The route is blocked.' },
   rescue: { name: 'Search and rescue', line: 'Find a way through with sensors only.' },
   garden: { name: 'Robot mower', line: 'The workshop challenge, now autonomous.' },
+  farm: { name: 'Farm', line: 'Check the crops without crushing one.' },
+  hospital: { name: 'Hospital', line: 'Medicine to the right bed, quietly.' },
+  port: { name: 'Port', line: 'Containers, a ship and a tight schedule.' },
 }

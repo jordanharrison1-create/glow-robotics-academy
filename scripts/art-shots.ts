@@ -1,5 +1,5 @@
 // World units are decimetres-ish: 10 = 1 metre on site. cam.at and cam.look are optional close-ups.
-type Shot = { site: string | [string, ...unknown[]]; w?: number; h?: number; level?: 'high' | 'low'; mode?: 'site' | 'follow' | 'top'; pose?: Record<string, unknown>; trail?: [number, number][]; cut?: number[][]; cam?: { at: number[]; look: number[]; fov?: number }; finish?: string; part?: string }
+type Shot = { site: string | [string, ...unknown[]]; w?: number; h?: number; level?: 'high' | 'low'; mode?: 'site' | 'follow' | 'top' | 'chase'; pose?: Record<string, unknown>; trail?: [number, number][]; cut?: number[][]; cam?: { at: number[]; look: number[]; fov?: number }; finish?: string; part?: string }
 export const ART: Record<string, Shot> = {
   m0: { site: 'whFirst', mode: 'follow', pose: { x: 100, y: 118, h: 0, d: 30 }, trail: [[100, 144], [100, 119]] },
   m1: { site: 'trackOpen', mode: 'follow', pose: { x: 50, y: 60, h: 30, d: 90 } },
@@ -19,4 +19,7 @@ export const ART: Record<string, Shot> = {
   warehouse: { site: 'whTwoBays', pose: { x: 100, y: 120, h: 0, d: 60 } },
   garden: { site: 'mowerOpen', pose: { x: 50, y: 50, h: 60, d: 60 }, cut: [[8, 8, 14, 80], [22, 8, 14, 60]] },
   rescue: { site: 'rescueMaze', mode: 'follow', pose: { x: 18, y: 70, h: 0, d: 30 } },
+  farm: { site: 'farmScout', pose: { x: 66, y: 90, h: 180, d: 60 }, trail: [[15, 134], [15, 60]] },
+  hospital: { site: 'wardRound', pose: { x: 80, y: 78, h: 90, d: 60 } },
+  port: { site: 'portScan', pose: { x: 108, y: 100, h: 0, d: 60 }, trail: [[108, 144], [108, 101]] },
 }

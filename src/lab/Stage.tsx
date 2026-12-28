@@ -4,6 +4,7 @@ import { RANGE, type Sim } from '../../engine/sim.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import type { CameraMode, Level, World } from '../three/world.ts'
+import { motor, splash, thud } from '../ui/sound.ts'
 import { SiteMap, type MapHandle } from './SiteMap.tsx'
 import type { Run } from './useRun.ts'
 
@@ -13,13 +14,13 @@ let worldModule: Promise<typeof import('../three/world.ts')> | null = null
 export const loadWorld = () => (worldModule ??= import('../three/world.ts'))
 const QKEY = 'glow-quality'
 
-export function Stage({ run, title, compact, dim }: { run: Run; title: string; compact?: boolean; dim?: boolean }) {
+export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto' }: { run: Run; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
   const st = settings.use((s) => s)
   const look = useProgress((p) => p.look)
   const finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#f0806f'
   const [fail, setFail] = useState(false)
   const [ready, setReady] = useState(false)
-  const [mode, setMode] = useState<CameraMode | 'auto'>('auto')
+  const [mode, setMode] = useState<CameraMode | 'auto'>(camera)
   const flat = st.view === '2d' || fail
   const site = run.site
   const box = useRef<HTMLDivElement>(null)
@@ -31,6 +32,9 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
   runRef.current = run
   const modeRef = useRef(mode)
   modeRef.current = mode
+  useEffect(() => setMode(camera), [camera])
+  const opened = useRef(false)
+  const wonRef = useRef(won)
   const wake = useRef<() => void>(() => {})
 
   // Build the 3D world when the site changes
@@ -49,7 +53,9 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
       b.prepend(canvas)
       world.current = w
       w.still = !settings.get().motion
-      w.inset = Math.min(0.24, 76 / Math.max(200, b.clientHeight))
+      w.inset = bare ? 0 : Math.min(0.24, 76 / Math.max(200, b.clientHeight))
+      if (!opened.current) w.open()
+      opened.current = true
       w.resize(b.clientWidth, b.clientHeight)
       w.onSlow = (l) => {
         if (settings.get().quality !== 'auto') return
@@ -88,8 +94,9 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
 
   // One loop drives the engine and the picture. It rests when nothing is moving.
   useEffect(() => {
-    let raf = 0, last = 0, seen = -1, frames = 0
-    let cutAt = 0
+    let raf = 0, last = 0, seen = -1, frames = 0, events = 0, idle = performance.now(), drawn = 0
+    const poke = () => { idle = performance.now(); wake.current() }
+    let cutAt = 0, won0 = wonRef.current
     const paint = (s: Sim | null) => {
       const d = s ? s.distance : null
       const set = (k: string, v: string) => {
@@ -110,6 +117,9 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
       raf = 0
       const r = runRef.current, l = r.live.current
       const busy = r.state === 'running'
+      // Between runs the site stays alive at half the frame rate, then rests after a minute
+      if (!busy && now - drawn < 30) { raf = requestAnimationFrame(loop); return }
+      drawn = now
       if (busy) r.tick(last ? Math.min(100, now - last) : 16)
       last = now
       const s = l.sim && l.sim.site === site ? l.sim : null
@@ -117,7 +127,10 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
         seen = l.version
         world.current?.reset()
         cutAt = 0
+        events = 0
       }
+      if (busy) idle = now
+      motor(busy && s ? s.v + (Math.abs(s.w) > 5 ? 14 : 0) : 0)
       const ghosts = l.ghosts.filter((g) => g.site === site)
       const w = world.current
       let moving = false
@@ -131,18 +144,27 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
             cutAt = s.mown
           }
           w.setGhosts(ghosts)
+          for (; events < s.events.length; events++) {
+            const e = s.events[events].type
+            if (e === 'bump') { w.hit('bump'); thud() } else if (e === 'water') { w.hit('water'); splash() } else if (e === 'edge') { w.hit('edge'); thud() } else if (e === 'light') w.burst({ n: 8, y: 0.42, up: 0.5, out: 0.3, colour: '#ffe9a8', life: 0.5, size: 0.03, fall: 0 })
+          }
         }
+        if (wonRef.current !== won0) { won0 = wonRef.current; if (won0) w.cheer(won0) }
         moving = w.render(now, busy)
       }
       map.current?.update(s, ghosts)
       if (frames++ % 4 === 0 || !busy) paint(s)
-      if (busy || moving) raf = requestAnimationFrame(loop)
+      const alive = !!world.current?.alive && now - idle < 60_000 && !document.hidden
+      if (busy || moving || alive) raf = requestAnimationFrame(loop)
       else last = 0
     }
     wake.current = () => { if (!raf) raf = requestAnimationFrame(loop) }
     wake.current()
-    return () => cancelAnimationFrame(raf)
+    addEventListener('pointerdown', poke)
+    document.addEventListener('visibilitychange', poke)
+    return () => { cancelAnimationFrame(raf); motor(0); removeEventListener('pointerdown', poke); document.removeEventListener('visibilitychange', poke) }
   }, [site, flat])
+  useEffect(() => { wonRef.current = won; wake.current() }, [won])
   useEffect(() => wake.current(), [run.state, run.index, mode, ready])
 
   const cells: [string, string][] = site.kind === 'garden' ? [['distance', 'Distance'], ['colour', 'Colour'], ['mowed', 'Mowed'], ['heading', 'Heading']] : [['distance', 'Distance'], ['colour', 'Colour'], ['speed', 'Speed'], ['heading', 'Heading']]
@@ -150,19 +172,21 @@ export function Stage({ run, title, compact, dim }: { run: Run; title: string; c
     <div className={`stage ${flat ? 'flat' : ''} ${compact ? 'compact' : ''} ${dim ? 'dim' : ''} k-${site.kind}`} ref={box}>
       {flat ? <SiteMap ref={map} site={site} finish={finish} /> : <SiteMap site={site} robot={false} className="sr" />}
       {!flat && !ready && <div className="stage-wait"><span className="spin" />Loading the site</div>}
+      {!bare && <>
       <div className="stage-top">
         <b>{title}</b>
         <span className="mono" ref={clock}>00:00.0</span>
       </div>
       <div className="stage-tools">
         {!flat && (
-          <button onClick={() => setMode(mode === 'auto' ? 'follow' : mode === 'follow' ? 'top' : mode === 'top' ? 'site' : 'auto')} aria-label={`Camera: ${mode === 'auto' ? 'automatic' : mode === 'site' ? 'whole site' : mode === 'top' ? 'from above' : 'close up'}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>
+          <button onClick={() => setMode(mode === 'auto' ? 'chase' : mode === 'chase' ? 'follow' : mode === 'follow' ? 'top' : mode === 'top' ? 'site' : 'auto')} aria-label={`Camera: ${mode === 'auto' ? 'automatic' : mode === 'site' ? 'whole site' : mode === 'top' ? 'from above' : mode === 'chase' ? 'behind the robot' : 'close up'}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>
         )}
         {!fail && <button className="mono" onClick={() => setSettings({ view: flat ? '3d' : '2d' })} aria-label={flat ? 'Switch to 3D view' : 'Switch to flat view'}>{flat ? '3D' : '2D'}</button>}
       </div>
       <div className="tel" ref={tel} role="group" aria-label="Live readings">
         {cells.map(([k, n]) => <div key={k}><small>{n}</small><b className="mono" data-k={k}>--</b></div>)}
       </div>
+      </>}
     </div>
   )
 }

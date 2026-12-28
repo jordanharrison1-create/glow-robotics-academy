@@ -4,7 +4,7 @@ import { MODULES, stageKey } from './modules.ts'
 
 // XP, ranks, streaks, quests, badges and unlocks. It should feel like a sports app, not a children's game.
 
-export const XP = { level: 30, star: 10, stretch: 40, predict: 10, watch: 15, build: 20, passport: 10, reflect: 15, case: 40, plan: 30, openrun: 30, present: 30, boss: 150 }
+export const XP = { level: 30, star: 10, stretch: 40, predict: 10, recall: 10, idea: 15, world: 5, job: 25, watch: 15, build: 20, passport: 10, reflect: 15, case: 40, plan: 30, openrun: 30, present: 30, boss: 150 }
 
 export const RANKS = ['Trainee', 'Operator', 'Technician', 'Programmer', 'Specialist', 'Engineer', 'Senior Engineer', 'Lead Engineer', 'Chief Engineer', 'Architect']
 export const RANK_XP = [0, 60, 180, 340, 540, 780, 1060, 1380, 1740, 2150]
@@ -81,9 +81,3 @@ export const FINISHES: Finish[] = [
 export const ROBOT_PARTS = [
   { id: 'none', name: 'Standard', rank: 1 }, { id: 'beacon', name: 'Warning beacon', rank: 4 }, { id: 'bars', name: 'Roll bars', rank: 6 }, { id: 'mast', name: 'Sensor mast', rank: 8 },
 ]
-/** Finishing a mission in one place opens the next. */
-export const SITE_ORDER = [
-  { kind: 'warehouse', needs: null, open: '' },
-  { kind: 'garden', needs: 'm0', open: 'Finish Switch On to open the garden' },
-  { kind: 'rescue', needs: 'm3', open: 'Finish Robot Mower 1 to open the rescue site' },
-] as const

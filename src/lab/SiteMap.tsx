@@ -5,7 +5,7 @@ import type { Colour, Obstacle, Site, Zone } from '../../engine/types.ts'
 // The flat view of a site, in SVG. Used for the 2D option, Where Will It Stop?, replays and printing.
 
 const FILL: Record<Colour, string> = { red: '#c8493e', green: '#4b8a43', blue: '#2f7fd6', yellow: '#eab23d', white: '#dfe3e9', black: '#262a33', grey: '#3c4658' }
-const OB: Record<Obstacle['kind'], string> = { rack: '#34549c', crate: '#b98c5c', wall: '#7d7670', rubble: '#6f625c', plant: '#2f6a3a', lounger: '#2f8f92', hedge: '#2f5a36', dock: '#f3b541' }
+const OB: Record<Obstacle['kind'], string> = { rack: '#34549c', crate: '#b98c5c', wall: '#7d7670', rubble: '#6f625c', plant: '#2f6a3a', lounger: '#2f8f92', hedge: '#2f5a36', dock: '#f3b541', crop: '#5b8f3e', bale: '#d9b45c', trough: '#7f8b98', bed: '#8fb7d9', cabinet: '#7d8fa8', container: '#b5523f', barrier: '#f0806f' }
 const LIGHT: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue: '#5b8cff', yellow: '#ffd35c', teal: '#54e0e2', white: '#fff' }
 
 export type MapHandle = { update(s: Sim | null, ghosts?: Sim[]): void }

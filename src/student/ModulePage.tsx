@@ -14,6 +14,7 @@ import { cx, Hex } from '../ui/ui.tsx'
 import { go } from '../nav.ts'
 import { BenchView } from './BenchView.tsx'
 import { caseById, CaseView } from './Case.tsx'
+import { IdeaView, RealWorldView, Recall } from './Explore.tsx'
 import { PredictRound } from './Predict.tsx'
 import { OpenRun, PlanForm, Present } from './Project.tsx'
 import { useOpenTo } from './Missions.tsx'
@@ -43,6 +44,9 @@ function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: ()
   if (s.k === 'boss') return <Boss next={next} />
   if (s.k === 'case') return <CaseView c={caseById(s.id)!} onDone={next} doneLabel="Next" />
   if (s.k === 'watch') return <Watch s={s} onDone={() => { completeStage(k, XP.watch); next() }} />
+  if (s.k === 'recall') return <Recall m={m} onDone={() => { completeStage(k, XP.recall); next() }} />
+  if (s.k === 'idea') return <IdeaView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
+  if (s.k === 'world') return <RealWorldView m={m} onDone={() => { completeStage(k, XP.world); next() }} />
   if (s.k === 'build') return <Build onDone={() => { completeStage(k, XP.build); next() }} />
   if (s.k === 'passport') return <Passport onDone={() => { completeStage(k, XP.passport); next() }} />
   if (s.k === 'plan') return <PlanForm onDone={() => { completeStage(k, XP.plan); next() }} />

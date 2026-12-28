@@ -49,8 +49,8 @@ export type Program = { main: Stmt[]; defs: Def[] }
 
 export type Colour = 'red' | 'green' | 'blue' | 'yellow' | 'white' | 'black' | 'grey'
 export type Rect = { x: number; y: number; w: number; h: number }
-export type SiteKind = 'track' | 'warehouse' | 'rescue' | 'garden'
-export type ObstacleKind = 'rack' | 'crate' | 'wall' | 'rubble' | 'plant' | 'lounger' | 'hedge' | 'dock'
+export type SiteKind = 'track' | 'warehouse' | 'rescue' | 'garden' | 'farm' | 'hospital' | 'port'
+export type ObstacleKind = 'rack' | 'crate' | 'wall' | 'rubble' | 'plant' | 'lounger' | 'hedge' | 'dock' | 'crop' | 'bale' | 'trough' | 'bed' | 'cabinet' | 'container' | 'barrier'
 
 /** An area on the floor. Later zones sit on top of earlier ones. */
 export type Zone = Rect & {

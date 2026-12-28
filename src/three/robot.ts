@@ -64,6 +64,11 @@ export function makeRobot(low = false): RobotModel {
   tex.colorSpace = T.SRGBColorSpace
   const screen = new T.Mesh(new T.PlaneGeometry(0.16, 0.16).rotateX(-Math.PI / 2).translate(0, 0.2915, 0.04), new T.MeshBasicMaterial({ map: tex }))
   parts.hub.add(screen)
+  // Panel lines, side vents, wheel arches and tail lights
+  add(parts.hub, dark, box(0.302, 0.006, 0.006, 0, 0.255, -0.1), ...[0, 1, 2, 3].flatMap((i) => [-1, 1].map((e) => box(0.006, 0.03, 0.014, e * 0.15, 0.232, 0.08 + i * 0.028))))
+  add(parts.hub, shell, ...[-1, 1].map((e) => box(0.066, 0.016, 0.15, e * 0.196, 0.276, 0, 0.007)), ...[-1, 1].flatMap((e) => [plain(new T.BoxGeometry(0.066, 0.016, 0.08).rotateX(-0.7).translate(e * 0.196, 0.253, -0.1)), plain(new T.BoxGeometry(0.066, 0.016, 0.08).rotateX(0.7).translate(e * 0.196, 0.253, 0.1))]))
+  add(parts.hub, mat('#ff6a5c', 0.3, 0, { emissive: '#ff4a3c', emissiveIntensity: 1.5 }), ...[-1, 1].map((e) => box(0.05, 0.016, 0.01, e * 0.1, 0.215, 0.222)))
+  add(parts.hub, metal, ...[-1, 1].flatMap((i) => [-1, 1].map((j) => cyl(0.008, 0.008, i * 0.125, 0.267, 0.02 + j * 0.165, 'y', 8))))
   // Motors sit between the chassis and each wheel
   add(parts.motors, metal, ...[-1, 1].flatMap((i) => [box(0.05, 0.075, 0.13, i * 0.165, 0.13, 0.02, 0.012), cyl(0.02, 0.05, i * 0.19, 0.13, 0.02, 'x', 12)]))
   // Wheels turn about their own axle, which is the middle of the robot
@@ -84,6 +89,7 @@ export function makeRobot(low = false): RobotModel {
   add(parts.caster, metal, cyl(0.045, 0.03, 0, 0.045, 0.2, 'x', 18), box(0.05, 0.05, 0.05, 0, 0.085, 0.2, 0.01))
   add(parts.distance, dark, box(0.26, 0.07, 0.05, 0, 0.185, -0.235, 0.02))
   add(parts.distance, lens, cyl(0.026, 0.02, -0.075, 0.19, -0.265, 'z'), cyl(0.026, 0.02, 0.075, 0.19, -0.265, 'z'))
+  add(parts.distance, metal, ...[-1, 1].map((e) => plain(new T.TorusGeometry(0.03, 0.006, 8, 20).translate(e * 0.075, 0.19, -0.262))))
   add(parts.colour, dark, box(0.07, 0.06, 0.06, 0, 0.065, -0.225, 0.012))
   add(parts.colour, lens, cyl(0.02, 0.012, 0, 0.032, -0.225))
   add(parts.bumper, stripe, box(0.32, 0.028, 0.022, 0, 0.115, -0.285, 0.01))

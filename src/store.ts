@@ -98,8 +98,8 @@ export function completeStage(key: string, xp: number, count?: string) {
 export function saveReflection(id: string, key: string, text: string) {
   change((p) => active(withXp({ ...p, reflect: { ...p.reflect, [id]: { text: text.slice(0, 2000), t: Date.now() } }, done: p.done[key] ? p.done : { ...p.done, [key]: { t: Date.now() } } }, key, XP.reflect), 'reflect'))
 }
-export function recordFail(id: string, headline: string) {
-  change((p) => active({ ...p, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + 1 }, slips: { ...p.slips, [id]: { ...p.slips[id], [headline]: (p.slips[id]?.[headline] ?? 0) + 1 } } }, 'run'))
+export function recordFail(id: string, headline: string, py = '') {
+  change((p) => active({ ...p, last: { ...p.last, [id]: { py: py.slice(0, 4000), t: Date.now() } }, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + 1 }, slips: { ...p.slips, [id]: { ...p.slips[id], [headline]: (p.slips[id]?.[headline] ?? 0) + 1 } } }, 'run'))
 }
 export const countRun = () => change((p) => active(p, 'run'))
 
@@ -123,6 +123,7 @@ export function recordPass(id: string, program: Program, py: string, time: numbe
   return { better: !!old && better, old }
 }
 export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
+export const answerQuiz = (id: string, ok: boolean) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now() } } }))
 export const saveDaily = (day: string, score: number) =>
   change((p) => (p.daily[day] !== undefined ? p : active(withXp({ ...p, daily: { ...p.daily, [day]: score } }, `daily:${day}`, Math.round(score / 20)), 'daily')))
 export const patchProgress = (f: Partial<Progress>) => change((p) => active({ ...p, ...f }))

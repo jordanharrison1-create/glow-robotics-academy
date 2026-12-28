@@ -11,7 +11,7 @@ import { Blocks } from '../editor/Blocks.tsx'
 import { PyEdit, PyView } from '../editor/Python.tsx'
 import { countRun, ls, recordFail, recordPass, setSettings, settings, takeHint, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { win } from '../ui/sound.ts'
+import { miss, wakeSound, win } from '../ui/sound.ts'
 import { cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
 import { Stage } from './Stage.tsx'
 import { PairBar } from './Pair.tsx'
@@ -75,7 +75,8 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       win()
       onPass?.(progRef.current, py, s, stars)
     } else {
-      if (!quiet) recordFail(level.id, v.headline)
+      miss()
+      if (!quiet) recordFail(level.id, v.headline, toPython(progRef.current).text)
       setResult({ v, stars: 0, time: s.t, blocks: countBlocks(progRef.current), log: s.log, site: i, stars3: [] })
     }
     return 'stop'
@@ -131,6 +132,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   }, [ghosts, ghostOn, best?.py])
   const go = () => {
     if (!ready()) return
+    wakeSound()
     passed.current = []
     setResult(null)
     run.start(progRef.current, { real, seed: 5, ghosts: ghostList })
@@ -170,7 +172,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   return (
     <div className={cx('lab', live && 'live')}>
       <div className="lab-view">
-        <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} />
+        <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} />
         {result && run.state === 'done' && <Result r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
       </div>
       <div className="lab-code">

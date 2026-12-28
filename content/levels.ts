@@ -26,6 +26,8 @@ export type Level = Goal & {
   model: string
   wrong: [string, string, string]
   stretch?: boolean
+  /** Set on job board missions. */
+  job?: { grade: 1 | 2 | 3; client: string; skill: string }
 }
 
 const MOVE: BlockId[] = ['drive', 'back', 'right', 'left']

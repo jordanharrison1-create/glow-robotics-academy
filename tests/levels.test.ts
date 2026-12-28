@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LEVELS, programOf, type Level } from '../content/levels.ts'
+import { JOBS } from '../content/jobs.ts'
 import { checkLabel, judgeRun, runCheck, stopEarly } from '../engine/judge.ts'
 import { runAll } from '../engine/sim.ts'
 
@@ -10,7 +11,7 @@ export function mark(l: Level, src: string) {
   return { runs, verdict: bad ?? judgeRun(runs[0], l), pass: !bad }
 }
 
-for (const l of LEVELS) {
+for (const l of [...LEVELS, ...JOBS]) {
   test(`${l.id}: the model answer passes`, () => {
     const { runs, verdict, pass } = mark(l, l.model)
     const info = runs.map((s) => `${s.status} t=${s.t.toFixed(1)} (${s.x.toFixed(0)},${s.y.toFixed(0)}) cover=${s.coverage.toFixed(0)}`).join(' | ')

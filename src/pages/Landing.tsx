@@ -1,36 +1,84 @@
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { MODULES } from '../../content/modules.ts'
+import { IDEAS } from '../../content/ideas.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
+import type { SiteKind } from '../../engine/types.ts'
+import { settings } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { asset } from '../ui/ui.tsx'
+import { Marks, SET_A, toneOf, type MarkSpot } from '../ui/Marks.tsx'
+import { asset, cx } from '../ui/ui.tsx'
+
+const LiveDemo = lazy(() => import('./LiveDemo.tsx').then((m) => ({ default: m.LiveDemo })))
+const IdeaBench = lazy(() => import('../student/Explore.tsx').then((m) => ({ default: m.IdeaBench })))
+const HERO: MarkSpot[] = [['tri', 'teal', 45, 13, 34, 24], ['wave', 'coral', 8, 7, 44, -6], ['x', 'amber', 38, 24, 20], ['plus', 'coral', 50, 82, 22, 10], ['gem', 'blue', 52, 26, 16]]
+const PLACES: [SiteKind, string][] = [['warehouse', 'Deliver a crate and stop in time'], ['farm', 'Walk the rows, find the dry patch'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter']]
+const TY = [['Personal growth', 'Students fail safely, fix it and see their own progress.'], ['Being a learner', 'They set a goal, reflect every week and build a portfolio.'], ['Civic and community engagement', 'The final project starts with somebody else\'s problem.'], ['Career exploration', 'Every module shows who does this work and how they got there.']]
+
+/** Loads its content only when it is about to be seen. */
+function Near({ children, height }: { children: ReactNode; height: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setOn(true); o.disconnect() } }, { rootMargin: '300px' })
+    o.observe(ref.current!)
+    return () => o.disconnect()
+  }, [])
+  return <div ref={ref} style={{ minHeight: on ? undefined : height }}>{on && <Suspense fallback={<div style={{ height }} />}>{children}</Suspense>}</div>
+}
 
 export function Landing() {
+  const motion = settings.use((s) => s.motion)
+  const [demo, setDemo] = useState(false), [ready, setReady] = useState(false)
+  useEffect(() => {
+    // The picture shows at once. The live robot follows, unless the person is saving data or prefers no motion.
+    const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+    if (!motion || saving) return
+    const t = setTimeout(() => setDemo(true), 700)
+    return () => clearTimeout(t)
+  }, [motion])
   return (
-    <>
-      <section className="hero">
-        <img src={asset('art/hero.webp')} alt="A small white robot stopping in front of a crate in a warehouse aisle" fetchPriority="high" />
-        <div className="wrap">
-          <h1>Code a robot. Right now.</h1>
-          <p>A twelve-week robotics course for Transition Year. The robot is in your browser, so there is no kit to buy and nothing to install.</p>
-          <div className="row"><a className="btn main" href="#m0-1"><Icon id="play" size={18} />Drive the robot</a><a className="btn" href="#teacher">I'm a teacher</a></div>
+    <div className="home">
+      <section className={cx('hero2', ready && 'ready')}>
+        <div className="hero-art"><img src={asset('art/hero.webp')} alt="A white wheeled robot stopping in front of a crate in a warehouse aisle" fetchPriority="high" />{demo && <Suspense fallback={null}><LiveDemo onReady={() => setReady(true)} /></Suspense>}</div>
+        <div className="hero-text">
+          <Marks at={HERO} />
+          <h1>Real code.<br />Real jobs.<br /><span>No robot needed.</span></h1>
+          <p>A twelve-week coding and robotics course for Transition Year. It runs in the browser on any phone, tablet or laptop.</p>
+          <div className="row"><a className="btn main" href="#m0-1"><Icon id="play" size={18} />Drive the robot</a><a className="btn line" href="#teacher">See the teacher side</a></div>
         </div>
       </section>
+
       <section className="band"><div className="wrap">
-        <h2>One robot, three jobs</h2>
-        <div className="cards">
-          {(['warehouse', 'garden', 'rescue'] as const).map((k) => <div key={k} className="shot" style={{ minHeight: 250 }}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><div className="in"><h2 style={{ fontSize: '1.3rem', margin: 0 }}>{SITE_KINDS[k].name}</h2><p>{SITE_KINDS[k].line}</p></div></div>)}
+        <div className="head"><h2>Go on, try one</h2><p className="lead">Close the shape. This is a real activity from week four.</p></div>
+        <div className="try"><Near height={520}><IdeaBench d={IDEAS.m3} /></Near></div>
+      </div></section>
+
+      <section className="band alt"><div className="wrap">
+        <div className="head"><h2>One robot, six places to work</h2><p className="lead">Each one asks for a different way of thinking, and each job comes from somebody who needs it done.</p></div>
+        <div className="six">{PLACES.map(([k, t], i) => <a key={k} href={`#jobs-${k}`} className={`c-${toneOf(i)}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span><b>{SITE_KINDS[k].name}</b>{t}</span></a>)}</div>
+      </div></section>
+
+      <section className="band"><div className="wrap">
+        <div className="head"><h2>Twelve weeks, from first drive to final project</h2><p className="lead">Tap blocks together at first. In week nine the same program appears as Python, and they carry on in the real language.</p></div>
+        <ol className="weeks">{MODULES.map((m) => <li key={m.id} className={`c-${toneOf(m.n)}`}><a href={`#${m.id}-1`}><b className="wk">{m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span></a></li>)}</ol>
+      </div></section>
+
+      <section className="band teach"><div className="wrap">
+        <Marks at={SET_A} />
+        <div className="head"><h2>Built for the teacher who has never coded</h2><p className="lead">Press start. The lesson player says what to say, what screens should show and what usually goes wrong.</p></div>
+        <div className="shots">
+          {([['player', 'Every class planned to the minute', '#teacher-lessons'], ['replay', 'Watch the whole class run at once', '#teacher-class'], ['student', 'See any student\'s code and where they got stuck', '#teacher-class']] as const).map(([f, t, h]) => <a key={f} href={h}><img src={asset(`art/ui-${f}.webp`)} alt="" loading="lazy" /><span>{t}</span></a>)}
+        </div>
+        <div className="two even" style={{ marginTop: 40 }}>
+          <div><h3 className="display big">A 40-minute class</h3><ul className="plan-line">{[['3 min', 'Hook', 'A question or a robot run to open'], ['5 min', 'Predict', 'Read the code and guess before anything moves'], ['20 min', 'Main task', 'Change a program, then write one'], ['7 min', 'Share', 'Compare answers and talk about why'], ['5 min', 'Reflect', 'A few sentences for the portfolio']].map(([t, n, l]) => <li key={n}><b className="mono">{t}</b><span><b>{n}</b><br /><span className="soft">{l}</span></span></li>)}</ul></div>
+          <div><h3 className="display big">Made for the TY Programme</h3><dl className="ty">{TY.map(([n, l], i) => <div key={n} className={`c-${toneOf(i)}`}><dt>{n}</dt><dd>{l}</dd></div>)}</dl><a className="btn line" href="#teacher-print-module">See the module descriptor</a></div>
         </div>
       </div></section>
-      <section className="band alt"><div className="wrap two even">
-        <div><h2>Built for the teacher who has never coded</h2><p className="lead">Every class is planned to the minute. The lesson player tells you what to say, what students should see and what usually goes wrong. If you get stuck, one button runs the answer.</p><a className="btn" href="#teacher-lessons">See the lessons</a></div>
-        <ul className="plan-line">{[['3 min', 'Hook', 'A short question or a robot run to open'], ['5 min', 'Predict', 'Read the code and guess before anything moves'], ['20 min', 'Main task', 'Change a program, then write one'], ['7 min', 'Share', 'Compare answers and talk about why'], ['5 min', 'Reflect', 'A few sentences for the portfolio']].map(([t, n, l]) => <li key={n}><b className="mono">{t}</b><span><b>{n}</b><br /><span className="mute">{l}</span></span></li>)}</ul>
-      </div></section>
+
       <section className="band"><div className="wrap two even">
-        <div><h2>From blocks to Python</h2><p className="lead">Students start by tapping blocks together. In week eight the same program appears as Python, and they carry on in the real language. The course prepares students for Leaving Cert Computer Science.</p></div>
-        <pre className="py" style={{ margin: 0, borderRadius: 14, padding: 20 }}><code><span className="py-k">while</span> robot.<span className="py-f">distance</span>() {'>'} <span className="py-n">20</span>:{'\n'}    robot.<span className="py-f">drive</span>(<span className="py-n">10</span>){'\n\n'}robot.<span className="py-f">light</span>(<span className="py-s">"green"</span>)</code></pre>
+        <div className="price"><Marks at={SET_A} /><h2>€12</h2><p><b>a student, for the school year.</b> The least a school pays is €300, and the most is €1,250. Schools that book our workshop get 25% off.</p><a className="btn dark" href="#schools">Work out a price</a></div>
+        <div className="stack" style={{ alignContent: 'center' }}><h2>Students give a first name. That is all.</h2><p className="lead">They join with a class code. No email, no photo, no date of birth and no adverts. Everything is deleted at the end of the school year.</p><div><a className="btn" href="#privacy">Read the privacy notice</a></div></div>
       </div></section>
-      <section className="band alt"><div className="wrap two even">
-        <div><h2>€12 a student, for the school year</h2><p className="lead">The least a school pays is €300, and the most is €1,250. Schools that book our workshop get 25% off.</p><a className="btn main" href="#schools">Work out a price</a></div>
-        <div><h2>Very little data</h2><p className="lead">Students need a class code and a first name. No email, no photo, no date of birth and no adverts. Everything is deleted at the end of the school year.</p><a className="btn" href="#privacy">Read the privacy notice</a></div>
-      </div></section>
-    </>
+    </div>
   )
 }

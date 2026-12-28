@@ -1,23 +1,25 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Colour, Site } from '../../engine/types.ts'
+import type { Site } from '../../engine/types.ts'
 import { rng, hashText } from '../../engine/maths.ts'
+import { Batch, PAINT } from './batch.ts'
+import { obstacle, surround, type Set as Dress } from './dress.ts'
+import { Particles, type Burst } from './fx.ts'
+import { markersFor, plants, water as ripple, type Marker, type Mover } from './life.ts'
 import { makeRobot, type RobotModel } from './robot.ts'
+import { DARK, FLOOR, LOOK, U, type Look } from './units.ts'
 
 // Draws a site and the robot in 3D. The simulator knows nothing about this file, and this file
 // decides nothing about what the robot does. Built to stay quick on a cheap tablet: each site is
 // merged into a handful of meshes, the scenery's shadows are worked out once, and detail drops
 // by itself when frames come late.
 
-/** One scene unit is 27 cm. */
-export const U = 1 / 27
+export { U, FLOOR }
 export type Level = 'high' | 'mid' | 'low'
 export type Pose = { x: number; y: number; h: number; d: number; v: number; light: string; screen: string }
-export type CameraMode = 'site' | 'follow' | 'top'
+export type CameraMode = 'site' | 'follow' | 'top' | 'chase'
 
-export const FLOOR: Record<Colour, string> = { red: '#c8493e', green: '#4f8a44', blue: '#2f7fd6', yellow: '#eab23d', white: '#e4e6ea', black: '#262a33', grey: '#3c4658' }
 
 export function webglWorks() {
   try {
@@ -33,23 +35,6 @@ export function guessLevel(): Level {
   if ((n.deviceMemory ?? 8) <= 2) return 'low'
   if ((n.deviceMemory ?? 8) <= 4 || (n.hardwareConcurrency ?? 8) <= 4) return 'mid'
   return 'high'
-}
-
-type MatKey = string
-class Batch {
-  geos = new Map<MatKey, T.BufferGeometry[]>()
-  put(m: MatKey, g: T.BufferGeometry) {
-    const n = g.index ? g.toNonIndexed() : g
-    n.deleteAttribute('uv')
-    const l = this.geos.get(m)
-    if (l) l.push(n)
-    else this.geos.set(m, [n])
-  }
-  box(m: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, rot = 0, r = 0) {
-    const g: T.BufferGeometry = r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d)
-    if (rot) g.rotateY(rot)
-    this.put(m, g.translate(x, y, z))
-  }
 }
 
 function floorCanvas(site: Site, low: boolean) {
@@ -78,7 +63,7 @@ function floorCanvas(site: Site, low: boolean) {
     speckle(x, y, w, h, (w * h) / (low ? 2 : 0.8), 0.16, 3)
     g.restore()
   }
-  const base = site.kind === 'garden' && site.floor === 'white' ? '#c9c2b4' : FLOOR[site.floor]
+  const base = site.kind === 'garden' && site.floor === 'white' ? '#c9c2b4' : (site.kind === 'farm' && site.floor === 'grey') ? '#988d78' : site.kind === 'hospital' && site.floor === 'white' ? '#b9c9d3' : site.kind === 'port' && site.floor === 'grey' ? '#5b6271' : FLOOR[site.floor]
   g.fillStyle = base
   g.fillRect(0, 0, c.width, c.height)
   if (site.floor === 'green') grass(0, 0, site.w, site.h)
@@ -90,6 +75,49 @@ function floorCanvas(site: Site, low: boolean) {
       g.strokeRect(i * px, 0, 0.01, c.height)
       g.strokeRect(0, i * px, c.width, 0.01)
     }
+  }
+  const joints = (step: number, c: string, w: number) => {
+    g.strokeStyle = c
+    g.lineWidth = Math.max(1, px * w)
+    g.beginPath()
+    for (let i = step; i < site.w; i += step) { g.moveTo(i * px, 0); g.lineTo(i * px, c0.height) }
+    for (let i = step; i < site.h; i += step) { g.moveTo(0, i * px); g.lineTo(c0.width, i * px) }
+    g.stroke()
+  }
+  const c0 = c
+  if (site.kind === 'hospital') {
+    joints(20, 'rgba(70,95,120,.2)', 0.12)
+    // Coloured wayfinding stripe, the way real hospitals do it
+    for (const [y, k] of [[site.h * 0.735, '#4fa9b8'], [site.h * 0.755, '#e08a7c']] as const) { g.fillStyle = k; g.fillRect(0, y * px, c.width, 1.6 * px) }
+    const sheen = g.createLinearGradient(0, 0, 0, c.height)
+    sheen.addColorStop(0, 'rgba(255,255,255,.42)')
+    sheen.addColorStop(0.35, 'rgba(255,255,255,0)')
+    g.fillStyle = sheen
+    g.fillRect(0, 0, c.width, c.height)
+  }
+  if (site.kind === 'warehouse' || site.kind === 'port') {
+    joints(site.kind === 'port' ? 50 : 40, 'rgba(8,12,20,.4)', 0.25)
+    // Tyre marks and scuffs from years of forklifts
+    for (let i = 0; i < 26; i++) {
+      g.strokeStyle = `rgba(5,8,14,${0.05 + R() * 0.1})`
+      g.lineWidth = px * (0.8 + R() * 1.4)
+      g.beginPath()
+      g.arc(R() * c.width, R() * c.height, (14 + R() * 60) * px, R() * 6, R() * 6 + 0.7)
+      g.stroke()
+    }
+  }
+  if (site.kind === 'farm' && site.floor === 'grey') {
+    speckle(0, 0, site.w, site.h, 9000, 0.2)
+    for (const x of [0.32, 0.4, 0.62, 0.7]) { g.fillStyle = 'rgba(70,52,34,.16)'; g.fillRect(site.w * x * px, 0, 5 * px, c.height) }
+  }
+  if (site.kind === 'rescue') for (let i = 0; i < 14; i++) {
+    g.strokeStyle = 'rgba(0,0,0,.5)'
+    g.lineWidth = px * 0.35
+    g.beginPath()
+    let x = R() * c.width, y = R() * c.height
+    g.moveTo(x, y)
+    for (let k = 0; k < 7; k++) g.lineTo((x += (R() - 0.5) * 22 * px), (y += (R() - 0.5) * 22 * px))
+    g.stroke()
   }
   if (site.kind === 'track') {
     for (let i = 0; i <= site.w; i += 10) {
@@ -133,6 +161,14 @@ function floorCanvas(site: Site, low: boolean) {
       g.textBaseline = 'alphabetic'
     }
   }
+  // Soft contact shadow round everything that stands on the floor
+  g.save()
+  g.shadowColor = site.kind === 'hospital' ? 'rgba(40,60,85,.55)' : 'rgba(0,0,0,.75)'
+  g.shadowBlur = px * 7
+  g.fillStyle = 'rgba(0,0,0,.5)'
+  for (const o of site.obstacles) g.fillRect(o.x * px, o.y * px, o.w * px, o.h * px)
+  if (site.walled) { g.lineWidth = px * 3; g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(-px * 2, -px * 2, c.width + px * 4, c.height + px * 4) }
+  g.restore()
   // Start box
   const s = site.start
   g.save()
@@ -143,6 +179,22 @@ function floorCanvas(site: Site, low: boolean) {
   g.strokeRect(-9.5 * px, -10 * px, 19 * px, 20 * px)
   g.restore()
   return c
+}
+
+/** A soft vertical fade, lighter at the horizon. */
+function sky(l: Look) {
+  const c = document.createElement('canvas')
+  c.width = 4
+  c.height = 256
+  const g = c.getContext('2d')!, r = g.createLinearGradient(0, 0, 0, 256)
+  r.addColorStop(0, l.sky)
+  r.addColorStop(0.55, l.haze)
+  r.addColorStop(1, l.haze)
+  g.fillStyle = r
+  g.fillRect(0, 0, 4, 256)
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.SRGBColorSpace
+  return t
 }
 
 export class World {
@@ -175,6 +227,18 @@ export class World {
   private times: number[] = []
   private lastT = 0
   private env: T.WebGLRenderTarget | null = null
+  private lookAt: Look
+  private movers: Mover[] = []
+  private markers: Marker[] = []
+  private tufts: ReturnType<typeof plants> | null = null
+  private fx = new Particles()
+  private time = 0
+  private shake = 0
+  private party = 0
+  private intro = 0
+  private puff = 0
+  private lastV = 0
+  private tilt = 0
   private ratio = 1
 
   constructor(canvas: HTMLCanvasElement, site: Site, level: Level, opt: { finish?: string; part?: string; keep?: boolean } = {}) {
@@ -191,18 +255,20 @@ export class World {
     this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.4 : 1)
     r.setPixelRatio(this.ratio)
     const dark = !!site.dark
+    const look = (this.lookAt = { ...LOOK[site.kind], ...(dark && site.kind !== 'garden' ? DARK : {}) })
     if (!low) {
       const pm = new T.PMREMGenerator(r)
       this.env = pm.fromScene(new RoomEnvironment(), 0.04)
       this.scene.environment = this.env.texture
-      this.scene.environmentIntensity = dark ? 0.2 : site.kind === 'garden' ? 0.5 : 0.34
+      this.scene.environmentIntensity = dark ? 0.2 : look.env
       pm.dispose()
-    } else this.scene.add(new T.HemisphereLight(site.kind === 'garden' ? '#dfeaff' : '#aebbd6', '#3a3f4c', dark ? 0.7 : site.kind === 'garden' ? 2 : 2.4))
+    } else this.scene.add(new T.HemisphereLight(look.out ? '#dfeaff' : '#aebbd6', '#3a3f4c', dark ? 0.7 : look.fill))
     this.build(low)
     this.robot = makeRobot(low)
     this.robot.root.traverse((o) => (o.castShadow = false))
     this.robot.setFinish(opt.finish ?? '#f0806f')
     this.robot.setExtra(opt.part ?? 'none')
+    this.robot.root.rotation.order = 'YXZ'
     this.scene.add(this.robot.root)
     this.blob = this.makeBlob()
     ;[this.beam, this.beamMat] = this.makeBeam()
@@ -219,6 +285,7 @@ export class World {
       this.head = new T.SpotLight('#dff4ff', site.kind === 'garden' ? 34 : 46, 7, 0.62, 0.7, 1.4)
       this.scene.add(this.head, this.head.target)
     }
+    this.scene.add(this.fx.mesh)
     const s = site.start
     this.pose = { x: s.x, y: s.y, h: s.h, d: 200, v: 0, light: '', screen: '' }
     this.reset()
@@ -234,24 +301,26 @@ export class World {
     const dark = !!s.dark
     const R = rng(hashText(s.kind))
     const b = new Batch()
-    const mats: Record<string, [string, number, number?, object?]> = {
+    const mats: typeof PAINT = {
+      ...PAINT,
       steel: ['#34549c', 0.45, 0.4], beam: ['#e0705f', 0.5, 0.2], deck: ['#566175', 0.6, 0.3], card0: ['#b58a5c', 0.9], card1: ['#c39a6b', 0.9], card2: ['#a67c50', 0.9], tub: ['#2f8f92', 0.5],
       tape: ['#d9c3a0', 0.8], wall: [dark ? '#6d6660' : '#8a93a5', 0.95], cap: [dark ? '#a59a90' : '#b9c1cf', 0.9], rubA: ['#7f7a76', 1], rubB: ['#8d5446', 1], rubC: ['#5c5f66', 1], wood: ['#a97f4e', 0.9],
       hedge: ['#2f5a36', 1], hedge2: ['#3c6e42', 1], pot: ['#b9674a', 0.9], coping: ['#ece6da', 0.8], frame: ['#dfe4ea', 0.5], cushion: ['#2f8f92', 0.8], fence: ['#8f7455', 0.9], fence2: ['#7d6449', 0.9], stripeB: ['#1b222e', 0.7], stripeY: ['#f3b541', 0.7], slab: ['#1a2334', 0.8], edge: ['#54c3c5', 0.5], trunk: ['#5e4a38', 1],
     }
-    const bg = s.kind === 'garden' ? (dark ? '#0b1420' : '#aebfcd') : dark ? '#080b12' : '#0f1725'
-    this.scene.background = new T.Color(bg)
-    this.scene.fog = new T.Fog(bg, 13, 28)
+    const look = this.lookAt, night = dark && s.kind === 'garden'
+    this.scene.background = night ? new T.Color('#0b1420') : sky(look)
+    this.scene.fog = new T.Fog(night ? '#0b1420' : look.haze, look.fogAt, look.fogAt + 15)
+    const set: Dress = { site: s, b, W, H, R, low, add: (o) => this.scene.add(o), life: (m) => this.movers.push(m) }
 
     // Ground around the site, then the site's own floor
-    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), this.mat(low, s.kind === 'garden' ? (dark ? '#26332b' : '#a59c8d') : dark ? '#14171e' : '#1a2332', 0.95))
-    ground.position.y = s.walled ? -0.002 : s.kind === 'garden' ? -0.004 : -0.5
+    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), this.mat(low, night ? '#26332b' : look.ground, 0.95))
+    ground.position.y = s.walled ? -0.002 : look.out ? -0.004 : -0.5
     ground.receiveShadow = true
     this.scene.add(ground)
     const tex = new T.CanvasTexture(floorCanvas(s, low))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = low ? 2 : 8
-    const fm = this.mat(low, '#ffffff', s.kind === 'garden' ? 1 : 0.55, 0.02, { map: tex })
+    const fm = this.mat(low, '#ffffff', look.out ? 1 : s.kind === 'hospital' ? 0.3 : 0.46, 0.04, { map: tex })
     const floor = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), fm)
     floor.receiveShadow = true
     floor.position.y = 0.002
@@ -276,11 +345,27 @@ export class World {
       const water = s.zones.find((z) => z.role === 'water')
       if (water) {
         const [x, z, w, d] = [this.px(water.x + water.w / 2), this.pz(water.y + water.h / 2), water.w * U, water.h * U]
-        const wm = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), this.mat(low, '#1f9ab5', 0.06, 0.1, { emissive: '#0e6a80', emissiveIntensity: 0.4 }))
+        const [wm, flow] = ripple(w, d)
         wm.position.set(x, 0.012, z)
         this.scene.add(wm)
+        this.movers.push(flow)
         const e = 0.05
         for (const [ww, dd, xx, zz] of [[w + e * 2, e, x, z - d / 2 - e / 2], [w + e * 2, e, x, z + d / 2 + e / 2], [e, d, x - w / 2 - e / 2, z], [e, d, x + w / 2 + e / 2, z]] as const) b.box('coping', ww, 0.045, dd, xx, 0.022, zz)
+      }
+      if (this.level !== 'low') {
+        // Real blades of grass, planted only where there is lawn
+        const step = low ? 2.9 : 1.75, list: { x: number; z: number; cell: number }[] = []
+        const over = (z: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 0) => x > z.x - pad && y > z.y - pad && x < z.x + z.w + pad && y < z.y + z.h + pad
+        for (let y = 1.5; y < s.h - 1; y += step) for (let x = 1.5; x < s.w - 1; x += step) {
+          const px = x + (R() - 0.5) * step, py = y + (R() - 0.5) * step
+          let green = s.floor === 'green'
+          for (const z of s.zones) if (z.colour && over(z, px, py)) green = z.colour === 'green'
+          if (!green || s.obstacles.some((o) => over(o, px, py, 1))) continue
+          list.push({ x: this.px(px), z: this.pz(py), cell: Math.floor(py) * s.w + Math.floor(px) })
+        }
+        this.tufts = plants(list, 0.075, dark ? ['#2f5a2c', '#386a34'] : ['#3f7a33', '#4b8a3c', '#38702f', '#59994a'])
+        this.scene.add(this.tufts.mesh)
+        this.movers.push(this.tufts.tick)
       }
       if (!s.walled) {
         // Fence along the back and part of one side, with planting in front of it
@@ -290,10 +375,11 @@ export class World {
         for (let i = 0; i < 5; i++) b.box(i % 2 ? 'hedge2' : 'hedge', 0.34, 0.3 + R() * 0.1, 0.5, -W / 2 - 0.45, 0.16, -H / 2 + 0.2 + i * 0.62, R() * 0.2, 0.06)
       }
     }
+    surround(set)
     if (s.walled) {
       // Outer walls face inwards only, so the camera can always see in
-      const h = (s.kind === 'warehouse' && !dark ? 2 : 0.6)
-      const wm = this.mat(low, s.kind === 'garden' ? '#2c5233' : dark ? '#4d4a49' : '#25314a', 0.95)
+      const h = look.tall || 0.6
+      const wm = this.mat(low, look.walls, 0.95)
       const plane = (w: number, x: number, z: number, r: number) => {
         const m = new T.Mesh(new T.PlaneGeometry(w, h), wm)
         m.position.set(x, h / 2, z)
@@ -316,6 +402,7 @@ export class World {
 
     for (const o of s.obstacles) {
       const w = o.w * U, d = o.h * U, h = o.tall * U, x = this.px(o.x + o.w / 2), z = this.pz(o.y + o.h / 2)
+      if (obstacle(set, o, x, z, w, d, h)) continue
       if (o.kind === 'rack') this.rack(b, x, z, w, d, h, R)
       else if (o.kind === 'crate') {
         b.box(`card${Math.floor(R() * 3)}`, w, h, d, x, h / 2, z, 0, 0.02)
@@ -330,7 +417,7 @@ export class World {
         } else {
           b.box('wall', w, h, d, x, h / 2, z)
           b.box('cap', w, 0.012, d, x, h + 0.004, z)
-          if (w > 1.4 && d > 1.4) {
+          if (w > 1.2 && d > 1.2) {
             // Fallen masonry on top of the big blocks, so they read as a damaged building
             for (let i = 0; i < 12; i++) b.box(['rubA', 'rubB', 'rubC'][i % 3], 0.1 + R() * 0.32, 0.06 + R() * 0.16, 0.1 + R() * 0.24, x + (R() - 0.5) * w * 0.8, h + 0.06, z + (R() - 0.5) * d * 0.8, R() * 3)
           }
@@ -365,11 +452,11 @@ export class World {
     }
 
     // Light
-    const sun = new T.DirectionalLight(s.kind === 'garden' && !dark ? '#ffe6c4' : dark ? '#8fa6d8' : '#dfe9ff', dark ? 0.8 : s.kind === 'garden' ? 3 : 2.2)
-    sun.position.set(-4, 8, 4)
+    const sun = new T.DirectionalLight(night ? '#8fa6d8' : look.sun, night ? 0.8 : look.power)
+    sun.position.set(...look.from)
     sun.castShadow = true
     sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048)
-    const k = Math.max(W, H) * 0.75
+    const k = Math.max(W, H) * 0.8
     Object.assign(sun.shadow.camera, { left: -k, right: k, top: k, bottom: -k, near: 1, far: 22 })
     sun.shadow.bias = -0.0006
     sun.shadow.normalBias = 0.02
@@ -379,6 +466,8 @@ export class World {
       p.position.set(W * x, 2.6, -H * 0.2)
       this.scene.add(p)
     }
+    this.markers = markersFor(s, { x: this.px, z: this.pz })
+    this.markers.forEach((m) => this.scene.add(m.mesh))
     if (dark) {
       const e = s.zones.find((z) => z.role === 'goal')
       if (e) {
@@ -418,7 +507,7 @@ export class World {
     gr.addColorStop(1, 'rgba(0,0,0,0)')
     g.fillStyle = gr
     g.fillRect(0, 0, 64, 64)
-    const m = new T.Mesh(new T.PlaneGeometry(0.92, 0.96).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }))
+    const m = new T.Mesh(new T.PlaneGeometry(0.92, 0.96).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: this.site.kind === 'hospital' ? 0.55 : 1 }))
     this.scene.add(m)
     return m
   }
@@ -448,6 +537,7 @@ export class World {
     const x = this.px(p.x), z = this.pz(p.y), a = (-p.h * Math.PI) / 180
     this.robot.root.position.set(x, 0, z)
     this.robot.root.rotation.y = a
+    if (!this.still) for (const k of this.markers) if (k.touch(p.x, p.y)) this.fx.burst({ n: 26, at: [k.mesh.position.x, 0.1, k.mesh.position.z], spread: 0.7, up: 1.5, out: 0.35, colour: ['#8dffb0', '#d7fff0', '#54e0e2'], life: 0.9, size: 0.035, fall: 1.4 })
     this.robot.setLight(p.light)
     this.robot.setScreen(p.screen)
     this.blob.position.set(x + 0.05, 0.009, z - 0.03)
@@ -477,6 +567,7 @@ export class World {
   }
   /** lawn: 2 where the grass has been cut. */
   setCut(lawn: Uint8Array) {
+    this.tufts?.cut(lawn)
     if (!this.cut) return
     const { img, g, tex } = this.cut
     const w = this.site.w
@@ -496,6 +587,10 @@ export class World {
     const s = this.site.start
     this.trailN = 0
     this.trailLast = null
+    this.markers.forEach((m) => m.reset())
+    this.tufts?.reset()
+    this.fx.clear()
+    this.party = this.shake = 0
     this.trail.geometry.setDrawRange(0, 0)
     this.pose = { x: s.x, y: s.y, h: s.h, d: 200, v: 0, light: '', screen: '' }
     this.setPose({ ...this.pose })
@@ -523,10 +618,43 @@ export class World {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    this.fx.view(h * this.ratio, this.camera.fov)
   }
+  // ---------- moments ----------
+  /** Seconds left of any animation that should keep the picture moving. */
+  get lively() { return this.party > 0 || this.shake > 0.001 || this.intro > 0 || this.fx.busy }
+  get alive() { return this.level !== 'low' && !this.still && (this.movers.length > 0 || this.markers.length > 0) }
+  private near(back = 0, y = 0.05): [number, number, number] {
+    const a = (this.pose.h * Math.PI) / 180
+    return [this.px(this.pose.x) - Math.sin(a) * back, y, this.pz(this.pose.y) + Math.cos(a) * back]
+  }
+  burst(b: Omit<Burst, 'at'> & { back?: number; y?: number }) { if (!this.still) this.fx.burst({ ...b, at: this.near(b.back, b.y) }) }
+  /** Something just happened to the robot. */
+  hit(kind: 'bump' | 'water' | 'edge') {
+    if (this.still) return
+    this.shake = kind === 'bump' ? 0.5 : 0.8
+    if (kind === 'water') this.burst({ n: 70, back: -0.2, spread: 0.3, up: 2.4, out: 0.9, colour: ['#bff3ff', '#7fd8ea', '#ffffff'], life: 1, size: 0.05, fall: 4.5 })
+    else this.burst({ n: 24, back: -0.32, y: 0.14, up: 1.1, out: 1, colour: ['#ffd98a', '#ffffff', '#ff9c5a'], life: 0.4, size: 0.022, fall: 3 })
+  }
+  /** The mission is passed: the camera swings round the robot while the confetti falls. */
+  cheer(stars = 3) {
+    if (this.still) return
+    this.party = 4.5
+    for (let i = 0; i < stars; i++) this.burst({ n: 60, y: 0.35, up: 2.6, out: 1.1, colour: ['#54c3c5', '#f59688', '#f3b541', '#ffffff'], life: 1.9, size: 0.045, fall: 2.3 })
+  }
+  /** Opens close to the robot and pulls back to show the whole site. */
+  open() { if (!this.still) this.intro = 1 }
   /** Part of the canvas (0 to 1) hidden by panels at the bottom, so the site is framed above them. */
   inset = 0
   private aim() {
+    if (this.party > 0 || this.mode === 'chase') {
+      const hd = (-this.pose.h * Math.PI) / 180, x = this.px(this.pose.x), z = this.pz(this.pose.y)
+      const [r, up, a] = this.party > 0 ? [2.5, 1.25, this.time * 0.8] : [2.1, 1.3, hd]
+      const ahead = this.party > 0 ? 0 : 0.8
+      this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 - this.inset * 0.9, z - Math.cos(hd) * ahead)
+      this.eyeTo.set(x + Math.sin(a) * r, up, z + Math.cos(a) * r)
+      return
+    }
     const s = this.site, W = s.w * U, H = s.h * U
     const asp = this.camera.aspect
     const t = Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
@@ -553,14 +681,45 @@ export class World {
     if (busy && this.lastT) this.watchSpeed(now - this.lastT)
     this.lastT = now
     this.aim()
-    const k = !this.started || this.still ? 1 : 1 - Math.exp(-dt * 3.2)
+    this.time += dt
+    if (!this.started && this.intro) {
+      const [x, , z] = this.near(0), a = (-this.pose.h * Math.PI) / 180 + 0.7
+      this.eye.set(x + Math.sin(a) * 1.7, 0.7, z + Math.cos(a) * 1.7)
+      this.look.set(x, 0.15, z)
+      this.started = true
+    }
+    if (this.intro > 0) this.intro = Math.max(0, this.intro - dt / 1.7)
+    this.party = Math.max(0, this.party - dt)
+    const k = !this.started || this.still ? 1 : 1 - Math.exp(-dt * (this.intro > 0 ? 0.6 + (1 - this.intro) * 3 : this.mode === 'chase' ? 5 : 3.2))
     this.eye.lerp(this.eyeTo, k)
     this.look.lerp(this.lookTo, k)
     this.started = true
     this.camera.position.copy(this.eye)
+    if (!this.still) {
+      // The body dips when it brakes and lifts when it pulls away
+      const v = this.pose.v, acc = dt ? (v - this.lastV) / dt : 0
+      this.lastV = v
+      this.tilt += (Math.max(-0.05, Math.min(0.05, acc * 0.0009)) - this.tilt) * Math.min(1, dt * 12)
+        this.robot.root.rotation.x = this.tilt
+      if (busy && Math.abs(v) > 12 && (this.puff += dt) > 0.07 && this.level !== 'low') {
+        this.puff = 0
+        const g = this.site.kind
+        if (g === 'garden') this.burst({ n: 3, back: 0.28, spread: 0.3, up: 0.8, out: 0.3, colour: ['#8fce5a', '#5fa348', '#b7e07a'], life: 0.5, size: 0.022, fall: 3 })
+        else if (g !== 'hospital' && g !== 'track') this.burst({ n: 1, back: 0.24, spread: 0.36, up: 0.1, out: 0.08, colour: g === 'farm' ? '#c9b48c' : '#aab4c6', life: 0.8, size: 0.09, fall: 0, grow: 0.22 })
+      }
+      if (this.shake > 0) {
+        this.shake = Math.max(0, this.shake - dt * 1.8)
+        const a = this.shake * this.shake * 0.16
+        this.camera.position.x += Math.sin(this.time * 71) * a
+        this.camera.position.y += Math.sin(this.time * 53) * a
+      }
+      this.fx.tick(dt)
+      if (this.level !== 'low') for (const m of this.movers) m(this.time, dt)
+      for (const m of this.markers) m.tick(this.time, dt)
+    }
     this.camera.lookAt(this.look)
     this.renderer.render(this.scene, this.camera)
-    return this.eye.distanceToSquared(this.eyeTo) > 0.0004
+    return this.eye.distanceToSquared(this.eyeTo) > 0.0004 || this.lively
   }
   /** If the last 40 frames were slow, draw fewer pixels first, then ask for a simpler scene. */
   private watchSpeed(ms: number) {
@@ -593,6 +752,7 @@ export class World {
         }
       }
     })
+    this.fx.dispose()
     this.robot.dispose()
     this.env?.dispose()
     this.renderer.dispose()

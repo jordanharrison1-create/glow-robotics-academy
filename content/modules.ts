@@ -1,4 +1,5 @@
 import type { Site, SiteKind } from '../engine/types.ts'
+import { IDEAS } from './ideas.ts'
 import * as S from './sites.ts'
 
 // The course. Every module follows the same path: predict, run, investigate, change, make, reflect.
@@ -8,6 +9,9 @@ export type Stage =
   | { k: 'level'; id: string; role: 'Change' | 'Make' }
   | { k: 'predict'; site: Site; code: string; ask: string; learn: string }
   | { k: 'watch'; site: Site; code: string; ask: string; questions: Question[]; python?: boolean }
+  | { k: 'recall' }
+  | { k: 'idea' }
+  | { k: 'world' }
   | { k: 'build' }
   | { k: 'passport' }
   | { k: 'case'; id: string }
@@ -32,7 +36,7 @@ export type Module = {
 
 const reflect = (prompt: string, ...starters: string[]): Stage => ({ k: 'reflect', prompt, starters })
 
-export const MODULES: Module[] = [
+const COURSE: Module[] = [
   {
     n: 0, id: 'm0', title: 'Switch On', site: 'warehouse', idea: 'Code makes things move', minutes: 40,
     hook: 'You have a robot, a warehouse and one parcel. Get it moving in the next minute.',
@@ -193,12 +197,19 @@ export const MODULES: Module[] = [
     badge: { id: 'showcase', name: 'Showcase', line: 'Presented a robot project' },
   },
 ]
+/** Every module opens with a warm-up and a hands-on idea, and ends by looking at the world outside. */
+export const MODULES: Module[] = COURSE.map((m) => {
+  const main = m.stages.slice(0, -1), last = m.stages[m.stages.length - 1]
+  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : []), ...(IDEAS[m.id] ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, last] }
+})
 export const moduleById = (id: string) => MODULES.find((m) => m.id === id)
+// Named, not numbered, so adding one never moves the saved progress of the others
+const EXTRA = new Set<Stage['k']>(['recall', 'idea', 'world'])
 export const stageKey = (m: Module, i: number) => {
   const s = m.stages[i]
-  return s.k === 'level' ? `l:${s.id}` : s.k === 'case' ? `case:${s.id}` : s.k === 'boss' ? 'l:boss' : `${m.id}:${i}`
+  return s.k === 'level' ? `l:${s.id}` : s.k === 'case' ? `case:${s.id}` : s.k === 'boss' ? 'l:boss' : EXTRA.has(s.k) ? `${m.id}:${s.k}` : `${m.id}:${m.stages.slice(0, i).filter((x) => !EXTRA.has(x.k)).length}`
 }
-export const STAGE_NAME: Record<Stage['k'], string> = { level: 'Code', predict: 'Predict', watch: 'Investigate', build: 'Build', passport: 'Passport', case: 'Case', plan: 'Plan', openrun: 'Test', present: 'Present', boss: 'Boss', reflect: 'Reflect' }
+export const STAGE_NAME: Record<Stage['k'], string> = { recall: 'Warm-up', idea: 'Explore', world: 'Real world', level: 'Code', predict: 'Predict', watch: 'Investigate', build: 'Build', passport: 'Passport', case: 'Case', plan: 'Plan', openrun: 'Test', present: 'Present', boss: 'Boss', reflect: 'Reflect' }
 
 export const PARTS = [
   { id: 'hub', name: 'Hub', job: 'Runs your program and tells every other part what to do.', ask: 'The robot needs something to run the program. Which part?' },
