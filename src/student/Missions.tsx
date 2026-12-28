@@ -25,6 +25,7 @@ export function Missions() {
   const next = MODULES.find((m) => !moduleDone(p, m.id) && m.n <= openTo) ?? null
   const counts = p.counts[day] ?? {}
   const st = streak(p.days), jobsDone = Object.keys(p.done).filter((k) => k.startsWith('l:j-')).length
+  const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
   return (
     <div className="wrap">
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
@@ -66,6 +67,7 @@ export function Missions() {
           })}
         </ol>
       </section>
+      <a className="py-cta sec" href="#python"><pre className="mono" aria-hidden="true">{'for step in range(12):\n    learn(step)'}</pre><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
         <div className="places">{(['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue'] as const).map((k) => <a key={k} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>

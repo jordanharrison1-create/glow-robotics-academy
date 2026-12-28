@@ -16,7 +16,7 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
   const [active, setActive] = useState('')
   const [speed, setSpeed] = useState(1)
   const site = sites[Math.min(index, sites.length - 1)]
-  const live = useRef({ sim: null as Sim | null, ghosts: [] as Sim[], acc: 0, checks: 0, stepFrom: -1, prog: null as Program | null, sim0: {} as SimOptions, ghostProgs: [] as Program[], beeps: 0, version: 0 })
+  const live = useRef({ sim: null as Sim | null, over: null as Sim | null, ghosts: [] as Sim[], acc: 0, checks: 0, stepFrom: -1, prog: null as Program | null, sim0: {} as SimOptions, ghostProgs: [] as Program[], beeps: 0, version: 0 })
   const onEnd = useRef(opt.onEnd)
   onEnd.current = opt.onEnd
   const stop = useMemo(() => (opt.goal ? stopEarly(opt.goal) : undefined), [opt.goal])
@@ -68,7 +68,7 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
   const tick = useCallback((ms: number) => {
     const l = live.current
     const s = l.sim
-    if (!s || stateRef.current !== 'running') return
+    if (!s || l.over === s || stateRef.current !== 'running') return
     l.acc = Math.min(l.acc + (ms / 1000) * speedRef.current, 0.5 * Math.max(1, speedRef.current))
     let ended = false
     while (l.acc >= DT && !ended) {
@@ -89,6 +89,7 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
     l.beeps = b
     setActive(s.active)
     if (!ended) return
+    l.over = s // so a site is judged once, however many frames pass before the next one loads
     const more = onEnd.current?.(s, sitesRef.current.indexOf(s.site))
     const i = sitesRef.current.indexOf(s.site)
     if (more === 'next' && i + 1 < sitesRef.current.length) {

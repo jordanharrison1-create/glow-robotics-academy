@@ -4,7 +4,7 @@ import { MODULES, stageKey } from './modules.ts'
 
 // XP, ranks, streaks, quests, badges and unlocks. It should feel like a sports app, not a children's game.
 
-export const XP = { level: 30, star: 10, stretch: 40, predict: 10, recall: 10, idea: 15, world: 5, job: 25, watch: 15, build: 20, passport: 10, reflect: 15, case: 40, plan: 30, openrun: 30, present: 30, boss: 150 }
+export const XP = { level: 30, star: 10, stretch: 40, predict: 10, recall: 10, idea: 15, world: 5, job: 25, python: 25, watch: 15, build: 20, passport: 10, reflect: 15, case: 40, plan: 30, openrun: 30, present: 30, boss: 150 }
 
 export const RANKS = ['Trainee', 'Operator', 'Technician', 'Programmer', 'Specialist', 'Engineer', 'Senior Engineer', 'Lead Engineer', 'Chief Engineer', 'Architect']
 export const RANK_XP = [0, 60, 200, 400, 650, 950, 1300, 1700, 2150, 2650]
@@ -70,6 +70,7 @@ export const BADGES: Badge[] = [
   { id: 'stretch', name: 'Extra Mile', line: 'Finished four stretch tasks', have: (p) => MODULES.filter((m) => m.stretch && p.done[`l:${m.stretch}`]).length >= 4 },
   { id: 'streak5', name: 'Five in a Row', line: 'Practised five school days in a row', have: (p) => streak(p.days) >= 5 },
   { id: 'closer', name: 'Case Closed', line: 'Solved every debugging case', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('case:')).length >= 8 },
+  { id: 'fluent', name: 'Fluent', line: 'Finished the Python path', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length >= 12 },
   { id: 'blackout', name: 'Lights On', line: 'Beat Blackout', have: (p) => !!p.done['l:boss'] },
 ]
 

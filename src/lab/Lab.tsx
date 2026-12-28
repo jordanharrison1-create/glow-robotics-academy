@@ -8,6 +8,7 @@ import { parsePython, PythonError, toPython } from '../../engine/python.ts'
 import type { Sim } from '../../engine/sim.ts'
 import type { Program } from '../../engine/types.ts'
 import { Blocks } from '../editor/Blocks.tsx'
+import { Arrange } from '../editor/Arrange.tsx'
 import { PyEdit, PyView } from '../editor/Python.tsx'
 import { countRun, ls, recordFail, recordPass, setSettings, settings, takeHint, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
@@ -33,11 +34,16 @@ export type LabProps = {
   ghosts?: Program[]
   extra?: React.ReactNode
   oneChange?: string
+  /** Lines to put in order in place of typing. */
+  bank?: string[]
 }
+
+/** The path has no blocks, so the shared wording about blocks is put in Python's own words. */
+const inPython = (t: string) => t.replace('a repeat until block', 'a while loop').replace('a repeat block', 'a for loop').replace('an if block', 'an if').replace('your own block', 'a function').replace('Tap a block to add it', 'Add a line').replace(/\bblock(s?)\b/g, 'command$1')
 
 type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; log: string[]; site: number; stars3: { label: string; ok: boolean }[] }
 
-export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange }: LabProps) {
+export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank }: LabProps) {
   const key = `glow-draft:${level.id}`
   const first = useMemo(() => {
     const saved = startWith ?? ls.get(key)
@@ -52,6 +58,8 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const [result, setResult] = useState<RunResult | null>(null)
   const [real, setReal] = useState(false)
   const [ghostOn, setGhostOn] = useState(false)
+  const pure = level.id.startsWith('p-')
+  const word = (t: string) => (pure ? inPython(t) : t)
   const st = settings.use((s) => s)
   const tries = useProgress((p) => p.tries[level.id] ?? 0)
   const best = useProgress((p) => p.best[level.id])
@@ -67,7 +75,8 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       passed.current.push(s)
       if (i + 1 < level.sites.length) return 'next'
       const all = passed.current
-      const extraStars = level.stars.map((c) => ({ label: checkLabel(c), ok: all.every((x) => runCheck(c, x, level).ok) }))
+      const extraStars = level.stars.map((c) => ({ label: word(checkLabel(c)), ok: all.every((x) => runCheck(c, x, level).ok) }))
+      if (pure) { v.headline = word(v.headline); v.detail = word(v.detail) }
       const stars = 1 + extraStars.filter((x) => x.ok).length
       const time = Math.round(all.reduce((a, x) => a + x.t, 0) * 100) / 100
       const py = toPython(progRef.current).text
@@ -102,7 +111,8 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       setProgram(parsePython(t))
       setErr(null)
     } catch (e) {
-      setErr(e instanceof PythonError ? { line: e.line, message: e.message } : { line: 1, message: 'Something is wrong here.' })
+      // While lines are still being put in order the program is often unfinished, so wait for Run
+      setErr(bank ? null : e instanceof PythonError ? { line: e.line, message: e.message } : { line: 1, message: 'Something is wrong here.' })
     }
   }
   const undo = () => {
@@ -185,16 +195,16 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
           {oneChange && <p className="note">Lines changed: <b className="mono">{changed}</b>. {changed > 1 ? 'Engineers change one thing at a time, so they know what fixed it.' : 'Change one thing, then test.'}</p>}
         </div>
         <div className="code-bar">
-          {showPy ? <Seg label="Language" value={lang} options={[['blocks', 'Blocks'], ['python', 'Python']]} onChange={(l) => { if (l === 'blocks' && !canBlocks) return; if (l === 'python') setText(toPython(program).text); setLang(l) }} /> : <b className="code-name">Your program</b>}
+          {showPy && !pure ? <Seg label="Language" value={lang} options={[['blocks', 'Blocks'], ['python', 'Python']]} onChange={(l) => { if (l === 'blocks' && !canBlocks) return; if (l === 'python') setText(toPython(program).text); setLang(l) }} /> : <b className="code-name">Your program</b>}
           <span className="grow" />
           <button className="ib" onClick={undo} disabled={!past.length || lang === 'python'} aria-label="Undo"><Icon id="undo" /></button>
           <button className={cx('ib', nudge && 'pulse')} onClick={() => setSheet('hints')} aria-label="Hints"><Icon id="hint" /></button>
           <button className="ib" onClick={() => setSheet('more')} aria-label="Options"><Icon id="gear" /></button>
         </div>
-        {lang === 'python' && showPy && !canBlocks && !err && <p className="note tight">This program uses Python that blocks can't show, so it stays in Python.</p>}
+        {lang === 'python' && showPy && !pure && !canBlocks && !err && <p className="note tight">This program uses Python that blocks can't show, so it stays in Python.</p>}
         {lang === 'blocks'
           ? <Blocks key={level.id} program={program} onChange={live ? undefined : change} blocks={level.blocks} site={run.site} active={live ? run.active : ''} errorId={run.live.current.sim?.status === 'error' ? run.live.current.sim.active : undefined} />
-          : live ? <PyView code={text} active={srcLine(run.active)} /> : <PyEdit code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
+          : live ? <PyView code={text} active={srcLine(run.active)} /> : bank ? <Arrange lines={bank} code={text} onChange={typed} error={err} /> : <PyEdit code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
       </div>
       <div className="runbar">
         {live ? (
@@ -219,7 +229,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
           {best && !ghosts?.length && <Switch on={ghostOn} onChange={setGhostOn} label="Race your best run" line={`Shows a ghost of your ${best.time.toFixed(1)} second run`} />}
           <Switch on={st.pair} onChange={(pair) => setSettings({ pair })} label="Work as a pair" line="Driver and Navigator, swapping every 5 minutes" />
           <Switch on={st.sound} onChange={(sound) => setSettings({ sound })} label="Sound" />
-          <button className="btn ghost wide" onClick={() => { change(level.start ? programOf(level.start) : emptyProgram()); if (level.start) setText(level.start); setSheet(null) }}>Start this program again</button>
+          <button className="btn ghost wide" onClick={() => { change(level.start ? programOf(level.start) : emptyProgram()); setText(level.start ?? ''); setSheet(null) }}>Start this program again</button>
         </Sheet>
       )}
     </div>
@@ -241,7 +251,7 @@ function Result({ r, level, onNext, nextLabel, onAgain, onReplay, onHint }: { r:
     <div className={cx('result', r.v.pass ? 'ok' : 'no')} ref={ref} tabIndex={-1} role="group" aria-label="Result">
       {r.v.pass ? (
         <>
-          <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} block{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p></div></div>
+          <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} {level.id.startsWith('p-') ? 'command' : 'block'}{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p></div></div>
           <ul className="checks">{r.stars3.map((c) => <li key={c.label} className={c.ok ? 'ok' : ''}><Icon id={c.ok ? 'check' : 'star'} size={16} />{c.label}</li>)}</ul>
           <div className="res-btns"><button className="btn quiet" onClick={onAgain}>{r.stars < 3 ? 'Improve it' : 'Close'}</button><button className="btn quiet" onClick={onReplay} aria-label="Watch again"><Icon id="undo" size={18} /></button>{onNext && <button className="btn main" onClick={onNext}>{nextLabel}<Icon id="next" size={18} /></button>}</div>
         </>

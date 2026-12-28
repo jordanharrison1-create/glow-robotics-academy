@@ -137,6 +137,7 @@ export const mower3 = poolside('mower-3', [])
 const dot = (n: string, x: number, y: number, role: Zone['role'] = 'mark', r = 7) => zone(n, x - r, y - r, r * 2, r * 2, { role, colour: 'blue', label: n.replace(/\D+/, '') })
 export const trackHex: Site = { ...trackMark, id: 'track-hex', start: { x: 20, y: 76, h: 0 }, zones: [dot('point 1', 46, 31), dot('point 2', 72, 76)] }
 export const trackStairs: Site = { ...trackMark, id: 'track-stairs', start: { x: 20, y: 84, h: 0 }, zones: [dot('step 1', 40, 64), dot('step 2', 60, 44), { ...dot('step 3', 80, 24, 'goal') }] }
+export const trackLegs: Site = { ...trackMark, id: 'track-legs', start: { x: 20, y: 86, h: 0 }, zones: [dot('corner 1', 20, 16), dot('corner 2', 80, 16), { ...dot('mark', 80, 56, 'goal') }] }
 export const trackStar: Site = { ...trackMark, id: 'track-star', start: { x: 15, y: 42, h: 90 }, zones: [dot('point 1', 85, 42), dot('point 2', 50, 17), dot('point 3', 72, 83)] }
 
 export const trackOrders: Site = { ...trackMark, id: 'track-orders', start: { x: 20, y: 84, h: 0 }, zones: [zone('square', 56, 55, 18, 18, { colour: 'yellow', role: 'goal', label: 'Stop' })] }

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { JOBS } from '../content/jobs.ts'
 import { LEVELS } from '../content/levels.ts'
+import { PY_LEVELS } from '../content/pypath.ts'
 import { moduleById } from '../content/modules.ts'
 import { rankOf, streak, totalXp, XP } from '../content/game.ts'
 import { student, teacher, useBackend } from './api/client.ts'
@@ -20,6 +21,8 @@ import { Logo, Toasts } from './ui/ui.tsx'
 const ModulePage = lazy(() => import('./student/ModulePage.tsx').then((m) => ({ default: m.ModulePage })))
 const Lab = lazy(() => import('./lab/Lab.tsx').then((m) => ({ default: m.Lab })))
 const Jobs = lazy(() => import('./student/Jobs.tsx').then((m) => ({ default: m.Jobs })))
+const PyPath = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyPath })))
+const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyStepPage })))
 const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
 const Play = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.PlayMission })))
 const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default: m.Daily })))
@@ -46,6 +49,9 @@ function route(h: string): Page {
   const m = /^(m\d+)-(\d+)$/.exec(h)
   const mod = m && moduleById(m[1])
   if (mod) return { el: <ModulePage m={mod} at={+m[2] - 1} />, title: mod.title, tab: 'home', area: 'student', lab: true }
+  if (h === 'python') return { el: <PyPath />, title: 'Python path', tab: 'home', area: 'student' }
+  const step = PY_LEVELS.find((x) => `level-${x.id}` === h)
+  if (step) return { el: <PyStepPage key={h} id={step.id} />, title: step.title, tab: 'home', area: 'student', lab: true }
   if (h.startsWith('level-')) {
     const l = LEVELS.find((x) => x.id === h.slice(6))
     const j = l ? undefined : JOBS.find((x) => x.id === h.slice(6))

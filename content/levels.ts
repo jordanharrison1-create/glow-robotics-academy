@@ -26,6 +26,8 @@ export type Level = Goal & {
   model: string
   wrong: [string, string, string]
   stretch?: boolean
+  /** The lines of the answer are given out of order, with these extra ones that don't belong. */
+  arrange?: string[]
   /** Set on job board missions. */
   job?: { grade: 1 | 2 | 3; client: string; skill: string }
 }
