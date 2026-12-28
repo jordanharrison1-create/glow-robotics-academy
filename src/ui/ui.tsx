@@ -90,11 +90,11 @@ export function Toasts() {
     </>
   )
 }
-/** A new rank gets a moment of its own. It never blocks the page: taps go straight through. */
+/** A new rank gets a moment of its own. A tap closes it. */
 function RankUp({ title, line }: { title: string; line: string }) {
   const [, n, name] = /^Rank (\d+): (.*)$/.exec(title) ?? [null, '', title]
   useEffect(() => { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.42, 70, 1.15), 500); return () => clearTimeout(t) }, [])
-  return <div className="rankup"><div><svg viewBox="-100 -100 200 200" className="rays" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <path key={i} d="M0-66V-92" transform={`rotate(${i * 22.5})`} />)}</svg><Hex tone="coral" size={120}>{n}</Hex><p>New rank</p><h2>{name}</h2><small>{line}</small></div><img src={asset('art/robot.webp')} alt="" /></div>
+  return <div className="rankup" onClick={() => toasts.set(toasts.get().filter((t) => t.kind !== 'rank'))}><div><svg viewBox="-100 -100 200 200" className="rays" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <path key={i} d="M0-66V-92" transform={`rotate(${i * 22.5})`} />)}</svg><Hex tone="coral" size={120}>{n}</Hex><p>New rank</p><h2>{name}</h2><small>{line}</small></div><img src={asset('art/robot.webp')} alt="" /></div>
 }
 /** Shows a short "copied" message. Works inside the click that asked for it. */
 export function CopyButton({ text, children = 'Copy' }: { text: string; children?: ReactNode }) {

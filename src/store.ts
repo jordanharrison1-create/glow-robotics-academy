@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { cleanProgress, emptyProgress, type Best, type Progress } from '../engine/progress.ts'
 import { countBlocks } from '../engine/program.ts'
 import type { Program } from '../engine/types.ts'
-import { BADGES, dayKey, questsFor, rankOf, streak, totalXp, XP } from '../content/game.ts'
+import { BADGES, dayKey, FINISHES, ROBOT_PARTS, questsFor, rankOf, streak, totalXp, XP } from '../content/game.ts'
 
 // Everything the student has done, kept on this device first. api/sync.ts copies it to the school's
 // server when there is one. Settings stay on the device and are never uploaded.
@@ -78,7 +78,11 @@ function change(f: (p: Progress) => Progress) {
   progress.set(b)
   for (const x of BADGES) if (!x.have(a) && x.have(b)) toast(`Badge: ${x.name}`, x.line, 'badge')
   const r0 = rankOf(totalXp(a)), r1 = rankOf(totalXp(b))
-  if (r1.level > r0.level) toast(`Rank ${r1.level}: ${r1.name}`, 'New robot options may be open on your portfolio.', 'rank')
+  if (r1.level > r0.level) {
+    const won = [...FINISHES, ...ROBOT_PARTS].filter((x) => x.rank > r0.level && x.rank <= r1.level).map((x) => x.name)
+    // The result lands first, then the rank takes the screen
+    setTimeout(() => toast(`Rank ${r1.level}: ${r1.name}`, won.length ? `Unlocked for your robot: ${won.join(', ')}` : 'Every new rank takes more than the last.', 'rank'), 1700)
+  }
 }
 function active(p: Progress, count?: string, n = 1): Progress {
   const day = dayKey()
