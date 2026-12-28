@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom'
 import { Icon } from './icons.tsx'
 import { toasts } from '../store.ts'
 import { burst } from './motion.ts'
+import { BADGES } from '../../content/game.ts'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
 /** A panel that slides up on phones and sits in the middle on bigger screens. Escape closes it. */
-export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Sheet({ title, onClose, children, wide, peek }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; /** Leaves the robot in view. */ peek?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const id = useId()
   const close = useRef(onClose)
@@ -30,7 +31,7 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
     }
   }, [])
   return createPortal(
-    <div className="sheet-wrap" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={cx('sheet-wrap', peek && 'peek')} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={cx('sheet', wide && 'wide')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
         <div className="sheet-head">
           <h2 id={id}>{title}</h2>
@@ -55,6 +56,15 @@ export function Hex({ children, tone = 'teal', size = 56, off }: { children: Rea
     </span>
   )
 }
+/** One medal per badge, modelled and rendered in scripts/art3d/medals.py. Locked ones show what there is to earn. */
+export function Medal({ id, size = 84, off }: { id: string; size?: number; off?: boolean }) {
+  return <span className={cx('medal', off && 'off')} style={{ width: size, height: size }}><img src={asset(`art/medal-${id}.webp`)} alt="" width={size} height={size} loading="lazy" /></span>
+}
+/** A medal held up to the light. It leans towards a finger or the pointer. */
+export function MedalSheet({ b, have, onClose }: { b: { id: string; name: string; line: string }; have: boolean; onClose: () => void }) {
+  const lean = (e: { currentTarget: HTMLElement; clientX: number; clientY: number }) => { const r = e.currentTarget.getBoundingClientRect(), s = e.currentTarget.style; s.setProperty('--rx', `${((e.clientY - r.top) / r.height - 0.5) * -34}deg`); s.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 44}deg`) }
+  return <Sheet title={b.name} onClose={onClose}><div className="medal-stage" onPointerMove={lean} onPointerDown={lean} onPointerLeave={(e) => { e.currentTarget.style.setProperty('--rx', '0deg'); e.currentTarget.style.setProperty('--ry', '0deg') }}><Medal id={b.id} size={230} off={!have} /></div><p style={{ textAlign: 'center' }}><b>{have ? 'Earned' : 'Not earned yet'}.</b> {b.line}.</p></Sheet>
+}
 export function Bar({ part, label }: { part: number; label: string }) {
   return <div className="bar" role="progressbar" aria-label={label} aria-valuenow={Math.round(part * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, part * 100)}%` }} /></div>
 }
@@ -73,6 +83,7 @@ export function Switch({ on, onChange, label, line }: { on: boolean; onChange: (
     </button>
   )
 }
+const medalOf = (t: { kind?: string; title: string }) => (t.kind === 'badge' ? BADGES.find((b) => t.title === `Badge: ${b.name}`)?.id : undefined)
 export function Toasts() {
   const list = toasts.use((t) => t)
   const rank = list.find((t) => t.kind === 'rank')
@@ -81,7 +92,7 @@ export function Toasts() {
       <div className="toasts" role="status" aria-live="polite">
         {list.filter((t) => t.kind !== 'rank').map((t) => (
           <div key={t.id} className={`toast k-${t.kind}`}>
-            <Hex size={40} tone={t.kind === 'quest' ? 'amber' : 'teal'}><Icon id={t.kind === 'quest' ? 'check' : 'star'} size={16} /></Hex>
+            {medalOf(t) ? <Medal id={medalOf(t)!} size={66} /> : <Hex size={40} tone={t.kind === 'quest' ? 'amber' : 'teal'}><Icon id={t.kind === 'quest' ? 'check' : 'star'} size={16} /></Hex>}
             <div><b>{t.title}</b>{t.line && <small>{t.line}</small>}</div>
           </div>
         ))}

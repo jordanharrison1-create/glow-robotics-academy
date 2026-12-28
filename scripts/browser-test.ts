@@ -146,6 +146,25 @@ async function flows() {
   const won = await k.locator('.result.ok').waitFor({ timeout: 20000 }).then(() => true, () => false)
   say(a && won, 'a challenge is finished with the keyboard only')
 
+  {
+  // Dragging, with a mouse and with a finger
+  const names = (p: any) => p.$$eval('.blocks .b-main', (l: any[]) => l.map((e) => e.innerText.trim()).join(','))
+  await go(k, 'level-m2-fix')
+  const was = await names(k), from = (await k.locator('.b-main').nth(0).boundingBox())!, to = (await k.locator('.b-main').nth(2).boundingBox())!
+  await k.mouse.move(from.x + 20, from.y + 20); await k.mouse.down(); await k.mouse.move(to.x + 20, to.y + 40, { steps: 8 }); await k.waitForTimeout(120); await k.mouse.up(); await k.waitForTimeout(150)
+  const now = await names(k)
+  say(was !== now && was.split(',').sort().join() === now.split(',').sort().join(), 'a block can be dragged to a new place with a mouse')
+  const f = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await go(f, 'level-m2-fix')
+  const cdp = await f.context().newCDPSession(f), n0 = (await names(f)).split(',').length
+  const chip = (await f.locator('[data-chip]').first().boundingBox())!, first = (await f.locator('.b-main').first().boundingBox())!
+  const touch = (type: string, x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  await touch('touchStart', chip.x + 30, chip.y + 20)
+  for (let i = 1; i <= 8; i++) { await touch('touchMove', chip.x + 30 + ((first.x - chip.x) * i) / 8, chip.y + 20 + ((first.y - chip.y) * i) / 8); await f.waitForTimeout(25) }
+  await f.waitForTimeout(120); await touch('touchEnd'); await f.waitForTimeout(150)
+  say((await names(f)).split(',').length === n0 + 1, 'a block can be pulled out of the tray with a finger')
+  }
+
   // Python
   await go(k, 'm8-4')
   await k.locator('.py-edit textarea').fill('while True:\n    x = 1')

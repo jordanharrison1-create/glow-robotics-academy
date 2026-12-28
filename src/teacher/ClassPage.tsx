@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { findLevel } from '../../content/find.ts'
 import { CHECK, checkKey, growth } from '../../content/check.ts'
-import { MODULES } from '../../content/modules.ts'
+import { MODULES, stageKey, STAGE_NAME } from '../../content/modules.ts'
 import { modulesDone, rankOf } from '../../content/game.ts'
 import { teacher, useBackend } from '../api/client.ts'
 import { createClass, deleteClass, exportUrl, nudgeStudent, removeStudent, renameStudent, setActiveClass, updateClass } from '../api/sync.ts'
@@ -13,9 +13,36 @@ import { asset, CopyButton, cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
 import { CodeSheet } from './Replay.tsx'
 import { ago, caseCount, demoClass, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
 
+/** One lesson opened up: a column for every step, so you can see where each student is. */
+function StepGrid({ list, at, set }: { list: Pupil[]; at: number; set: (n: number | null) => void }) {
+  const m = MODULES[at]
+  const [code, setCode] = useState<{ s: Pupil; id: string } | null>(null)
+  const keys = m.stages.map((_, i) => stageKey(m, i))
+  const on = list.map((s) => keys.findIndex((k) => !s.p.done[k])), started = list.filter((s) => keys.some((k) => s.p.done[k])).length, done = on.filter((x) => x < 0).length
+  const wait = keys.map((_, i) => list.filter((s, k) => on[k] === i && (i > 0 || part(s.p, m) > 0)).length), most = wait.indexOf(Math.max(...wait))
+  return (
+    <div className="card">
+      {code && <CodeSheet s={code.s} id={code.id} onClose={() => setCode(null)} />}
+      <div className="row spread"><div className="row"><button className="btn sm" onClick={() => set(null)}><Icon id="back" size={16} />All lessons</button><h2>{m.n + 1}. {m.title}</h2></div><div className="row"><button className="ib" disabled={!at} aria-label="Lesson before" onClick={() => set(at - 1)}><Icon id="back" /></button><button className="ib" disabled={at === MODULES.length - 1} aria-label="Lesson after" onClick={() => set(at + 1)}><Icon id="next" /></button></div></div>
+      <p className="mute">{!started ? 'Nobody has started this lesson.' : `${done} of ${list.length} finished.${Math.max(...wait) > 1 ? ` The biggest group still working is on step ${most + 1}, ${stageName(m.stages[most])}.` : ''} A star count or a number of tries opens the student's code.`}</p>
+      <div className="scroll"><table className="heat steps-heat"><thead><tr><th>Student</th>{m.stages.map((s, i) => <th key={i}><small>{i + 1}</small>{stageName(s)}</th>)}</tr></thead><tbody>
+        {list.map((s, k) => <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td>{m.stages.map((g, i) => {
+          const d = s.p.done[keys[i]], id = g.k === 'level' ? g.id : '', tries = id ? s.p.tries[id] ?? 0 : 0, here = on[k] === i && part(s.p, m) > 0, bad = !d && tries >= 4
+          const inner = d ? (id && d.stars ? <>{d.stars}<Icon id="star" size={13} fill /></> : <Icon id="check" size={15} />) : tries ? `${tries} tr${tries === 1 ? 'y' : 'ies'}` : here ? 'Here' : ''
+          const say = `${s.name}, ${stageName(g)}: ${d ? (id && d.stars ? `${d.stars} stars` : 'done') : tries ? `not passed, ${tries} tries` : here ? 'working on this' : 'not started'}`
+          const c = cx('cell', d ? 'full' : (here || tries > 0) && 'part', bad && 'stuck')
+          return <td key={i}>{id && (s.p.best[id] || s.p.last[id]) ? <button className={c} aria-label={`${say}. See the code`} onClick={() => setCode({ s, id })}>{inner}</button> : <span className={c}><span aria-hidden="true">{inner}</span><span className="sr">{say}</span></span>}</td>
+        })}</tr>)}
+      </tbody></table></div>
+    </div>
+  )
+}
+const stageName = (s: (typeof MODULES)[number]['stages'][number]) => (s.k === 'level' ? s.role : STAGE_NAME[s.k])
+
 export function ClassPage() {
   const { cls, pupils, err, demo } = useClass()
   const classes = useBackend((b) => b.classes)
+  const [open, setOpen] = useState<number | null>(null)
   if (!cls) return <None />
   const list = pupils ?? []
   const common = slips(list).slice(0, 6)
@@ -28,12 +55,12 @@ export function ClassPage() {
       {err && <p className="note warn">{err}</p>}
       {!pupils ? <p className="mute">Loading</p> : !list.length ? <div className="card"><h2>No data yet</h2><p className="mute">Nobody has joined this class. Results show here once students start work.</p><a className="btn main" style={{ justifySelf: 'start' }} href="#teacher-print-poster">Open the join poster</a></div> : (
         <>
-          <div className="card">
-            <div className="row spread"><h2>Progress</h2><span className="note row"><i className="cell full" style={{ width: 18, height: 18, margin: 0 }} />Finished <i className="cell part" style={{ width: 18, height: 18, margin: 0 }} />Started <i className="cell stuck" style={{ width: 18, height: 18, margin: 0 }} />Stuck</span></div>
-            <div className="scroll"><table className="heat"><thead><tr><th>Student</th>{MODULES.map((m) => <th key={m.id} title={m.title}><span aria-hidden="true">{m.n + 1}</span><span className="sr">{m.title}</span></th>)}</tr></thead><tbody>
+          {open !== null ? <StepGrid list={list} at={open} set={setOpen} /> : <div className="card">
+            <div className="row spread"><div><h2>Progress</h2><p className="note">Choose a lesson number to see every step in it.</p></div><span className="note row"><i className="cell full" style={{ width: 18, height: 18, margin: 0 }} />Finished <i className="cell part" style={{ width: 18, height: 18, margin: 0 }} />Started <i className="cell stuck" style={{ width: 18, height: 18, margin: 0 }} />Stuck</span></div>
+            <div className="scroll"><table className="heat"><thead><tr><th>Student</th>{MODULES.map((m) => <th key={m.id} title={m.title}><button className="lesson-n" onClick={() => setOpen(m.n)}>{m.n + 1}<span className="sr">. {m.title}, see every step</span></button></th>)}</tr></thead><tbody>
               {list.map((s) => { const st = stuckOn(s.p); return <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td>{MODULES.map((m) => { const n = part(s.p, m), stuck = st.some((x) => findLevel(x.id)?.module === m.n); return <td key={m.id}><span className={cx('cell', n === 1 ? 'full' : n > 0 && 'part', stuck && 'stuck')}>{n === 1 ? <Icon id="check" size={15} /> : n > 0 ? `${Math.round(n * 100)}%` : ''}<span className="sr">{n === 1 ? 'finished' : n > 0 ? '' : 'not started'}{stuck ? ', stuck' : ''}</span></span></td> })}</tr> })}
             </tbody></table></div>
-          </div>
+          </div>}
           <Growth list={list} demo={demo} />
           <Gaps list={list} />
           <div className="two even sec">

@@ -11,7 +11,7 @@ import { useRun } from '../lab/useRun.ts'
 import { completeStage, countRun, patchProgress, saveReflection, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/Marks.tsx'
-import { asset, cx, Hex } from '../ui/ui.tsx'
+import { asset, cx, Medal } from '../ui/ui.tsx'
 import { go } from '../nav.ts'
 import { BenchView } from './BenchView.tsx'
 import { caseById, CaseView } from './Case.tsx'
@@ -31,9 +31,9 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
   if (m.n > openTo) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Not open yet</h1><p>Your class is working through this together. Your teacher opens each module when it is time.</p><a className="btn main" href="#home">Back to missions</a></div>
   return (
     <div className="with-path">
-      <nav ref={nav} className="path" aria-label={`Steps in ${m.title}`}>
-        {m.stages.map((s, k) => { const d = !!p.done[stageKey(m, k)]; return <a key={k} href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}{s.k === 'level' ? s.role : STAGE_NAME[s.k]}{d && <span className="sr"> done</span>}</a> })}
-        <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}>Finish</a>
+      <nav ref={nav} className="path steps" aria-label={`Steps in ${m.title}`}>
+        {m.stages.map((s, k) => { const d = !!p.done[stageKey(m, k)]; return <a key={k} href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}<span className="nm">{s.k === 'level' ? s.role : STAGE_NAME[s.k]}</span>{d && <span className="sr"> done</span>}</a> })}
+        <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}><span className="nm">Finish</span></a>
       </nav>
       {i === m.stages.length ? <Finish m={m} /> : <StageView key={`${m.id}${i}`} m={m} s={m.stages[i]} k={stageKey(m, i)} next={next} />}
     </div>
@@ -42,7 +42,7 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
 
 function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: () => void }) {
   const [done, setDone] = useState<{ score: number; cm: number } | null>(null)
-  if (s.k === 'level') return <Lab level={level(s.id)!} onNext={next} />
+  if (s.k === 'level') return <Lab level={level(s.id)!} onNext={next} step={`Step ${m.stages.indexOf(s) + 1} of ${m.stages.length}`} />
   if (s.k === 'boss') return <Boss next={next} />
   if (s.k === 'case') return <CaseView c={caseById(s.id)!} onDone={next} doneLabel="Next" />
   if (s.k === 'watch') return <Watch s={s} onDone={() => { completeStage(k, XP.watch); next() }} />
@@ -171,11 +171,11 @@ function Finish({ m }: { m: Module }) {
   useEffect(() => { document.querySelector('main')?.scrollTo?.(0, 0) }, [])
   return (
     <div className={cx('flood end', `c-${toneOf(m.n)}`)}>{full && <img src={asset(`art/${m.id}.webp`)} alt="" className="end-art" />}<div className="wrap narrow intro">
-      <div className="row"><Hex size={96} off={!full} tone="navy"><Icon id={full ? 'star' : 'lock'} size={28} fill={full} /></Hex><div><p className="note">{full ? 'Badge earned' : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{m.badge.line}</p></div></div>
+      <div className="row won-medal"><Medal id={m.badge.id} size={148} off={!full} /><div><p className="note">{full ? 'Badge earned' : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{m.badge.line}</p></div></div>
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
       {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
-      <div className="row"><a className="btn" href="#home">Missions</a>{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}</div>
+      <div className="row">{left.length > 0 && <a className="btn main" href={`#${m.id}-${left[0] + 1}`}>Carry on<Icon id="next" size={18} /></a>}{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}<a className="btn" href="#home">Missions</a></div>
     </div></div>
   )
 }

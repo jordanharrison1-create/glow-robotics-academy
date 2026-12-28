@@ -19,7 +19,7 @@ export function ValueSheet({ stmt, slot, ctx, onDone, onClose }: { stmt: Stmt; s
   const [e, setE] = useState<Expr>((stmt as unknown as Record<string, Expr>)[slot])
   const title = { cm: 'How far?', deg: 'How much to turn?', v: stmt.t === 'speed' ? 'How fast?' : stmt.t === 'show' ? 'What should it show?' : 'What value?', s: 'How long?', n: 'How many times?', c: stmt.t === 'if' ? 'When should this happen?' : 'What is it waiting for?', colour: 'Which colour?', name: 'Name' }[slot]
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} onClose={onClose} peek>
       <form onSubmit={(ev) => { ev.preventDefault(); onDone(e) }}>
         {slot === 'c' ? <CondEdit e={e} set={setE} ctx={ctx} />
           : slot === 'colour' ? (

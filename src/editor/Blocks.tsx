@@ -4,12 +4,13 @@ import { allStmts } from '../../engine/program.ts'
 import type { Expr, Program, Site, Stmt } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
 import { cx, Sheet } from '../ui/ui.tsx'
-import { cleanName, duplicate, find, hasDef, insert, makeBlock, move, remove, update, type Cursor } from './ops.ts'
+import { cleanName, duplicate, find, hasDef, insert, makeBlock, move, moveTo, remove, update, type Cursor } from './ops.ts'
+import { useDrag } from './drag.ts'
 import { ValueSheet } from './ValueSheet.tsx'
 import { exprWords, face, faceText, type Slot, type Tone } from './words.ts'
 
 // The block editor. Tap a block below to add it where the teal line is. Tap a block in the program to
-// move, change or delete it. Nothing needs dragging, and everything works from a keyboard.
+// move, change or delete it. Blocks can be dragged too, but never have to be, and everything works from a keyboard.
 
 const CHIP: Record<BlockId, [Tone, string]> = {
   drive: ['move', 'Drive'], back: ['move', 'Drive back'], right: ['move', 'Turn right'], left: ['move', 'Turn left'], go: ['move', 'Start driving'], stop: ['move', 'Stop'], speed: ['move', 'Set speed'],
@@ -65,16 +66,25 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
     e?.scrollIntoView({ block: 'nearest' })
   })
 
-  const add = (b: BlockId, name?: string) => {
+  const add = (b: BlockId, name?: string, at: Cursor = cursor) => {
     if (!onChange) return
     if (b === 'def') return setNaming({ kind: 'def' })
     if ((b === 'set' || b === 'change') && !name && !vars.length) return setNaming({ kind: 'set' })
     const s = makeBlock(b, name ?? vars[0])
     if (!s) return
-    onChange(insert(program, cursor, s))
+    onChange(insert(program, at, s))
     setCur('body' in s ? { at: 'in', id: s.id } : { at: 'after', id: s.id })
     focusNext.current = s.id
   }
+  const root = useRef<HTMLDivElement>(null)
+  useDrag(root, edit, (h, to) => {
+    if (to === 'bin') { if (h.kind === 'block') act('del', h.id); return }
+    if (h.kind === 'chip') { const [b, name] = h.chip.split(':'); return add(b as BlockId, name, to) }
+    const s = find(program, h.id), next = moveTo(program, h.id, to)
+    if (!s || JSON.stringify(next) === JSON.stringify(program)) return
+    onChange!(next)
+    setCur('body' in s ? { at: 'in', id: s.id } : { at: 'after', id: s.id })
+  })
   const act = (what: 'up' | 'down' | 'copy' | 'del', id: string) => {
     if (!onChange) return
     if (what === 'del') {
@@ -107,6 +117,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
   }
 
   const Line = () => (edit ? <div className="cursor" aria-hidden="true"><span>next block goes here</span></div> : null)
+  const Spot = ({ c }: { c: Cursor }) => (edit ? <i className="drop" data-c={JSON.stringify(c)} aria-hidden="true" /> : null)
   const isCur = (c: Cursor) => edit && JSON.stringify(c) === JSON.stringify(cursor)
 
   const row = (s: Stmt) => {
@@ -133,6 +144,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
         </div>
         {box && (
           <div className={cx('b-in', `t-${f.tone}`)}>
+            <Spot c={{ at: 'in', id: s.id }} />
             {isCur({ at: 'in', id: s.id }) && <Line />}
             {s.body.map(row)}
             {!s.body.length && !isCur({ at: 'in', id: s.id }) && (edit ? <button className="b-empty" onClick={() => setCur({ at: 'in', id: s.id })}>Tap to add blocks in here</button> : <div className="b-empty">empty</div>)}
@@ -142,6 +154,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
           <>
             <div className={cx('b b-else', `t-${f.tone}`, isCur({ at: 'else', id: s.id }) && 'sel')}><button className="b-main" onClick={() => setCur({ at: 'else', id: s.id })} disabled={!edit}>else</button></div>
             <div className={cx('b-in', `t-${f.tone}`)}>
+              <Spot c={{ at: 'else', id: s.id }} />
               {isCur({ at: 'else', id: s.id }) && <Line />}
               {s.else.map(row)}
               {!s.else.length && !isCur({ at: 'else', id: s.id }) && <button className="b-empty" disabled={!edit} onClick={() => setCur({ at: 'else', id: s.id })}>Tap to add blocks in here</button>}
@@ -149,13 +162,14 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
           </>
         )}
         {box && edit && <button className={cx('b-end', `t-${f.tone}`)} onClick={() => setCur({ at: 'after', id: s.id })} aria-pressed={isCur({ at: 'after', id: s.id })}>add after this {s.t === 'if' ? 'if' : 'loop'}</button>}
+        <Spot c={{ at: 'after', id: s.id }} />
         {isCur({ at: 'after', id: s.id }) && <Line />}
       </div>
     )
   }
   const stmt = slot && find(program, slot.id)
   return (
-    <div className={cx('blocks', !edit && 'ro')}>
+    <div className={cx('blocks', !edit && 'ro')} ref={root}>
       <div className="b-list" ref={list} role="group" aria-label="Your program">
         {program.defs.map((d) => (
           <div key={d.id} className="b-def">
@@ -164,6 +178,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
               {edit && <span className="b-tools"><button aria-label={`Delete the block ${d.name}`} onClick={() => onChange!({ main: remove(program, '').main.filter((s) => !(s.t === 'call' && s.name === d.name)), defs: program.defs.filter((x) => x !== d) })}><Icon id="trash" size={18} /></button></span>}
             </div>
             <div className="b-in t-data">
+              <Spot c={{ at: 'def', name: d.name }} />
               {isCur({ at: 'def', name: d.name }) && <Line />}
               {d.body.map(row)}
               {!d.body.length && !isCur({ at: 'def', name: d.name }) && <button className="b-empty" disabled={!edit} onClick={() => setCur({ at: 'def', name: d.name })}>Tap to add blocks in here</button>}
@@ -171,13 +186,15 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
           </div>
         ))}
         <button className="b b-hat" onClick={() => setCur({ at: 'start' })} disabled={!edit}>when Run is pressed</button>
+        <Spot c={{ at: 'start' }} />
         {isCur({ at: 'start' }) && <Line />}
         {program.main.map(row)}
       </div>
       {edit && (
         <div className="palette" role="group" aria-label="Add a block">
-          {blocks.map((b) => <button key={b} className={`chip t-${CHIP[b][0]}`} onClick={() => add(b)}><Icon id="plus" size={14} />{CHIP[b][1]}</button>)}
-          {program.defs.map((d) => <button key={d.name} className="chip t-data" onClick={() => add('call', d.name)}><Icon id="plus" size={14} />{d.name.replace(/_/g, ' ')}</button>)}
+          <span className="bin" aria-hidden="true"><Icon id="trash" size={20} />Drop here to delete</span>
+          {blocks.map((b) => <button key={b} data-chip={b === 'def' || ((b === 'set' || b === 'change') && !vars.length) ? undefined : b} className={`chip t-${CHIP[b][0]}`} onClick={() => add(b)}><Icon id="plus" size={14} />{CHIP[b][1]}</button>)}
+          {program.defs.map((d) => <button key={d.name} data-chip={`call:${d.name}`} className="chip t-data" onClick={() => add('call', d.name)}><Icon id="plus" size={14} />{d.name.replace(/_/g, ' ')}</button>)}
           {vars.length > 0 && blocks.includes('set') && <button className="chip t-data" onClick={() => setNaming({ kind: 'set' })}><Icon id="plus" size={14} />New variable</button>}
         </div>
       )}

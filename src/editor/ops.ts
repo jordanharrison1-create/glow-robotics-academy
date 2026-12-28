@@ -2,7 +2,7 @@ import type { BlockId } from '../../content/levels.ts'
 import { num } from '../../engine/program.ts'
 import type { Expr, Program, Stmt } from '../../engine/types.ts'
 
-// Editing a program without dragging. Every change makes a new program, so undo is just "go back one".
+// Editing a program. Every change makes a new program, so undo is just "go back one".
 // A cursor says where the next block goes: after a block, inside one, or after its closing line.
 
 export type Cursor = { at: 'start' } | { at: 'after' | 'in' | 'else'; id: string } | { at: 'def'; name: string }
@@ -111,6 +111,12 @@ export function move(p: Program, id: string, by: -1 | 1): Program {
   const to = here + by
   if (here < 0 || to < 0 || to >= slots.length) return p
   return insert(without, JSON.parse(slots[to]) as Cursor, s)
+}
+/** Puts a block somewhere else in one go. Dropping it on itself changes nothing. */
+export function moveTo(p: Program, id: string, to: Cursor): Program {
+  const s = find(p, id)
+  if (!s || ('id' in to && (to.id === id || find({ main: [s], defs: [] }, to.id)))) return p
+  return insert(remove(p, id), to, s)
 }
 export const hasDef = (p: Program, name: string) => p.defs.some((d) => d.name === name)
 export function cleanName(s: string) {

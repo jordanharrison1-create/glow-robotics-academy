@@ -79,3 +79,11 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - The build targets Safari 15, because iPad Air 2 and mini 4 stop there. `scripts/precache.ts` fails the build if code they cannot read gets in (three.js ships some). `public/old.js` shows a plain message on anything older.
 - CSS that needs `color-mix` has a fallback under `@supports not`. A plain line before it is not enough when the value contains `var()`.
 - Checked by taking those features away in Chromium, not on a real iPad.
+
+## Round ten: the coding screen, medals and the class screen
+
+- On phones the steps are bars in the top bar, and the task folds away after the first edit. Choosing a value (`Sheet peek`) never covers the robot with a scrim.
+- Blocks can be dragged (`src/editor/drag.ts`): mouse straight away, touch after a short hold, or pulled up out of the tray. Tapping and the keyboard still do everything, and must keep doing so.
+- `COACH` in `Lab.tsx` points at one thing at a time in the first programs, then goes away.
+- Every badge has its own medal, rendered by `scripts/art3d/medals.py`. A new badge needs a new medal (a test checks).
+- Teacher, Class: a lesson number opens a grid of every step (`StepGrid`), and a star count or number of tries opens that student's code.

@@ -11,7 +11,7 @@ import { useRun } from '../lab/useRun.ts'
 import { ls, patchProgress, useProgress } from '../store.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
-import { asset, Bar, Hex, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
+import { asset, Bar, Hex, Medal, MedalSheet, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
 import { toneOf } from '../ui/Marks.tsx'
 import { BenchView } from './BenchView.tsx'
 import { PlanCard } from './Project.tsx'
@@ -20,6 +20,7 @@ export function Portfolio() {
   const me = useBackend(student)
   const xp = totalXp(p), r = rankOf(xp)
   const [golden, setGolden] = useState<string | null>(null)
+  const [medal, setMedal] = useState<(typeof BADGES)[number] | null>(null)
   const bests = Object.entries(p.best).filter(([id]) => findLevel(id)).sort((a, b) => b[1].stars - a[1].stars || b[1].t - a[1].t)
   const notes = MODULES.filter((m) => p.reflect[m.id])
   return (
@@ -33,7 +34,7 @@ export function Portfolio() {
           <h3>Add-on</h3><div className="picks">{ROBOT_PARTS.map((f) => <button key={f.id} disabled={r.level < f.rank} aria-pressed={p.look.part === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, part: f.id, t: Date.now() } })}>{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
         </div>
       </div>
-      <section className="sec"><h2>Badges</h2><div className="card"><div className="badges">{BADGES.map((b) => { const h = b.have(p); return <div key={b.id} data-rise={h ? 'mint' : ''}><Hex size={62} off={!h} tone={(['teal', 'coral', 'amber'] as const)[b.id.length % 3]}><Icon id={h ? 'star' : 'lock'} fill={h} /></Hex><b>{b.name}</b><small>{b.line}</small></div> })}</div></div></section>
+      <section className="sec"><div className="sec-head"><h2>Badges</h2><span className="note">{BADGES.filter((b) => b.have(p)).length} of {BADGES.length}</span></div><div className="card"><div className="badges">{BADGES.map((b) => { const h = b.have(p); return <button key={b.id} data-rise={h ? 'mint' : ''} onClick={() => setMedal(b)}><Medal id={b.id} off={!h} /><b>{b.name}</b><small>{b.line}</small>{!h && <span className="sr">Not earned yet</span>}</button> })}</div></div>{medal && <MedalSheet b={medal} have={medal.have(p)} onClose={() => setMedal(null)} />}</section>
       <section className="sec"><h2>Golden Runs</h2>
         {bests.length ? <div className="cards">{bests.map(([id, b], i) => <button key={id} className={`card tone c-${toneOf(i)}`} style={{ textAlign: 'left' }} onClick={() => setGolden(id)}><div className="row spread"><h3>{findLevel(id)!.title}</h3><Stars n={b.stars} /></div><span className="mono mute">{b.time.toFixed(1)} s, {b.blocks} blocks</span><span className="row" style={{ fontWeight: 700 }}><Icon id="play" size={16} />Replay</span></button>)}</div> : <p className="mute">Your best run of each challenge is saved here, ready to replay. <a href="#home">Go and make one.</a></p>}
       </section>

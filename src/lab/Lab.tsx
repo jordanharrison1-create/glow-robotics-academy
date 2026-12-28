@@ -36,6 +36,8 @@ export type LabProps = {
   oneChange?: string
   /** Lines to put in order in place of typing. */
   bank?: string[]
+  /** Where this is in the module, for phones, where the row of steps is only bars. */
+  step?: string
 }
 
 /** The path has no blocks, so the shared wording about blocks is put in Python's own words. */
@@ -43,7 +45,7 @@ const inPython = (t: string) => t.replace('a repeat until block', 'a while loop'
 
 type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; log: string[]; site: number; gap?: Gap | null; stars3: { label: string; ok: boolean }[] }
 
-export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank }: LabProps) {
+export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank, step: where }: LabProps) {
   const key = `glow-draft:${level.id}`
   const first = useMemo(() => {
     const saved = startWith ?? ls.get(key)
@@ -63,6 +65,9 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const st = settings.use((s) => s)
   const tries = useProgress((p) => p.tries[level.id] ?? 0)
   const best = useProgress((p) => p.best[level.id])
+  // Once someone starts coding, a phone needs the space more than the wording
+  const [slim, setSlim] = useState(false)
+  const [edited, setEdited] = useState(false)
   const passed = useRef<Sim[]>([])
   const progRef = useRef(program)
   progRef.current = program
@@ -97,6 +102,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const change = (p: Program) => {
     setPast((h) => [...h, { p: program, t: text }].slice(-60))
     setProgram(p)
+    if (!edited && toPython(p).text !== toPython(program).text) { setEdited(true); setSlim(true) }
     const t = toPython(p).text
     setText(t)
     setErr(null)
@@ -104,6 +110,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
     if (run.state !== 'idle') { run.reset(); setResult(null) }
   }
   const typed = (t: string) => {
+    if (!edited) { setEdited(true); setSlim(true) }
     setText(t)
     if (!quiet) ls.set(key, t)
     if (run.state !== 'idle') { run.reset(); setResult(null) }
@@ -181,15 +188,17 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const goRef = useRef(go)
   goRef.current = go
 
+  const coach = quiet || best || live || result ? null : COACH[level.id]?.({ tries, edited }) ?? null
+
   return (
-    <div className={cx('lab', live && 'live')}>
+    <div className={cx('lab', live && 'live', edited && 'editing', coach && `coach-${coach[0]}`)}>
       <div className="lab-view">
         <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} gap={result && run.state === 'done' ? result.gap : null} />
         {result && run.state === 'done' && <Result r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
       </div>
       <div className="lab-code">
-        <div className="brief">
-          <div><h2>{level.title}</h2><p>{level.brief}</p></div>
+        <div className={cx('brief', slim && 'slim')}>
+          <div>{where && <p className="eyebrow where">{where}</p>}<h2>{level.title}{edited && <button className="brief-tog" aria-expanded={!slim} onClick={() => setSlim(!slim)}>{slim ? 'Show task' : 'Hide task'}</button>}</h2><p className="task">{level.brief}</p></div>
           {st.pair && <PairBar />}
           {extra}
           {oneChange && <p className="note">Lines changed: <b className="mono">{changed}</b>. {changed > 1 ? 'Engineers change one thing at a time, so they know what fixed it.' : 'Change one thing, then test.'}</p>}
@@ -201,6 +210,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
           <button className={cx('ib', nudge && 'pulse')} onClick={() => setSheet('hints')} aria-label="Hints"><Icon id="hint" /></button>
           <button className="ib" onClick={() => setSheet('more')} aria-label="Options"><Icon id="gear" /></button>
         </div>
+        {coach && <p className="coach" role="status" key={coach[1]}>{coach[1]}</p>}
         {lang === 'python' && showPy && !pure && !canBlocks && !err && <p className="note tight">This program uses Python that blocks can't show, so it stays in Python.</p>}
         {lang === 'blocks'
           ? <Blocks key={level.id} program={program} onChange={live ? undefined : change} blocks={level.blocks} site={run.site} active={live ? run.active : ''} errorId={run.live.current.sim?.status === 'error' ? run.live.current.sim.active : undefined} />
@@ -234,6 +244,12 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       )}
     </div>
   )
+}
+/** A nudge for the very first programs. It points at one thing, and goes away once it has been done. */
+const COACH: Record<string, (s: { tries: number; edited: boolean }) => ['run' | 'val' | 'add' | 'move', string] | null> = {
+  'm0-first': ({ tries, edited }) => (edited ? ['run', 'Now press Run again.'] : tries ? ['val', 'It stopped short. Tap 40 cm and make it bigger.'] : ['run', 'This program has one block. Press Run and see how far it gets.']),
+  'm0-bay4': ({ tries, edited }) => (!edited && !tries ? ['add', 'Tap Turn right to add it to the end of your program.'] : null),
+  'm2-fix': ({ tries, edited }) => (!edited && tries ? ['move', 'Hold a block and drag it, or tap it and use the arrows.'] : null),
 }
 /** How many lines of the original have been changed, added or taken away. */
 export function diff(a: string, b: string) {
