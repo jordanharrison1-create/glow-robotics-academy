@@ -9,6 +9,8 @@ const COLOURS: Colour[] = ['blue', 'red', 'green', 'yellow', 'white', 'black', '
 const LAMPS = ['red', 'yellow', 'green', 'blue', 'teal', 'white', 'off']
 const HEX: Record<string, string> = { red: '#c8493e', green: '#4f9a50', blue: '#2f7fd6', yellow: '#eab23d', white: '#eef1f5', black: '#14171d', grey: '#6a7486', teal: '#54c3c5', off: 'transparent' }
 
+const STANCE = [['walk', 'Normal speed on flat ground'], ['climb', 'Steps up to 22 cm high, but slowly'], ['crouch', 'Fits under anything 14 cm up or more, slowly']]
+
 type Ctx = { blocks: BlockId[]; site: Site; vars: string[] }
 const LIMIT: Partial<Record<Slot, [number, number, number[], number, number]>> = {
   // min, max, quick picks, small step, big step
@@ -17,12 +19,15 @@ const LIMIT: Partial<Record<Slot, [number, number, number[], number, number]>> =
 
 export function ValueSheet({ stmt, slot, ctx, onDone, onClose }: { stmt: Stmt; slot: Slot; ctx: Ctx; onDone: (e: Expr) => void; onClose: () => void }) {
   const [e, setE] = useState<Expr>((stmt as unknown as Record<string, Expr>)[slot])
-  const title = { cm: 'How far?', deg: 'How much to turn?', v: stmt.t === 'speed' ? 'How fast?' : stmt.t === 'show' ? 'What should it show?' : 'What value?', s: 'How long?', n: 'How many times?', c: stmt.t === 'if' ? 'When should this happen?' : 'What is it waiting for?', colour: 'Which colour?', name: 'Name' }[slot]
+  const stance = stmt.t === 'stance'
+  const title = stance ? 'How should it move?' : { cm: stmt.t === 'rise' ? (stmt.down ? 'How far down?' : 'How far up?') : 'How far?', deg: 'How much to turn?', v: stmt.t === 'speed' ? 'How fast?' : stmt.t === 'show' ? 'What should it show?' : 'What value?', s: 'How long?', n: 'How many times?', c: stmt.t === 'if' ? 'When should this happen?' : 'What is it waiting for?', colour: 'Which colour?', name: 'Name' }[slot]
   return (
     <Sheet title={title} onClose={onClose} peek>
       <form onSubmit={(ev) => { ev.preventDefault(); onDone(e) }}>
         {slot === 'c' ? <CondEdit e={e} set={setE} ctx={ctx} />
-          : slot === 'colour' ? (
+          : stance ? (
+            <div className="stances">{STANCE.map(([v, line]) => <button type="button" key={v} aria-pressed={e.t === 'str' && e.v === v} onClick={() => setE({ t: 'str', v })}><b>{v}</b><span>{line}</span></button>)}</div>
+          ) : slot === 'colour' ? (
             <div className="picks">{LAMPS.map((c) => <button type="button" key={c} className="swatch" aria-pressed={e.t === 'str' && e.v === c} onClick={() => setE({ t: 'str', v: c })}><i style={{ background: HEX[c] }} />{c}</button>)}</div>
           ) : <NumEdit e={e} set={setE} ctx={ctx} slot={slot} words={stmt.t === 'show'} unit={slot === 'cm' ? 'cm' : slot === 'deg' ? 'degrees' : slot === 's' ? 'seconds' : slot === 'n' ? 'times' : stmt.t === 'speed' ? 'cm per second' : ''} />}
         <button className="btn main wide" type="submit">Done</button>
@@ -62,7 +67,7 @@ function NumEdit({ e, set, ctx, slot, unit, words, label = 'Value' }: { e: Expr;
       {e.t === 'num' && <Stepper v={e.v} set={(v) => set(num(v))} slot={slot} unit={unit} label={label} />}
       {e.t === 'str' && <label className="field">Words (up to 24 letters)<input value={e.v} maxLength={24} onChange={(x) => set({ t: 'str', v: x.target.value })} /></label>}
       {e.t === 'var' && <div className="picks">{ctx.vars.map((v) => <button type="button" key={v} className="mono" aria-pressed={e.name === v} onClick={() => set({ t: 'var', name: v })}>{v}</button>)}</div>}
-      {e.t === 'sensor' && <div className="picks">{(['distance', 'heading', 'timer', ...(words ? ['colour'] : [])] as SensorName[]).map((s) => <button type="button" key={s} aria-pressed={e.s === s} onClick={() => set({ t: 'sensor', s })}>{s}</button>)}</div>}
+      {e.t === 'sensor' && <div className="picks">{(['distance', 'heading', 'timer', ...extra(ctx.site), ...(words ? ['colour'] : [])] as SensorName[]).map((s) => <button type="button" key={s} aria-pressed={e.s === s} onClick={() => set({ t: 'sensor', s })}>{exprWords({ t: 'sensor', s })}</button>)}</div>}
       {e.t === 'random' && <div className="pairs"><Small label="From" e={e.a} set={(a) => set({ ...e, a })} ctx={ctx} /><Small label="To" e={e.b} set={(b) => set({ ...e, b })} ctx={ctx} /></div>}
       {e.t === 'op' && (
         <div className="pairs three">
@@ -75,6 +80,8 @@ function NumEdit({ e, set, ctx, slot, unit, words, label = 'Value' }: { e: Expr;
     </div>
   )
 }
+/** Sensors that only some robots carry. */
+const extra = (s: Site): SensorName[] => (s.robot === 'drone' || s.robot === 'arm' ? ['height'] : s.robot === 'dog' ? ['ahead'] : [])
 /** One small box that takes a number, a variable or the distance. */
 function Small({ e, set, ctx, label }: { e: Expr; set: (e: Expr) => void; ctx: Ctx; label: string }) {
   const [text, setText] = useState<string | null>(null)
@@ -85,7 +92,7 @@ function Small({ e, set, ctx, label }: { e: Expr; set: (e: Expr) => void; ctx: C
         <select value={kind} onChange={(x) => { const k = x.target.value; set(k === '#' ? num(10) : k.startsWith('v:') ? { t: 'var', name: k.slice(2) } : { t: 'sensor', s: k.slice(2) as SensorName }) }}>
           <option value="#">a number</option>
           {ctx.vars.map((v) => <option key={v} value={`v:${v}`}>{v}</option>)}
-          <option value="s:distance">distance</option><option value="s:heading">heading</option><option value="s:timer">timer</option>
+          <option value="s:distance">distance</option><option value="s:heading">heading</option><option value="s:timer">timer</option>{extra(ctx.site).map((x) => <option key={x} value={`s:${x}`}>{exprWords({ t: 'sensor', s: x })}</option>)}
           {kind === '?' && <option value="?">{exprWords(e)}</option>}
         </select>
       </label>
@@ -95,7 +102,7 @@ function Small({ e, set, ctx, label }: { e: Expr; set: (e: Expr) => void; ctx: C
 }
 
 const CMP: BinOp[] = ['<', '>', '<=', '>=', '==', '!=']
-type Simple = 'distance' | 'colour' | 'touch' | 'at' | 'heading' | 'timer' | 'var'
+type Simple = 'distance' | 'colour' | 'touch' | 'at' | 'heading' | 'timer' | 'height' | 'ahead' | 'var'
 function kindOf(e: Expr): Simple | null {
   const x = e.t === 'not' ? e.a : e
   if (x.t === 'sensor' && x.s === 'touch') return 'touch'
@@ -125,7 +132,7 @@ function CondEdit({ e, set, ctx }: { e: Expr; set: (e: Expr) => void; ctx: Ctx }
 function OneCond({ e, set, ctx }: { e: Expr; set: (e: Expr) => void; ctx: Ctx }) {
   const k = kindOf(e)
   const zones = [...new Set(ctx.site.zones.filter((z) => z.role === 'goal' || z.role === 'mark').map((z) => z.name))]
-  const kinds: [Simple, string][] = [['distance', 'Distance'], ['colour', 'Colour'], ['touch', 'Bumper'], ...(zones.length ? [['at', 'Place'] as [Simple, string]] : []), ...(ctx.blocks.includes('set') ? [['heading', 'Heading'], ['timer', 'Timer']] as [Simple, string][] : []), ...(ctx.vars.length ? [['var', 'Variable'] as [Simple, string]] : [])]
+  const kinds: [Simple, string][] = [['distance', 'Distance'], ['colour', 'Colour'], ...(ctx.site.robot === 'drone' || ctx.site.robot === 'arm' ? [] : [['touch', 'Bumper'] as [Simple, string]]), ...extra(ctx.site).map((x): [Simple, string] => [x as Simple, x === 'ahead' ? 'Height ahead' : 'Height']), ...(zones.length ? [['at', 'Place'] as [Simple, string]] : []), ...(ctx.blocks.includes('set') ? [['heading', 'Heading'], ['timer', 'Timer']] as [Simple, string][] : []), ...(ctx.vars.length ? [['var', 'Variable'] as [Simple, string]] : [])]
   const change = (n: Simple) => set(n === 'touch' ? { t: 'sensor', s: 'touch' } : n === 'at' ? { t: 'at', zone: zones[0] } : n === 'colour' ? { t: 'op', op: '==', a: { t: 'sensor', s: 'colour' }, b: { t: 'str', v: 'blue' } } : n === 'var' ? { t: 'op', op: '>', a: { t: 'var', name: ctx.vars[0] }, b: num(10) } : { t: 'op', op: '<', a: { t: 'sensor', s: n }, b: num(20) })
   const not = e.t === 'not'
   return (
@@ -143,11 +150,11 @@ function OneCond({ e, set, ctx }: { e: Expr; set: (e: Expr) => void; ctx: Ctx })
           <div className="picks">{COLOURS.map((c) => <button type="button" key={c} className="swatch" aria-pressed={e.b.t === 'str' && e.b.v === c} onClick={() => set({ ...e, b: { t: 'str', v: c } })}><i style={{ background: HEX[c] }} />{c}</button>)}</div>
         </>
       )}
-      {(k === 'distance' || k === 'heading' || k === 'timer' || k === 'var') && e.t === 'op' && (
+      {(k === 'distance' || k === 'heading' || k === 'timer' || k === 'height' || k === 'ahead' || k === 'var') && e.t === 'op' && (
         <>
           {k === 'var' && ctx.vars.length > 1 && <div className="picks">{ctx.vars.map((v) => <button type="button" key={v} aria-pressed={e.a.t === 'var' && e.a.name === v} onClick={() => set({ ...e, a: { t: 'var', name: v } })}>{v}</button>)}</div>}
           <Seg label="Compare" value={e.op as string} options={[['<', 'less than'], ['>', 'more than'], ...(k === 'var' ? [['==', 'equal to'] as [string, string]] : [])]} onChange={(op) => set({ ...e, op: op as BinOp })} />
-          <NumEdit e={e.b} set={(b) => set({ ...e, b })} ctx={{ ...ctx, blocks: ctx.vars.length ? ctx.blocks : [] }} slot="c" unit={k === 'distance' ? 'cm' : k === 'heading' ? 'degrees' : k === 'timer' ? 'seconds' : ''} />
+          <NumEdit e={e.b} set={(b) => set({ ...e, b })} ctx={{ ...ctx, blocks: ctx.vars.length ? ctx.blocks : [] }} slot="c" unit={k === 'distance' || k === 'height' || k === 'ahead' ? 'cm' : k === 'heading' ? 'degrees' : k === 'timer' ? 'seconds' : ''} />
         </>
       )}
       {!k && <p className="note">This check is <code>{exprWords(e)}</code>. Pick one above to replace it.</p>}

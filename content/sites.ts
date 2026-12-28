@@ -4,9 +4,9 @@ import type { Obstacle, ObstacleKind, Site, SiteKind, Zone } from '../engine/typ
 // Every site is data, in centimetres from the top left. Add a site here and the simulator,
 // the 3D view, the flat view and the marking all pick it up.
 
-const TALL: Record<ObstacleKind, number> = { rack: 46, crate: 20, wall: 15, rubble: 18, plant: 14, lounger: 7, hedge: 15, dock: 16, crop: 12, bale: 22, trough: 10, bed: 17, cabinet: 26, container: 34, barrier: 13 }
+const TALL: Record<ObstacleKind, number> = { rack: 46, crate: 20, wall: 15, rubble: 18, plant: 14, lounger: 7, hedge: 15, dock: 16, crop: 12, bale: 22, trough: 10, bed: 17, cabinet: 26, container: 34, barrier: 13, turbine: 150, house: 40, step: 14, pipe: 24, tank: 44, table: 20, belt: 12, sofa: 20, kitchen: 26, person: 50, car: 20, bench: 13, tree: 60 }
 export const ob = (kind: ObstacleKind, x: number, y: number, w: number, h: number, name: string = kind): Obstacle => ({ kind, name, x, y, w, h, tall: TALL[kind] })
-const zone = (name: string, x: number, y: number, w: number, h: number, o: Partial<Zone> = {}): Zone => ({ name, x, y, w, h, ...o })
+export const zone = (name: string, x: number, y: number, w: number, h: number, o: Partial<Zone> = {}): Zone => ({ name, x, y, w, h, ...o })
 
 // ---------- Test track ----------
 export const trackMark: Site = {
@@ -186,4 +186,9 @@ export const SITE_KINDS: Record<SiteKind, { name: string; line: string }> = {
   farm: { name: 'Farm', line: 'Check the crops without crushing one.' },
   hospital: { name: 'Hospital', line: 'Medicine to the right bed, quietly.' },
   port: { name: 'Port', line: 'Containers, a ship and a tight schedule.' },
+  wind: { name: 'Wind farm', line: 'Fly where nobody wants to climb.' },
+  plant: { name: 'Power plant', line: 'Stairs, low pipes and places too hot for people.' },
+  factory: { name: 'Factory', line: 'Pick, place and stack, the same way every time.' },
+  home: { name: 'Home', line: 'Useful help in rooms built for people.' },
+  street: { name: 'Street', line: 'Deliver the goods and mind the people.' },
 }

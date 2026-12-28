@@ -452,3 +452,23 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 30p
 /* Workshop passport */
 .flood .pass .opt { display: grid; grid-template-columns: 64px 1fr 48px; align-items: center; gap: 12px; padding: 6px 12px 6px 10px; min-height: 76px; text-align: left; overflow: hidden } .pass img { object-fit: contain } .stamp { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 3px double #b8372a; color: #b8372a; transform: rotate(-14deg) } [data-motion='on'] .stamp { animation: stamp .32s cubic-bezier(.3, 0, .2, 1) backwards } @keyframes stamp { from { transform: rotate(-34deg) scale(2.6); opacity: 0 } 70% { transform: rotate(-12deg) scale(.88); opacity: 1 } }
 @media (min-width: 640px) { .pass { grid-template-columns: 1fr 1fr !important } }
+
+/* ---------- The robot family ---------- */
+.robots .hangar { position: relative; background: var(--c); color: #14215a; overflow: hidden; min-height: clamp(470px, 74vh, 700px); display: grid }
+.hangar::before { content: ''; position: absolute; left: 50%; top: 54%; width: 130vmax; height: 130vmax; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255,255,255,.62), rgba(255,255,255,0) 62%) }
+.turntable { position: absolute; inset: 0 0 0 0 } .turntable canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y } .turntable img { width: 100%; height: 100%; object-fit: contain }
+.hangar .wrap { position: relative; display: grid; grid-template-rows: auto 1fr auto; pointer-events: none; padding-top: 26px; padding-bottom: 20px } .hangar .turn { pointer-events: auto }
+.hangar h1 { font-size: clamp(2.5rem, 9.4vw, 6.4rem); line-height: .92; letter-spacing: -.06em } .hangar .who > p:last-child { font-size: 1.15rem; font-weight: 600; margin-top: 10px; max-width: 24ch }
+[data-motion='on'] .hangar .who > * { animation: slide-in .5s cubic-bezier(.2, .9, .3, 1.1) backwards } [data-motion='on'] .hangar .who > :nth-child(2) { animation-delay: .06s } [data-motion='on'] .hangar .who > :nth-child(3) { animation-delay: .12s }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-34px) } }
+.hangar .size { grid-row: 3; display: flex; gap: 10px 26px; flex-wrap: wrap; margin: 0; padding-right: 110px } .size div { display: grid } .size dt { font-size: .82rem; font-weight: 650 } .size dd { margin: 0; font: 750 1.35rem/1.15 var(--loud); letter-spacing: -.045em }
+.hangar .turn { position: absolute; right: 18px; bottom: 20px; display: flex; gap: 8px } .hangar .turn .ib { background: #14215a; color: #fff; width: 48px; height: 48px; border-radius: 14px }
+.lineup { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 14px -18px 22px; padding: 4px 18px; position: relative }
+.lineup button { flex: 1 0 116px; height: 124px; position: relative; overflow: hidden; border: 0; border-radius: 16px; background: var(--c); color: #14215a; font-weight: 750; text-align: left; padding: 12px; display: flex; align-items: flex-start; isolation: isolate } .lineup img { position: absolute; z-index: -1; inset: auto 0 0 0; width: 100%; height: 78%; object-fit: contain; object-position: 60% 100%; transition: transform .25s }
+.lineup button[aria-pressed='true'] { box-shadow: inset 0 0 0 4px #14215a } .lineup button:hover img { transform: scale(1.08) }
+.robots .card { display: grid; gap: 12px; align-content: start } .robots .ask { padding-top: 12px; border-top: 2px solid var(--line) }
+.dark-card { background: #14215a !important; color: #fff } .dark-card h2 { color: #fff } .adds { display: grid; gap: 12px; margin: 0 } .adds div { display: grid; gap: 2px } .adds dt { color: #c9ec5d; font-weight: 600; font-size: 1.02rem } .adds dd { margin: 0 }
+.fact { display: grid; gap: 8px; padding: clamp(20px, 4vw, 40px) 0; } .fact p { font: 700 clamp(1.3rem, 3.6vw, 2.3rem)/1.22 var(--loud); letter-spacing: -.045em; max-width: 30ch } .fact > b { color: var(--ci) }
+.ticket.flat { grid-template-columns: 1fr auto; align-items: center; padding: 18px } .shot-grid.jobs3 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)) }
+.stances { display: grid; gap: 8px; margin-bottom: 14px } .stances button { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: inherit } .stances b { text-transform: capitalize } .stances button[aria-pressed='true'] { border-color: #14215a; background: var(--lime); color: #14215a }
+@media (min-width: 900px) { .turntable { left: 42% } .hangar h1 { max-width: 8ch } .hangar .wrap { padding-top: 54px } }

@@ -1,5 +1,6 @@
 import type { Check, Site } from '../engine/types.ts'
 import type { BlockId, Level } from './levels.ts'
+import { FLEET_JOBS } from './fleet.ts'
 import * as S from './sites.ts'
 
 // The job board: extra missions students choose for themselves, in every place the robot works.
@@ -189,5 +190,43 @@ export const JOBS: Level[] = [
     hints: ['By the time the star is finished, the robot has turned all the way round twice.', 'Two full turns is 720 degrees, shared between five points.', 'Repeat 5 times: drive 70, turn right 144.'],
     model: 'for i in range(5):\n    robot.drive(70)\n    robot.turn(144)', wrong: ['for i in range(5):\n    robot.drive(70)\n    robot.turn(72)', 'for i in range(5):\n    robot.drive(40)\n    robot.turn(144)', 'for i in range(4):\n    robot.drive(70)\n    robot.turn(144)'],
   }),
+  // ---------- Practice for the course ----------
+  {
+    id: 'm2-corner', module: 2, title: 'Up and across', sites: [S.trackCorner], blocks: ['drive', 'right', 'left'],
+    brief: 'The mark has moved to the top right. Get there with drives and turns.',
+    easier: 'robot.drive(60)\nrobot.turn(90)', checks: [{ k: 'end', zone: 'mark' }], stars: [{ k: 'maxBlocks', n: 3 }, { k: 'maxTime', s: 8 }],
+    hints: ['What are the two directions the robot has to travel?', 'Drive up, turn right, drive across. Each drive is about 60 cm.', 'Drive 60, turn right 90, drive 60.'],
+    model: 'robot.drive(60)\nrobot.turn(90)\nrobot.drive(60)', wrong: ['robot.turn(90)\nrobot.drive(60)\nrobot.drive(60)', 'robot.drive(60)\nrobot.turn(-90)\nrobot.drive(60)', 'robot.drive(60)\nrobot.turn(45)\nrobot.drive(60)'],
+    job: { grade: 1, client: 'Test lab', skill: 'Drives and turns' },
+  },
+  {
+    id: 'm5-dock', module: 5, title: 'Three sensors, one delivery', sites: [S.whSense(0), S.whSense(6)], blocks: SENSE,
+    brief: 'Four steps. Stop near the crate and turn the light on. Turn right. Beep when you cross the blue line. Stop when the bumper touches the dock. The first stop is written for you.',
+    start: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()', easier: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()',
+    checks: [{ k: 'did', what: 'light' }, { k: 'did', what: 'beep', zone: 'blue line' }, { k: 'did', what: 'touch' }, { k: 'uses', what: 'sensor:distance' }, { k: 'uses', what: 'sensor:colour' }, { k: 'uses', what: 'sensor:touch' }], stars: [{ k: 'end', zone: 'dock' }, { k: 'maxBlocks', n: 11 }],
+    hints: ['Which sensor answers each question: how near, what colour, have I arrived?', 'Three times you need the same shape: start driving, wait until a sensor says something, then act.', 'After the turn: start driving, wait until colour is blue, beep, wait until touching, stop.'],
+    model: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()\nwhile not robot.touching():\n    pass\nrobot.stop()',
+    wrong: ['robot.drive(50)\nrobot.light("red")\nrobot.turn(90)\nrobot.drive(50)\nrobot.beep()\nrobot.drive(50)', 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "yellow":\n    pass\nrobot.beep()\nwhile not robot.touching():\n    pass\nrobot.stop()', 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(-90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()\nwhile not robot.touching():\n    pass\nrobot.stop()'],
+    job: { grade: 2, client: 'Parcel depot', skill: 'Three sensors' },
+  },
+  {
+    id: 'm6-both', module: 6, title: 'Two buildings, one program', sites: [S.junction('right'), S.junction('left')], blocks: [...SENSE, 'if', 'ifelse'],
+    brief: 'One building is blocked on the right, the other on the left. The same program must find the survivor in both.',
+    start: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)', easier: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.beep()\nrobot.drive(58)',
+    checks: [{ k: 'end', zone: 'survivor' }, { k: 'uses', what: 'if' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 7 }],
+    hints: ['If the left is blocked, where must the survivor be?', 'If distance is small after looking left, turn all the way round.', 'If distance is less than 40, turn right 180. After the if block, drive 58.'],
+    model: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.turn(180)\nrobot.drive(58)', wrong: ['robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nrobot.drive(58)', 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() > 40:\n    robot.turn(180)\nrobot.drive(58)', 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.turn(90)\nrobot.drive(58)'],
+    job: { grade: 2, client: 'Fire service', skill: 'One decision, two places' },
+  },
+  {
+    id: 'm8-deliver', module: 8, title: 'Warehouse delivery', sites: [S.whDeliver], blocks: ALL, python: true,
+    brief: 'Collect from the pick-up point on the right, then deliver to bay 2 on the left. Store the aisle distance in a variable and use it.',
+    start: 'aisle = 48\n\nrobot.drive(aisle)\nrobot.turn(90)', easier: 'aisle = 48\nside = 62\n\nrobot.drive(aisle)\nrobot.turn(90)\nrobot.drive(side)\nrobot.beep()',
+    checks: [{ k: 'visit', zones: ['pickup', 'bay 2'] }, { k: 'end', zone: 'bay 2' }, { k: 'uses', what: 'var' }], stars: [{ k: 'nobump' }, { k: 'maxTime', s: 12 }],
+    hints: ['From pick-up, bay 2 is directly behind the robot.', 'Reverse, or turn 180 and drive. It is about 144 cm from one to the other.', 'Add robot.drive(62), then robot.drive(-144).'],
+    model: 'aisle = 48\nside = 62\n\nrobot.drive(aisle)\nrobot.turn(90)\nrobot.drive(side)\nrobot.beep()\nrobot.drive(-side - 82)', wrong: ['robot.drive(48)\nrobot.turn(90)\nrobot.drive(62)\nrobot.drive(-144)', 'aisle = 48\nrobot.drive(aisle)\nrobot.turn(-90)\nrobot.drive(82)', 'aisle = 48\nrobot.drive(aisle)\nrobot.turn(90)\nrobot.drive(62)\nrobot.turn(90)\nrobot.drive(144)'],
+    job: { grade: 3, client: 'Parcel depot', skill: 'Variables' },
+  },
+  ...FLEET_JOBS,
 ]
 export const GRADES = ['', 'Starter', 'Skilled', 'Expert']

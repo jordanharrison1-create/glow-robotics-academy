@@ -1,0 +1,54 @@
+import type { RobotKind, SiteKind } from '../engine/types.ts'
+
+// The robot family. Every one is our own design. "Same" is the point of the page: the code students
+// already know works on all of them. Facts were checked on the linked pages in December 2026.
+
+export type RobotInfo = {
+  kind: RobotKind; name: string; line: string; moves: string
+  /** Commands only this robot has: Python, then what it does. */
+  code: [string, string][]
+  size: [string, string][]
+  fact: string; source: [string, string]
+  think: string
+  sites: SiteKind[]
+  /** Where it first appears in the course. */
+  module: string
+}
+export const ROBOTS: RobotInfo[] = [
+  {
+    kind: 'rover', name: 'Rover', line: 'The one you know from the workshop.', moves: 'Two wheels, two motors. Drive both the same way to go straight, or against each other to turn on the spot.',
+    code: [['robot.drive(50)', 'Go forward 50 cm'], ['robot.turn(90)', 'Turn right a quarter'], ['robot.distance()', 'How far to the next thing']], size: [['Tall', '16 cm'], ['Wheels', '2'], ['Sensors', '3']],
+    fact: 'Two wheels and a small roller is how most robot vacuums and many warehouse robots get around.', source: ['See how the parts fit in Build the Robot', '#m1-3'], think: 'What could you not ask a robot on wheels to do?', sites: ['warehouse', 'track', 'garden', 'hospital', 'port', 'farm', 'rescue'], module: 'm0',
+  },
+  {
+    kind: 'drone', name: 'Quadcopter', line: 'Four rotors and a third direction.', moves: 'Two rotors spin one way and two spin the other, so it does not spin itself. To go forward it leans forward.',
+    code: [['robot.up(40)', 'Climb 40 cm'], ['robot.down(40)', 'Come down, and land if it reaches the ground'], ['robot.height()', 'How high it is now']], size: [['Wide', '20 cm'], ['Rotors', '4'], ['Can carry', '1 parcel']],
+    fact: 'An Irish company, Manna, had made more than 250,000 drone deliveries by January 2026, over 60,000 of them from Dublin 15.', source: ['The Irish Times, January 2026', 'https://www.irishtimes.com/business/2026/01/28/manna-passes-drone-delivery-milestone'], think: 'Would you be happy with delivery drones over your street every day?', sites: ['wind'], module: 'm2',
+  },
+  {
+    kind: 'dog', name: 'Robot dog', line: 'Goes where wheels give up.', moves: 'Four legs, two joints each. Diagonal feet move together, so two are always on the ground. It can step high or crouch low.',
+    code: [['robot.stance("climb")', 'Step up to 22 cm high, slowly'], ['robot.stance("crouch")', 'Fit under a 14 cm gap'], ['robot.height_ahead()', 'How tall the next obstacle is']], size: [['Tall', '26 cm'], ['Joints', '8'], ['Best step', '22 cm']],
+    fact: 'In England, a robot dog inspects electricity cables in underground tunnels, so people spend less time in tight, risky spaces.', source: ['UK Power Networks', 'https://www.ukpowernetworks.co.uk/news/robot-dog'], think: 'Which places should send a robot in before a person?', sites: ['plant'], module: 'm6',
+  },
+  {
+    kind: 'arm', name: 'Factory arm', line: 'Bolted down, and exact every time.', moves: 'It never drives. It turns at the base, reaches out, and works out the angle of every joint so the gripper ends up where you said.',
+    code: [['robot.reach(20)', 'Stretch 20 cm further out'], ['robot.grab()', 'Close the gripper'], ['robot.release()', 'Open it again']], size: [['Reach', '96 cm'], ['Joints', '4'], ['Wheels', '0']],
+    fact: 'About 5 million industrial robots were working in factories around the world at the end of 2025.', source: ['International Federation of Robotics', 'https://ifr.org/ifr-press-releases/news/five-million-robots-now-operate-in-factories-globally'], think: 'Which jobs in a factory should stay with people?', sites: ['factory'], module: 'm8',
+  },
+  {
+    kind: 'humanoid', name: 'Humanoid', line: 'Built for places made for people.', moves: 'Two legs, two arms. It shifts its weight over one foot, swings the other and moves its arms to stay balanced.',
+    code: [['robot.grab()', 'Pick up what is in front of it'], ['robot.release()', 'Put it down in front of it'], ['robot.colour()', 'The colour of what it is looking at or holding']], size: [['Tall', '52 cm'], ['Reach', '14 cm'], ['Hands', '2']],
+    fact: 'In 2025, humanoid robots spent 11 months loading metal parts in a BMW car factory in the United States.', source: ['The Robot Report', 'https://www.therobotreport.com/bmw-group-deploys-figure-03-humanoid-after-tests-previous-version/'], think: 'Does a helpful robot need to look like a person?', sites: ['home'], module: 'm10',
+  },
+  {
+    kind: 'courier', name: 'Delivery robot', line: 'Shares the footpath with everyone else.', moves: 'Six wheels keep it steady over kerbs. It is slow on purpose, and it spends a lot of its time waiting for people.',
+    code: [['robot.distance()', 'Is somebody in the way?'], ['robot.colour()', 'Has it reached the line?'], ['robot.beep()', 'Tell the customer it is here']], size: [['Tall', '24 cm'], ['Wheels', '6'], ['Top job', 'Waiting']],
+    fact: 'One company\'s delivery robots cross more than 125,000 roads every day.', source: ['Starship Technologies, 2026', 'https://starship.xyz/press/autonomous-delivery-moves-into-the-mainstream-as-starship-technologies-passes-10-million-deliveries/'], think: 'Who should give way on a narrow footpath, you or the robot?', sites: ['street'], module: 'm5',
+  },
+  {
+    kind: 'cleaner', name: 'Home cleaner', line: 'The robot most people meet first.', moves: 'Two hidden wheels and a bumper all the way round. It is low enough to go under the sofa, if you let it.',
+    code: [['robot.touching()', 'Has it bumped into something?'], ['randint(95, 160)', 'A turn it can never repeat'], ['while True:', 'Keep going until someone stops it']], size: [['Tall', '7 cm'], ['Cleans', '14 cm wide'], ['Maps', 'None']],
+    fact: 'It is the same problem as the workshop mower: cover all of a space you cannot see, without a map.', source: ['Compare it with Robot Mower 3', '#m9-1'], think: 'Neat rows or random turns: which would you trust in a messy room?', sites: ['home'], module: 'm9',
+  },
+]
+export const robotInfo = (k: RobotKind = 'rover') => ROBOTS.find((r) => r.kind === k)!

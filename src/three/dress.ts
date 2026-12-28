@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Obstacle, Site } from '../../engine/types.ts'
 import type { Batch } from './batch.ts'
 import { glow, monitor, motes, plants, smoke, water, type Mover } from './life.ts'
+import { placeObstacle, placeSurround } from './places.ts'
 import { U } from './units.ts'
 
 // What makes each place look like a real one: the things around the edge that the robot never
@@ -11,7 +12,9 @@ export type Set = { site: Site; b: Batch; W: number; H: number; R: () => number;
 const lam = (color: string, x: object = {}) => new T.MeshLambertMaterial({ color, ...x })
 
 /** Draws an obstacle kind this file knows about. Returns false for the others. */
-export function obstacle({ b, R, low, add, life }: Set, o: Obstacle, x: number, z: number, w: number, d: number, h: number) {
+export function obstacle(s: Set, o: Obstacle, x: number, z: number, w: number, d: number, h: number) {
+  if (placeObstacle(s, o, x, z, w, d, h)) return true
+  const { b, R, low, add, life } = s
   if (o.kind === 'container') {
     const c = `c${Math.floor(R() * 5)}`, long = w > d, n = Math.round((long ? w : d) / 0.09)
     b.box(c, w, h, d, x, h / 2, z)
@@ -74,6 +77,7 @@ export function obstacle({ b, R, low, add, life }: Set, o: Obstacle, x: number, 
 export function surround(s: Set) {
   const { site, b, W, H, R, low, add, life } = s
   const back = -H / 2
+  placeSurround(s)
   if (site.kind === 'warehouse' && !site.dark) {
     // Steel columns, windows of light, and a parcel line running overhead along the back wall
     for (let i = 0; i <= 6; i++) b.box('steel', 0.1, 2, 0.08, -W / 2 + (i * W) / 6, 1, back - 0.02)

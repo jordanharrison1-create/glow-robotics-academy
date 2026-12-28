@@ -51,8 +51,8 @@ export const fitsBlocks = (p: Program) =>
 const LIMITS = { blocks: 400, depth: 30 }
 /** Checks a program that came from outside (a saved file or the network) before we run it. */
 export function validProgram(p: unknown): p is Program {
-  const KINDS = new Set(['drive', 'turn', 'go', 'stop', 'speed', 'wait', 'waitUntil', 'repeat', 'forever', 'until', 'if', 'set', 'change', 'call', 'light', 'beep', 'show', ...PY_ONLY])
-  const NEEDS: Record<string, string[]> = { drive: ['cm'], turn: ['deg'], speed: ['v'], wait: ['s'], waitUntil: ['c'], repeat: ['n'], until: ['c'], if: ['c'], set: ['v'], change: ['v'], light: ['colour'], show: ['v'], while: ['c'], for: ['from', 'to', 'by'] }
+  const KINDS = new Set(['drive', 'turn', 'go', 'stop', 'speed', 'wait', 'waitUntil', 'repeat', 'forever', 'until', 'if', 'set', 'change', 'call', 'light', 'beep', 'show', 'rise', 'reach', 'grab', 'drop', 'stance', ...PY_ONLY])
+  const NEEDS: Record<string, string[]> = { drive: ['cm'], turn: ['deg'], speed: ['v'], wait: ['s'], waitUntil: ['c'], repeat: ['n'], until: ['c'], if: ['c'], set: ['v'], change: ['v'], light: ['colour'], show: ['v'], rise: ['cm'], reach: ['cm'], stance: ['v'], while: ['c'], for: ['from', 'to', 'by'] }
   const BODY = new Set(['repeat', 'forever', 'until', 'if', 'while', 'for'])
   let n = 0
   const okE = (e: unknown, d: number): boolean => {
@@ -62,7 +62,7 @@ export function validProgram(p: unknown): p is Program {
       case 'num': return typeof x.v === 'number' && Number.isFinite(x.v)
       case 'str': return typeof x.v === 'string' && x.v.length <= 60
       case 'bool': return typeof x.v === 'boolean'
-      case 'sensor': return ['distance', 'colour', 'touch', 'heading', 'timer'].includes(x.s as string)
+      case 'sensor': return ['distance', 'colour', 'touch', 'heading', 'timer', 'height', 'ahead'].includes(x.s as string)
       case 'at': return typeof x.zone === 'string' && x.zone.length <= 40
       case 'var': return typeof x.name === 'string' && x.name.length <= 40
       case 'op': return ['+', '-', '*', '/', '//', '%', '<', '>', '<=', '>=', '==', '!=', 'and', 'or'].includes(x.op as string) && okE(x.a, d + 1) && okE(x.b, d + 1)

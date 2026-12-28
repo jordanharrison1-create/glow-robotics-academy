@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockId } from '../../content/levels.ts'
 import { allStmts } from '../../engine/program.ts'
-import type { Expr, Program, Site, Stmt } from '../../engine/types.ts'
+import type { Expr, Program, RobotKind, Site, Stmt } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
 import { cx, Sheet } from '../ui/ui.tsx'
 import { cleanName, duplicate, find, hasDef, insert, makeBlock, move, moveTo, remove, update, type Cursor } from './ops.ts'
@@ -16,6 +16,11 @@ const CHIP: Record<BlockId, [Tone, string]> = {
   drive: ['move', 'Drive'], back: ['move', 'Drive back'], right: ['move', 'Turn right'], left: ['move', 'Turn left'], go: ['move', 'Start driving'], stop: ['move', 'Stop'], speed: ['move', 'Set speed'],
   repeat: ['flow', 'Repeat'], forever: ['flow', 'Forever'], until: ['flow', 'Repeat until'], wait: ['flow', 'Wait'], waitUntil: ['sense', 'Wait until'], if: ['sense', 'If'], ifelse: ['sense', 'If, else'],
   light: ['out', 'Light'], beep: ['out', 'Beep'], show: ['out', 'Show'], set: ['data', 'Set variable'], change: ['data', 'Change variable'], def: ['data', 'Make a block'], call: ['data', 'Run block'],
+  up: ['move', 'Up'], down: ['move', 'Down'], reach: ['move', 'Reach out'], pull: ['move', 'Pull in'], grab: ['out', 'Pick up'], drop: ['out', 'Let go'], stance: ['move', 'Legs'],
+}
+const chipWord = (b: BlockId, k?: RobotKind) => {
+  const go = k === 'drone' ? 'Fly' : k === 'dog' || k === 'humanoid' ? 'Walk' : ''
+  return go && b === 'drive' ? go : go && b === 'back' ? `${go} back` : go && b === 'go' ? (go === 'Fly' ? 'Start flying' : 'Start walking') : CHIP[b][1]
 }
 type Props = {
   program: Program
@@ -121,7 +126,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
   const isCur = (c: Cursor) => edit && JSON.stringify(c) === JSON.stringify(cursor)
 
   const row = (s: Stmt) => {
-    const f = face(s)
+    const f = face(s, site.robot)
     const v = f.slot && f.slot !== 'name' ? (s as unknown as Record<string, Expr | undefined>)[f.slot] : undefined
     const on = sel === s.id && edit
     const box = 'body' in s
@@ -129,7 +134,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
     return (
       <div key={s.id} className="b-wrap">
         <div className={cx('b', `t-${f.tone}`, on && 'sel', active === s.id && 'run', errorId === s.id && 'err', picked === s.id && 'picked')} data-b={s.id}>
-          <button className="b-main" onClick={choose} onKeyDown={(e) => key(e, s)} aria-pressed={edit ? on : onPick ? picked === s.id : undefined} aria-label={faceText(s)} disabled={!edit && !onPick}>{f.before}</button>
+          <button className="b-main" onClick={choose} onKeyDown={(e) => key(e, s)} aria-pressed={edit ? on : onPick ? picked === s.id : undefined} aria-label={faceText(s, site.robot)} disabled={!edit && !onPick}>{f.before}</button>
           {v && (edit ? <button className="b-val mono" onClick={() => { setCur(box ? { at: 'in', id: s.id } : { at: 'after', id: s.id }); setSlot({ id: s.id, slot: f.slot! }) }} aria-label={`Change ${exprWords(v)}${f.unit ? ` ${f.unit}` : ''}`}>{exprWords(v)}{f.unit && f.unit !== 'times' ? (f.unit === '°' ? '°' : ` ${f.unit}`) : ''}</button> : <span className="b-val mono">{exprWords(v)}{f.unit && f.unit !== 'times' ? (f.unit === '°' ? '°' : ` ${f.unit}`) : ''}</span>)}
           {f.unit === 'times' && <span className="b-after">times</span>}
           {f.after && <span className="b-after">{f.after}</span>}
@@ -193,7 +198,7 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
       {edit && (
         <div className="palette" role="group" aria-label="Add a block">
           <span className="bin" aria-hidden="true"><Icon id="trash" size={20} />Drop here to delete</span>
-          {blocks.map((b) => <button key={b} data-chip={b === 'def' || ((b === 'set' || b === 'change') && !vars.length) ? undefined : b} className={`chip t-${CHIP[b][0]}`} onClick={() => add(b)}><Icon id="plus" size={14} />{CHIP[b][1]}</button>)}
+          {blocks.map((b) => <button key={b} data-chip={b === 'def' || ((b === 'set' || b === 'change') && !vars.length) ? undefined : b} className={`chip t-${CHIP[b][0]}`} onClick={() => add(b)}><Icon id="plus" size={14} />{chipWord(b, site.robot)}</button>)}
           {program.defs.map((d) => <button key={d.name} data-chip={`call:${d.name}`} className="chip t-data" onClick={() => add('call', d.name)}><Icon id="plus" size={14} />{d.name.replace(/_/g, ' ')}</button>)}
           {vars.length > 0 && blocks.includes('set') && <button className="chip t-data" onClick={() => setNaming({ kind: 'set' })}><Icon id="plus" size={14} />New variable</button>}
         </div>

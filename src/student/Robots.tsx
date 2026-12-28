@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from 'react'
+import { FINISHES } from '../../content/game.ts'
+import { JOBS } from '../../content/jobs.ts'
+import { LEVELS } from '../../content/levels.ts'
+import { moduleById } from '../../content/modules.ts'
+import { ROBOTS } from '../../content/robots.ts'
+import type { RobotKind } from '../../engine/types.ts'
+import { settings, useProgress } from '../store.ts'
+import type { Hangar } from '../three/hangar.ts'
+import { Icon } from '../ui/icons.tsx'
+import { toneOf } from '../ui/Marks.tsx'
+import { asset, Stars } from '../ui/ui.tsx'
+
+// Every robot in the academy, moving, with the code only it understands and the missions it is for.
+
+function Turntable({ kind }: { kind: RobotKind }) {
+  const box = useRef<HTMLDivElement>(null), h = useRef<Hangar | null>(null), want = useRef(kind)
+  want.current = kind
+  const [fail, setFail] = useState(false)
+  const finish = useProgress((p) => FINISHES.find((f) => f.id === p.look.finish)?.hex ?? '#f0806f')
+  useEffect(() => {
+    let dead = false
+    const c = document.createElement('canvas')
+    c.setAttribute('aria-hidden', 'true')
+    Promise.all([import('../three/hangar.ts'), import('../three/world.ts')]).then(([m, w]) => {
+      if (dead) return
+      if (!w.webglWorks()) return setFail(true)
+      box.current!.append(c)
+      try { h.current = new m.Hangar(c, w.guessLevel() === 'low', !settings.get().motion, finish); h.current.show(want.current) } catch { setFail(true) }
+    }, () => setFail(true))
+    return () => { dead = true; h.current?.dispose(); h.current = null; c.remove() }
+  }, [finish])
+  useEffect(() => h.current?.show(kind), [kind])
+  return <div className="turntable" ref={box}>{fail && <img src={asset(`art/bot-${kind}.webp`)} alt="" />}</div>
+}
+
+export function Robots({ at }: { at: string }) {
+  const first = Math.max(0, ROBOTS.findIndex((r) => r.kind === at))
+  const [n, setN] = useState(first)
+  useEffect(() => setN(first), [first])
+  const r = ROBOTS[n], tone = toneOf(n), done = useProgress((p) => p.done)
+  const missions = [...LEVELS, ...JOBS].filter((l) => (l.sites[0].robot ?? 'rover') === r.kind)
+  const show = r.kind === 'rover' ? missions.filter((l) => l.job).slice(0, 4) : missions
+  const go = (i: number) => { const k = (i + ROBOTS.length) % ROBOTS.length; setN(k); history.replaceState(null, '', `#robots-${ROBOTS[k].kind}`) }
+  const mod = moduleById(r.module)!
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => { const b = row.current?.children[n] as HTMLElement | undefined; if (b) row.current!.scrollTo({ left: b.offsetLeft - row.current!.clientWidth / 2 + b.clientWidth / 2, behavior: settings.get().motion ? 'smooth' : 'auto' }) }, [n])
+  return (
+    <div className={`robots c-${tone}`}>
+      <section className="hangar">
+        <Turntable kind={r.kind} />
+        <div className="wrap">
+          <div className="who" key={r.kind}>
+            <p className="eyebrow">Robot {n + 1} of {ROBOTS.length}</p>
+            <h1>{r.name}</h1>
+            <p>{r.line}</p>
+          </div>
+          <dl className="size">{r.size.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <div className="turn"><button className="ib" onClick={() => go(n - 1)} aria-label="Previous robot"><Icon id="back" /></button><button className="ib" onClick={() => go(n + 1)} aria-label="Next robot"><Icon id="next" /></button></div>
+        </div>
+      </section>
+      <div className="wrap">
+        <div className="lineup" ref={row} role="group" aria-label="Choose a robot">
+          {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/bot-${x.kind}.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
+        </div>
+        <div className="two">
+          <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="ask"><b>Think about it.</b> {r.think}</p></section>
+          <section className="card dark-card"><h2>{r.kind === 'rover' ? 'The basics' : 'What it adds'}</h2>
+            <dl className="adds">{r.code.map(([c, w]) => <div key={c}><dt className="mono">{c}</dt><dd>{w}</dd></div>)}</dl>
+            {r.kind !== 'rover' && <p>Loops, sensors, decisions and variables work exactly as before.</p>}
+          </section>
+        </div>
+        <section className="fact"><b>At work</b><p>{r.fact}</p><a href={r.source[1]} {...(r.source[1].startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{r.source[0]}</a></section>
+        <section className="sec">
+          <div className="sec-head"><h2>Program it</h2><a href={`#${mod.id}-1`}>In the course: {mod.title}</a></div>
+          <div className="shot-grid jobs3">
+            {show.map((l) => { const d = done[`l:${l.id}`]; return <a key={l.id} data-rise className="ticket flat" href={`#level-${l.id}`}><div><p className="eyebrow">{l.job ? l.job.skill : `Week ${l.module + 1}`}</p><h3>{l.title}</h3><p>{l.brief.split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.')}</p>{d && <div className="row"><Stars n={d.stars ?? 1} /></div>}</div><Icon id="next" /></a> })}
+          </div>
+          {r.kind === 'rover' && <a className="btn" href="#jobs">All jobs for the rover</a>}
+        </section>
+      </div>
+    </div>
+  )
+}

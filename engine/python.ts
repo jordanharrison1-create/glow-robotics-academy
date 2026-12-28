@@ -70,8 +70,8 @@ function tokenize(src: string): Tok[] {
   return out
 }
 
-const SENSORS: Record<string, SensorName> = { distance: 'distance', colour: 'colour', color: 'colour', touching: 'touch', heading: 'heading', timer: 'timer' }
-const ACTIONS = ['drive', 'turn', 'forward', 'backward', 'stop', 'speed', 'wait', 'light', 'beep', 'show']
+const SENSORS: Record<string, SensorName> = { distance: 'distance', colour: 'colour', color: 'colour', touching: 'touch', heading: 'heading', timer: 'timer', height: 'height', height_ahead: 'ahead' }
+const ACTIONS = ['drive', 'turn', 'forward', 'backward', 'stop', 'speed', 'wait', 'light', 'beep', 'show', 'up', 'down', 'reach', 'grab', 'release', 'stance']
 
 function nearest(word: string, list: string[]) {
   if (word.length < 3) return ""
@@ -271,6 +271,19 @@ export function parsePython(src: string): Program {
         const e = one('90')
         return [{ ...b, t: 'turn', ...(e.t === 'num' && e.v < 0 ? { deg: { t: 'num', v: -e.v }, left: true } : { deg: e }) } as Stmt]
       }
+      case 'up':
+      case 'down': {
+        const e = one('30')
+        const less = e.t === 'num' && e.v < 0
+        return [{ ...b, t: 'rise', cm: less ? { t: 'num', v: -e.v } : e, ...((m === 'down') !== less ? { down: true } : {}) } as Stmt]
+      }
+      case 'reach': {
+        const e = one('20')
+        return [{ ...b, t: 'reach', ...(e.t === 'num' && e.v < 0 ? { cm: { t: 'num', v: -e.v }, back: true } : { cm: e }) } as Stmt]
+      }
+      case 'grab': return none(), [{ ...b, t: 'grab' }]
+      case 'release': return none(), [{ ...b, t: 'drop' }]
+      case 'stance': return [{ ...b, t: 'stance', v: one('"climb"') }]
       case 'forward': return none(), [{ ...b, t: 'go' }]
       case 'backward': return none(), [{ ...b, t: 'go', back: true }]
       case 'stop': return none(), [{ ...b, t: 'stop' }]
@@ -346,7 +359,7 @@ export function parsePython(src: string): Program {
 
 // ---------- writing Python ----------
 const PREC: Record<string, number> = { or: 1, and: 2, '<': 4, '>': 4, '<=': 4, '>=': 4, '==': 4, '!=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '//': 6, '%': 6 }
-const SENSOR_PY: Record<SensorName, string> = { distance: 'robot.distance()', colour: 'robot.colour()', touch: 'robot.touching()', heading: 'robot.heading()', timer: 'robot.timer()' }
+const SENSOR_PY: Record<SensorName, string> = { distance: 'robot.distance()', colour: 'robot.colour()', touch: 'robot.touching()', heading: 'robot.heading()', timer: 'robot.timer()', height: 'robot.height()', ahead: 'robot.height_ahead()' }
 
 export function exprPy(e: Expr, prec = 0): string {
   switch (e.t) {
@@ -410,6 +423,11 @@ export function toPython(prog: Program): { text: string; lines: Record<string, n
       case 'wait': return one(`robot.wait(${exprPy(s.s)})`)
       case 'light': return one(`robot.light(${exprPy(s.colour)})`)
       case 'beep': return one('robot.beep()')
+      case 'rise': return one(`robot.${s.down ? 'down' : 'up'}(${exprPy(s.cm)})`)
+      case 'reach': return one(`robot.reach(${s.back ? neg(s.cm) : exprPy(s.cm)})`)
+      case 'grab': return one('robot.grab()')
+      case 'drop': return one('robot.release()')
+      case 'stance': return one(`robot.stance(${exprPy(s.v)})`)
       case 'show': return one(`robot.show(${exprPy(s.v)})`)
       case 'set': return one(`${s.name} = ${exprPy(s.v)}`)
       case 'change': return one(`${s.name} += ${exprPy(s.v)}`)

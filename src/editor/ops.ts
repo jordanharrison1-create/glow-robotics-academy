@@ -32,6 +32,13 @@ export function makeBlock(b: BlockId, name = ''): Stmt | null {
     case 'beep': return { id, t: 'beep' }
     case 'show': return { id, t: 'show', v: { t: 'sensor', s: 'distance' } }
     case 'call': return { id, t: 'call', name }
+    case 'up': return { id, t: 'rise', cm: num(40) }
+    case 'down': return { id, t: 'rise', cm: num(40), down: true }
+    case 'reach': return { id, t: 'reach', cm: num(20) }
+    case 'pull': return { id, t: 'reach', cm: num(20), back: true }
+    case 'grab': return { id, t: 'grab' }
+    case 'drop': return { id, t: 'drop' }
+    case 'stance': return { id, t: 'stance', v: { t: 'str', v: 'climb' } }
     case 'def': return null
   }
 }

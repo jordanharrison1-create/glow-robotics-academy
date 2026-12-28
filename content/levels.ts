@@ -1,6 +1,7 @@
 import type { Check, Program, Site } from '../engine/types.ts'
 import { parsePython } from '../engine/python.ts'
 import type { Goal } from '../engine/judge.ts'
+import { armStack, dogDecide, flyFirst, homeMeds, streetCross } from './fleet.ts'
 import * as S from './sites.ts'
 
 // Every challenge, with its model answer and three common wrong answers. tests/levels.test.ts runs
@@ -9,6 +10,7 @@ import * as S from './sites.ts'
 
 export type BlockId =
   | 'drive' | 'back' | 'right' | 'left' | 'go' | 'stop' | 'speed' | 'wait' | 'repeat' | 'forever' | 'until' | 'waitUntil' | 'if' | 'ifelse' | 'set' | 'change' | 'light' | 'beep' | 'show' | 'def' | 'call'
+  | 'up' | 'down' | 'reach' | 'pull' | 'grab' | 'drop' | 'stance'
 export type Level = Goal & {
   id: string
   module: number
@@ -94,13 +96,7 @@ export const LEVELS: Level[] = [
     hints: ['Run it. Which block sends the robot towards the crate, and when should that happen?', 'The robot has to drive up past the crate before it turns.', 'Tap turn right 90, then use the arrow to move it below drive 40.'],
     model: 'robot.drive(40)\nrobot.turn(90)\nrobot.drive(60)\nrobot.turn(-90)\nrobot.drive(20)', wrong: ['robot.turn(90)\nrobot.drive(40)\nrobot.drive(60)\nrobot.turn(-90)\nrobot.drive(20)', 'robot.drive(40)\nrobot.drive(60)\nrobot.turn(90)\nrobot.turn(-90)\nrobot.drive(20)', 'robot.drive(40)\nrobot.turn(-90)\nrobot.drive(60)\nrobot.turn(90)\nrobot.drive(20)'],
   },
-  {
-    id: 'm2-corner', module: 2, title: 'Up and across', sites: [S.trackCorner], blocks: ['drive', 'right', 'left'],
-    brief: 'The mark has moved to the top right. Get there with drives and turns.',
-    easier: 'robot.drive(60)\nrobot.turn(90)', checks: [{ k: 'end', zone: 'mark' }], stars: [{ k: 'maxBlocks', n: 3 }, { k: 'maxTime', s: 8 }],
-    hints: ['What are the two directions the robot has to travel?', 'Drive up, turn right, drive across. Each drive is about 60 cm.', 'Drive 60, turn right 90, drive 60.'],
-    model: 'robot.drive(60)\nrobot.turn(90)\nrobot.drive(60)', wrong: ['robot.turn(90)\nrobot.drive(60)\nrobot.drive(60)', 'robot.drive(60)\nrobot.turn(-90)\nrobot.drive(60)', 'robot.drive(60)\nrobot.turn(45)\nrobot.drive(60)'],
-  },
+  flyFirst,
   {
     id: 'm2-stretch', module: 2, title: 'Through the gate', sites: [S.trackGate], blocks: MOVE, stretch: true,
     brief: 'Go through the blue gate first, then stop on the mark. Miss the crate.',
@@ -164,15 +160,7 @@ export const LEVELS: Level[] = [
     hints: ['When should the robot stop? Say it as a sentence that starts with "when the distance is".', 'The program already waits for the sensor. Which number is wrong?', 'Wait until distance is less than 12, then stop.'],
     model: 'robot.forward()\nwhile robot.distance() >= 12:\n    pass\nrobot.stop()', wrong: ['robot.drive(78)', 'robot.forward()\nwhile robot.distance() >= 60:\n    pass\nrobot.stop()', 'robot.forward()\nwhile robot.distance() <= 12:\n    pass\nrobot.stop()'],
   },
-  {
-    id: 'm5-dock', module: 5, title: 'Three sensors, one delivery', sites: [S.whSense(0), S.whSense(6)], blocks: SENSE,
-    brief: 'Four steps. Stop near the crate and turn the light on. Turn right. Beep when you cross the blue line. Stop when the bumper touches the dock. The first stop is written for you.',
-    start: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()', easier: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()',
-    checks: [{ k: 'did', what: 'light' }, { k: 'did', what: 'beep', zone: 'blue line' }, { k: 'did', what: 'touch' }, { k: 'uses', what: 'sensor:distance' }, { k: 'uses', what: 'sensor:colour' }, { k: 'uses', what: 'sensor:touch' }], stars: [{ k: 'end', zone: 'dock' }, { k: 'maxBlocks', n: 11 }],
-    hints: ['Which sensor answers each question: how near, what colour, have I arrived?', 'Three times you need the same shape: start driving, wait until a sensor says something, then act.', 'After the turn: start driving, wait until colour is blue, beep, wait until touching, stop.'],
-    model: 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()\nwhile not robot.touching():\n    pass\nrobot.stop()',
-    wrong: ['robot.drive(50)\nrobot.light("red")\nrobot.turn(90)\nrobot.drive(50)\nrobot.beep()\nrobot.drive(50)', 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(90)\nrobot.forward()\nwhile robot.colour() != "yellow":\n    pass\nrobot.beep()\nwhile not robot.touching():\n    pass\nrobot.stop()', 'robot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()\nrobot.light("red")\nrobot.turn(-90)\nrobot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.beep()\nwhile not robot.touching():\n    pass\nrobot.stop()'],
-  },
+  streetCross,
   {
     id: 'm5-stretch', module: 5, title: 'Line scanner', sites: [S.whLine(50), S.whLine(86)], blocks: SENSE, stretch: true,
     brief: 'The blue scan line moves between runs. Stop on it, turn the light blue and beep, then stay there.',
@@ -188,14 +176,7 @@ export const LEVELS: Level[] = [
     hints: ['After it turns left, what does the distance reading say?', 'A big distance means a clear path. Put a drive inside an if block.', 'If distance is more than 40, drive 58.'],
     model: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() > 40:\n    robot.drive(58)', wrong: ['robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.drive(58)', 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)', 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nif robot.distance() > 40:\n    robot.drive(58)'],
   },
-  {
-    id: 'm6-both', module: 6, title: 'Two buildings, one program', sites: [S.junction('right'), S.junction('left')], blocks: [...SENSE, 'if', 'ifelse'],
-    brief: 'One building is blocked on the right, the other on the left. The same program must find the survivor in both.',
-    start: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)', easier: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.beep()\nrobot.drive(58)',
-    checks: [{ k: 'end', zone: 'survivor' }, { k: 'uses', what: 'if' }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 7 }],
-    hints: ['If the left is blocked, where must the survivor be?', 'If distance is small after looking left, turn all the way round.', 'If distance is less than 40, turn right 180. After the if block, drive 58.'],
-    model: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.turn(180)\nrobot.drive(58)', wrong: ['robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nrobot.drive(58)', 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() > 40:\n    robot.turn(180)\nrobot.drive(58)', 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.turn(90)\nrobot.drive(58)'],
-  },
+  dogDecide,
   {
     id: 'm6-stretch', module: 6, title: 'No map', sites: [S.rescueMaze, S.rescueMaze2], blocks: [...SENSE, 'if', 'ifelse', 'repeat', 'until'], stretch: true, maxTime: 150,
     brief: 'Two buildings full of corners and no map. Repeat the same decision until the robot reaches the exit.',
@@ -220,14 +201,7 @@ export const LEVELS: Level[] = [
     hints: ['How far does the robot drive now? Multiply it out.', 'The bay is about 90 cm away. Three steps have to add up to that.', 'Change the 20 to 30. Three steps of 30 make 90.'],
     model: 'steps = 3\n\nfor i in range(steps):\n    robot.drive(30)', wrong: ['steps = 3\n\nfor i in range(steps):\n    robot.drive(20)', 'steps = 9\n\nfor i in range(steps):\n    robot.drive(20)', 'steps = 3\n\nfor i in range(step):\n    robot.drive(30)'],
   },
-  {
-    id: 'm8-deliver', module: 8, title: 'Warehouse delivery', sites: [S.whDeliver], blocks: ALL, python: true,
-    brief: 'Collect from the pick-up point on the right, then deliver to bay 2 on the left. Store the aisle distance in a variable and use it.',
-    start: 'aisle = 48\n\nrobot.drive(aisle)\nrobot.turn(90)', easier: 'aisle = 48\nside = 62\n\nrobot.drive(aisle)\nrobot.turn(90)\nrobot.drive(side)\nrobot.beep()',
-    checks: [{ k: 'visit', zones: ['pickup', 'bay 2'] }, { k: 'end', zone: 'bay 2' }, { k: 'uses', what: 'var' }], stars: [{ k: 'nobump' }, { k: 'maxTime', s: 12 }],
-    hints: ['From pick-up, bay 2 is directly behind the robot.', 'Reverse, or turn 180 and drive. It is about 144 cm from one to the other.', 'Add robot.drive(62), then robot.drive(-144).'],
-    model: 'aisle = 48\nside = 62\n\nrobot.drive(aisle)\nrobot.turn(90)\nrobot.drive(side)\nrobot.beep()\nrobot.drive(-side - 82)', wrong: ['robot.drive(48)\nrobot.turn(90)\nrobot.drive(62)\nrobot.drive(-144)', 'aisle = 48\nrobot.drive(aisle)\nrobot.turn(-90)\nrobot.drive(82)', 'aisle = 48\nrobot.drive(aisle)\nrobot.turn(90)\nrobot.drive(62)\nrobot.turn(90)\nrobot.drive(144)'],
-  },
+  armStack,
   {
     id: 'm8-stretch', module: 8, title: 'Spiral mower', sites: [S.mowerCentre], blocks: ALL, python: true, stretch: true,
     brief: 'Start in the middle and mow outwards in a spiral. The side gets longer every turn, so it needs a variable that changes.',
@@ -259,6 +233,7 @@ export const LEVELS: Level[] = [
     model: 'robot.speed(45)\nwhile True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(80, 200))', wrong: ['while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(90)', 'robot.speed(50)\nwhile True:\n    robot.drive(60)\n    robot.turn(100)', 'while True:\n    robot.forward()'],
   },
   // ---------- 11 Boss ----------
+  homeMeds,
   {
     id: 'm11-train', module: 11, title: 'Which way is open?', blocks: ALL, python: true, early: true, maxTime: 25,
     sites: [S.maze('train-right', 'rescue', [[0, 3], [0, 2], [0, 1], [1, 1], [2, 1]], 0, 'Training corridor 1'), S.maze('train-left', 'rescue', [[2, 3], [2, 2], [2, 1], [1, 1], [0, 1]], 0, 'Training corridor 2')],

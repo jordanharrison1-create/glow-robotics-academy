@@ -1,9 +1,11 @@
-import type { Expr, Stmt } from '../../engine/types.ts'
+import type { Expr, RobotKind, Stmt } from '../../engine/types.ts'
 
 // How each block reads. Kept in one file so another language can be added later.
 
 export type Tone = 'move' | 'sense' | 'flow' | 'out' | 'data'
-const SENSOR = { distance: 'distance', colour: 'colour', touch: 'bumper pressed', heading: 'heading', timer: 'timer' } as const
+const SENSOR = { distance: 'distance', colour: 'colour', touch: 'bumper pressed', heading: 'heading', timer: 'timer', height: 'height', ahead: 'height ahead' } as const
+/** Drive is the same command on every robot. The word on the block says what this robot does with it. */
+const GO: Record<RobotKind, string> = { rover: 'drive', courier: 'drive', cleaner: 'drive', drone: 'fly', dog: 'walk', humanoid: 'walk', arm: 'drive' }
 export function exprWords(e: Expr): string {
   switch (e.t) {
     case 'num': return String(e.v)
@@ -25,11 +27,11 @@ export function exprWords(e: Expr): string {
 }
 export type Slot = 'cm' | 'deg' | 'v' | 's' | 'n' | 'c' | 'colour' | 'name'
 export type Face = { tone: Tone; before: string; slot?: Slot; unit?: string; after?: string }
-export function face(s: Stmt): Face {
+export function face(s: Stmt, kind: RobotKind = 'rover'): Face {
   switch (s.t) {
-    case 'drive': return { tone: 'move', before: s.back ? 'drive back' : 'drive forward', slot: 'cm', unit: 'cm' }
+    case 'drive': return { tone: 'move', before: `${GO[kind]} ${s.back ? 'back' : 'forward'}`, slot: 'cm', unit: 'cm' }
     case 'turn': return { tone: 'move', before: s.left ? 'turn left' : 'turn right', slot: 'deg', unit: '°' }
-    case 'go': return { tone: 'move', before: s.back ? 'start reversing' : 'start driving' }
+    case 'go': return { tone: 'move', before: s.back ? 'start reversing' : `start ${GO[kind] === 'fly' ? 'flying' : GO[kind] === 'walk' ? 'walking' : 'driving'}` }
     case 'stop': return { tone: 'move', before: 'stop' }
     case 'speed': return { tone: 'move', before: 'set speed', slot: 'v', unit: 'cm/s' }
     case 'wait': return { tone: 'flow', before: 'wait', slot: 's', unit: 's' }
@@ -46,13 +48,18 @@ export function face(s: Stmt): Face {
     case 'light': return { tone: 'out', before: 'light', slot: 'colour' }
     case 'beep': return { tone: 'out', before: 'beep' }
     case 'show': return { tone: 'out', before: 'show', slot: 'v' }
+    case 'rise': return { tone: 'move', before: `${kind === 'arm' ? 'gripper' : 'fly'} ${s.down ? 'down' : 'up'}`, slot: 'cm', unit: 'cm' }
+    case 'reach': return { tone: 'move', before: s.back ? 'pull in' : 'reach out', slot: 'cm', unit: 'cm' }
+    case 'grab': return { tone: 'out', before: 'pick up' }
+    case 'drop': return { tone: 'out', before: 'let go' }
+    case 'stance': return { tone: 'move', before: 'legs', slot: 'v' }
     case 'break': return { tone: 'flow', before: 'leave the loop' }
     case 'continue': return { tone: 'flow', before: 'next time round' }
     case 'return': return { tone: 'data', before: 'return', slot: 'v' }
   }
 }
-export const faceText = (s: Stmt) => {
-  const f = face(s)
+export const faceText = (s: Stmt, kind?: RobotKind) => {
+  const f = face(s, kind)
   const e = f.slot && f.slot !== 'name' ? (s as unknown as Record<string, Expr | undefined>)[f.slot] : undefined
   return `${f.before}${e ? ` ${exprWords(e)}` : ''}${f.unit === '°' ? ' degrees' : f.unit ? ` ${f.unit}` : ''}${f.after ? ` ${f.after}` : ''}`
 }

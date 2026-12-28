@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FINISHES } from '../../content/game.ts'
 import { RANGE, type Sim } from '../../engine/sim.ts'
+import type { RobotKind } from '../../engine/types.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import type { Gap } from '../../engine/judge.ts'
@@ -13,6 +14,10 @@ import type { Run } from './useRun.ts'
 
 let worldModule: Promise<typeof import('../three/world.ts')> | null = null
 export const loadWorld = () => (worldModule ??= import('../three/world.ts'))
+const CELLS: Partial<Record<RobotKind, [string, string][]>> = {
+  drone: [['height', 'Height'], ['distance', 'Distance'], ['colour', 'Below'], ['speed', 'Speed']], dog: [['distance', 'Distance'], ['ahead', 'Height ahead'], ['legs', 'Legs'], ['colour', 'Colour']],
+  arm: [['height', 'Height'], ['distance', 'Gap below'], ['holding', 'Holding'], ['colour', 'Colour']], humanoid: [['distance', 'Distance'], ['holding', 'Holding'], ['colour', 'Colour'], ['heading', 'Heading']], cleaner: [['mowed', 'Cleaned'], ['distance', 'Distance'], ['speed', 'Speed'], ['heading', 'Heading']],
+}
 const QKEY = 'glow-quality'
 
 export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto', gap = null }: { run: Run; gap?: Gap | null; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
@@ -110,6 +115,10 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       set('colour', s ? s.colour : '--')
       set('speed', `${s ? Math.round(Math.abs(s.v)) : 0} cm/s`)
       set('heading', `${s ? Math.round(s.heading) : 0}°`)
+      set('height', `${s ? Math.round(s.z) : site.robot === 'arm' ? 45 : 0} cm`)
+      set('ahead', `${s ? s.ahead : 0} cm`)
+      set('legs', s ? s.stance : 'walk')
+      set('holding', s?.held?.name ?? 'nothing')
       set('mowed', `${s ? Math.floor(s.coverage) : 0}%`)
       if (clock.current) {
         const t = s?.t ?? 0
@@ -139,9 +148,11 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       let moving = false
       if (w) {
         const m = modeRef.current
-        w.mode = m === 'auto' ? (busy && s && s.t > 0.3 && site.w > 120 ? 'follow' : 'site') : m
+        w.mode = m === 'auto' ? (busy && s && s.t > 0.3 && site.w > 120 && site.robot !== 'arm' ? 'follow' : 'site') : m
         if (s) {
-          w.setPose({ x: s.x, y: s.y, h: s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen })
+          w.setPose({ x: s.x, y: s.y, h: s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen, z: s.z, reach: s.reach, stance: s.stance, hold: s.held?.size ?? 0, stoop: s.hands === null ? 0 : Math.max(0.12, 1 - s.hands / 27), under: site.robot === 'drone' || site.robot === 'arm' ? s.below(s.x, s.y, s.held) : 0 })
+          if (s.items.length) w.setThings(s.items, s.held ? s.items.indexOf(s.held) : -1)
+          w.setSolids(s.solids)
           if (s.lawnTotal && (s.mown !== cutAt && (frames % 6 === 0 || !busy))) {
             w.setCut(s.lawn)
             cutAt = s.mown
@@ -171,7 +182,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   useEffect(() => { wonRef.current = won; wake.current() }, [won])
   useEffect(() => wake.current(), [run.state, run.index, mode, ready, gap])
 
-  const cells: [string, string][] = site.kind === 'garden' ? [['distance', 'Distance'], ['colour', 'Colour'], ['mowed', 'Mowed'], ['heading', 'Heading']] : [['distance', 'Distance'], ['colour', 'Colour'], ['speed', 'Speed'], ['heading', 'Heading']]
+  const cells: [string, string][] = site.robot && CELLS[site.robot] ? CELLS[site.robot]! : site.kind === 'garden' ? [['distance', 'Distance'], ['colour', 'Colour'], ['mowed', 'Mowed'], ['heading', 'Heading']] : [['distance', 'Distance'], ['colour', 'Colour'], ['speed', 'Speed'], ['heading', 'Heading']]
   return (
     <div className={`stage ${flat ? 'flat' : ''} ${compact ? 'compact' : ''} ${dim ? 'dim' : ''} k-${site.kind}`} ref={box}>
       {flat ? <SiteMap ref={map} site={site} finish={finish} /> : <SiteMap site={site} robot={false} className="sr" />}

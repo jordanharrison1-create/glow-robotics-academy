@@ -22,6 +22,7 @@ import { Logo, Toasts } from './ui/ui.tsx'
 const ModulePage = lazy(() => import('./student/ModulePage.tsx').then((m) => ({ default: m.ModulePage })))
 const Lab = lazy(() => import('./lab/Lab.tsx').then((m) => ({ default: m.Lab })))
 const Jobs = lazy(() => import('./student/Jobs.tsx').then((m) => ({ default: m.Jobs })))
+const Robots = lazy(() => import('./student/Robots.tsx').then((m) => ({ default: m.Robots })))
 const PyPath = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyPath })))
 const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyStepPage })))
 const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
@@ -61,6 +62,7 @@ function route(h: string): Page {
     if (l) return { el: <Lab key={l.id} level={l} base={XP.stretch} onNext={() => { location.hash = 'home' }} nextLabel="Back to missions" />, title: l.title, tab: 'home', area: 'student', lab: true }
   }
   if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
+  if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
   if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'jobs', area: 'student', lab: true }
   if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'jobs', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }

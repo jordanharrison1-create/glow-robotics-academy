@@ -6,15 +6,15 @@ import type { PartId } from '../../content/modules.ts'
 // Our own robot: dark chassis, light shell, thick tyres, one coloured stripe. No face.
 // Modelled in the units of the Test Lab sketch, where 0.52 is the full width across the wheels (14 cm).
 
-type Geo = T.BufferGeometry
-const plain = (g: Geo) => {
+export type Geo = T.BufferGeometry
+export const plain = (g: Geo) => {
   const n = g.index ? g.toNonIndexed() : g
   n.deleteAttribute('uv')
   return n
 }
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0) =>
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0) =>
   plain((r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d)).translate(x, y, z))
-const cyl = (r: number, h: number, x: number, y: number, z: number, axis: 'x' | 'y' | 'z' = 'y', seg = 24) => {
+export const cyl = (r: number, h: number, x: number, y: number, z: number, axis: 'x' | 'y' | 'z' = 'y', seg = 24) => {
   const g = new T.CylinderGeometry(r, r, h, seg)
   if (axis === 'x') g.rotateZ(Math.PI / 2)
   if (axis === 'z') g.rotateX(Math.PI / 2)
@@ -30,8 +30,18 @@ export type RobotModel = {
   setLight(colour: string): void
   setScreen(text: string): void
   dispose(): void
+  /** Robots that walk, fly or reach move their own joints every frame. */
+  tick?(m: Motion): void
 }
-const LIGHTS: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue: '#5b8cff', yellow: '#ffd35c', teal: '#54e0e2', white: '#ffffff', purple: '#b48bff', orange: '#ffa24d' }
+export type Motion = {
+  dt: number; t: number; busy: boolean
+  /** Forward speed in cm/s, and how fast it is turning in degrees a second. */
+  v: number; w: number
+  z: number; reach: number; stance: string; hold: number; held: number
+  /** Height of the ground in scene units at a point given in the robot's own directions. */
+  ground(x: number, z: number): number
+}
+export const LIGHTS: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue: '#5b8cff', yellow: '#ffd35c', teal: '#54e0e2', white: '#ffffff', purple: '#b48bff', orange: '#ffa24d' }
 
 export function makeRobot(low = false): RobotModel {
   const mat = (color: string, roughness: number, metalness = 0, x: object = {}) =>

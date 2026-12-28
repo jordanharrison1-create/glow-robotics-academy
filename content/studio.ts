@@ -33,8 +33,10 @@ export const PLACES: SiteKind[] = ['warehouse', 'farm', 'hospital', 'port', 'gar
 const OBS: Record<SiteKind, [ObstacleKind, string, number, ObstacleKind, string, number, ObstacleKind, string, number]> = {
   warehouse: ['crate', 'crate', 16, 'rack', 'shelving', 60, 'wall', 'wall', 26], farm: ['bale', 'bale', 18, 'crop', 'crop', 26, 'barrier', 'fence', 14], hospital: ['cabinet', 'cabinet', 26, 'bed', 'bed', 20, 'wall', 'wall', 30],
   port: ['crate', 'crate', 16, 'container', 'container', 30, 'barrier', 'barrier', 12], garden: ['plant', 'bush', 16, 'lounger', 'sun lounger', 12, 'hedge', 'hedge', 20], rescue: ['rubble', 'rubble', 14, 'wall', 'broken wall', 26, 'wall', 'wall', 26], track: ['crate', 'crate', 16, 'wall', 'wall', 20, 'wall', 'wall', 20],
+  wind: ['crate', 'crate', 16, 'wall', 'wall', 20, 'barrier', 'fence', 14], plant: ['crate', 'crate', 16, 'tank', 'tank', 30, 'wall', 'wall', 26], factory: ['crate', 'crate', 16, 'belt', 'conveyor', 12, 'barrier', 'barrier', 14],
+  home: ['table', 'table', 20, 'sofa', 'sofa', 20, 'wall', 'wall', 26], street: ['bench', 'bench', 13, 'car', 'car', 20, 'barrier', 'railing', 14],
 }
-const FLOOR: Record<SiteKind, Colour> = { warehouse: 'grey', farm: 'grey', hospital: 'white', port: 'grey', garden: 'green', rescue: 'grey', track: 'grey' }
+const FLOOR: Record<SiteKind, Colour> = { warehouse: 'grey', farm: 'grey', hospital: 'white', port: 'grey', garden: 'green', rescue: 'grey', track: 'grey', wind: 'green', plant: 'grey', factory: 'grey', home: 'white', street: 'grey' }
 export const PIECES: Record<ItemKind, { w: number; h: number }> = { block: { w: 15, h: 15 }, wide: { w: 30, h: 15 }, tallwall: { w: 40, h: 5 }, pool: { w: 30, h: 25 }, red: { w: 15, h: 15 }, green: { w: 15, h: 15 }, blue: { w: 15, h: 15 }, yellow: { w: 15, h: 15 }, stop: { w: 20, h: 20 } }
 export const pieceName = (k: ItemKind, p: SiteKind) => (k === 'block' ? OBS[p][1] : k === 'wide' ? OBS[p][4] : k === 'tallwall' ? OBS[p][7] : k === 'pool' ? 'pool' : k === 'stop' ? 'stop' : `${k} tile`)
 export const rectOf = (i: Item) => { const { w, h } = PIECES[i.k]; return { x: i.x * CELL, y: i.y * CELL, w: i.r ? h : w, h: i.r ? w : h } }

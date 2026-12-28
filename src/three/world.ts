@@ -5,6 +5,9 @@ import type { Site } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
 import { Batch, PAINT } from './batch.ts'
+import type { Obstacle } from '../../engine/types.ts'
+import { makeFamily, STAND } from './family.ts'
+import { item, moving } from './places.ts'
 import { obstacle, surround, type Set as Dress } from './dress.ts'
 import { Particles, type Burst } from './fx.ts'
 import { markersFor, plants, water as ripple, type Marker, type Mover } from './life.ts'
@@ -18,7 +21,7 @@ import { DARK, FLOOR, LOOK, U, type Look } from './units.ts'
 
 export { U, FLOOR }
 export type Level = 'high' | 'mid' | 'low'
-export type Pose = { x: number; y: number; h: number; d: number; v: number; light: string; screen: string }
+export type Pose = { x: number; y: number; h: number; d: number; v: number; light: string; screen: string; z?: number; reach?: number; stance?: string; hold?: number; stoop?: number; under?: number }
 export type CameraMode = 'site' | 'follow' | 'top' | 'chase'
 
 
@@ -64,7 +67,7 @@ function floorCanvas(site: Site, low: boolean) {
     speckle(x, y, w, h, (w * h) / (low ? 2 : 0.8), 0.16, 3)
     g.restore()
   }
-  const base = site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : (site.kind === 'farm' && site.floor === 'grey') ? '#c9b184' : site.kind === 'hospital' && site.floor === 'white' ? '#cfe6ea' : site.kind === 'port' && site.floor === 'grey' ? '#9ba8bd' : site.kind === 'warehouse' && site.floor === 'grey' ? '#a9b5c8' : site.kind === 'rescue' && site.floor === 'grey' ? '#59637a' : FLOOR[site.floor]
+  const base = site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : site.kind === 'home' ? '#d9b98f' : site.kind === 'plant' ? '#8b96ae' : site.kind === 'factory' ? '#aebbd0' : site.kind === 'street' ? '#b9c0cd' : (site.kind === 'farm' && site.floor === 'grey') ? '#c9b184' : site.kind === 'hospital' && site.floor === 'white' ? '#cfe6ea' : site.kind === 'port' && site.floor === 'grey' ? '#9ba8bd' : site.kind === 'warehouse' && site.floor === 'grey' ? '#a9b5c8' : site.kind === 'rescue' && site.floor === 'grey' ? '#59637a' : FLOOR[site.floor]
   g.fillStyle = base
   g.fillRect(0, 0, c.width, c.height)
   if (site.floor === 'green') grass(0, 0, site.w, site.h)
@@ -95,6 +98,31 @@ function floorCanvas(site: Site, low: boolean) {
     sheen.addColorStop(0.35, 'rgba(255,255,255,0)')
     g.fillStyle = sheen
     g.fillRect(0, 0, c.width, c.height)
+  }
+  if (site.kind === 'home') {
+    // Floorboards
+    for (let i = 0; i < site.w; i += 9) {
+      for (let y = -((i * 7) % 40); y < site.h; y += 46) { g.fillStyle = `rgba(${R() > 0.5 ? '120,72,30' : '255,236,205'},${0.05 + R() * 0.12})`; g.fillRect(i * px, y * px, 9 * px, 46 * px); g.fillStyle = 'rgba(70,40,15,.3)'; g.fillRect(i * px, y * px, 9 * px, px * 0.2) }
+      g.fillStyle = 'rgba(70,40,15,.34)'
+      g.fillRect(i * px, 0, px * 0.25, c.height)
+    }
+  }
+  if (site.kind === 'street') joints(20, 'rgba(60,70,90,.28)', 0.25)
+  if (site.kind === 'plant') {
+    // Steel plate with a raised pattern
+    for (let i = 3; i < site.w; i += 5) for (let y = 3; y < site.h; y += 5) { g.fillStyle = (i + y) % 2 ? 'rgba(255,255,255,.1)' : 'rgba(10,18,40,.12)'; g.save(); g.translate(i * px, y * px); g.rotate((i + y) % 2 ? 0.78 : -0.78); g.fillRect(-1.3 * px, -0.3 * px, 2.6 * px, 0.6 * px); g.restore() }
+    joints(35, 'rgba(8,14,32,.35)', 0.3)
+  }
+  if (site.kind === 'factory') {
+    joints(40, 'rgba(20,32,70,.22)', 0.2)
+    // The ring nobody may step inside while the arm moves
+    g.strokeStyle = '#f3b541'
+    g.lineWidth = 1.6 * px
+    g.setLineDash([6 * px, 3 * px])
+    g.beginPath()
+    g.arc(site.start.x * px, site.start.y * px, 66 * px, 0, 7)
+    g.stroke()
+    g.setLineDash([])
   }
   if (site.kind === 'warehouse' || site.kind === 'port') {
     joints(site.kind === 'port' ? 50 : 40, 'rgba(8,12,20,.4)', 0.25)
@@ -167,11 +195,12 @@ function floorCanvas(site: Site, low: boolean) {
   g.shadowColor = site.kind === 'hospital' ? 'rgba(40,60,85,.55)' : 'rgba(0,0,0,.75)'
   g.shadowBlur = px * 7
   g.fillStyle = 'rgba(0,0,0,.5)'
-  for (const o of site.obstacles) g.fillRect(o.x * px, o.y * px, o.w * px, o.h * px)
+  for (const o of site.obstacles) if (!o.move) g.fillRect(o.x * px, o.y * px, o.w * px, o.h * px)
   if (site.walled) { g.lineWidth = px * 3; g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(-px * 2, -px * 2, c.width + px * 4, c.height + px * 4) }
   g.restore()
   // Start box
   const s = site.start
+  if (site.robot === 'arm') return c
   g.save()
   g.translate(s.x * px, s.y * px)
   g.rotate((s.h * Math.PI) / 180)
@@ -222,7 +251,7 @@ export class World {
   private trail: T.Mesh
   private trailPos: Float32Array
   private trailN = 0
-  private trailLast: [number, number] | null = null
+  private trailLast: [number, number, number] | null = null
   private cut: { tex: T.CanvasTexture; g: CanvasRenderingContext2D; img: ImageData } | null = null
   private ghosts: { root: T.Object3D; model: RobotModel }[] = []
   private times: number[] = []
@@ -265,7 +294,7 @@ export class World {
       pm.dispose()
     } else this.scene.add(new T.HemisphereLight(look.out ? '#dfeaff' : '#aebbd6', '#3a3f4c', dark ? 0.7 : look.fill))
     this.build(low)
-    this.robot = makeRobot(low)
+    this.robot = this.spawn(low)
     this.robot.root.traverse((o) => (o.castShadow = false))
     this.robot.setFinish(opt.finish ?? '#f0806f')
     this.robot.setExtra(opt.part ?? 'none')
@@ -287,11 +316,33 @@ export class World {
       this.scene.add(this.head, this.head.target)
     }
     this.scene.add(this.fx.mesh)
-    const s = site.start
-    this.pose = { x: s.x, y: s.y, h: s.h, d: 200, v: 0, light: '', screen: '' }
+    this.pose = this.rest()
     this.reset()
     r.shadowMap.needsUpdate = true
   }
+
+  private get kind() { return this.site.robot ?? 'rover' }
+  private spawn(low: boolean) { return this.kind === 'rover' ? makeRobot(low) : makeFamily(this.kind, low) }
+  /** How things stand before the program runs. */
+  private rest(): Pose {
+    const s = this.site.start, a = (s.h * Math.PI) / 180, arm = this.kind === 'arm'
+    return { x: s.x + (arm ? Math.sin(a) * 45 : 0), y: s.y - (arm ? Math.cos(a) * 45 : 0), h: s.h, d: 200, v: 0, light: '', screen: '', z: arm ? 45 : 0, reach: 45, stance: 'walk', hold: 0, stoop: 0, under: 0 }
+  }
+  private things: T.Object3D[] = []
+  private walkers: (((dt: number, x: number, z: number) => void) | null)[] = []
+  private drop: T.Mesh | null = null
+  /** Where the things a robot can carry are now. */
+  setThings(list: { x: number; y: number; z: number }[], held = -1) {
+    this.things.forEach((g, i) => {
+      const t = list[i]
+      if (!t) return
+      const x = this.px(t.x), y = t.z * U, z = this.pz(t.y), k = this.still || i === held ? 1 : 0.35
+      if (i !== held && g.position.y > y + 0.01 && !this.still) { g.position.x = x; g.position.z = z; g.position.y = Math.max(y, g.position.y - 0.07) } else g.position.set(x, g.position.y + (y - g.position.y) * k, z)
+      if (i === held) g.rotation.y = (-this.pose.h * Math.PI) / 180
+    })
+  }
+  private solids: Obstacle[] = []
+  setSolids(list: Obstacle[]) { this.solids = list }
 
   // ---------- scenery ----------
   private px = (x: number) => (x - this.site.w / 2) * U
@@ -331,7 +382,7 @@ export class World {
       for (const [w, d, x, z] of [[W + 0.14, 0.03, 0, H / 2 + 0.06], [W + 0.14, 0.03, 0, -H / 2 - 0.06], [0.03, H + 0.14, W / 2 + 0.06, 0], [0.03, H + 0.14, -W / 2 - 0.06, 0]] as const) b.box('edge', w, 0.02, d, x, -0.01, z)
     }
 
-    if (s.kind === 'garden') {
+    if (s.kind === 'garden' || s.clean) {
       // Freshly cut grass is drawn over the lawn as the robot covers it
       const c = document.createElement('canvas')
       c.width = s.w
@@ -353,7 +404,7 @@ export class World {
         const e = 0.05
         for (const [ww, dd, xx, zz] of [[w + e * 2, e, x, z - d / 2 - e / 2], [w + e * 2, e, x, z + d / 2 + e / 2], [e, d, x - w / 2 - e / 2, z], [e, d, x + w / 2 + e / 2, z]] as const) b.box('coping', ww, 0.045, dd, xx, 0.022, zz)
       }
-      if (this.level !== 'low') {
+      if (this.level !== 'low' && s.kind === 'garden') {
         // Real blades of grass, planted only where there is lawn
         const step = low ? 2.9 : 1.75, list: { x: number; z: number; cell: number }[] = []
         const over = (z: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 0) => x > z.x - pad && y > z.y - pad && x < z.x + z.w + pad && y < z.y + z.h + pad
@@ -368,7 +419,7 @@ export class World {
         this.scene.add(this.tufts.mesh)
         this.movers.push(this.tufts.tick)
       }
-      if (!s.walled) {
+      if (!s.walled && s.kind === 'garden') {
         // Fence along the back and part of one side, with planting in front of it
         const n = 14
         for (let i = 0; i < n; i++) b.box(i % 2 ? 'fence' : 'fence2', (W + 1.6) / n - 0.015, 0.85, 0.05, -W / 2 - 0.8 + ((i + 0.5) * (W + 1.6)) / n, 0.42, -H / 2 - 0.75)
@@ -401,7 +452,11 @@ export class World {
       }
     }
 
+    this.solids = s.obstacles
+    this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
+    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7) => this.mat(low, c, r)); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
     for (const o of s.obstacles) {
+      if (o.move) continue
       const w = o.w * U, d = o.h * U, h = o.tall * U, x = this.px(o.x + o.w / 2), z = this.pz(o.y + o.h / 2)
       if (obstacle(set, o, x, z, w, d, h)) continue
       if (o.kind === 'rack') this.rack(b, x, z, w, d, h, R)
@@ -535,35 +590,50 @@ export class World {
     const turn = ((p.h - this.pose.h) * Math.PI) / 180
     if (Math.abs(m) < 1) this.robot.wheels.forEach((w, i) => (w.rotation.x -= (m + (i ? -1 : 1) * turn * 0.225) / 0.131))
     this.pose = p
-    const x = this.px(p.x), z = this.pz(p.y), a = (-p.h * Math.PI) / 180
-    this.robot.root.position.set(x, 0, z)
+    const x = this.px(p.x), z = this.pz(p.y), a = (-p.h * Math.PI) / 180, up = (p.z ?? 0) * U, kind = this.kind
+    if (kind === 'arm') this.robot.root.position.set(this.px(this.site.start.x), 0, this.pz(this.site.start.y))
+    else this.robot.root.position.set(x, kind === 'drone' ? up : 0, z)
     this.robot.root.rotation.y = a
     if (!this.still) for (const k of this.markers) if (k.touch(p.x, p.y)) this.fx.burst({ n: 26, at: [k.mesh.position.x, 0.1, k.mesh.position.z], spread: 0.7, up: 1.5, out: 0.35, colour: ['#8dffb0', '#d7fff0', '#54e0e2'], life: 0.9, size: 0.035, fall: 1.4 })
     this.robot.setLight(p.light)
     this.robot.setScreen(p.screen)
-    this.blob.position.set(x + 0.05, 0.009, z - 0.03)
+    this.blob.position.set(x + 0.05, 0.009 + (p.under ?? 0) * U, z - 0.03)
+    if (kind === 'drone' || kind === 'arm') {
+      // The shadow is the best clue to height: it stays on the ground and softens as the robot rises
+      const h = Math.max(0, up - (p.under ?? 0) * U)
+      this.blob.scale.setScalar(kind === 'arm' ? 0.32 : 1 + h * 0.12)
+      ;(this.blob.material as T.MeshBasicMaterial).opacity = Math.max(0.35, 1 - h * 0.22)
+      if (!this.drop) {
+        this.drop = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 1, 6).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#54e0e2', transparent: true, opacity: 0.55, depthWrite: false }))
+        this.scene.add(this.drop)
+      }
+      this.drop.position.set(x, (p.under ?? 0) * U, z)
+      this.drop.scale.y = Math.max(0.001, h)
+      this.drop.visible = h > 0.12
+    }
     this.blob.rotation.y = a
     const len = Math.min(p.d, 70) * U
-    this.beam.position.set(x - Math.sin(a) * 0.29, 0.03, z - Math.cos(a) * 0.29)
+    this.beam.position.set(x - Math.sin(a) * 0.29, 0.03 + (kind === 'drone' ? up + 0.08 : kind === 'dog' ? up + 0.4 : 0), z - Math.cos(a) * 0.29)
     this.beam.rotation.y = a
     this.beam.scale.set(len, 1, len)
-    this.beam.visible = len > 0.05 && this.robot.parts.distance.visible
+    this.beam.visible = kind !== 'arm' && kind !== 'humanoid' && len > 0.05 && this.robot.parts.distance.visible
     this.beamMat.color.set(p.d < 15 ? '#f59688' : '#54e0e2')
     if (this.head) {
       this.head.position.set(x + Math.sin(a) * 0.1, 0.42, z + Math.cos(a) * 0.1)
       this.head.target.position.set(x - Math.sin(a) * 2.2, 0, z - Math.cos(a) * 2.2)
     }
     const last = this.trailLast
-    if (!last || Math.hypot(p.x - last[0], p.y - last[1]) > 0.8) {
+    if (!last || Math.hypot(p.x - last[0], p.y - last[1], (p.z ?? 0) - last[2]) > 0.8) {
       if (this.trailN < 6000) {
         const dx = last ? p.x - last[0] : 0, dy = last ? p.y - last[1] : -1, l = Math.hypot(dx, dy) || 1
         const nx = (-dy / l) * 0.6 * U, nz = (dx / l) * 0.6 * U, i = this.trailN * 6
-        this.trailPos.set([x + nx, 0.014, z + nz, x - nx, 0.014, z - nz], i)
+        const ty = 0.014 + (kind === 'drone' || kind === 'arm' || kind === 'dog' ? up : 0)
+        this.trailPos.set([x + nx, ty, z + nz, x - nx, ty, z - nz], i)
         this.trailN++
         this.trail.geometry.setDrawRange(0, Math.max(0, this.trailN - 1) * 6)
         ;(this.trail.geometry.attributes.position as T.BufferAttribute).needsUpdate = true
       }
-      this.trailLast = [p.x, p.y]
+      this.trailLast = [p.x, p.y, p.z ?? 0]
     }
   }
   /** lawn: 2 where the grass has been cut. */
@@ -576,16 +646,16 @@ export class World {
       const o = i * 4
       const on = lawn[i] === 2
       const stripe = Math.floor((i % w) / 5) % 2
-      img.data[o] = stripe ? 168 : 150
-      img.data[o + 1] = stripe ? 214 : 200
-      img.data[o + 2] = 112
-      img.data[o + 3] = on ? 120 : 0
+      const home = !!this.site.clean
+      img.data[o] = home ? 84 : stripe ? 168 : 150
+      img.data[o + 1] = home ? 214 : stripe ? 214 : 200
+      img.data[o + 2] = home ? 226 : 112
+      img.data[o + 3] = on ? (home ? 96 : 120) : 0
     }
     g.putImageData(img, 0, 0)
     tex.needsUpdate = true
   }
   reset() {
-    const s = this.site.start
     this.trailN = 0
     this.trailLast = null
     this.markers.forEach((m) => m.reset())
@@ -593,8 +663,11 @@ export class World {
     this.fx.clear()
     this.party = this.shake = 0
     this.trail.geometry.setDrawRange(0, 0)
-    this.pose = { x: s.x, y: s.y, h: s.h, d: 200, v: 0, light: '', screen: '' }
+    this.solids = this.site.obstacles
+    this.pose = this.rest()
     this.setPose({ ...this.pose })
+    this.setThings((this.site.items ?? []).map((i) => ({ ...i, z: i.z ?? 0 })))
+    this.things.forEach((g, i) => { g.position.y = (this.site.items![i].z ?? 0) * U; g.rotation.y = 0 })
     if (this.cut) this.setCut(new Uint8Array(this.site.w * this.site.h))
   }
   private ruler: T.Group | null = null
@@ -627,9 +700,9 @@ export class World {
     this.scene.add(G)
   }
   /** Pale see-through robots, for racing a classmate's best run. */
-  setGhosts(list: { x: number; y: number; h: number }[]) {
+  setGhosts(list: { x: number; y: number; h: number; z?: number }[]) {
     while (this.ghosts.length < list.length) {
-      const model = makeRobot(true)
+      const model = this.spawn(true)
       const m = new T.MeshBasicMaterial({ color: '#9fe9ea', transparent: true, opacity: 0.32, depthWrite: false })
       model.root.traverse((o) => { if (o instanceof T.Mesh) { o.material = m; o.castShadow = false } })
       this.scene.add(model.root)
@@ -638,7 +711,8 @@ export class World {
     this.ghosts.forEach((g, i) => {
       g.root.visible = i < list.length
       if (list[i]) {
-        g.root.position.set(this.px(list[i].x), 0.001, this.pz(list[i].y))
+        if (this.kind === 'arm') g.root.position.copy(this.robot.root.position)
+        else g.root.position.set(this.px(list[i].x), 0.001 + (this.kind === 'drone' ? (list[i].z ?? 0) * U : 0), this.pz(list[i].y))
         g.root.rotation.y = (-list[i].h * Math.PI) / 180
       }
     })
@@ -707,8 +781,9 @@ export class World {
       const hd = (-this.pose.h * Math.PI) / 180, x = this.px(this.pose.x), z = this.pz(this.pose.y)
       const [r, up, a] = this.party > 0 ? [this.swing[1] > 2 ? 1.7 : 2.5, this.swing[1], this.swing[0] + Math.sin(this.since * 0.75 - 0.9) * 0.55] : [2.1, 1.3, hd]
       const ahead = this.party > 0 ? 0 : 0.8
-      this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 - this.inset * 0.9, z - Math.cos(hd) * ahead)
-      this.eyeTo.set(x + Math.sin(a) * r, up, z + Math.cos(a) * r)
+      const tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'dog' ? (this.pose.z ?? 0) * U : 0, far = 1 + tall * 0.55 + (this.kind === 'drone' ? 0.15 : 0)
+      this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 + tall * 0.4 + air - this.inset * 0.9, z - Math.cos(hd) * ahead)
+      this.eyeTo.set(x + Math.sin(a) * r * far, up + tall * 0.55 + air, z + Math.cos(a) * r * far)
       return
     }
     const s = this.site, W = s.w * U, H = s.h * U
@@ -729,8 +804,10 @@ export class World {
       x = rx * k
       z = rz * k
     }
-    this.lookTo.set(x, 0, z + this.inset * dist * t * (this.mode === 'top' ? 1 : 1 / Math.sin(a)))
-    this.eyeTo.set(this.lookTo.x + (this.mode === 'top' ? 0 : dist * Math.cos(a) * 0.17), dist * Math.sin(a), this.lookTo.z + dist * Math.cos(a))
+    // Leave room above for anything tall, or for a drone in the air
+    const head = this.mode === 'top' ? 0 : this.kind === 'arm' ? 0.5 : this.kind === 'humanoid' ? 0.35 : this.kind === 'drone' ? (this.mode === 'follow' ? 0.3 + (this.pose.z ?? 0) * U * 0.55 : 0.6) : 0
+    this.lookTo.set(x, head, z + this.inset * dist * t * (this.mode === 'top' ? 1 : 1 / Math.sin(a)))
+    this.eyeTo.set(this.lookTo.x + (this.mode === 'top' ? 0 : dist * Math.cos(a) * 0.17), head + dist * Math.sin(a), this.lookTo.z + dist * Math.cos(a))
   }
   render(now = performance.now(), busy = false) {
     const dt = Math.min(0.1, (now - this.lastT) / 1000)
@@ -757,12 +834,12 @@ export class World {
       const v = this.pose.v, acc = dt ? (v - this.lastV) / dt : 0
       this.lastV = v
       this.tilt += (Math.max(-0.05, Math.min(0.05, acc * 0.0009)) - this.tilt) * Math.min(1, dt * 12)
-        this.robot.root.rotation.x = this.tilt
-      if (busy && Math.abs(v) > 12 && (this.puff += dt) > 0.07 && this.level !== 'low') {
+      if (this.kind === 'rover') this.robot.root.rotation.x = this.tilt
+      if (busy && Math.abs(v) > 12 && this.kind !== 'drone' && this.kind !== 'cleaner' && (this.puff += dt) > 0.07 && this.level !== 'low') {
         this.puff = 0
         const g = this.site.kind
         if (g === 'garden') this.burst({ n: 3, back: 0.28, spread: 0.3, up: 0.8, out: 0.3, colour: ['#8fce5a', '#5fa348', '#b7e07a'], life: 0.5, size: 0.022, fall: 3 })
-        else if (g !== 'hospital' && g !== 'track') this.burst({ n: 1, back: 0.24, spread: 0.36, up: 0.1, out: 0.08, colour: g === 'farm' ? '#c9b48c' : '#aab4c6', life: 0.8, size: 0.09, fall: 0, grow: 0.22 })
+        else if (g !== 'hospital' && g !== 'track' && g !== 'home') this.burst({ n: 1, back: 0.24, spread: 0.36, up: 0.1, out: 0.08, colour: g === 'farm' ? '#c9b48c' : '#aab4c6', life: 0.8, size: 0.09, fall: 0, grow: 0.22 })
       }
       if (this.shake > 0) {
         this.shake = Math.max(0, this.shake - dt * 1.8)
@@ -774,9 +851,34 @@ export class World {
       if (this.level !== 'low') for (const m of this.movers) m(this.time, dt)
       for (const m of this.markers) m.tick(this.time, dt)
     }
+    this.act(dt, busy)
     this.camera.lookAt(this.look)
     this.renderer.render(this.scene, this.camera)
     return this.eye.distanceToSquared(this.eyeTo) > 0.0004 || this.lively
+  }
+  private stoop = 0
+  private turned = 0
+  private w = 0
+  /** Legs, rotors, arms and passers-by. */
+  private act(dt: number, busy: boolean) {
+    const p = this.pose, s = this.site
+    this.w = dt ? (busy ? (p.h - this.turned) / dt : 0) : this.w
+    this.turned = p.h
+    this.stoop = p.stoop ?? 0
+    if (this.robot.tick) {
+      const a = (p.h * Math.PI) / 180, sin = Math.sin(a), cos = Math.cos(a)
+      this.robot.tick({
+        dt: Math.max(dt, 0.0001), t: this.still ? 0 : this.time, busy, v: busy ? p.v : 0, w: this.w, z: p.z ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? 0, held: this.stoop,
+        ground: (x, z) => {
+          if (this.kind !== 'dog') return 0
+          const gx = p.x + (x * cos - z * sin) / U, gy = p.y + (x * sin + z * cos) / U
+          let top = 0
+          for (const o of s.obstacles) if (o.under === undefined && gx > o.x && gx < o.x + o.w && gy > o.y && gy < o.y + o.h && o.tall <= 22) top = Math.max(top, o.tall)
+          return top * U
+        },
+      })
+    }
+    this.walkers.forEach((f, i) => { const o = this.solids[i]; if (f && o) f(dt, this.px(o.x + o.w / 2), this.pz(o.y + o.h / 2)) })
   }
   /** If the last 40 frames were slow, draw fewer pixels first, then ask for a simpler scene. */
   private watchSpeed(ms: number) {

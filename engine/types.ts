@@ -1,7 +1,7 @@
 // The one program format. Blocks and Python are two ways of writing the same tree,
 // and the same interpreter runs it on phones, in tests and on the server.
 
-export type SensorName = 'distance' | 'colour' | 'touch' | 'heading' | 'timer'
+export type SensorName = 'distance' | 'colour' | 'touch' | 'heading' | 'timer' | 'height' | 'ahead'
 export type BinOp = '+' | '-' | '*' | '/' | '//' | '%' | '<' | '>' | '<=' | '>=' | '==' | '!=' | 'and' | 'or'
 
 export type Expr =
@@ -36,6 +36,12 @@ export type Stmt = Base &
     | { t: 'light'; colour: Expr }
     | { t: 'beep' }
     | { t: 'show'; v: Expr }
+    // Robots that fly, reach, carry or change how they walk
+    | { t: 'rise'; cm: Expr; down?: boolean }
+    | { t: 'reach'; cm: Expr; back?: boolean }
+    | { t: 'grab' }
+    | { t: 'drop' }
+    | { t: 'stance'; v: Expr }
     // Python only
     | { t: 'while'; c: Expr; body: Stmt[] }
     | { t: 'for'; name: string; from: Expr; to: Expr; by: Expr; body: Stmt[] }
@@ -49,8 +55,10 @@ export type Program = { main: Stmt[]; defs: Def[] }
 
 export type Colour = 'red' | 'green' | 'blue' | 'yellow' | 'white' | 'black' | 'grey'
 export type Rect = { x: number; y: number; w: number; h: number }
-export type SiteKind = 'track' | 'warehouse' | 'rescue' | 'garden' | 'farm' | 'hospital' | 'port'
-export type ObstacleKind = 'rack' | 'crate' | 'wall' | 'rubble' | 'plant' | 'lounger' | 'hedge' | 'dock' | 'crop' | 'bale' | 'trough' | 'bed' | 'cabinet' | 'container' | 'barrier'
+/** Every robot the simulator knows. Each one moves in its own way. */
+export type RobotKind = 'rover' | 'drone' | 'dog' | 'arm' | 'humanoid' | 'courier' | 'cleaner'
+export type SiteKind = 'track' | 'warehouse' | 'rescue' | 'garden' | 'farm' | 'hospital' | 'port' | 'wind' | 'plant' | 'factory' | 'home' | 'street'
+export type ObstacleKind = 'rack' | 'crate' | 'wall' | 'rubble' | 'plant' | 'lounger' | 'hedge' | 'dock' | 'crop' | 'bale' | 'trough' | 'bed' | 'cabinet' | 'container' | 'barrier' | 'turbine' | 'house' | 'step' | 'pipe' | 'tank' | 'table' | 'belt' | 'sofa' | 'kitchen' | 'person' | 'car' | 'bench' | 'tree'
 
 /** An area on the floor. Later zones sit on top of earlier ones. */
 export type Zone = Rect & {
@@ -60,7 +68,14 @@ export type Zone = Rect & {
   role?: 'goal' | 'mark' | 'water' | 'lawn' | 'paving' | 'line'
   label?: string
 }
-export type Obstacle = Rect & { kind: ObstacleKind; name: string; tall: number }
+export type Obstacle = Rect & { kind: ObstacleKind; name: string; tall: number
+  /** Clear space underneath, in cm. A low robot can pass. */
+  under?: number
+  /** Goes back and forth by this much, taking this many seconds each way and waiting at both ends. */
+  move?: { dx: number; dy: number; every: number; wait: number }
+}
+/** Something a robot can pick up. x and y are its middle. */
+export type Item = { name: string; x: number; y: number; z?: number; size: number; colour: Colour; look?: 'box' | 'parcel' | 'cup' | 'part' | 'medicine' | 'toy' }
 
 /** A place, measured in centimetres from the top left. Heading 0 points up the map, 90 points right. */
 export type Site = {
@@ -76,17 +91,23 @@ export type Site = {
   /** true: solid walls round the edge. false: the robot can drive off. */
   walled: boolean
   dark?: boolean
+  /** The robot that works here. Left out, it is the workshop robot. */
+  robot?: RobotKind
+  items?: Item[]
+  /** The floor colour a cleaning robot has to cover. */
+  clean?: Colour
 }
 
 export type Check =
   | { k: 'end'; zone: string }
   | { k: 'home'; within: number }
   | { k: 'visit'; zones: string[] }
-  | { k: 'cover'; min: number }
+  | { k: 'cover'; min: number; verb?: string }
+  | { k: 'placed'; zone: string; colour?: Colour; n?: number; high?: number }
   | { k: 'nobump' }
   | { k: 'uses'; what: StmtKind | `sensor:${SensorName}` | 'var' | 'def'; n?: number }
   | { k: 'maxBlocks'; n: number }
   | { k: 'maxTime'; s: number }
-  | { k: 'did'; what: 'light' | 'beep' | 'touch'; zone?: string; colour?: string; n?: number }
+  | { k: 'did'; what: 'light' | 'beep' | 'touch' | 'grab' | 'land'; zone?: string; colour?: string; n?: number; high?: [number, number] }
   | { k: 'gap'; min: number; max: number }
   | { k: 'real' }

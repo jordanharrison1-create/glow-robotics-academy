@@ -1,5 +1,5 @@
 import { cosDeg, rng, round1, sinDeg, wrap } from './maths.ts'
-import type { Colour, Def, Expr, Obstacle, Program, Rect, Site, Stmt } from './types.ts'
+import type { Colour, Def, Expr, Item, Obstacle, Program, Rect, RobotKind, Site, Stmt } from './types.ts'
 
 // The virtual robot. No screen, no clock, no browser: give it a site and a program, call step(),
 // and it moves on by exactly 1/50 of a second. Centimetres, degrees and seconds throughout.
@@ -7,6 +7,18 @@ import type { Colour, Def, Expr, Obstacle, Program, Rect, Site, Stmt } from './t
 export const DT = 1 / 50
 /** Body radius, how far ahead the sensors sit, wheel reach and mowing width (each side), in cm. */
 export const ROBOT = { r: 8, nose: 8, eye: 7, wheel: 7, cut: 7 }
+/** r: body radius. tall: how high it stands. feel: where the colour sensor looks, ahead of the middle. */
+export const BODY: Record<RobotKind, { r: number; tall: number; feel: number }> = {
+  rover: { r: 8, tall: 16, feel: 7 }, courier: { r: 8, tall: 24, feel: 7 }, cleaner: { r: 8, tall: 7, feel: 7 },
+  drone: { r: 10, tall: 7, feel: 0 }, dog: { r: 8, tall: 26, feel: 7 }, humanoid: { r: 8, tall: 52, feel: 13 }, arm: { r: 4, tall: 6, feel: 0 },
+}
+export const STANCES = ['walk', 'climb', 'crouch'] as const
+/** The dog can step up this high when climbing, and needs this much room when crouching. */
+export const DOG = { step: 22, low: 14 }
+export const ARM = { min: 24, max: 96, home: 45, z: 45, top: 75 }
+/** How far in front of its middle the humanoid works. */
+export const HANDS = 14
+const CEILING = 160
 export const DEFAULT_SPEED = 25
 export const MAX_SPEED = 50
 const ACCEL = 110
@@ -19,14 +31,16 @@ const STUCK = 12
 
 export type Ev = {
   t: number
-  type: 'bump' | 'water' | 'edge' | 'light' | 'beep' | 'touch' | 'show'
+  type: 'bump' | 'water' | 'edge' | 'light' | 'beep' | 'touch' | 'show' | 'grab' | 'drop' | 'miss' | 'land'
   what?: string
   x: number
   y: number
+  z: number
   /** Turns finished before this happened, so feedback can say "after your second turn". */
   turns: number
 }
-export type Sample = { t: number; x: number; y: number; h: number; d: number; v: number; c: Colour; id: string }
+export type Sample = { t: number; x: number; y: number; h: number; d: number; v: number; c: Colour; id: string; z?: number; hold?: number; st?: string }
+export type Thing = Item & { z: number }
 export type Status = 'running' | 'done' | 'timeout' | 'water' | 'edge' | 'error'
 export type SimOptions = { real?: boolean; seed?: number; maxTime?: number }
 type Val = number | string | boolean
@@ -39,7 +53,7 @@ export class RobotError extends Error {
   }
 }
 
-type Cmd = { k: 'drive' | 'turn'; rem: number; dir: number; total: number } | { k: 'wait'; rem: number } | { k: 'brake' }
+type Cmd = { k: 'drive' | 'turn' | 'rise' | 'reach'; rem: number; dir: number; total: number } | { k: 'wait'; rem: number } | { k: 'brake' }
 type Signal = 'break' | 'continue' | { ret: Val } | undefined
 
 const inside = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
@@ -57,6 +71,20 @@ export class Sim {
   x: number
   y: number
   h: number
+  /** Height of the feet, skids or gripper above the floor. */
+  z = 0
+  kind: RobotKind
+  stance = 'walk'
+  /** How far the arm is stretched out from its base. */
+  reach = 0
+  items: Thing[]
+  held: Thing | null = null
+  /** While picking up or putting down: how high the hands are working, or null. */
+  hands: number | null = null
+  /** Where everything solid is at this moment. Some of it moves. */
+  solids: Obstacle[]
+  private moving: boolean
+  private vz = 0
   v = 0
   w = 0
   speed = DEFAULT_SPEED
@@ -104,13 +132,23 @@ export class Sim {
     this.x = site.start.x
     this.y = site.start.y
     this.h = site.start.h
+    this.kind = site.robot ?? 'rover'
+    this.items = (site.items ?? []).map((i) => ({ ...i, z: i.z ?? 0 }))
+    this.solids = site.obstacles
+    this.moving = site.obstacles.some((o) => o.move)
+    if (this.moving) this.shift()
+    if (this.kind === 'arm') {
+      this.reach = ARM.home
+      this.z = ARM.z
+      this.swing()
+    }
     this.real = !!opt.real
     this.rand = rng(opt.seed ?? 1)
     this.maxTime = opt.maxTime ?? 120
     this.hasWater = site.zones.some((z) => z.role === 'water')
-    this.lawn = new Uint8Array(site.kind === 'garden' ? site.w * site.h : 0)
+    this.lawn = new Uint8Array(site.kind === 'garden' || site.clean ? site.w * site.h : 0)
     for (let i = 0; i < this.lawn.length; i++)
-      if (this.colourAt((i % site.w) + 0.5, Math.floor(i / site.w) + 0.5) === 'green') {
+      if (this.colourAt((i % site.w) + 0.5, Math.floor(i / site.w) + 0.5) === (site.clean ?? 'green') && !(site.clean && site.obstacles.some((o) => inside(o, (i % site.w) + 0.5, Math.floor(i / site.w) + 0.5)))) {
         this.lawn[i] = 1
         this.lawnTotal++
       }
@@ -125,11 +163,18 @@ export class Sim {
     for (const z of this.site.zones) if (z.colour && inside(z, x, y)) c = z.colour
     return c
   }
-  get colour() {
+  get colour(): Colour {
+    if (this.held) return this.held.colour
+    if (this.items.length && this.kind !== 'rover') {
+      const i = this.itemNear(this.kind === 'humanoid' ? 12 : 6)
+      if (i) return i.colour
+    }
+    if (BODY[this.kind].feel !== ROBOT.eye) return this.colourAt(this.x + sinDeg(this.h) * BODY[this.kind].feel, this.y - cosDeg(this.h) * BODY[this.kind].feel)
     return this.colourAt(this.x + sinDeg(this.h) * ROBOT.eye, this.y - cosDeg(this.h) * ROBOT.eye)
   }
   /** Distance from the front of the robot to the nearest solid thing in a narrow cone. */
   get distance() {
+    if (this.kind === 'arm') return Math.max(0, this.base - this.below(this.x, this.y, this.held))
     let best = RANGE
     const nx = this.x + sinDeg(this.h) * ROBOT.nose
     const ny = this.y - cosDeg(this.h) * ROBOT.nose
@@ -138,6 +183,57 @@ export class Sim {
       if (d < best) best = d
     }
     return best
+  }
+  private seen: Obstacle | null = null
+  /** How tall the nearest thing ahead is, or 0 when nothing is within 40 cm. */
+  get ahead() {
+    this.seen = null
+    const d = this.ray(this.x + sinDeg(this.h) * ROBOT.nose, this.y - cosDeg(this.h) * ROBOT.nose, sinDeg(this.h), -cosDeg(this.h))
+    return d <= 40 && this.seen ? (this.seen as Obstacle).tall : 0
+  }
+  /** The lowest point of the robot and whatever it carries. */
+  private get base() { return this.held && this.kind !== 'humanoid' ? this.z - this.held.size : this.z }
+  /** True when the robot goes over or under this without touching it. */
+  private clears(o: Obstacle) {
+    if (this.kind === 'drone' || this.kind === 'arm') return this.base >= o.tall - 0.01 || (o.under !== undefined && this.z + BODY[this.kind].tall < o.under)
+    if (this.kind === 'dog') return false
+    return o.under !== undefined && BODY[this.kind].tall < o.under
+  }
+  private passes(o: Obstacle) {
+    if (this.kind !== 'dog') return this.clears(o)
+    return this.stance === 'climb' ? o.tall <= DOG.step : this.stance === 'crouch' ? o.under !== undefined && DOG.low <= o.under : false
+  }
+  /** Height of whatever is under a point: the floor, the top of something solid, or a thing standing on it. */
+  below(x: number, y: number, skip: Thing | null = null) {
+    let top = 0
+    for (const o of this.solids) if (inside(o, x, y) && !(this.kind === 'dog' && o.under !== undefined)) top = Math.max(top, o.tall)
+    if (this.kind !== 'dog') for (const i of this.items) if (i !== skip && i !== this.held && Math.abs(i.x - x) < i.size / 2 + 2 && Math.abs(i.y - y) < i.size / 2 + 2) top = Math.max(top, i.z + i.size)
+    return top
+  }
+  /** The nearest thing within reach of the gripper, the hands or the winch. */
+  private itemNear(far: number): Thing | null {
+    const k = this.kind === 'humanoid' ? HANDS : 0, x = this.x + sinDeg(this.h) * k, y = this.y - cosDeg(this.h) * k
+    let best: Thing | null = null, near = far * far
+    for (const i of this.items) {
+      if (i === this.held) continue
+      const d = (i.x - x) ** 2 + (i.y - y) ** 2
+      if (d < near || (best && d < near + 1 && i.z > best.z)) { near = d; best = i }
+    }
+    return best
+  }
+  /** Moves the parts of the site that move by themselves. */
+  private shift() {
+    this.solids = this.site.obstacles.map((o) => {
+      if (!o.move) return o
+      const { dx, dy, every, wait } = o.move, lap = (every + wait) * 2, t = this.t % lap
+      const k = t < wait ? 0 : t < wait + every ? (t - wait) / every : t < wait * 2 + every ? 1 : 1 - (t - wait * 2 - every) / every
+      return { ...o, x: o.x + dx * k, y: o.y + dy * k }
+    })
+  }
+  /** Puts the gripper where the arm is pointing. */
+  private swing() {
+    this.x = this.site.start.x + sinDeg(this.h) * this.reach
+    this.y = this.site.start.y - cosDeg(this.h) * this.reach
   }
   private ray(x: number, y: number, dx: number, dy: number) {
     let best = RANGE
@@ -148,26 +244,32 @@ export class Sim {
       if (dy > 0) best = Math.min(best, (s.h - y) / dy)
       if (dy < 0) best = Math.min(best, -y / dy)
     }
-    for (const o of s.obstacles) {
+    for (const o of this.solids) {
+      if (this.clears(o) || inside(o, this.x, this.y)) continue
       const ix = dx === 0 ? 1e12 : 1 / dx
       const iy = dy === 0 ? 1e12 : 1 / dy
       const ax = (o.x - x) * ix, bx = (o.x + o.w - x) * ix
       const ay = (o.y - y) * iy, by = (o.y + o.h - y) * iy
       const near = Math.max(Math.min(ax, bx), Math.min(ay, by))
       const far = Math.min(Math.max(ax, bx), Math.max(ay, by))
-      if (far >= 0 && near <= far && near < best) best = Math.max(0, near)
+      if (far >= 0 && near <= far && near < best) { best = Math.max(0, near); this.seen = o }
     }
     return Math.max(0, best)
   }
   private hit(x: number, y: number, r: number): string | null {
     const s = this.site
-    for (const o of s.obstacles) if (circleHits(o, x, y, r)) return o.name
+    for (const o of this.solids) if (circleHits(o, x, y, r) && !this.passes(o)) return o.name
+    if (this.kind === 'arm') {
+      // The arm must lift clear of the other things on the bench
+      for (const i of this.items) if (i !== this.held && i.z + i.size > this.base + 0.5 && Math.abs(i.x - x) < i.size / 2 + 3 && Math.abs(i.y - y) < i.size / 2 + 3 && !(Math.abs(i.x - this.x) < i.size / 2 + 3 && Math.abs(i.y - this.y) < i.size / 2 + 3)) return i.name
+      return null
+    }
     if (s.walled && (x < r || y < r || x > s.w - r || y > s.h - r)) return 'wall'
     return null
   }
   /** The bumper is only on the front. */
   get touching() {
-    return this.hit(this.x + sinDeg(this.h), this.y - cosDeg(this.h), ROBOT.r) !== null
+    return this.hit(this.x + sinDeg(this.h), this.y - cosDeg(this.h), BODY[this.kind].r) !== null
   }
   /** Degrees turned since the start, -180 to 180. */
   get heading() {
@@ -205,6 +307,7 @@ export class Sim {
     this.started++
     switch (s.t) {
       case 'drive': {
+        this.ready(s)
         const cm = (yield* this.numeric(s.cm, s, locals)) * (s.back ? -1 : 1)
         this.go = 0
         const x0 = this.x, y0 = this.y
@@ -228,6 +331,7 @@ export class Sim {
         return
       }
       case 'go':
+        this.ready(s)
         this.go = s.back ? -1 : 1
         this.goFrom = this.odo
         this.say(s.back ? 'Started reversing.' : 'Started driving.')
@@ -324,12 +428,101 @@ export class Sim {
         this.say(`Screen shows "${this.screen}".`)
         return
       }
+      case 'rise': {
+        const cm = (yield* this.numeric(s.cm, s, locals)) * (s.down ? -1 : 1)
+        if (this.kind !== 'drone' && this.kind !== 'arm') throw new RobotError(`This robot can't fly or lift itself. Up and down are for the drone and the factory arm.`, s.id)
+        this.go = 0
+        const z0 = this.z
+        if (cm !== 0) {
+          this.cmd = { k: 'rise', rem: Math.abs(cm), dir: cm < 0 ? -1 : 1, total: Math.abs(cm) }
+          yield
+        }
+        const got = Math.round(Math.abs(this.z - z0))
+        const low = this.kind === 'drone' && cm < 0 && this.z <= this.below(this.x, this.y) + 0.5
+        if (low) this.event('land')
+        this.say(low ? 'Landed.' : `Moved ${cm < 0 ? 'down' : 'up'} ${got} cm, to ${Math.round(this.z)} cm high.`)
+        return
+      }
+      case 'reach': {
+        const cm = (yield* this.numeric(s.cm, s, locals)) * (s.back ? -1 : 1)
+        if (this.kind !== 'arm') throw new RobotError("This robot has no arm to reach with. Use drive to move it.", s.id)
+        if (cm !== 0) {
+          this.cmd = { k: 'reach', rem: Math.abs(cm), dir: cm < 0 ? -1 : 1, total: Math.abs(cm) }
+          yield
+        }
+        this.say(`${cm < 0 ? 'Pulled in' : 'Reached out'} to ${Math.round(this.reach)} cm from the base.`)
+        return
+      }
+      case 'grab': {
+        if (this.kind !== 'arm' && this.kind !== 'humanoid' && this.kind !== 'drone') throw new RobotError("This robot has nothing to pick things up with.", s.id)
+        this.hands = this.itemNear(11)?.z ?? 0
+        this.cmd = { k: 'wait', rem: this.kind === 'humanoid' ? 0.8 : 0.5 }
+        yield
+        this.hands = null
+        if (this.held) { this.say(`Already holding the ${this.held.name}.`); return }
+        const i = this.itemNear(this.kind === 'arm' ? 6 : this.kind === 'drone' ? 9 : 11)
+        const gap = i ? this.z - (i.z + i.size) : 0
+        const ok = i && (this.kind === 'arm' ? Math.abs(gap) <= 3 : this.kind === 'drone' ? gap <= 12 : true)
+        if (!i || !ok) {
+          this.event('miss', i ? `${i.name}, ${Math.round(gap)} cm too high` : '')
+          this.say(i ? `Tried to grab, but the ${i.name} was ${Math.round(gap)} cm further down.` : 'Tried to grab, but nothing was there.')
+          return
+        }
+        this.held = i
+        // It settles in the middle of the gripper, so it can't trail to one side
+        if (this.kind === 'drone' && this.z < i.z + i.size + 2) this.z = i.z + i.size + 2
+        this.carry()
+        this.event('grab', i.name)
+        this.say(`Picked up the ${i.name}.`)
+        return
+      }
+      case 'drop': {
+        this.hands = this.below(this.x + sinDeg(this.h) * (this.kind === 'humanoid' ? HANDS : 0), this.y - cosDeg(this.h) * (this.kind === 'humanoid' ? HANDS : 0), this.held)
+        this.cmd = { k: 'wait', rem: this.kind === 'humanoid' ? 0.7 : 0.4 }
+        yield
+        this.hands = null
+        const i = this.held
+        if (!i) { this.say('Let go, but nothing was in the gripper.'); return }
+        this.held = null
+        const k = this.kind === 'humanoid' ? HANDS : 0
+        i.x = this.x + sinDeg(this.h) * k
+        i.y = this.y - cosDeg(this.h) * k
+        const from = i.z
+        i.z = this.below(i.x, i.y, i)
+        this.event('drop', `${i.name}${this.kind !== 'humanoid' && from - i.z > 12 ? ', from too high' : ''}`)
+        this.say(`Put down the ${i.name}${i.z > 1 ? `, ${Math.round(i.z)} cm up` : ''}.`)
+        return
+      }
+      case 'stance': {
+        const v = String(yield* this.value(s.v, s, locals))
+        if (this.kind !== 'dog') throw new RobotError('Only the robot dog can change how it walks.', s.id)
+        if (!(STANCES as readonly string[]).includes(v)) throw new RobotError(`The dog doesn't know "${v}". It can walk, climb or crouch.`, s.id)
+        this.cmd = { k: 'wait', rem: v === this.stance ? 0 : 0.5 }
+        this.stance = v
+        yield
+        this.say(v === 'walk' ? 'Standing tall.' : v === 'climb' ? 'Lifting its feet high to climb.' : 'Crouching low.')
+        return
+      }
       case 'break':
       case 'continue':
         return s.t
       case 'return':
         return { ret: s.v ? yield* this.value(s.v, s, locals) : 0 }
     }
+  }
+
+  /** Some robots have to do something else before they can drive. */
+  private ready(s: Stmt) {
+    if (this.kind === 'arm') throw new RobotError('The arm is bolted to the floor, so it can\'t drive. Use turn, reach, up and down.', s.id)
+    if (this.kind === 'drone' && this.z <= this.below(this.x, this.y, this.held) + 1) throw new RobotError('The drone is still on the ground. Fly up before you fly forward.', s.id)
+  }
+  private carry() {
+    const i = this.held
+    if (!i) return
+    const k = this.kind === 'humanoid' ? 11 : 0
+    i.x = this.x + sinDeg(this.h) * k
+    i.y = this.y - cosDeg(this.h) * k
+    i.z = this.kind === 'humanoid' ? 27 : this.z - i.size
   }
 
   private *callDef(name: string, args: Expr[], s: Stmt, locals: Map<string, Val> | null): Generator<void, Val> {
@@ -357,6 +550,8 @@ export class Sim {
         if (e.s === 'colour') return this.colour
         if (e.s === 'touch') return this.touching
         if (e.s === 'heading') return this.heading
+        if (e.s === 'height') return this.z
+        if (e.s === 'ahead') return this.ahead
         return this.t
       case 'at':
         return this.inZone(e.zone)
@@ -409,7 +604,7 @@ export class Sim {
     if (this.log.length < 200) this.log.push(s)
   }
   private event(type: Ev['type'], what?: string) {
-    if (this.events.length < 500) this.events.push({ t: this.t, type, what, x: this.x, y: this.y, turns: this.turns })
+    if (this.events.length < 500) this.events.push({ t: this.t, type, what, x: this.x, y: this.y, z: this.z, turns: this.turns })
   }
 
   // ---------- moving ----------
@@ -432,13 +627,34 @@ export class Sim {
       }
     }
     const c = this.cmd
-    const x0 = this.x, y0 = this.y, h0 = this.h
-    if (c?.k === 'turn') {
+    const x0 = this.x, y0 = this.y, h0 = this.h, z0 = this.z
+    if (this.moving) this.shift()
+    if (c?.k === 'rise' || c?.k === 'reach') {
+      this.v = 0
+      this.vz = Math.min(this.vz + ACCEL * DT, 32, Math.max(2, Math.sqrt(2 * ACCEL * c.rem)))
+      const d = Math.min(c.rem, this.vz * DT)
+      c.rem -= d
+      const clear = c.k === 'rise' ? this.lift(d * c.dir, c.rem) : this.extend(d * c.dir)
+      if (c.rem <= 1e-9 || !clear) {
+        this.vz = 0
+        this.cmd = null
+      }
+    } else if (c?.k === 'turn') {
       this.v = 0
       this.w = Math.min(this.w + TURN_ACCEL * DT, TURN_RATE, Math.max(12, Math.sqrt(2 * TURN_ACCEL * c.rem)))
       const d = Math.min(c.rem, this.w * DT)
       this.h += d * c.dir
       c.rem -= d
+      if (this.kind === 'arm') {
+        const n = { x: this.site.start.x + sinDeg(this.h) * this.reach, y: this.site.start.y - cosDeg(this.h) * this.reach }
+        const name = this.hit(n.x, n.y, BODY.arm.r)
+        if (name) {
+          this.h = h0
+          if (!this.bumping) { this.event('bump', name); this.say(`Knocked into the ${name}.`) }
+          this.bumping = true
+          c.rem = 0
+        } else { this.bumping = false; this.swing() }
+      }
       if (c.rem <= 1e-9) {
         this.h = Math.round(this.h * 1e6) / 1e6
         this.w = 0
@@ -446,7 +662,7 @@ export class Sim {
       }
     } else if (c?.k === 'drive') {
       const now = this.v * c.dir > 0 ? Math.abs(this.v) : 0
-      const v = Math.min(now + ACCEL * DT, this.speed, Math.max(2, Math.sqrt(2 * ACCEL * c.rem)))
+      const v = Math.min(now + ACCEL * DT, this.pace, Math.max(2, Math.sqrt(2 * ACCEL * c.rem)))
       const d = Math.min(c.rem, v * DT)
       this.v = v * c.dir
       this.advance(d * c.dir)
@@ -456,7 +672,7 @@ export class Sim {
         this.cmd = null
       }
     } else {
-      const target = c?.k === 'brake' ? 0 : this.go * this.speed
+      const target = c?.k === 'brake' ? 0 : this.go * this.pace
       const rate = (Math.abs(target) < Math.abs(this.v) || target * this.v < 0 ? BRAKE : ACCEL) * DT
       this.v = Math.abs(target - this.v) <= rate ? target : this.v + (target > this.v ? rate : -rate)
       if (this.v !== 0) this.advance(this.v * DT)
@@ -471,7 +687,7 @@ export class Sim {
     if (this.ending && !this.cmd) {
       this.status = 'done'
       this.sample()
-    } else if ((this.still = this.usesTimer || c?.k === 'wait' || Math.abs(this.x - x0) + Math.abs(this.y - y0) > 1e-6 || this.h !== h0 ? 0 : this.still + 1) >= STUCK * 50) {
+    } else if ((this.still = this.usesTimer || c?.k === 'wait' || this.moving || Math.abs(this.x - x0) + Math.abs(this.y - y0) + Math.abs(this.z - z0) > 1e-6 || this.h !== h0 ? 0 : this.still + 1) >= STUCK * 50) {
       this.stuck = true
       this.status = 'timeout'
       this.sample()
@@ -481,17 +697,52 @@ export class Sim {
     }
   }
 
+  private get pace() {
+    return this.speed * (this.kind === 'dog' && this.stance !== 'walk' ? 0.6 : 1)
+  }
+  /** Up or down. Returns false when something is in the way. */
+  private lift(d: number, left: number) {
+    const top = this.kind === 'arm' ? ARM.top : CEILING
+    const off = this.z - this.base
+    const floor = this.below(this.x, this.y, this.held) + off
+    const to = this.z + d
+    if (d < 0 && to <= floor) {
+      this.z = floor
+      // Touching down is fine. Being told to go much further than that is not.
+      if (this.kind === 'arm' && left > 4 && !this.bumping) { this.event('bump', 'bench'); this.say('Pressed into something below.') }
+      return false
+    }
+    if (d > 0) for (const o of this.solids) if (o.under !== undefined && circleHits(o, this.x, this.y, BODY[this.kind].r) && this.z + BODY[this.kind].tall <= o.under && to + BODY[this.kind].tall > o.under) return false
+    this.z = Math.min(top, to)
+    return this.z < top
+  }
+  private extend(d: number) {
+    const r = Math.min(ARM.max, Math.max(ARM.min, this.reach + d))
+    const x = this.site.start.x + sinDeg(this.h) * r, y = this.site.start.y - cosDeg(this.h) * r
+    const name = this.hit(x, y, BODY.arm.r)
+    if (name) {
+      if (!this.bumping) { this.event('bump', name); this.say(`Knocked into the ${name}.`) }
+      this.bumping = true
+      return false
+    }
+    this.bumping = false
+    const end = r !== this.reach + d
+    this.reach = r
+    this.swing()
+    if (end) this.say(d > 0 ? 'The arm is fully stretched.' : 'The arm is fully folded.')
+    return !end
+  }
   private advance(d: number) {
     const fx = sinDeg(this.h), fy = -cosDeg(this.h)
     this.odo += d
     let k = d
-    let name = this.hit(this.x + fx * k, this.y + fy * k, ROBOT.r)
+    let name = this.hit(this.x + fx * k, this.y + fy * k, BODY[this.kind].r)
     if (name) {
       // Creep up to the surface, then stay there with the wheels spinning.
       let lo = 0
       for (let i = 0; i < 6; i++) {
         const mid = (lo + k) / 2
-        if (this.hit(this.x + fx * mid, this.y + fy * mid, ROBOT.r)) k = mid
+        if (this.hit(this.x + fx * mid, this.y + fy * mid, BODY[this.kind].r)) k = mid
         else lo = mid
       }
       k = lo
@@ -507,7 +758,14 @@ export class Sim {
 
   private afterMove() {
     const s = this.site
-    const front = this.v > 0 ? this.hit(this.x + sinDeg(this.h), this.y - cosDeg(this.h), ROBOT.r) : null
+    if (this.kind === 'dog') this.z = this.below(this.x, this.y)
+    if (this.held) this.carry()
+    if (this.moving) {
+      const who = this.solids.find((o) => o.move && circleHits(o, this.x, this.y, BODY[this.kind].r - 0.5) && !this.passes(o))
+      if (who && !this.bumping) { this.event('bump', who.name); this.say(`In the way of the ${who.name}.`) }
+      this.bumping = !!who || (this.bumping && this.v !== 0)
+    }
+    const front = this.v > 0 ? this.hit(this.x + sinDeg(this.h), this.y - cosDeg(this.h), BODY[this.kind].r) : null
     if (front && !this.pressed) this.event('touch', front)
     if (this.v !== 0 || this.w !== 0) this.pressed = !!front
     for (const z of s.zones)
@@ -515,7 +773,7 @@ export class Sim {
         if (this.visits[this.visits.length - 1] !== z.name && (z.role === 'goal' || z.role === 'mark')) this.visits.push(z.name)
         this.visited.add(z.name)
       }
-    if (this.hasWater)
+    if (this.hasWater && !(this.kind === 'drone' && this.z > 2) && this.kind !== 'arm')
       for (const z of s.zones)
         if (z.role === 'water' && circleHits(z, this.x, this.y, ROBOT.wheel)) {
           this.event('water', z.name)
@@ -523,7 +781,7 @@ export class Sim {
           this.status = 'water'
           return
         }
-    if (!s.walled && (this.x < 0 || this.y < 0 || this.x > s.w || this.y > s.h)) {
+    if (!s.walled && this.kind !== 'arm' && (this.x < 0 || this.y < 0 || this.x > s.w || this.y > s.h)) {
       this.event('edge')
       this.say('Drove off the edge.')
       this.status = 'edge'
@@ -542,7 +800,7 @@ export class Sim {
     }
   }
   private sample() {
-    this.trace.push({ t: this.t, x: this.x, y: this.y, h: this.h, d: this.distance, v: this.v, c: this.colour, id: this.active })
+    this.trace.push({ t: this.t, x: this.x, y: this.y, h: this.h, d: this.distance, v: this.v, c: this.colour, id: this.active, ...(this.kind === 'rover' ? {} : { z: this.z, st: this.stance }) })
   }
 }
 const truthy = (v: Val) => (typeof v === 'string' ? v !== '' : !!v)
