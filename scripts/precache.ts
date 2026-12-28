@@ -8,7 +8,7 @@ const files: string[] = []
 const walk = (dir: string) => readdirSync(dir).forEach((f) => { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (!p.endsWith('.br')) files.push(p) })
 walk('dist')
 const LATIN = /-(cyrillic|greek|vietnamese)(-ext)?-/
-const keep = files.filter((f) => !f.endsWith('sw.js') && !f.endsWith('.html') && !LATIN.test(f) && !f.includes('lexend-latin-ext')).map((f) => f.slice(4).replaceAll('\\', '/'))
+const keep = files.filter((f) => !f.endsWith('sw.js') && !f.includes('spin/') && !f.endsWith('.html') && !LATIN.test(f) && !f.includes('lexend-latin-ext')).map((f) => f.slice(4).replaceAll('\\', '/'))
 const version = createHash('sha256').update(files.map((f) => f + createHash('sha256').update(readFileSync(f)).digest('hex')).join()).digest('hex').slice(0, 10)
 const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).replace('FILES = []', `FILES = ${JSON.stringify(['/', ...keep])}`)
 writeFileSync('dist/sw.js', sw)
