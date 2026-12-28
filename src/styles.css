@@ -410,7 +410,7 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 30p
 /* Coding on a small screen: the steps move into the top bar, and the task folds away once you start */
 .brief-tog { display: none } .where { display: none }
 @media (max-width: 859px) {
-  .lab { transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1) } .lab.editing:not(.live) { grid-template-rows: minmax(190px, 29dvh) minmax(0, 1fr) var(--bar) }
+  .lab.editing:not(.live) { grid-template-rows: minmax(190px, 29dvh) minmax(0, 1fr) var(--bar) }
   .brief h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px } .brief-tog { display: inline-flex; align-items: center; flex: none; min-height: 32px; padding: 0 12px; border-radius: 10px; background: var(--card2); font: 650 .84rem/1 var(--text, inherit); letter-spacing: 0 }
   .brief.slim { padding-top: 8px; padding-bottom: 0 } .brief.slim .task, .brief.slim .where { display: none } .brief.slim h2 { font-size: 1.05rem; margin: 0 }
 }

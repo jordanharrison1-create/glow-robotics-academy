@@ -191,7 +191,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const coach = quiet || best || live || result ? null : COACH[level.id]?.({ tries, edited }) ?? null
 
   return (
-    <div className={cx('lab', live && 'live', edited && 'editing', coach && `coach-${coach[0]}`)}>
+    <div className={cx('lab', live && 'live', edited && !result && 'editing', coach && `coach-${coach[0]}`)}>
       <div className="lab-view">
         <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} gap={result && run.state === 'done' ? result.gap : null} />
         {result && run.state === 'done' && <Result r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}

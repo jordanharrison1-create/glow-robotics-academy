@@ -649,6 +649,8 @@ export class World {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.fx.view(h * this.ratio, this.camera.fov)
+    // A new size clears the canvas, so paint it again now. Otherwise the view blinks.
+    if (this.started) this.renderer.render(this.scene, this.camera)
   }
   // ---------- moments ----------
   /** Seconds left of any animation that should keep the picture moving. */
@@ -670,7 +672,31 @@ export class World {
   cheer(stars = 3) {
     if (this.still) return
     this.party = 4.5
+    this.swing = this.openSide()
+    this.since = 0
     for (let i = 0; i < stars; i++) this.burst({ n: 60, y: 0.35, up: 2.6, out: 1.1, colour: ['#54c3c5', '#f59688', '#f3b541', '#ffffff'], life: 1.9, size: 0.045, fall: 2.3 })
+  }
+  private swing: [number, number] = [0, 1.25]
+  private since = 0
+  /** The clearest side to film the robot from, and how high the camera has to be there. */
+  private openSide(): [number, number] {
+    const { x, y, h } = this.pose, front = Math.PI - (h * Math.PI) / 180, R = 2.5 / U
+    const blocked = (a: number) => {
+      for (let k = 1; k <= 8; k++) {
+        const px = x + (Math.sin(a) * R * k) / 8, py = y + (Math.cos(a) * R * k) / 8
+        if (this.site.obstacles.some((o) => o.tall > 12 && px > o.x - 14 && px < o.x + o.w + 14 && py > o.y - 14 && py < o.y + o.h + 14)) return 1
+        if (this.site.walled && (px < 0 || py < 0 || px > this.site.w || py > this.site.h)) return 0.6
+      }
+      return 0
+    }
+    let best = front, low = 9
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2
+      let c = (1 - Math.cos(a - front)) * 0.25
+      for (let j = -3; j <= 3; j++) c += blocked(a + j * 0.2) * (j ? 0.7 : 1)
+      if (c < low) { low = c; best = a }
+    }
+    return [best, low > 0.9 ? 2.5 : 1.25]
   }
   /** Opens close to the robot and pulls back to show the whole site. */
   open() { if (!this.still) this.intro = 1 }
@@ -679,7 +705,7 @@ export class World {
   private aim() {
     if (this.party > 0 || this.mode === 'chase') {
       const hd = (-this.pose.h * Math.PI) / 180, x = this.px(this.pose.x), z = this.pz(this.pose.y)
-      const [r, up, a] = this.party > 0 ? [2.5, 1.25, this.time * 0.8] : [2.1, 1.3, hd]
+      const [r, up, a] = this.party > 0 ? [this.swing[1] > 2 ? 1.7 : 2.5, this.swing[1], this.swing[0] + Math.sin(this.since * 0.75 - 0.9) * 0.55] : [2.1, 1.3, hd]
       const ahead = this.party > 0 ? 0 : 0.8
       this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 - this.inset * 0.9, z - Math.cos(hd) * ahead)
       this.eyeTo.set(x + Math.sin(a) * r, up, z + Math.cos(a) * r)
@@ -720,6 +746,7 @@ export class World {
     }
     if (this.intro > 0) this.intro = Math.max(0, this.intro - dt / 1.7)
     this.party = Math.max(0, this.party - dt)
+    this.since += dt
     const k = !this.started || this.still ? 1 : 1 - Math.exp(-dt * (this.intro > 0 ? 0.6 + (1 - this.intro) * 3 : this.mode === 'chase' ? 5 : 3.2))
     this.eye.lerp(this.eyeTo, k)
     this.look.lerp(this.lookTo, k)
