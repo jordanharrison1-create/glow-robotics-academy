@@ -4,6 +4,9 @@ import { CASES } from '../content/cases.ts'
 import { closeness, dailyRounds, leagueMission, weekOf } from '../content/daily.ts'
 import { LEVELS, programOf } from '../content/levels.ts'
 import { MODULES, stageKey } from '../content/modules.ts'
+import { JOBS } from '../content/jobs.ts'
+import { ROBOTS } from '../content/robots.ts'
+import { readFileSync } from 'node:fs'
 import { judgeRun, stopEarly, type Goal } from '../engine/judge.ts'
 import { runAll } from '../engine/sim.ts'
 import { toPython, parsePython } from '../engine/python.ts'
@@ -83,4 +86,11 @@ test('every level belongs to a module and every stage has its own key', () => {
   for (const l of LEVELS) assert.ok(used.has(l.id), l.id)
   const keys = MODULES.flatMap((m) => m.stages.map((_, i) => stageKey(m, i)))
   assert.equal(new Set(keys).size, keys.length)
+})
+
+test('the robots page and the job count match the missions that exist', () => {
+  const all = [...LEVELS, ...JOBS]
+  for (const r of ROBOTS) assert.ok(all.some((l) => (l.sites[0].robot ?? 'rover') === r.kind), `${r.kind} has no mission`)
+  const page = readFileSync(new URL('../src/student/Missions.tsx', import.meta.url), 'utf8')
+  assert.equal(Number(page.match(/JOB_COUNT = (\d+)/)![1]), JOBS.length)
 })

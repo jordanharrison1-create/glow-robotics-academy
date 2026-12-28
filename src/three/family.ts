@@ -126,7 +126,7 @@ function dog({ add, group, root }: Kit) {
   const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
     const hip = group(body, i * HX, 0, j * HZ)
     add(hip, 'dark', cyl(0.058, 0.07, i * 0.018, 0, 0, 'x', 22))
-    add(hip, 'stripe', cyl(0.034, 0.012, i * 0.056, 0, 0, 'x', 20))
+    add(hip, 'stripe', cyl(0.036, 0.016, i * 0.064, 0, 0, 'x', 28))
     const thigh = group(hip, i * 0.03, 0, 0)
     add(thigh, 'shell', limb(0.056, 0.036, A, 0.62))
     add(thigh, 'dark', cyl(0.034, 0.056, 0, -A, 0, 'x', 18))

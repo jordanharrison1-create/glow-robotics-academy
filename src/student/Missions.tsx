@@ -16,7 +16,9 @@ export function useOpenTo() {
   const s = useBackend((b) => student(b)?.class.settings)
   return s?.pace === 'together' ? s.open : 99
 }
-const JOB_COUNT = 23
+// Counted by hand so this page doesn't load every job. tests/structure checks it.
+export const JOB_COUNT = 44
+const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$)/.test(k)
 
 export function Missions() {
   const p = useProgress((x) => x)
@@ -25,7 +27,7 @@ export function Missions() {
   const xp = totalXp(p), r = rankOf(xp), day = dayKey()
   const next = MODULES.find((m) => !moduleDone(p, m.id) && m.n <= openTo) ?? null
   const counts = p.counts[day] ?? {}
-  const st = streak(p.days), jobsDone = Object.keys(p.done).filter((k) => k.startsWith('l:j-')).length
+  const st = streak(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
   return (
     <div className="wrap">
@@ -69,9 +71,10 @@ export function Missions() {
         </ol>
       </section>
       <a className="py-cta sec" href="#python"><img src={asset('art/python.webp')} alt="" loading="lazy" /><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
+      <a className="meet sec c-blue" href="#robots"><h2>Seven robots</h2><p>One flies, one climbs, one has hands. See how each moves and pick one to program.</p><div className="row3">{['dog', 'humanoid', 'drone'].map((k) => <img key={k} src={asset(`art/bot-${k}.webp`)} alt="" loading="lazy" />)}</div></a>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
-        <div className="places">{(['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
+        <div className="places">{(['wind', 'plant', 'factory', 'home', 'street', 'hospital', 'port', 'farm'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
         <section className="studio-cta" style={{ marginTop: 14 }}><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
       </section>
     </div>

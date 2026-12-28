@@ -89,8 +89,8 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
     for (const e of [-1, 1]) b.box('crane', w, h * 0.3, 0.03, x, h * 0.9, z + e * (d / 2))
   } else if (o.kind === 'sofa') {
     b.box('sofaA', w, h * 0.5, d, x, h * 0.28, z, 0, 0.05)
-    b.box('sofaA', w, h * 0.72, d * 0.26, x, h * 0.64, z - d * 0.36, 0, 0.05)
-    for (const e of [-1, 1]) b.box('sofaA', 0.16, h * 0.78, d, x + e * (w / 2 - 0.08), h * 0.39, z, 0, 0.05)
+    b.box('sofaA', w - 0.04, h * 0.72, d * 0.26, x, h * 0.64, z - d * 0.36, 0, 0.05)
+    for (const e of [-1, 1]) b.box('sofaA', 0.17, h * 0.78, d + 0.03, x + e * (w / 2 - 0.08), h * 0.39, z, 0, 0.05)
     const n = Math.max(2, Math.round((w - 0.32) / 0.75))
     for (let i = 0; i < n; i++) b.box('sofaB', (w - 0.34) / n - 0.02, 0.12, d * 0.66, x - (w - 0.34) / 2 + ((i + 0.5) * (w - 0.34)) / n, h * 0.58, z + d * 0.12, 0, 0.04)
     b.put('c2', new RoundedBoxGeometry(0.3, 0.3, 0.09, 2, 0.04).rotateX(-0.35).rotateY(0.3).translate(x - w * 0.3, h * 0.92, z - d * 0.08))

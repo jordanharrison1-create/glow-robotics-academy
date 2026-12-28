@@ -11,7 +11,7 @@ import { caseCount, part, starCount, useClass, xpOf } from './data.ts'
 
 const CAN: [string, (id: string) => boolean][] = [
   ['Puts instructions in the right order', (x) => /^m2-(fix|corner)/.test(x)], ['Uses loops to avoid repeating code', (x) => x === 'm3-repeat' || /^j-(port-lap|ward-round|trk)/.test(x)],
-  ['Breaks a big job into smaller blocks', (x) => x === 'm4-block'], ['Uses sensors to react to the surroundings', (x) => /^m5-/.test(x)], ['Writes programs that make decisions', (x) => x === 'm6-both' || x === 'm6-stretch'],
+  ['Breaks a big job into smaller blocks', (x) => x === 'm4-block'], ['Uses sensors to react to the surroundings', (x) => /^m5-/.test(x)], ['Writes programs that make decisions', (x) => x === 'm6-dog' || x === 'm6-both' || x === 'm6-stretch'],
   ['Reads and changes Python', (x) => /^m8-/.test(x)], ['Builds a robot that works without a set route', (x) => /^m9-auto/.test(x)], ['Solves a problem in three unseen places with one program', (x) => x === 'boss'],
 ]
 export function Report({ id }: { id: string }) {

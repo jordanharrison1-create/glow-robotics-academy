@@ -9,20 +9,20 @@ import { SiteMap } from '../lab/SiteMap.tsx'
 import { toneOf } from '../ui/Marks.tsx'
 import { asset, cx, Stars } from '../ui/ui.tsx'
 
-// Work for the robot, chosen by the student. Seven places, real sorts of client, three grades.
+// Work for the robot, chosen by the student. Twelve places, real sorts of client, three grades.
 
-export const PLACES = ['farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue', 'track'] as const satisfies readonly SiteKind[]
+export const PLACES = ['wind', 'plant', 'factory', 'home', 'street', 'farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue', 'track'] as const satisfies readonly SiteKind[]
 const GRADE = ['', 'Drives and turns', 'Loops and sensors', 'Decisions']
 
 export function Jobs({ at }: { at: string }) {
-  const [place, setPlace] = useState<string>(PLACES.includes(at as (typeof PLACES)[number]) ? at : 'farm')
+  const [place, setPlace] = useState<string>(PLACES.includes(at as (typeof PLACES)[number]) ? at : 'wind')
   const done = useProgress((p) => p.done)
   const list = JOBS.filter((j) => j.sites[0].kind === place).sort((a, b) => a.job!.grade - b.job!.grade)
   const total = JOBS.filter((j) => done[`l:${j.id}`]).length
   const n = PLACES.indexOf(place as (typeof PLACES)[number])
   return (
     <div className={`jobs c-${toneOf(n)}`}>
-      <div className="place"><img src={asset(`art/${place}.webp`)} alt="" key={place} /><div className="wrap"><p className="eyebrow">Job board, {total} of {JOBS.length} done</p><h1>{SITE_KINDS[place as SiteKind].name}</h1><p>{SITE_KINDS[place as SiteKind].line}</p></div></div>
+      <div className="place"><img src={asset(`art/${place}.webp`)} alt="" key={place} /><div className="wrap"><p className="eyebrow">Job board, {total} of {JOBS.length} done</p><h1>{SITE_KINDS[place as SiteKind].name}</h1><p>{SITE_KINDS[place as SiteKind].line}</p><a className="btn dark" style={{ marginTop: 16 }} href="#robots">Meet the robots</a></div></div>
       <div className="wrap">
         <div className="places" role="group" aria-label="Places">
           {PLACES.map((k, i) => <button key={k} className={`c-${toneOf(i)}`} aria-pressed={k === place} onClick={() => { setPlace(k); history.replaceState(null, '', `#jobs-${k}`) }}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></button>)}
@@ -32,7 +32,7 @@ export function Jobs({ at }: { at: string }) {
             const d = done[`l:${j.id}`], g = j.job!.grade
             return (
               <a key={j.id} data-rise className="ticket" href={`#level-${j.id}`}>
-                <SiteMap site={j.sites[0]} className="thumb" label="" />
+                <SiteMap site={j.sites[0]} className="thumb" label="" />{j.sites[0].robot && <span className="by"><img src={asset(`art/bot-${j.sites[0].robot}.webp`)} alt="" loading="lazy" /></span>}
                 <div><p className="eyebrow">{j.job!.client}</p><h2>{j.title}</h2><p>{j.brief}</p>
                   <div className="row"><span className="grade" title={`Level ${g} of 3`}>{[1, 2, 3].map((x) => <i key={x} className={cx(x <= g && 'on')} />)}<span className="sr">Level {g} of 3. </span>{GRADE[g]}</span>{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+{XP.job + (g - 1) * 10} XP</span>}</div>
                 </div>

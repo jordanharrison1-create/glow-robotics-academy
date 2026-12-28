@@ -75,10 +75,10 @@ const COURSE: Module[] = [
       { k: 'predict', site: S.trackOpen, code: 'robot.drive(50)\nrobot.turn(90)\nrobot.drive(30)', ask: 'Tap where the robot will stop.', learn: 'The robot does one thing at a time, in order, from the top.' },
       { k: 'predict', site: S.trackOpen, code: 'robot.turn(90)\nrobot.drive(50)\nrobot.drive(30)', ask: 'The same distances in a different order. Where now?', learn: 'Turning first sends both drives the same way. Same blocks, new place.' },
       { k: 'level', id: 'm2-fix', role: 'Change' },
-      { k: 'level', id: 'm2-corner', role: 'Make' },
+      { k: 'level', id: 'm2-fly', role: 'Make' },
       reflect('Explain to someone who missed the class why the order of the blocks matters. Use your own example.', 'If you turn before you drive', 'An everyday example is', 'The computer does not'),
     ],
-    stretch: 'm2-stretch', badge: { id: 'on-the-mark', name: 'On the Mark', line: 'Stopped exactly where planned' },
+    stretch: 'm2-stretch', badge: { id: 'on-the-mark', name: 'On the Mark', line: 'Took off, flew over and landed on the pad' },
   },
   {
     n: 3, id: 'm3', title: 'Robot Mower 1: The Square', site: 'garden', idea: 'Loops', minutes: 40,
@@ -120,10 +120,10 @@ const COURSE: Module[] = [
         ],
       },
       { k: 'level', id: 'm5-stop', role: 'Change' },
-      { k: 'level', id: 'm5-dock', role: 'Make' },
+      { k: 'level', id: 'm5-street', role: 'Make' },
       reflect('Name something at home, in school or in town that uses a sensor. What does it measure, and what does it do with the number?', 'It measures', 'When the reading', 'If the sensor was wrong'),
     ],
-    stretch: 'm5-stretch', badge: { id: 'sensor', name: 'Sensor Tech', line: 'Used three sensors in one delivery' },
+    stretch: 'm5-stretch', badge: { id: 'sensor', name: 'Sensor Tech', line: 'Crossed a street by watching, not guessing' },
   },
   {
     n: 6, id: 'm6', title: 'Decide', site: 'rescue', idea: 'If, else', minutes: 40,
@@ -137,10 +137,10 @@ const COURSE: Module[] = [
         ],
       },
       { k: 'level', id: 'm6-look', role: 'Change' },
-      { k: 'level', id: 'm6-both', role: 'Make' },
+      { k: 'level', id: 'm6-dog', role: 'Make' },
       reflect('Rescue teams really do use robots like this. What decision would you never leave to the robot alone?', 'I would let the robot decide', 'A person should decide', 'The risk is'),
     ],
-    stretch: 'm6-stretch', badge: { id: 'decider', name: 'Decision Maker', line: 'One program, two buildings' },
+    stretch: 'm6-stretch', badge: { id: 'decider', name: 'Decision Maker', line: 'One program, any order of obstacles' },
   },
   {
     n: 7, id: 'm7', title: 'Debugging Detective', site: 'rescue', idea: 'Fixing is a method', minutes: 40,
@@ -153,7 +153,7 @@ const COURSE: Module[] = [
     badge: { id: 'detective', name: 'Detective', line: 'Closed three cases and fixed two faults at once' },
   },
   {
-    n: 8, id: 'm8', title: 'Same Robot, New Language', site: 'warehouse', idea: 'Variables and Python', minutes: 40,
+    n: 8, id: 'm8', title: 'A New Language', site: 'warehouse', idea: 'Variables and Python', minutes: 40,
     hook: 'You have been writing Python all along. You just could not see it yet.',
     stages: [
       {
@@ -165,10 +165,10 @@ const COURSE: Module[] = [
         ],
       },
       { k: 'level', id: 'm8-edit', role: 'Change' },
-      { k: 'level', id: 'm8-deliver', role: 'Make' },
+      { k: 'level', id: 'm8-stack', role: 'Make' },
       reflect('Blocks or Python: which did you prefer today, and what is the other one better at?', 'Blocks are better for', 'Python is better for', 'The hardest part of Python was'),
     ],
-    stretch: 'm8-stretch', badge: { id: 'python', name: 'Python Pilot', line: 'Delivered a parcel in Python' },
+    stretch: 'm8-stretch', badge: { id: 'python', name: 'Python Pilot', line: 'Stacked a pallet in Python' },
   },
   {
     n: 9, id: 'm9', title: 'Robot Mower 3: On Its Own', site: 'garden', idea: 'Autonomy', minutes: 40,
@@ -196,7 +196,7 @@ const COURSE: Module[] = [
       { k: 'meet' }, { k: 'plan' }, { k: 'openrun' },
       reflect('Who did you design for, and what did you change once you thought about what they really need?', 'We designed for', 'At first we thought', 'We changed it because'),
     ],
-    badge: { id: 'designer', name: 'Designer', line: 'Planned a robot for a real person' },
+    stretch: 'm10-help', badge: { id: 'designer', name: 'Designer', line: 'Planned a robot for a real person' },
   },
   {
     n: 11, id: 'm11', title: 'Showcase and Boss', site: 'rescue', idea: 'Explain your thinking', minutes: 40,

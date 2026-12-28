@@ -5,12 +5,13 @@ import { SITE_KINDS } from '../../content/sites.ts'
 import type { SiteKind } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
 import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
+import { Crew } from '../ui/Crew.tsx'
 import { Route } from '../ui/Route.tsx'
 import { Spin } from './Spin.tsx'
 import { asset } from '../ui/ui.tsx'
 
 const IdeaBench = lazy(() => import('../student/Explore.tsx').then((m) => ({ default: m.IdeaBench })))
-const PLACES: [SiteKind, string][] = [['warehouse', 'Deliver a crate and stop in time'], ['farm', 'Walk the rows, find the dry patch'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter']]
+const PLACES: [SiteKind, string][] = [['wind', 'Inspect a turbine from the air'], ['plant', 'Climb, crouch and patrol'], ['factory', 'Sort and stack without a mistake'], ['home', 'Fetch the right box for someone'], ['street', 'Cross when nobody is in the way'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['farm', 'Walk the rows, find the dry patch'], ['warehouse', 'Deliver a crate and stop in time'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter']]
 const TY = [['Personal growth', 'Students fail safely, fix it and see their own progress.'], ['Being a learner', 'They set a goal, reflect every week and build a portfolio.'], ['Civic and community engagement', 'The final project starts with somebody else\'s problem.'], ['Career exploration', 'Every module shows who does this work and how they got there.']]
 
 /** Loads its content only when it is about to be seen. */
@@ -43,7 +44,12 @@ export function Landing() {
       </div></section>
 
       <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>One robot. Six places to work.</h2><p className="lead">Each one asks for a different way of thinking, and every job comes from somebody who needs it done.</p></div>
+        <div className="head" data-rise><h2>Seven robots. Same code.</h2><p className="lead">Learn to drive one and you can fly another. Each new robot moves in its own way and brings one new idea.</p></div>
+        <Crew />
+      </div></section>
+
+      <section className="band"><div className="wrap">
+        <div className="head" data-rise><h2>Twelve places to work</h2><p className="lead">Each one asks for a different way of thinking, and every job comes from somebody who needs it done.</p></div>
         <div className="reel">{PLACES.map(([k, t], i) => <a key={k} href={`#jobs-${k}`} className={`c-${toneOf(i)}`}><b>{SITE_KINDS[k].name}</b><span>{t}</span><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /></a>)}</div>
       </div></section>
 

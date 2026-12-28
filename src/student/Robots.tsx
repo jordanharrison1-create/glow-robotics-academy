@@ -70,13 +70,13 @@ export function Robots({ at }: { at: string }) {
             {r.kind !== 'rover' && <p>Loops, sensors, decisions and variables work exactly as before.</p>}
           </section>
         </div>
-        <section className="fact"><b>At work</b><p>{r.fact}</p><a href={r.source[1]} {...(r.source[1].startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{r.source[0]}</a></section>
+        <section className="atwork"><b>At work</b><p>{r.fact}</p><a href={r.source[1]} {...(r.source[1].startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{r.source[0]}</a></section>
         <section className="sec">
           <div className="sec-head"><h2>Program it</h2><a href={`#${mod.id}-1`}>In the course: {mod.title}</a></div>
           <div className="shot-grid jobs3">
             {show.map((l) => { const d = done[`l:${l.id}`]; return <a key={l.id} data-rise className="ticket flat" href={`#level-${l.id}`}><div><p className="eyebrow">{l.job ? l.job.skill : `Week ${l.module + 1}`}</p><h3>{l.title}</h3><p>{l.brief.split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.')}</p>{d && <div className="row"><Stars n={d.stars ?? 1} /></div>}</div><Icon id="next" /></a> })}
           </div>
-          {r.kind === 'rover' && <a className="btn" href="#jobs">All jobs for the rover</a>}
+          {r.kind === 'rover' && <a className="btn" style={{ marginTop: 14 }} href="#jobs">All jobs for the rover</a>}
         </section>
       </div>
     </div>

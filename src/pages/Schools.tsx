@@ -10,7 +10,7 @@ import { asset, Switch } from '../ui/ui.tsx'
 type Reader = { id: string; name: string; lead: string; points: [string, string][]; links: [string, string][] }
 const READERS: Reader[] = [
   { id: 'principal', name: 'Principal', lead: 'One TY module, planned and ready, with nothing to buy but the places.', points: [
-    ['No kits', 'Nothing to store, charge, lose or replace. The robot is on the screen.'],
+    ['No kits', 'Nothing to store, charge, lose or replace. Seven robots, from a drone to a humanoid, are on the screen.'],
     ['Any teacher', 'Each class comes with its script, timer and answers, so a substitute can take it too.'],
     ['A known cost', 'The price depends on student numbers and stops at €1,250 for the school year.'],
     ['Proof it worked', 'The class answers ten questions in week one and ten new ones at the end. You see the growth in each skill.'],

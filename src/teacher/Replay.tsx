@@ -47,7 +47,7 @@ export function Replay({ id }: { id: string }) {
     for (const s of list) for (const k of Object.keys(s.p.best)) if (findLevel(k)) n.set(k, (n.get(k) ?? 0) + 1)
     return [...n].map(([k, c]) => ({ l: findLevel(k)!, c })).filter((x) => x.c > 1).sort((a, b) => b.l.module - a.l.module || b.c - a.c)
   }, [list])
-  const l = findLevel(id) ?? (options.find((x) => x.l.id === 'm2-corner') ?? options[0])?.l
+  const l = findLevel(id) ?? (options.find((x) => x.l.id === 'm2-fly') ?? options[0])?.l
   if (!pupils) return <div className="wrap mute">Loading</div>
   if (!cls || !l || !options.length) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Class replay</h1><p>Once two students have passed the same challenge, you can run everyone's answers together here.</p><a className="btn main" href="#teacher">Back to today</a></div>
   return <Theatre key={l.id} l={l} list={list} options={options} />
