@@ -47,6 +47,7 @@ Flow: browser, to one server in the EU, to one database file on that server. Wor
 - [ ] Ask two or three TY students and one parent to read the notices and say what is unclear
 - [ ] Write down how you check that a teacher is who they say they are
 - [ ] Independent security test
+- [ ] Check the live lesson note with the solicitor: votes and who is connected are held in the server's memory during a lesson, shown to the teacher as totals only, and never written to the database
 - [ ] Write a breach plan (72 hours to tell the Data Protection Commission)
 
 Signed: ______________________ Date: ______________

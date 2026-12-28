@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 export const moving = () => document.documentElement.dataset.motion !== 'off'
 
 // ---------- page changes ----------
-type Doc = Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }
+type Doc = Document & { startViewTransition?: (f: () => void) => { finished: Promise<void>; ready: Promise<void> } }
 /** Steps in a module slide the way you are going. Other pages lift into place, and pictures travel with you. */
 const place = (h: string) => { const m = /^(m\d+)-(\d+)$/.exec(h); return m ? { m: m[1], n: +m[2] } : null }
 let from = typeof location === 'undefined' ? '' : location.hash.slice(1)
@@ -15,7 +15,10 @@ export function movePage(update: () => void) {
   from = to
   if (!d.startViewTransition || !moving() || document.hidden || scrollY > innerHeight * 1.5) return update()
   d.documentElement.dataset.go = a && b && a.m === b.m ? (b.n > a.n ? 'next' : 'prev') : 'page'
-  d.startViewTransition(() => flushSync(update)).finished.catch(() => null)
+  // A quick second tap cuts the first change short, which the browser reports as an error. It isn't one.
+  const t = d.startViewTransition(() => flushSync(update))
+  t.ready.catch(() => null)
+  t.finished.catch(() => null)
 }
 
 // ---------- things arriving as you scroll, and light that follows the pointer ----------

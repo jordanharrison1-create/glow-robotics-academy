@@ -9,6 +9,8 @@ import { PyView } from '../editor/Python.tsx'
 import { Stage } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { Icon } from '../ui/icons.tsx'
+import { liveCount } from '../api/live.ts'
+import { LiveButtons, useLive, VoteBoard } from './LiveControls.tsx'
 import { cx, Seg } from '../ui/ui.tsx'
 
 const clock = (s: number) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`
@@ -16,12 +18,14 @@ const clock = (s: number) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}
 /** Full-screen lesson for the projector. The big words are for the class. The notes are for the teacher and can be hidden. */
 export function Player({ id }: { id: string }) {
   const m = moduleById(id)!, l = lessonById(id)!
-  const [i, setI] = useState(0)
-  const [left, setLeft] = useState<number>(TIMES[0][2] * 60)
+  // Coming back to a live lesson picks up where the class is
+  const [i, setI] = useState(() => { const l = liveCount.get().live; return l?.m === id ? TIMES.findIndex((t) => t[0] === l.k) : 0 })
+  const [left, setLeft] = useState<number>(TIMES[i][2] * 60)
   const [run, setRun] = useState(true)
   const [notes, setNotes] = useState(true)
   const [answer, setAnswer] = useState<string | null>(null)
   const [k, name, min] = TIMES[i]
+  const live = useLive(id, k)
   useEffect(() => {
     if (!run) return
     const end = Date.now() + left * 1000
@@ -40,7 +44,7 @@ export function Player({ id }: { id: string }) {
     <div className="player">
       <div className="player-top">
         <nav className="path" aria-label="Lesson parts">{TIMES.map(([kk, n, mm], j) => <button key={kk} aria-current={j === i ? 'step' : undefined} onClick={() => to(j)}>{n} <span className="mono">{mm}</span></button>)}</nav>
-        <div className="row"><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} ><Icon id={run ? 'pause' : 'play'} size={16} /><span className="sr">{run ? 'Pause the timer' : 'Start the timer'}, time left </span>{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
+        <div className="row"><LiveButtons l={live} /><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} ><Icon id={run ? 'pause' : 'play'} size={16} /><span className="sr">{run ? 'Pause the timer' : 'Start the timer'}, time left </span>{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
       </div>
       {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{findLevel(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
         <div className={cx('player-body', !notes && 'wide')}>
@@ -48,12 +52,17 @@ export function Player({ id }: { id: string }) {
             <p className="note">{m.title}. {name}, {min} minutes</p>
             <p className="say">{k === 'hook' ? l.hook.say : k === 'predict' ? l.predict.say : k === 'main' ? l.main.say : k === 'share' ? l.share.say : l.reflect.say}</p>
             {openNext(id, k) && <p className="open-next"><Icon id="eye" size={26} />{openNext(id, k)}</p>}
-            {board && <ol className="board-list">{board.map((x) => <li key={x}>{x}</li>)}</ol>}
+            {board && !(k === 'share' && live.on?.vote) && <ol className="board-list">{board.map((x) => <li key={x}>{x}</li>)}</ol>}
+            {k === 'share' && <VoteBoard l={live} m={id} />}
+            {live.err && <p className="note warn" role="alert">{live.err}</p>}
+            {live.on && k !== 'share' && live.c.here > 0 && <div className="live-done"><span className="vote-bar"><i style={{ width: `${(live.c.done / live.c.here) * 100}%` }} /></span><b>{live.c.done} of {live.c.here} have finished this step</b></div>}
             {k === 'hook' && <dl className="words big">{l.words.map(([w, d]) => <div key={w}><dt>{w}</dt><dd>{d}</dd></div>)}</dl>}
           </section>
           {notes && (
             <aside className="notes" aria-label="Teacher notes">
               <h2>Your notes</h2>
+              {!live.on && live.id && <div><h3>New: go live</h3><p>Press Go live and every student's screen follows this lesson. Eyes up pauses all of them while you talk.</p></div>}
+              {live.on && live.demo && <div><h3>See what students see</h3><p>Open <a href="#home">the student side</a> in this demo. Your lesson stays live.</p></div>}
               <div><h3>Say</h3><p>Read the large text aloud, or put it in your own words.</p></div>
               {k === 'hook' && <div><h3>Do</h3><p>{l.hook.do}</p></div>}
               {(k === 'predict' || k === 'main') && <div><h3>Students should see</h3><p>{l[k].see}</p></div>}
@@ -67,7 +76,7 @@ export function Player({ id }: { id: string }) {
           )}
         </div>
       )}
-      <div className="player-foot"><button className="btn" disabled={i === 0} onClick={() => to(i - 1)}><Icon id="back" size={18} />Back</button><span className="grow" />{i < TIMES.length - 1 ? <button className="btn main" onClick={() => to(i + 1)}>{TIMES[i + 1][1]}<Icon id="next" size={18} /></button> : <a className="btn main" href="#teacher">End lesson</a>}</div>
+      <div className="player-foot"><button className="btn" disabled={i === 0} onClick={() => to(i - 1)}><Icon id="back" size={18} />Back</button><span className="grow" />{i < TIMES.length - 1 ? <button className="btn main" onClick={() => to(i + 1)}>{TIMES[i + 1][1]}<Icon id="next" size={18} /></button> : <a className="btn main" href="#teacher" onClick={() => { if (live.on) live.send(null) }}>End lesson</a>}</div>
     </div>
   )
 }

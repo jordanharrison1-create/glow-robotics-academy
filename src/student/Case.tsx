@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { CASES, type Case } from '../../content/cases.ts'
 import { XP } from '../../content/game.ts'
 import { programOf, type Level } from '../../content/levels.ts'
@@ -39,7 +39,7 @@ export function Graph({ trace, kind, mark, at, onAt }: { trace: Sample[]; kind: 
         <path d={trace.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(val(p)).toFixed(1)}`).join('')} fill="none" stroke="var(--teal-ink)" strokeWidth="2.6" strokeLinejoin="round" />
         <path d={`M${x(s.t)} 4V${H - B}`} stroke="var(--ink)" strokeWidth="1.2" /><circle cx={x(s.t)} cy={y(val(s))} r="5" fill="var(--bg)" stroke="var(--ink)" strokeWidth="2.4" />
       </svg>
-      <input type="range" min={0} max={trace.length - 1} value={at} onChange={(e) => onAt(+e.target.value)} style={{ width: '100%', accentColor: 'var(--teal)', height: 40 }} aria-label="Move through the replay" aria-valuetext={`${s.t.toFixed(1)} seconds, ${Math.round(val(s))} ${unit}`} />
+      <input type="range" min={0} max={trace.length - 1} value={at} onChange={(e) => onAt(+e.target.value)} style={{ '--p': `${(at / Math.max(1, trace.length - 1)) * 100}%` } as CSSProperties} aria-label="Move through the replay" aria-valuetext={`${s.t.toFixed(1)} seconds, ${Math.round(val(s))} ${unit}`} />
     </figure>
   )
 }

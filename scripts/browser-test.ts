@@ -105,6 +105,23 @@ async function flows() {
   await go(t, 'studio'); await t.waitForTimeout(700)
   say(/Corner shop/.test(await text()), 'a student builds, solves and posts a mission, and the teacher sees it')
 
+  // A live lesson: the student's screen follows, votes and pauses
+  await go(s, 'home')
+  await go(t, 'teacher-play-m5'); await t.waitForTimeout(600)
+  await t.getByRole('button', { name: 'Go live' }).click()
+  await s.getByRole('link', { name: 'Go there' }).waitFor({ timeout: 8000 })
+  await t.getByRole('button', { name: /^Share/ }).first().click()
+  await t.getByRole('button', { name: 'Vote on it' }).click()
+  await s.getByRole('button', { name: 'As a backup' }).tap()
+  await t.getByText('1 of 1 have voted').waitFor({ timeout: 8000 })
+  await t.getByRole('button', { name: 'Eyes up' }).click()
+  await s.getByText('Eyes on the board').waitFor({ timeout: 8000 })
+  await t.getByRole('button', { name: 'Screens back on' }).click()
+  await s.getByText('Eyes on the board').waitFor({ state: 'detached', timeout: 8000 })
+  await t.getByRole('button', { name: /Stop live/ }).click()
+  await s.locator('.livebar').waitFor({ state: 'detached', timeout: 8000 })
+  say(true, 'student screens follow a live lesson, vote, pause and are let go')
+
   // Shared tablet
   await go(s, 'home')
   await s.getByRole('button', { name: 'Settings' }).tap()

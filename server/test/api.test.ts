@@ -232,3 +232,40 @@ test('Studio missions: solved ones only, kept to one class, and either side can 
   for (const x of ['f u c k this', 'total shit']) assert.ok(!textAllowed(x), x)
   for (const x of ['Ask your teacher. It was hit by a crate, was it?', 'Get to A, then B']) assert.ok(textAllowed(x), x)
 })
+
+test('live lesson: screens follow the teacher, votes are counted without names, and other classes hear nothing', async () => {
+  const t = await approved('live@school.example'), other = await approved('live2@school.example')
+  const c = await klass(t), c2 = await klass(other)
+  const s = await pupil(c.code, 'Aoife'), stranger = await pupil(c2.code, 'Cian')
+  const stop = new AbortController()
+  const listen = async (path: string, as: string) => {
+    const r = await fetch(base + path, { headers: { cookie: as }, signal: stop.signal })
+    assert.equal(r.status, 200)
+    const got: any[] = [] // eslint-disable-line @typescript-eslint/no-explicit-any
+    void (async () => { let buf = ''; const d = new TextDecoder(); try { for await (const x of r.body!) { buf += d.decode(x as Uint8Array, { stream: true }); const parts = buf.split('\n\n'); buf = parts.pop()!; for (const p of parts) if (p.startsWith('data: ')) got.push(JSON.parse(p.slice(6))) } } catch { /* closed by the test */ } })()
+    return got
+  }
+  const until = async (f: () => unknown) => { for (let i = 0; i < 60 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); assert.ok(f(), String(f)) }
+  try {
+    const mine = await listen('/api/live', s), theirs = await listen('/api/live', stranger), board = await listen(`/api/classes/${c.id}/live`, t)
+    const put = (as: string, live: unknown) => call(`/api/classes/${c.id}/live`, { as, method: 'PUT', body: { live } })
+    assert.equal((await put(other, { m: 'm5', k: 'main' })).status, 404)
+    assert.equal((await put(s, { m: 'm5', k: 'main' })).status, 401)
+    assert.equal((await call('/api/live/vote', { as: s, body: { n: 1 } })).status, 409, 'no vote is open yet')
+    assert.equal((await put(t, { m: 'm5', k: 'share', eyes: false, vote: true, note: 'anything typed' })).status, 200)
+    await until(() => mine.at(-1)?.live?.vote)
+    assert.deepEqual(mine.at(-1), { live: { m: 'm5', k: 'share', eyes: false, vote: true }, mine: null }, 'free text is never passed on')
+    assert.equal((await call('/api/live/vote', { as: s, body: { n: 9 } })).status, 409)
+    assert.equal((await call('/api/live/vote', { as: s, body: { n: 0 } })).status, 200)
+    assert.equal((await call('/api/live/vote', { as: s, body: { n: 1 } })).status, 200)
+    await until(() => board.at(-1)?.votes[1] === 1)
+    assert.equal(board.at(-1).votes[0], 0, 'a changed vote is not counted twice')
+    assert.equal(board.at(-1).here, 1)
+    assert.ok(!JSON.stringify(board).includes('Aoife'))
+    await put(t, { m: 'm5', k: 'main', eyes: true })
+    await until(() => mine.at(-1)?.live?.eyes)
+    await put(t, null)
+    await until(() => mine.at(-1)?.live === null)
+    assert.ok(theirs.every((x) => x.live === null))
+  } finally { stop.abort() }
+})

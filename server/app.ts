@@ -14,6 +14,7 @@ import { purgeExpired, retainUntil, type Db } from './db.ts'
 import { clientIp, cookies, HttpError, json, limiter, readJson, redirect, setCookie, str } from './http.ts'
 import { createSession, endSession, finishSignIn, newId, normaliseCode, randomCode, requireAdmin, requireStudent, requireTeacher, SESSION_COOKIE, STATE_COOKIE, startSignIn, upsertTeacher, whoami, type Who } from './auth.ts'
 import { cleanMission, problem, solved } from '../content/studio.ts'
+import { liveRooms } from './live.ts'
 import { cleanName, nameAllowed, textAllowed } from './names.ts'
 
 type Settings = { league: boolean; pace: 'together' | 'own'; open: number }
@@ -53,6 +54,9 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   const joinLimit = limiter(120, 10 * 60_000), badCode = limiter(40, 10 * 60_000), pairLimit = limiter(10, 10 * 60_000)
   const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000), postLimit = limiter(10, 10 * 60_000)
   const cookie = (sid: string) => setCookie(SESSION_COOKIE, sid, { maxAge: cfg.sessionDays * 86_400, secure })
+
+  const live = liveRooms((id) => (db.prepare('SELECT progress FROM students WHERE class_id = ?').all(id) as { progress: string | null }[]).map((x) => progressOf(x.progress)))
+  const voteLimit = limiter(30, 60_000)
 
   function ownClass(who: Who | null, id: string) {
     const t = requireTeacher(who)
@@ -176,6 +180,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         const after = mergeProgress(before, cleanProgress(x.state))
         if (JSON.stringify(after).length > MAX_PROGRESS) throw new HttpError(413, 'That is too large to save')
         save(s.id, after)
+        live.tally(s.classId)
         const partner = String(x.partner ?? '')
         if (partner) {
           const p = db.prepare('SELECT id FROM students WHERE class_id = ? AND comeback = ? AND id <> ?').get(s.classId, partner, s.id) as { id: string } | undefined
@@ -183,6 +188,13 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         }
         return ok({ state: after })
       }
+    }
+    if (path === '/api/live' && m === 'GET') { const s = requireStudent(who); return live.open(req, res, s.classId, s.id) }
+    if (path === '/api/live/vote' && m === 'POST') {
+      const s = requireStudent(who)
+      if (!voteLimit(s.id)) throw new HttpError(429, 'One vote at a time')
+      if (!live.vote(s.classId, s.id, (await readJson(req)).n)) throw new HttpError(409, 'That vote has closed')
+      return ok()
     }
     if (path === '/api/nudge/seen' && m === 'POST') {
       const s = requireStudent(who)
@@ -300,7 +312,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
       const cls = ownClass(who, b)
       if (!c) {
         if (m === 'GET') return ok({ class: classOut(cls) })
-        if (m === 'DELETE') { db.prepare('DELETE FROM classes WHERE id = ?').run(cls.id); purgeExpired(db); return ok() }
+        if (m === 'DELETE') { db.prepare('DELETE FROM classes WHERE id = ?').run(cls.id); live.close(cls.id); purgeExpired(db); return ok() }
         if (m === 'PATCH') {
           const x = await readJson(req)
           const s = settingsOf(cls.settings), n = (x.settings ?? {}) as Partial<Settings>
@@ -310,6 +322,10 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
           db.prepare('UPDATE classes SET name = ?, settings = ? WHERE id = ?').run(str(x.name, 40) || cls.name, JSON.stringify(s), cls.id)
           return ok({ class: classOut(ownClass(who, b)) })
         }
+      }
+      if (c === 'live' && !d) {
+        if (m === 'GET') return live.open(req, res, cls.id, null)
+        if (m === 'PUT') { live.set(cls.id, (await readJson(req)).live); return ok() }
       }
       if (c === 'studio') {
         if (!d && m === 'GET') return ok({ missions: missionsOf(cls.id, null) })
@@ -332,7 +348,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
           const league = db.prepare('SELECT week, time, blocks, bumps, program, created_at FROM league WHERE student_id = ?').all(s.id) as { program: string }[]
           return json(res, 200, { exportedAt: new Date().toISOString(), name: s.name, class: cls.name, comebackCode: s.comeback, joined: new Date(s.created_at).toISOString(), lastSeen: s.last_seen && new Date(s.last_seen).toISOString(), message: s.nudge ? JSON.parse(s.nudge) : null, progress: progressOf(s.progress), league: league.map((l) => ({ ...l, program: toPython(JSON.parse(l.program)).text })), missions: (db.prepare('SELECT mission FROM missions WHERE student_id = ?').all(s.id) as { mission: string }[]).map((r) => JSON.parse(r.mission)) }, { 'content-disposition': 'attachment; filename="student-data.json"' })
         }
-        if (!act && m === 'DELETE') { db.prepare('DELETE FROM students WHERE id = ?').run(s.id); purgeExpired(db); return ok() }
+        if (!act && m === 'DELETE') { db.prepare('DELETE FROM students WHERE id = ?').run(s.id); live.close(b, s.id); purgeExpired(db); return ok() }
         if (!act && m === 'PATCH') {
           const name = cleanName((await readJson(req)).name)
           if (!name) throw new HttpError(400, 'Use letters only')

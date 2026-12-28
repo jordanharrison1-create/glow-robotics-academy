@@ -10,6 +10,7 @@ import { settings, useProgress } from './store.ts'
 import { Missions } from './student/Missions.tsx'
 import { Landing } from './pages/Landing.tsx'
 import { Icon } from './ui/icons.tsx'
+import { listenLive, liveNow } from './api/live.ts'
 import { CountUp } from './ui/CountUp.tsx'
 import { flyXp } from './ui/motion.ts'
 import { Logo, Toasts } from './ui/ui.tsx'
@@ -28,6 +29,8 @@ const League = lazy(() => import('./student/League.tsx').then((m) => ({ default:
 const Portfolio = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Portfolio })))
 const Certificate = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Certificate })))
 const Recap = lazy(() => import('./student/Recap.tsx').then((m) => ({ default: m.Recap })))
+const Schools = lazy(() => import('./pages/Schools.tsx').then((m) => ({ default: m.Schools })))
+const LiveBar = lazy(() => import('./student/LiveBar.tsx'))
 const Join = lazy(() => import('./pages/Join.tsx').then((m) => ({ default: m.Join })))
 const Speed = lazy(() => import('./pages/Speed.tsx').then((m) => ({ default: m.Speed })))
 const Info = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Info })))
@@ -61,6 +64,7 @@ function route(h: string): Page {
   if (h === 'certificate') return { el: <Certificate />, title: 'Certificate', tab: 'portfolio', area: 'student' }
   if (h === 'join' || h.startsWith('join-')) return { el: <Join code={h.slice(5)} />, title: 'Join your class', area: 'site' }
   if (h === 'speed') return { el: <Speed />, title: 'Speed test', area: 'site' }
+  if (h === 'schools') return { el: <Schools />, title: 'For schools', area: 'site' }
   if (INFO.includes(h)) return { el: <Info key={h} page={h} />, title: 'About', area: 'site' }
   if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h === 'teacher-setup' ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
   return { el: <Missions />, title: 'Missions', tab: 'home', area: 'student' }
@@ -76,6 +80,9 @@ export function App() {
   const status = useBackend((b) => b.status)
   const isStudent = useBackend((b) => !!student(b)), isTeacher = useBackend((b) => !!teacher(b))
   const offline = status === 'offline'
+  const live = liveNow.use((x) => !!x.live)
+  const meId = useBackend((b) => student(b)?.user?.id)
+  useEffect(listenLive, [meId, status])
 
   // Teacher pages are light unless someone chooses otherwise. Student pages are dark.
   useEffect(() => {
@@ -109,9 +116,10 @@ export function App() {
         <span className="grow" />
         {page.area === 'student' && <Level />}
         {page.area === 'student' && status === 'online' && !isStudent && !isTeacher && <a className="btn sm" href="#join">Join class</a>}
-        {page.area === 'site' && <><a className="lv" href="#home">Students</a><a className="lv" href="#teacher">Teachers</a></>}
+        {page.area === 'site' && <><a className="lv wide" href="#schools">For schools</a><a className="lv" href="#home">Students</a><a className="lv" href="#teacher">Teachers</a></>}
         <button className="ib" onClick={() => setOpen(true)} aria-label="Settings"><Icon id="gear" /></button>
       </header>
+      {live && page.area === 'student' && <Suspense fallback={null}><LiveBar /></Suspense>}
       <main id="main" ref={main} tabIndex={-1} className={tabs && !page.lab ? 'has-tabs' : undefined}>
         <Suspense fallback={<div className="stage-wait" style={{ position: 'static', minHeight: '70dvh', background: 'none' }} role="status"><i className="spin" />Loading</div>}>{page.el}</Suspense>
       </main>

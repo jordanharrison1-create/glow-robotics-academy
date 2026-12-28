@@ -57,14 +57,15 @@ export class Marker {
   }
 }
 
-export function water(w: number, d: number, deep = '#0e6f8c', pale = '#7fe4ec'): [T.Mesh, Mover] {
+export function water(w: number, d: number, deep = '#1284a6', pale = '#7fe4ec'): [T.Mesh, Mover] {
   const u = { t: { value: 0 }, a: { value: new T.Color(deep) }, b: { value: new T.Color(pale) }, s: { value: new T.Vector2(w, d) } }
   const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: u,
     vertexShader: 'varying vec2 v; uniform vec2 s; void main(){ v=uv*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec2 v; uniform float t; uniform vec3 a,b;
-      float c(vec2 p){ vec2 i=p; float q=1.; for(int n=0;n<4;n++){ float f=t*(.5-.12*float(n)); i=p+vec2(cos(f-i.x)+sin(f+i.y),sin(f-i.y)+cos(f+i.x)); q+=1./length(vec2(p.x/(sin(i.x+f)/.09),p.y/(cos(i.y+f)/.09))); } q/=4.; q=1.17-pow(q,1.4); return pow(abs(q),8.); }
-      void main(){ float k=clamp(c(mod(v*3.4,6.283)-250.),0.,1.); gl_FragColor=vec4(mix(a,b,k*.6+.12),1.); #include <colorspace_fragment>
+      float c(vec2 p){ vec2 i=p; float q=1.; for(int n=0;n<4;n++){ float f=t*(.5-.12*float(n)); i=p+vec2(cos(f-i.x)+sin(f+i.y),sin(f-i.y)+cos(f+i.x)); q+=1./length(vec2(p.x/(sin(i.x+f)/.005),p.y/(cos(i.y+f)/.005))); } q/=4.; q=1.17-pow(q,1.4); return pow(abs(q),8.); }
+      void main(){ float k=clamp(c(mod(v*6.,6.283)-250.),0.,1.); gl_FragColor=vec4(mix(a,b,k*.6+.12),1.);
+      #include <colorspace_fragment>
       }`,
   }))
   return [m, (t) => void (u.t.value = t * 0.9)]
