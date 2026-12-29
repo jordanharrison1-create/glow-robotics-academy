@@ -37,3 +37,20 @@ test('feedback never shows a broken sentence', () => {
     assert.doesNotMatch(t, /undefined|NaN|null|the the|\.\.|  /, `${l.id}: ${t}`)
   }
 })
+
+test('common typing mistakes in Python get advice that fits them', () => {
+  const site = all.find((l) => l.id === 'm8-edit')!.sites[0]
+  const says = (code: string) => { try { return runAll(site, parsePython(code), {}).error } catch (e) { return (e as Error).message } }
+  const loop = '\n    robot.stop()'
+  for (const [code, want] of [
+    [`if robot.distance() = 20:${loop}`, /Use ==/], [`if robot.distance() => 20:${loop}`, />=/], [`if robot.touching():${loop}\nelse if robot.touching():${loop}`, /elif/],
+    [`for i range(3):${loop}`, /word in/], [`for i in range 3:${loop}`, /range\(3\)/], [`while true:${loop}`, /True/], [`repeat 3:${loop}`, /for i in range/], [`def go:${loop}`, /def go\(\):/],
+    ['robot.drive 20', /robot\.drive\(20\)/], ['robot.drive(20))', /too many/], ['robot.drive(20cm)', /without "cm"/], ['robot.drive("20")', /quotes off/], ['robot.drive(20', /never closed/],
+    ['robot.turn(left)', /-90/], ['robot.turn("left")', /-90/], ['robot.light(green)', /"green"/], ['robot.light("purple")', /can be red/], ['robot.speed = 30', /robot\.speed\(30\)/],
+    ['steps = 3\nrobot.drive(Steps)', /mean "steps"/], ['steps = 3\nrobot.drive(step)', /mean "steps"/], ['my steps = 3', /my_steps/], ['x = 1\nx++', /x \+= 1/], ['x = 1\nx =+ 1', /x \+= 1/], ['robot.drive(5) robot.stop()', /own line/],
+  ] as const) assert.match(says(code), want, code)
+  assert.throws(() => parsePython('robot.drive(20\nrobot.stop()\nrobot.beep()'), (e: { line: number }) => e.line === 1)
+})
+test('quotes and dashes from a tablet keyboard still work', () => {
+  assert.deepEqual(parsePython('robot.light(“green”)\nrobot.drive(–20)\nrobot.light(‘red’)'), parsePython('robot.light("green")\nrobot.drive(-20)\nrobot.light("red")'))
+})

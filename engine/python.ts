@@ -16,11 +16,24 @@ export class PythonError extends Error {
 type Tok = { k: 'num' | 'str' | 'name' | 'op' | 'nl' | 'in' | 'out' | 'end'; v: string; line: number }
 const KEYWORDS = new Set(['if', 'elif', 'else', 'while', 'for', 'in', 'def', 'return', 'break', 'continue', 'pass', 'and', 'or', 'not', 'True', 'False', 'import', 'from', 'None'])
 
+/** Characters that a tablet keyboard, or another language, puts in. Each gets advice that fits it. */
+const ODD: Record<string, string> = {
+  ';': 'Put each command on its own line. Python has no need for ;', '&': 'To join two checks, write and.', '|': 'To accept either check, write or.', '!': 'To turn a check round, write not in front of it.',
+  '°': 'Write the number on its own. Turns are always in degrees.', '{': 'Python uses a colon and four spaces, not curly brackets.', '}': 'Python uses a colon and four spaces, not curly brackets.', '×': 'To multiply, use *', '÷': 'To divide, use /',
+}
+/** Words from blocks and other languages, and how Python says them. */
+const SAY: Record<string, string> = {
+  repeat: 'In Python, repeat is written: for i in range(4):', forever: 'In Python, forever is written: while True:', loop: 'In Python, a loop starts with for or while, such as: for i in range(4):', until: 'Python has no until. Use while with the opposite check.',
+  end: 'Python has no end. Take away the four spaces and the loop is over.', function: 'In Python, your own block starts with def, such as: def corner():', wait: 'Start with robot, like this: robot.wait(1)', then: 'Python has no then. A colon does that job.', let: 'Python has no let. Write steps = 3', var: 'Python has no var. Write steps = 3',
+}
+/** Colours the light and the names of places are text, so they need quotes. */
+export const COLOUR_WORDS = ['red', 'green', 'blue', 'yellow', 'teal', 'white', 'black', 'grey', 'off']
+
 function tokenize(src: string): Tok[] {
   const out: Tok[] = []
   const indents = [0]
-  const lines = src.replace(/\r/g, '').split('\n')
-  let depth = 0
+  const lines = src.replace(/\r/g, '').replace(/[“”„]/g, '"').replace(/[‘’]/g, "'").replace(/[–−]/g, '-').replace(/\u00a0/g, ' ').split('\n')
+  let depth = 0, opened = 0
   lines.forEach((raw, i) => {
     const line = i + 1
     const text = raw.replace(/\t/g, '    ')
@@ -45,7 +58,7 @@ function tokenize(src: string): Tok[] {
       const m = re.exec(text)
       if (!m) {
         const bad = text.slice(pos).trim()[0]
-        throw new PythonError(bad === '"' || bad === "'" ? 'This text is missing its closing quote mark.' : `Python doesn't understand "${bad}" here.`, line)
+        throw new PythonError(bad === '"' || bad === "'" ? 'This text is missing its closing quote mark.' : ODD[bad] ?? `Python doesn't understand "${bad}" here.`, line)
       }
       pos = re.lastIndex
       if (m[1] !== undefined) break
@@ -53,7 +66,7 @@ function tokenize(src: string): Tok[] {
       else if (m[3] !== undefined) out.push({ k: 'name', v: m[3], line })
       else if (m[4] !== undefined || m[5] !== undefined) out.push({ k: 'str', v: m[4] ?? m[5], line })
       else {
-        if (m[6] === '(') depth++
+        if (m[6] === '(' && !depth++) opened = line
         if (m[6] === ')') depth = Math.max(0, depth - 1)
         out.push({ k: 'op', v: m[6], line })
       }
@@ -61,7 +74,7 @@ function tokenize(src: string): Tok[] {
     if (!depth) out.push({ k: 'nl', v: '', line })
   })
   const last = lines.length
-  if (depth) throw new PythonError('A bracket was opened but never closed.', last)
+  if (depth) throw new PythonError('A bracket was opened but never closed. Count the ( and ) on this line.', opened)
   while (indents.length > 1) {
     indents.pop()
     out.push({ k: 'out', v: '', line: last })
@@ -73,7 +86,7 @@ function tokenize(src: string): Tok[] {
 const SENSORS: Record<string, SensorName> = { distance: 'distance', colour: 'colour', color: 'colour', touching: 'touch', heading: 'heading', timer: 'timer', height: 'height', height_ahead: 'ahead' }
 const ACTIONS = ['drive', 'turn', 'forward', 'backward', 'stop', 'speed', 'wait', 'light', 'beep', 'show', 'up', 'down', 'reach', 'grab', 'release', 'stance']
 
-function nearest(word: string, list: string[]) {
+export function nearest(word: string, list: string[]) {
   if (word.length < 3) return ""
   let best = "", score = 3
   for (const w of list) {
@@ -98,11 +111,20 @@ export function parsePython(src: string): Program {
   }
   const describe = (t: Tok) => (t.k === 'nl' || t.k === 'end' ? 'the end of the line' : t.k === 'in' ? 'extra spaces' : `"${t.v}"`)
   const need = (v: string, why = '') => {
-    if (!eat(v)) fail(v === ':' ? 'This line needs a colon ( : ) at the end.' : `Expected "${v}"${why} but found ${describe(peek())}.`)
+    if (eat(v)) return
+    const t = peek(), next = toks[p + 1]
+    if (v === ':' && t.k === 'op') {
+      if (t.v === '=' && (next.v === '<' || next.v === '>') && next.k === 'op') fail(`Swap those two round: ${next.v}= is the way Python writes it.`)
+      if (t.v === '=') fail('Use == to compare two things. A single = stores a value.')
+    }
+    if (v === ':' && t.k !== 'nl' && t.k !== 'end') fail(t.v === 'if' && toks[p - 1].v === 'else' ? 'Python writes else if as one word: elif' : `Didn't expect ${describe(t)} here. ${SAY[t.v] ?? 'This line should finish with a colon ( : )'}`)
+    if (v === ')' && t.k === 'name' && /^(cm|mm|m|s|sec|seconds?|deg|degrees)$/i.test(t.v) && toks[p - 1].k === 'num') fail(`Write the number on its own: ${toks[p - 1].v}, without "${t.v}".`)
+    if (v === ')' && t.k === 'num' && toks[p - 1].k === 'num') fail(`There is a space in the middle of a number: ${toks[p - 1].v} ${t.v}`)
+    fail(v === ':' ? 'This line needs a colon ( : ) at the end.' : `Expected "${v}"${why} but found ${describe(peek())}.`)
   }
   const newline = () => {
     if (peek().k === 'nl') p++
-    else if (peek().k !== 'end') fail(is('=') ? 'Use == to compare two things. A single = stores a value.' : `Didn't expect ${describe(peek())} here.`)
+    else if (peek().k !== 'end') fail(is('=') ? 'Use == to compare two things. A single = stores a value.' : is(')') ? 'There is one ) too many on this line.' : is('//') ? 'In Python, a note starts with #, not //' : peek().k === 'name' && toks[p - 1].v === ')' ? `Put each command on its own line. Press Enter before "${peek().v}".` : `Didn't expect ${describe(peek())} here.`)
   }
   const id = () => `s${ids++}`
 
@@ -168,6 +190,10 @@ export function parsePython(src: string): Program {
     }
     if (eat('True')) return { t: 'bool', v: true }
     if (eat('False')) return { t: 'bool', v: false }
+    if (t.v === 'true' || t.v === 'false') return fail(`Python needs a capital letter: ${t.v === 'true' ? 'True' : 'False'}`)
+    if (is('[')) return fail('Lists in square brackets are real Python, but this robot does not use them.')
+    if (t.k === 'op' && '<>'.includes(t.v[0]) && ['and', 'or'].includes(toks[p - 1].v)) return fail(`Each side of "${toks[p - 1].v}" has to be a whole check. Say what is being compared again, before the ${t.v}`)
+    if (is('+') && toks[p - 1].v === '=' && toks[p - 2]?.k === 'name') return fail(`Swap those two round: ${toks[p - 2].v} += 1`)
     if (t.k !== 'name') return fail(`Expected a value but found ${describe(t)}.`)
     if (t.v === 'robot') {
       p++
@@ -242,22 +268,33 @@ export function parsePython(src: string): Program {
         return [{ id: id(), line, t: 'change', name: n, v: v.t === 'num' ? { t: 'num', v: -v.v } : { t: 'op', op: '-', a: { t: 'num', v: 0 }, b: v } }]
       }
       for (const o of ['*', '/'] as const) if (eat(`${o}=`)) return [{ id: id(), line, t: 'set', name: n, v: { t: 'op', op: o, a: { t: 'var', name: n }, b: expr() } }]
+      const t2 = peek(), after = toks[p + 1]
+      if (t2.v === '+' && after.v === '+') fail(`Python has no ++. To add one, write ${n} += 1`)
+      if (t2.v === '-' && after.v === '-') fail(`Python has no --. To take one away, write ${n} -= 1`)
+      if (t2.v === '==') fail(`To store a value, use a single = sign: ${n} = ...`)
+      if (n === 'time' && is('.')) fail('To wait, use robot.wait(1).')
+      if (SAY[n]) fail(SAY[n], line)
+      if (t2.k === 'name' && after.v === '=') fail(`A name can't have a space in it. Join the words: ${n}_${t2.v}`)
       const g = nearest(n, ['robot', 'while', 'for', 'if', 'else', 'def', 'print', ...defs.map((d) => d.name)])
       return fail(g ? `Python doesn't know "${n}". Did you mean "${g}"?` : `"${n}" on its own doesn't do anything. To run your own block, add brackets: ${n}()`, line)
     }
-    return fail(t.k === 'in' ? 'This line has extra spaces at the start.' : `Didn't expect ${describe(t)} at the start of a line.`)
+    return fail(t.k === 'in' ? 'This line has extra spaces at the start.' : t.k === 'num' && toks[p + 1].k === 'name' ? "A name can't start with a number. Put a letter first." : t.k === 'num' && toks[p + 1].v === '=' ? 'The name goes first: steps = 3' : `Didn't expect ${describe(t)} at the start of a line.`)
   }
   function action(): Stmt[] {
     const line = peek().line
     p++
     if (!eat('.')) fail('After robot, add a full stop and a command, such as robot.drive(20).', line)
+    if (peek().k !== 'name') fail('Add a command after the full stop, such as robot.drive(20).', line)
     const m = name()
     if (!ACTIONS.includes(m)) {
       if (m in SENSORS || m === 'at') fail(`robot.${m}() reads a sensor. Use it inside an if, a while or a variable.`, line)
       const g = nearest(m, ACTIONS)
       fail(`The robot has no command called "${m}".${g ? ` Did you mean robot.${g}()?` : ''}`, line)
     }
-    if (!is('(')) fail(`Add brackets after the command: robot.${m}()`, line)
+    if (!is('(')) {
+      const v = is('=') ? toks[p + 1] : peek()
+      fail(`${is('=') ? 'A command uses brackets, not =' : 'Add brackets after the command'}: robot.${m}(${v.k === 'num' ? v.v : v.k === 'str' ? JSON.stringify(v.v) : ''})`, line)
+    }
     const a = args()
     const b = { id: id(), line }
     const one = (eg: string): Expr => (a.length === 1 ? a[0] : fail(`robot.${m}() needs one value, such as robot.${m}(${eg}).`, line))
@@ -320,8 +357,10 @@ export function parsePython(src: string): Program {
     }
     if (eat('for')) {
       const v = name()
-      need('in')
+      if (!is('in')) fail(`Add the word in: for ${v} in range(4):`, line)
+      p++
       if (!eat('range')) fail('Our robot counts with range, like this: for i in range(4):', line)
+      if (!is('(')) fail(`Put the number in brackets: range(${peek().k === 'num' ? peek().v : 4})`, line)
       const a = args()
       if (!a.length || a.length > 3) fail('range() needs one to three numbers.', line)
       const b = { id: id(), line }
@@ -333,7 +372,8 @@ export function parsePython(src: string): Program {
     }
     if (eat('def')) {
       const n = name()
-      need('(')
+      if (!is('(')) fail(`Add brackets after the name: def ${n}():`, line)
+      p++
       const params: string[] = []
       while (!is(')')) {
         params.push(name())

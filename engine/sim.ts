@@ -1,4 +1,5 @@
 import { cosDeg, rng, round1, sinDeg, wrap } from './maths.ts'
+import { COLOUR_WORDS, nearest } from './python.ts'
 import type { Colour, Def, Expr, Item, Obstacle, Program, Rect, RobotKind, Site, Stmt } from './types.ts'
 
 // The virtual robot. No screen, no clock, no browser: give it a site and a program, call step(),
@@ -299,7 +300,8 @@ export class Sim {
     const v = yield* this.value(e, s, locals)
     if (typeof v === 'number' && Number.isFinite(v)) return v
     if (typeof v === 'boolean') return v ? 1 : 0
-    throw new RobotError(`This needs a number, but it got "${v}".`, s.id)
+    if (typeof v === 'number') throw new RobotError('That sum came out far too big for the robot to use.', s.id)
+    throw new RobotError(v.trim() && !isNaN(Number(v)) ? `Take the quotes off "${v}" so it is a number, not text.` : s.t === 'turn' && /^(left|right)$/i.test(v) ? 'Turns are numbers: 90 is a right turn and -90 is a left turn.' : `This needs a number, but it got "${v}".`, s.id)
   }
 
   private *exec(s: Stmt, locals: Map<string, Val> | null): Generator<void, Signal> {
@@ -413,7 +415,8 @@ export class Sim {
         yield* this.callDef(s.name, s.args ?? [], s, locals)
         return
       case 'light':
-        this.light = String(yield* this.value(s.colour, s, locals))
+        this.light = String(yield* this.value(s.colour, s, locals)).toLowerCase()
+        if (!COLOUR_WORDS.includes(this.light)) throw new RobotError(`The light can't show "${this.light}". It can be red, yellow, green, blue, teal, white or off.`, s.id)
         this.event('light', this.light)
         this.say(this.light === 'off' ? 'Light off.' : `Light turned ${this.light}.`)
         return
@@ -527,8 +530,11 @@ export class Sim {
 
   private *callDef(name: string, args: Expr[], s: Stmt, locals: Map<string, Val> | null): Generator<void, Val> {
     const d: Def | undefined = this.program.defs.find((x) => x.name === name)
-    if (!d) throw new RobotError(`There is no block called "${name}".`, s.id)
-    if (args.length !== (d.params?.length ?? 0)) throw new RobotError(`${name}() needs ${d.params?.length ?? 0} value(s), but it got ${args.length}.`, s.id)
+    if (!d) {
+      const g = nearest(name, this.program.defs.map((x) => x.name))
+      throw new RobotError(name === 'input' ? 'The robot has no keyboard, so input() has nothing to read. Store a number instead.' : `Nothing called ${name}() has been made yet.${g ? ` Did you mean ${g}()?` : ''}`, s.id)
+    }
+    if (args.length !== (d.params?.length ?? 0)) throw new RobotError(d.params?.length ? `${name}() needs ${d.params.length === 1 ? 'one value' : `${d.params.length} values`} in its brackets (${d.params.join(', ')}), but it got ${args.length || 'none'}.` : `${name}() doesn't take a value, so leave its brackets empty.`, s.id)
     if (this.depth > 40) throw new RobotError(`"${name}" keeps calling itself and never finishes.`, s.id)
     const own = new Map<string, Val>()
     for (let i = 0; i < args.length; i++) own.set(d.params![i], yield* this.value(args[i], s, locals))
@@ -557,7 +563,10 @@ export class Sim {
         return this.inZone(e.zone)
       case 'var': {
         const v = locals?.get(e.name) ?? this.vars.get(e.name)
-        if (v === undefined) throw new RobotError(`The robot doesn't know what "${e.name}" is yet. Give it a value first.`, s.id)
+        if (v === undefined) {
+          const n = e.name, g = nearest(n.toLowerCase(), [...(locals?.keys() ?? []), ...this.vars.keys()])
+          throw new RobotError(s.t === 'turn' && /^(left|right)$/i.test(n) ? 'Turns are numbers: 90 is a right turn and -90 is a left turn.' : COLOUR_WORDS.includes(n) ? `Text needs quotes round it: "${n}"` : `The robot doesn't know what "${n}" is. ${g ? `Did you mean "${g}"?` : 'Give it a value first.'}`, s.id)
+        }
         return v
       }
       case 'not':

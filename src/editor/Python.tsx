@@ -61,6 +61,16 @@ export function PyEdit({ code, onChange, active, error, robot }: { robot?: Robot
     const inside = k.indexOf('(')
     put(code.slice(0, a) + k + code.slice(b), a + (k.includes('("') ? inside + 2 : k.includes('()') ? inside + 1 : k.length))
   }
+  const indent = (line: string) => ' '.repeat(line.length - line.trimStart().length + (line.trimEnd().endsWith(':') ? 4 : 0))
+  // Some tablet keyboards never say which key was pressed, so a new line is also spotted by what it did to the text.
+  const typed = (t: HTMLTextAreaElement) => {
+    const v = t.value, a = t.selectionStart
+    if (v[a - 1] === '\n' && v.split('\n').length === lines.length + 1 && v.length <= code.length + 2) {
+      const pad = indent(v.slice(v.lastIndexOf('\n', a - 2) + 1, a - 1))
+      if (pad && !v.slice(a).startsWith(pad)) return put(v.slice(0, a) + pad + v.slice(a), a + pad.length)
+    }
+    onChange(v)
+  }
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const t = e.currentTarget
     const a = t.selectionStart
@@ -68,7 +78,7 @@ export function PyEdit({ code, onChange, active, error, robot }: { robot?: Robot
     const line = code.slice(start, a)
     if (e.key === 'Enter') {
       e.preventDefault()
-      const pad = ' '.repeat(line.length - line.trimStart().length + (line.trimEnd().endsWith(':') ? 4 : 0))
+      const pad = indent(line)
       put(`${code.slice(0, a)}\n${pad}${code.slice(t.selectionEnd)}`, a + 1 + pad.length)
     } else if (e.key === 'Backspace' && a === t.selectionEnd && line.length && !line.trim()) {
       e.preventDefault()
@@ -82,7 +92,7 @@ export function PyEdit({ code, onChange, active, error, robot }: { robot?: Robot
         <div className="py-back" aria-hidden="true">
           {lines.map((l, i) => <div key={i} className={cx('py-row', active === i + 1 && 'run', error?.line === i + 1 && 'err')}><i>{i + 1}</i><code><PyLine text={l} />{'\n'}</code></div>)}
         </div>
-        <textarea ref={ta} value={code} rows={Math.max(8, lines.length + 1)} onChange={(e) => onChange(e.target.value)} onKeyDown={key} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" aria-label="Python program. Press Escape, then Tab, to leave." aria-invalid={!!error} aria-describedby="py-err" wrap="off" />
+        <textarea ref={ta} value={code} rows={Math.max(8, lines.length + 1)} onChange={(e) => typed(e.target)} onKeyDown={key} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" aria-label="Python program. Press Escape, then Tab, to leave." aria-invalid={!!error} aria-describedby="py-err" wrap="off" />
       </div>
       <p id="py-err" className="py-err" role="status">{error ? <><b>Line {error.line}.</b> {error.message}</> : ''}</p>
       <div className="palette py-keys" role="group" aria-label="Type for me">
