@@ -22,6 +22,14 @@ export function movePage(update: () => void) {
 }
 
 // ---------- things arriving as you scroll, and light that follows the pointer ----------
+/** Marks the page when text is much larger than usual, whether the browser or our own setting made it so. */
+export function watchTextSize() {
+  const probe = document.createElement('div'), root = document.documentElement
+  probe.setAttribute('aria-hidden', 'true')
+  probe.style.cssText = 'position:absolute;width:1rem;height:0;top:0;left:0;visibility:hidden;pointer-events:none'
+  document.body.append(probe)
+  new ResizeObserver(() => root.classList.toggle('big-text', probe.getBoundingClientRect().width >= 21)).observe(probe)
+}
 export function startMotion() {
   const seen = new IntersectionObserver((list) => {
     let i = 0

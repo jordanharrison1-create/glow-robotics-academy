@@ -363,7 +363,8 @@ export class World {
     const look = this.lookAt, night = dark && s.kind === 'garden'
     this.scene.background = night ? new T.Color('#0b1420') : sky(look)
     this.scene.fog = new T.Fog(night ? '#0b1420' : look.haze, look.fogAt, look.fogAt + 15)
-    const set: Dress = { site: s, b, W, H, R, low, add: (o) => this.scene.add(o), life: (m) => this.movers.push(m) }
+    // Everything that moves is placed once here, so it stands in a sensible spot with movement off or on a weak tablet
+    const set: Dress = { site: s, b, W, H, R, low, add: (o) => this.scene.add(o), life: (m) => { this.movers.push(m); m(4, 0) } }
 
     // Ground around the site, then the site's own floor
     const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), this.mat(low, night ? '#26332b' : look.ground, 0.95))
@@ -790,6 +791,17 @@ export class World {
   open() { if (!this.still) this.intro = 1 }
   /** Part of the canvas (0 to 1) hidden by panels at the bottom, so the site is framed above them. */
   inset = 0
+  /** On a small screen a big site makes a tiny robot, so frame the part where the job happens: the robot, where it starts and everywhere it has to go. */
+  private work() {
+    const s = this.site
+    if (s.w <= 120 || !['warehouse', 'port', 'hospital', 'farm', 'street', 'plant'].includes(s.kind)) return null
+    const to = s.zones.filter((z) => z.role === 'goal' || z.role === 'mark' || z.role === 'line')
+    if (!to.length) return null
+    const xs = [s.start.x - 12, s.start.x + 12, this.pose.x - 12, this.pose.x + 12, ...to.flatMap((z) => [z.x, z.x + z.w])], ys = [s.start.y - 8, s.start.y + 14, this.pose.y - 8, this.pose.y + 14, ...to.flatMap((z) => [z.y, z.y + z.h])]
+    const l = Math.max(0, Math.min(...xs)), r = Math.min(s.w, Math.max(...xs)), t = Math.max(0, Math.min(...ys)), b = Math.min(s.h, Math.max(...ys))
+    const w = Math.min(s.w, Math.max(84, r - l + 16)), h = Math.min(s.h, Math.max(84, b - t + 12)), fit = (c: number, d: number, all: number) => Math.max(d / 2, Math.min(all - d / 2, c))
+    return { x: fit((l + r) / 2, w, s.w), y: fit((t + b) / 2, h, s.h), w, h }
+  }
   private aim() {
     if (this.party > 0 || this.mode === 'chase') {
       const hd = (-this.pose.h * Math.PI) / 180, x = this.px(this.pose.x), z = this.pz(this.pose.y)
@@ -801,8 +813,9 @@ export class World {
       return
     }
     // The arm never leaves its spot, so its reach is what has to fit
-    const s = this.site, arm = this.kind === 'arm', W = (arm ? Math.min(s.w, 158) : s.w) * U, H = (arm ? Math.min(s.h, 150) : s.h) * U
     const asp = this.camera.aspect
+    const s = this.site, arm = this.kind === 'arm', box = this.mode === 'site' && asp < 1.45 ? this.work() : null
+    const W = (box ? box.w : arm ? Math.min(s.w, 158) : s.w) * U, H = (box ? box.h : arm ? Math.min(s.h, 150) : s.h) * U
     const t = Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
     const tilt = this.mode === 'top' ? 89.5 : s.walled ? 60 : 50
     const a = (tilt * Math.PI) / 180
@@ -811,7 +824,7 @@ export class World {
     // Far enough back to fit the site's width and its foreshortened depth
     let dist = Math.max((W * pad) / (2 * t * asp) + (H / 2) * Math.cos(a), (H * Math.sin(a) * pad) / (2 * t * free) + (H / 2) * Math.cos(a) * 0.5)
     const rx = this.px(arm ? s.start.x : this.pose.x), rz = this.pz(arm ? s.start.y : this.pose.y)
-    let x = arm ? rx : 0, z = arm ? rz : 0
+    let x = box ? this.px(box.x) : arm ? rx : 0, z = box ? this.pz(box.y) : arm ? rz : 0
     if (this.mode === 'follow' && !arm) {
       const f = s.w > 120 ? 0.52 : 0.68
       dist = Math.max(dist * f, 3.6)

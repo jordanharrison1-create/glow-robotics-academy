@@ -264,6 +264,16 @@ async function crawl() {
       say((await p.locator('main').innerText().catch(() => '')).length > 20, `#${h} shows something`)
     }
   }))
+  // Someone whose browser is set to very large text
+  const big = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
+  await big.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '175%' }))
+  for (const [i, h] of ['', 'home', 'jobs', 'robots', 'league', 'portfolio', 'debug', 'schools', 'teacher'].entries()) {
+    await big.goto(`${base}/?big=${i}#${h}`)
+    await big.waitForTimeout(500)
+    say(await big.evaluate(() => document.documentElement.classList.contains('big-text') && document.documentElement.scrollWidth <= innerWidth + 1), `large text fits: #${h}`, String(await big.evaluate(() => document.documentElement.scrollWidth)))
+    const hit = await big.evaluate(() => { const p = document.querySelector('.shot.big .in'), im = document.querySelector('.shot.big > img'); return !!p && !!im && im.getBoundingClientRect().top < p.getBoundingClientRect().bottom - 2 })
+    say(!hit, `large text clears the picture: #${h}`)
+  }
   say(all.length > 100, 'enough pages to be worth it', String(all.length))
 }
 try { await (part === 'crawl' ? crawl() : part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }

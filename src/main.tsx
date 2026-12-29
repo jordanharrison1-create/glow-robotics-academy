@@ -2,7 +2,7 @@ import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { startBackend } from './api/sync.ts'
-import { startMotion } from './ui/motion.ts'
+import { startMotion, watchTextSize } from './ui/motion.ts'
 import './styles.css'
 
 /** If one screen breaks, the student gets a way back instead of a blank page. Their work is already saved. */
@@ -15,5 +15,6 @@ class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>)
 startMotion()
+watchTextSize()
 void startBackend()
 if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'preview') addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => null))
