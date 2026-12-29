@@ -10,8 +10,9 @@ import { Stage as View } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { completeStage, countRun, patchProgress, saveReflection, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { toneOf } from '../ui/Marks.tsx'
-import { asset, cx, Medal } from '../ui/ui.tsx'
+import { toneOf } from '../ui/tone.ts'
+import { asset, cx, Medal, Sheet } from '../ui/ui.tsx'
+import { FilmSlot } from '../ui/unit.tsx'
 import { go } from '../nav.ts'
 import { BenchView } from './BenchView.tsx'
 import { caseById, CaseView } from './Case.tsx'
@@ -26,15 +27,17 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
   const openTo = useOpenTo()
   const i = Math.min(m.stages.length, Math.max(0, at))
   const next = () => go(`${m.id}-${i + 2}`)
-  const nav = useRef<HTMLElement>(null)
+  const nav = useRef<HTMLElement>(null), [film, setFilm] = useState(false)
   useEffect(() => { const a = nav.current?.querySelector<HTMLElement>('[aria-current]'); if (a) nav.current!.scrollLeft = a.offsetLeft - 60 }, [i, m.id])
   if (m.n > openTo) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Not open yet</h1><p>Your class is working through this together. Your teacher opens each module when it is time.</p><a className="btn main" href="#home">Back to missions</a></div>
   return (
     <div className="with-path">
       <nav ref={nav} className="path steps" aria-label={`Steps in ${m.title}`}>
+        <button className="film-chip" onClick={() => setFilm(true)}><Icon id="play" size={15} /><span className="nm">Intro video</span></button>
         {m.stages.map((s, k) => { const d = !!p.done[stageKey(m, k)]; return <a key={k} href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}<span className="nm">{s.k === 'level' ? s.role : STAGE_NAME[s.k]}</span>{d && <span className="sr"> done</span>}</a> })}
         <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}><span className="nm">Finish</span></a>
       </nav>
+      {film && <Sheet title={m.title} onClose={() => setFilm(false)} wide><FilmSlot id={m.id} wide open /></Sheet>}
       {i === m.stages.length ? <Finish m={m} /> : <StageView key={`${m.id}${i}`} m={m} s={m.stages[i]} k={stageKey(m, i)} next={next} />}
     </div>
   )

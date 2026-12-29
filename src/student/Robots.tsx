@@ -9,11 +9,14 @@ import type { RobotKind } from '../../engine/types.ts'
 import { patchProgress, settings, useProgress } from '../store.ts'
 import type { Hangar } from '../three/hangar.ts'
 import { Icon } from '../ui/icons.tsx'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Stars } from '../ui/ui.tsx'
+import { FilmSlot } from '../ui/unit.tsx'
 
 // Every robot in the academy, moving, with the code only it understands and the missions it is for.
 
+/** The ones with a full labelled sheet. The others show their line drawing. */
+const DRAWN: RobotKind[] = ['dog', 'mower', 'courier', 'drone', 'worker', 'humanoid']
 function Turntable({ kind, finish }: { kind: RobotKind; finish: string }) {
   const box = useRef<HTMLDivElement>(null), h = useRef<Hangar | null>(null), want = useRef(kind), hue = useRef(finish)
   want.current = kind
@@ -62,11 +65,11 @@ export function Robots({ at }: { at: string }) {
   useEffect(() => { const b = row.current?.children[n] as HTMLElement | undefined; if (b) row.current!.scrollTo({ left: b.offsetLeft - row.current!.clientWidth / 2 + b.clientWidth / 2, behavior: settings.get().motion ? 'smooth' : 'auto' }) }, [n])
   return (
     <div className={`robots c-${tone}`}>
-      <section className="hangar">
+      <section className="hangar"><i className="corners" aria-hidden="true" />
         <Turntable kind={r.kind} finish={FINISHES.find((f) => f.id === shown)!.hex} />
         <div className="wrap">
           <div className="who" key={r.kind}>
-            <p className="eyebrow">Robot {n + 1} of {ROBOTS.length}</p>
+            <p className="kick mono"><b>{r.unit}</b><i>/</i>{n + 1} of {ROBOTS.length}</p>
             <h1>{r.name}</h1>
             <p>{r.line}</p>
           </div>
@@ -86,10 +89,14 @@ export function Robots({ at }: { at: string }) {
             {r.kind !== 'rover' && <p>Loops, sensors, decisions and variables work exactly as before.</p>}
           </section>
         </div>
+        <section className="two even sec draw-row">
+          <figure className="sheet-draw"><i className="corners" aria-hidden="true" /><img key={r.kind} src={asset(DRAWN.includes(r.kind) ? `art/draw/${r.kind}.webp` : `art/unit/${r.kind}-line.webp`)} alt={`Working drawing of the ${r.name.toLowerCase()}`} loading="lazy" /><figcaption className="mono">{r.unit} / Working drawing</figcaption></figure>
+          <FilmSlot id="robots" />
+        </section>
         <section className="atwork"><b>At work</b><p>{r.fact}</p><a href={r.source[1]} {...(r.source[1].startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{r.source[0]}</a></section>
         <section className="sec">
           <div className="sec-head"><h2>Program it</h2><a href={`#${mod.id}-1`}>In the course: {mod.title}</a></div>
-          <div className="shot-grid jobs3">
+          <div className="jobs3">
             {show.map((l) => { const d = done[`l:${l.id}`]; return <a key={l.id} data-rise className="ticket flat" href={`#level-${l.id}`}><div><p className="eyebrow">{l.job ? l.job.skill : `Week ${l.module + 1}`}</p><h3>{l.title}</h3><p>{l.brief.split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.')}</p>{d && <div className="row"><Stars n={d.stars ?? 1} /></div>}</div><Icon id="next" /></a> })}
           </div>
           {r.kind === 'rover' && <a className="btn" style={{ marginTop: 14 }} href="#jobs">All jobs for the rover</a>}

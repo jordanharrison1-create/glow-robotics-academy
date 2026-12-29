@@ -107,3 +107,14 @@ export const projectWind = wind('project-wind', {
 export const projectPlant = { ...plantLane(['step', 'pipe']), id: 'project-plant' }
 export const projectStreet = { ...streetCross(94, 3), id: 'project-street' }
 export const projectFactory = { ...armGuard, id: 'project-factory' }
+
+// ---------- Warehouse: the factory humanoid ----------
+const bay = (id: string, o: Partial<Site>): Site => ({ id, name: 'Loading bay', kind: 'warehouse', robot: 'worker', w: 170, h: 130, floor: 'grey', start: { x: 30, y: 106, h: 0 }, walled: true, zones: [], obstacles: [], ...o })
+export const bayLine = bay('bay-line', {
+  zones: [goal('conveyor', 92, 34, 66, 14, '')], obstacles: [ob('belt', 92, 34, 66, 14, 'conveyor'), ob('table', 14, 34, 32, 14, 'bench')],
+  items: [{ name: 'casing', x: 30, y: 42, z: 20, size: 9, colour: 'yellow', look: 'part' }],
+})
+export const bayStack = bay('bay-stack', {
+  start: { x: 26, y: 62, h: 0 }, zones: [goal('pallet', 14, 38, 24, 20, 'Pallet', 'yellow')], obstacles: [ob('rack', 50, 4, 106, 18, 'shelving')],
+  items: [62, 98, 134].map((x, i) => ({ name: `crate ${i + 1}`, x, y: 48, size: 9, colour: (['red', 'blue', 'green'] as const)[i] })),
+})

@@ -5,13 +5,14 @@ import { quote } from '../../content/pricing.ts'
 import { api, useBackend } from '../api/client.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, Switch } from '../ui/ui.tsx'
+import { FilmSlot, Head } from '../ui/unit.tsx'
 
 type Reader = { id: string; name: string; lead: string; points: [string, string][]; links: [string, string][]; pic: [string, string] }
 const READERS: Reader[] = [
   { id: 'principal', name: 'Principal', lead: 'One TY module, planned and ready, with nothing to buy but the places.', points: [
-    ['No kits', 'Nothing to store, charge, lose or replace. Seven robots, from a drone to a humanoid, are on the screen.'],
+    ['No kits', 'Nothing to store, charge, lose or replace. Nine robots, from a drone to a humanoid, are on the screen.'],
     ['Any teacher', 'Each class comes with its script, timer and answers, so a substitute can take it too.'],
     ['A known cost', 'The price depends on student numbers and stops at €1,250 for the school year.'],
     ['Proof it worked', 'The class answers ten questions in week one and ten new ones at the end. You see the growth in each skill.'],
@@ -46,19 +47,19 @@ export function Schools() {
   const q = quote(n, w)
   return (
     <div className="home schools">
-      <section className="band teach"><div className="wrap">
-        <Marks at={SET_A} />
-        <div className="head"><h1>Ready for Monday's class</h1><p className="lead">Twelve planned classes in coding and robotics for Transition Year. No kits, no installs and no specialist teacher.</p><div className="row"><a className="btn main" href="#teacher-play-m0"><Icon id="play" size={18} />Open lesson one as the teacher</a><a className="btn line" href="#m0-1">Try it as a student</a></div></div>
+      <section className="band s-hero"><div className="wrap">
+        
+        <div className="head"><p className="kick mono"><b>For schools</b><i>/</i>Transition Year</p><h1>Ready for Monday's class</h1><p className="lead">Twelve planned classes in coding and robotics for Transition Year. No kits, no installs and no specialist teacher.</p><div className="row"><a className="btn main slant" href="#teacher-play-m0">Open lesson one as the teacher<Icon id="arrow" size={18} /></a><a className="btn frame" href="#m0-1">Try it as a student</a></div></div>
         <a className="wide-shot" href="#teacher-play-m5" data-rise="pop"><img src={asset('art/ui-live.webp')} alt="The lesson player during a live class. A question is on the board and the class's votes appear as bars." /></a>
       </div></section>
 
       <section className="band alt"><div className="wrap">
-        <div className="head" data-rise><h2>Twelve weeks, already planned</h2><p className="lead">Each class is 40 minutes with a script, a timer and a printed activity for the day the Wi-Fi fails. Open any plan.</p></div>
+        <Head n="01" kicker="The plan" title="Twelve weeks, already planned">Each class is 40 minutes with a script, a timer and a printed activity for the day the Wi-Fi fails. Open any plan.</Head>
         <ol className="year">{MODULES.map((m) => <li key={m.id} data-rise><a className={`c-${toneOf(m.n + Math.floor(m.n / 4))}`} href={`#teacher-lesson-${m.id}`}><b className="mono">{m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /></a></li>)}</ol>
       </div></section>
 
       <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>What do you need to know?</h2></div>
+        <Head n="02" kicker="Your role" title="What do you need to know?" />
         <div className="readers" role="group" aria-label="Your role">{READERS.map((r) => <button key={r.id} aria-pressed={who.id === r.id} onClick={() => setWho(r)}>{r.name}</button>)}</div>
         <div key={who.id} className="reader" aria-live="polite">
           <p className="say">{who.lead}</p>
@@ -69,7 +70,7 @@ export function Schools() {
       </div></section>
 
       <section className="band alt" id="price"><div className="wrap two even">
-        <div className="price"><Marks at={SET_A} /><h2>€<CountUp to={Math.floor(q.total)} ms={400} />{q.total % 1 ? <small>.{q.total.toFixed(2).split('.')[1]}</small> : null}</h2>
+        <div className="price plate"><p className="kick mono"><b>03</b><i>/</i>Price</p><h2>€<CountUp to={Math.floor(q.total)} ms={400} />{q.total % 1 ? <small>.{q.total.toFixed(2).split('.')[1]}</small> : null}</h2>
           <p><b>{q.n} student{q.n === 1 ? '' : 's'}, one school year.</b> {q.why === 'minimum' ? 'This is the minimum price.' : q.why === 'cap' ? 'This is the most a school pays.' : `${q.n} at €12 each.`}{w ? ` Includes ${eur(q.off)} off with the workshop.` : ''}</p>
           <label className="field slide">Students <input type="range" min={10} max={200} step={1} value={Math.min(200, Math.max(10, n))} onChange={(e) => setN(+e.target.value)} style={{ '--p': `${((Math.min(200, Math.max(10, n)) - 10) / 190) * 100}%` } as CSSProperties} /></label>
           <label className="field">Or type a number<input type="number" inputMode="numeric" min={1} max={2000} value={n || ''} onChange={(e) => setN(+e.target.value)} /></label>
@@ -92,7 +93,12 @@ export function Schools() {
       </div></section>
 
       <section className="band"><div className="wrap">
-        <div className="head"><h2>Common questions</h2></div>
+        <Head n="04" kicker="On camera" title="A word from us" />
+        <FilmSlot id="schools" wide />
+      </div></section>
+
+      <section className="band alt"><div className="wrap">
+        <Head n="05" kicker="Questions" title="Common questions" />
         <div className="faq">{([
           ['Do we need robots?', 'No. Every lesson works with virtual robots on the screen. If you own kits, each lesson has an optional card.'],
           ['How does it fit with the Glow Group workshop?', 'The workshop puts real robots in students\' hands. The Academy carries that on for twelve weeks. Each works without the other.'],

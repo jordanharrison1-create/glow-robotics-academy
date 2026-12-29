@@ -56,7 +56,7 @@ export function PredictRound({ site, code, onDone, python, ask }: { site: Site; 
       <div className="view">
         <div className="tapmap" onPointerDown={put} onKeyDown={key} tabIndex={0} role="application" aria-label={`Map. Use the arrow keys to move your marker. ${rel ? `Marker is ${rel}.` : ''}`}>
           <SiteMap ref={map} site={site} finish={finish}>
-            {g && <g transform={`translate(${g.x} ${g.y})`}><circle r="5.5" fill="#f3b541" fillOpacity=".25" stroke="#f3b541" strokeWidth="1.2" /><path d="M-3 0H3M0-3V3" stroke="#f3b541" strokeWidth="1.2" /></g>}
+            {g && <g transform={`translate(${g.x} ${g.y})`}><circle r="5.5" fill="#fcbf1a" fillOpacity=".25" stroke="#fcbf1a" strokeWidth="1.2" /><path d="M-3 0H3M0-3V3" stroke="#fcbf1a" strokeWidth="1.2" /></g>}
             {run.state === 'done' && g && <path d={`M${g.x} ${g.y}L${end.x} ${end.y}`} stroke="#fff" strokeWidth=".8" strokeDasharray="2 1.5" />}
           </SiteMap>
         </div>

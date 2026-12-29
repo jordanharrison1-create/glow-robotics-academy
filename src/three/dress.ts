@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Obstacle, Site } from '../../engine/types.ts'
-import type { Batch } from './batch.ts'
+import { foliage, type Batch } from './batch.ts'
 import { glow, monitor, motes, plants, smoke, water, type Mover } from './life.ts'
 import { placeObstacle, placeSurround } from './places.ts'
 import { U } from './units.ts'
@@ -41,7 +41,7 @@ export function obstacle(s: Set, o: Obstacle, x: number, z: number, w: number, d
     b.box('soil', w, 0.05, d, x, 0.025, z, 0, 0.02)
     const cell = low ? 0.13 : 0.085, list: { x: number; z: number; cell: number }[] = []
     for (let i = cell / 2; i < w; i += cell) for (let j = cell / 2; j < d; j += cell) list.push({ x: x - w / 2 + i + (R() - 0.5) * 0.04, z: z - d / 2 + j + (R() - 0.5) * 0.04, cell: -1 })
-    const p = plants(list, h, ['#5f9a3e', '#79b34a', '#4b8636', '#8cc157'], 0.035)
+    const p = plants(list, h, ['#64803f', '#7a9350', '#546d36', '#8ea364'], 0.035)
     p.mesh.castShadow = !low
     add(p.mesh)
     life(p.tick)
@@ -52,8 +52,8 @@ export function obstacle(s: Set, o: Obstacle, x: number, z: number, w: number, d
     at('sheet', L * 0.92, 0.12, S * 0.84, 0, h * 0.62, 0, 0.03)
     at(R() > 0.5 ? 'blanket' : 'blanket2', L * 0.58, 0.05, S * 0.88, L * 0.14, h * 0.74, 0, 0.02)
     at('sheet', L * 0.18, 0.08, S * 0.6, -L * 0.34, h * 0.78, 0, 0.03)
-    at('unit2', 0.04, h * 1.15, S * 0.84, -L * 0.48, h * 0.6)
-    at('unit2', 0.04, h * 0.8, S * 0.84, L * 0.48, h * 0.42)
+    at('unit', 0.04, h * 1.15, S * 0.84, -L * 0.48, h * 0.6)
+    at('unit', 0.04, h * 0.8, S * 0.84, L * 0.48, h * 0.42)
     for (const e of [-1, 1]) at('rail', L * 0.34, 0.02, 0.02, -L * 0.08, h * 1.02, e * S * 0.42)
     for (const i of [-1, 1]) for (const j of [-1, 1]) at('rubC', 0.07, 0.07, 0.04, i * L * 0.42, 0.035, j * S * 0.34)
   } else if (o.kind === 'cabinet') {
@@ -87,7 +87,7 @@ export function surround(s: Set) {
     for (let i = 0; i < 34; i++) b.rod('steel', 0.02, 0.3, -W / 2 + ((i + 0.5) * W) / 34, 1.335, back + 0.2, 'z', 6)
     for (let i = 0; i < 5; i++) b.box('steel', 0.04, 0.4, 0.04, -W / 2 + ((i + 0.5) * W) / 5, 1.1, back + 0.05)
     const n = 9, mesh = new T.InstancedMesh(new T.BoxGeometry(0.26, 0.2, 0.22), lam('#ffffff'), n), o = new T.Object3D(), c = new T.Color()
-    const tone = ['#c39a6b', '#2f8f92', '#b58a5c', '#e0705f', '#a67c50']
+    const tone = ['#b08a62', '#3a3f46', '#a17c56', '#e0a526', '#bd9971']
     for (let i = 0; i < n; i++) mesh.setColorAt(i, c.set(tone[(i * 7) % 5]))
     mesh.castShadow = false
     mesh.frustumCulled = false
@@ -111,13 +111,13 @@ export function surround(s: Set) {
   }
   if (site.kind === 'track') {
     // A slow scan line crosses the test floor, like a lab instrument
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float t; void main(){ float d=fract(t*.09)*1.3-(v.y); float k=smoothstep(.16,0.,d)*step(0.,d); gl_FragColor=vec4(.33,.88,.88,k*.2); }' })
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float t; void main(){ float d=fract(t*.09)*1.3-(v.y); float k=smoothstep(.16,0.,d)*step(0.,d); gl_FragColor=vec4(.99,.8,.3,k*.13); }' })
     const p = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), m)
     p.position.y = 0.007
     add(p)
     life((t) => void (m.uniforms.t.value = t))
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { b.box('slab', 0.14, 0.1, 0.14, x * (W / 2 + 0.1), 0.02, z * (H / 2 + 0.1)); b.box('cool', 0.06, 0.03, 0.06, x * (W / 2 + 0.1), 0.08, z * (H / 2 + 0.1)) }
-    const [m2, f] = motes(W * 1.5, H * 1.5, '#7fe0e1', 46)
+    const [m2, f] = motes(W * 1.5, H * 1.5, '#ffffff', 46)
     add(m2)
     life(f)
   }
@@ -201,7 +201,7 @@ export function surround(s: Set) {
     }
   }
   if (site.kind === 'port') {
-    const [m, f] = water(40, 12, '#17375a', '#8fb4d8')
+    const [m, f] = water(40, 12, '#3b4f5c', '#9fb2bc')
     m.position.set(0, -0.3, back - 6.4)
     add(m)
     life(f)
@@ -221,7 +221,7 @@ export function surround(s: Set) {
     b.box('crane', 1.7, 0.12, 0.1, cx, 3.2, back - 0.05)
     b.box('crane', 1.7, 0.12, 0.1, cx, 2, back - 0.75)
     const g = new T.Group()
-    g.add(new T.Mesh(new T.BoxGeometry(1.05, 0.12, 0.3), lam('#e0a02f')), new T.Mesh(new T.BoxGeometry(0.86, 0.36, 0.44).translate(0, -1.2, 0), lam('#2f6f8f')))
+    g.add(new T.Mesh(new T.BoxGeometry(1.05, 0.12, 0.3), lam('#e9ae22')), new T.Mesh(new T.BoxGeometry(0.86, 0.36, 0.44).translate(0, -1.2, 0), lam('#4d6f82')))
     for (const e of [-1, 1]) g.add(new T.Mesh(new T.BoxGeometry(0.015, 1, 0.015).translate(e * 0.3, -0.55, 0), lam('#20262f')))
     add(g)
     life((t) => { g.position.set(cx, 3.2, back - 1.7 + Math.sin(t * 0.22) * 1.2); g.children[1].position.y = Math.sin(t * 0.44) * 0.35 })
@@ -236,7 +236,7 @@ export function surround(s: Set) {
 }
 function tree({ b, R }: Set, x: number, z: number, k: number) {
   b.put('trunk', new T.CylinderGeometry(0.05 * k, 0.08 * k, 0.8 * k, 7).translate(x, 0.4 * k, z))
-  for (let i = 0; i < 7; i++) b.put(i % 2 ? 'hedge' : i % 3 ? 'hedge2' : 'leaf', new T.IcosahedronGeometry((0.3 + R() * 0.18) * k, 1).translate(x + (R() - 0.5) * 0.7 * k, (1 + R() * 0.55) * k, z + (R() - 0.5) * 0.7 * k))
+  foliage(b, R, x, 1.25 * k, z, 0.55 * k, 0.5 * k, 0.55 * k, 170, 0.11 * k)
 }
 function drone() {
   const g = new T.Group(), dark = lam('#1b222e'), shell = lam('#e9edf2'), blur = new T.MeshBasicMaterial({ color: '#cfe0f5', transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide })
@@ -249,7 +249,7 @@ function drone() {
     rot.push(r)
     g.add(r)
   }
-  const l = glow('#54e0e2', 0.16, 0.9)
+  const l = glow('#cfeefa', 0.16, 0.9)
   l.position.set(0, -0.04, 0.1)
   g.add(l)
   return { g, spin: (t: number) => void (l.material.opacity = Math.sin(t * 5) > 0.4 ? 0.95 : 0.15) }

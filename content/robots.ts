@@ -25,7 +25,7 @@ export const ROBOTS: RobotInfo[] = [
   {
     unit: 'M-01', kind: 'mower', name: 'Drone lawnmower', line: 'The workshop garden challenge, for real.', moves: 'Two driven wheels at the back and a blade underneath. It cuts whatever it drives over, so its path is the whole job.',
     code: [['robot.forward()', 'Start moving and keep going'], ['robot.touching()', 'Has it reached the fence?'], ['robot.colour()', 'Is it still on grass?']], size: [['Tall', '13 cm'], ['Cuts', '14 cm wide'], ['Driven wheels', '2']],
-    fact: 'Most robot mowers cut a little grass very often and leave the clippings on the lawn, where they feed it.', source: ['Try it in Robot Mower 1', '#m3'], think: 'What should a mower do when a hedgehog is in the grass?', sites: ['garden'], module: 'm3',
+    fact: 'Most robot mowers cut a little grass very often and leave the clippings on the lawn, where they feed it.', source: ['How one maker describes it', 'https://www.husqvarna.com/us/products/robotic-lawn-mowers/how-it-works/'], think: 'What should a mower do when a hedgehog is in the grass?', sites: ['garden'], module: 'm3',
   },
   {
     unit: 'H-03', kind: 'cleaner', name: 'Home cleaning unit', line: 'The robot most people meet first.', moves: 'Two hidden wheels and a bumper all the way round. It is low enough to go under the sofa, if you let it.',
@@ -55,7 +55,7 @@ export const ROBOTS: RobotInfo[] = [
   {
     unit: 'H-01', kind: 'humanoid', name: 'Home humanoid', line: 'Built for places made for people.', moves: 'Two legs, two arms. It shifts its weight over one foot, swings the other and moves its arms to stay balanced.',
     code: [['robot.grab()', 'Pick up what is in front of it'], ['robot.release()', 'Put it down in front of it'], ['robot.colour()', 'The colour of what it is looking at or holding']], size: [['Tall', '52 cm'], ['Reach', '14 cm'], ['Hands', '2']],
-    fact: 'In 2025, humanoid robots spent 11 months loading metal parts in a BMW car factory in the United States.', source: ['The Robot Report', 'https://www.therobotreport.com/bmw-group-deploys-figure-03-humanoid-after-tests-previous-version/'], think: 'Does a helpful robot need to look like a person?', sites: ['home'], module: 'm10',
+    fact: 'One home humanoid on sale since 2025 costs $20,000. When it meets a chore it does not know, the owner can book a person to guide it from far away.', source: ['The Robot Report', 'https://www.therobotreport.com/1x-announces-pre-order-launch-neo-humanoid-robot/'], think: 'Would you let a stranger see your home through a robot?', sites: ['home'], module: 'm10',
   },
   {
     unit: 'A-01', kind: 'arm', name: 'Industrial robot arm', line: 'Bolted down, and exact every time.', moves: 'It never drives. It turns at the base, reaches out, and works out the angle of every joint so the gripper ends up where you said.',

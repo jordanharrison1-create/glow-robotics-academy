@@ -4,7 +4,7 @@ import { JC_CODING, LC_NOTE, TY_DIMENSIONS } from '../../content/curriculum.ts'
 import { DESCRIPTOR as D } from '../../content/descriptor.ts'
 import { LEGO_LINE, LESSONS, lessonById, openNext, TIMES } from '../../content/lessons.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, PrintButton } from '../ui/ui.tsx'
 import { useClass } from './data.ts'
 
@@ -38,7 +38,7 @@ function Poster() {
       {demo ? <p>This is a sample poster, so the code will not work.</p> : <div dangerouslySetInnerHTML={{ __html: svg }} role="img" aria-label="QR code that opens the join page" style={{ display: 'contents' }} />}
       <p className="code">{cls.code}</p>
       <ol><li>Scan the code, or go to <b>{location.host}</b></li><li>Type the class code and your first name</li><li>Write down your comeback code</li></ol>
-      <p style={{ color: '#0f6b70', fontWeight: 650 }}>Where Creativity Meets Coding</p>
+      <p style={{ color: '#22262d', fontWeight: 650 }}>Where Creativity Meets Coding</p>
     </Paper>
   )
 }
@@ -77,7 +77,7 @@ function Letter() {
     <Paper>
       <p>Date: ______________</p><h1>Coding and robotics in Transition Year</h1><hr />
       <p>Dear parent or guardian,</p>
-      <p>This year your son or daughter will take a coding and robotics course with the Robotics & Coding Academy. Students program seven virtual robots in a web browser, from a small rover to a drone, a robot dog and a humanoid. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
+      <p>This year your son or daughter will take a coding and robotics course with the Robotics & Coding Academy. Students program nine virtual robots in a web browser, from a small rover to a drone, a robot dog and a humanoid. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
       <p>The course runs for up to twelve classes of 40 minutes. Nothing needs to be bought or installed. It works on a phone, tablet or laptop.</p>
       <h2>What we store</h2>
       <p>A first name or nickname, the class, the student's progress and short written reflections. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Only the student and their teacher can read reflections. Classmates can see a student's chosen name and their runs in the weekly league, which the teacher can turn off.</p>
@@ -92,7 +92,7 @@ function Principal() {
   return (
     <Paper>
       <h1>A one-page guide for principals</h1><hr />
-      <h2>What it is</h2><p>Twelve 40-minute classes in coding and robotics for Transition Year. Students program seven virtual robots in the browser, from a small rover to a drone, a factory arm and a humanoid, so the school buys no kits and installs no software.</p>
+      <h2>What it is</h2><p>Twelve 40-minute classes in coding and robotics for Transition Year. Students program nine virtual robots in the browser, from a small rover to a drone, a factory arm and a humanoid, so the school buys no kits and installs no software.</p>
       <h2>Who can teach it</h2><p>Any teacher, including cover. Each class has a full script, a timer, common problems with fixes and a tested answer to run on the board. There is also a no Wi-Fi activity for every class.</p>
       <h2>What students gain</h2><p>Coding in blocks and Python, fault finding, teamwork, and a design project for a real need. Work collects in a printable portfolio. {LC_NOTE}</p>
       <h2>What it costs</h2><p>€12 per student for the school year. The least a school pays is €300 and the most is €1,250. Schools that book the Glow Group workshop get 25% off.</p>

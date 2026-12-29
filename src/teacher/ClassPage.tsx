@@ -8,7 +8,7 @@ import { createClass, deleteClass, exportUrl, nudgeStudent, removeStudent, renam
 import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, CopyButton, cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
 import { CodeSheet } from './Replay.tsx'
 import { ago, caseCount, demoClass, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'

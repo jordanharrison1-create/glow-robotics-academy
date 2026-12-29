@@ -21,7 +21,7 @@ import { stuckOn, useClass, type Pupil } from './data.ts'
 // Class replay: everyone's program on one site at the same moment. Made for the board, so names are
 // off until the teacher turns them on, and the talk is about different answers, not about who won.
 
-const HUES = ['#54c3c5', '#f59688', '#f3b541', '#8ea6ff', '#8fd08a', '#e58ad6', '#ffffff', '#7fd4ff', '#ffb36b', '#c5a3ff']
+const HUES = ['#fcbf1a', '#8fd0e6', '#ff7a5c', '#ffffff', '#9ec48a', '#c3a6d8', '#f2dc9b', '#5f9fc4', '#e59a5a', '#b9bec4']
 type Entry = { who: Pupil[]; py: string; prog: Program; blocks: number; ok: boolean; hue: string }
 
 /** Programs that do the same thing are one answer, shared by everyone who wrote it. */

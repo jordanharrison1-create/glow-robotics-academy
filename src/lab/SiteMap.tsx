@@ -5,8 +5,8 @@ import type { Colour, Obstacle, RobotKind, Site, Zone } from '../../engine/types
 
 // The flat view of a site, in SVG. Used for the 2D option, Where Will It Stop?, replays and printing.
 
-const FILL: Record<Colour, string> = { red: '#e8503f', green: '#5aa642', blue: '#2f7fd6', yellow: '#ffc234', white: '#dfe3e9', black: '#262a33', grey: '#2c4190' }
-const OB: Record<Obstacle['kind'], string> = { rack: '#5d78d8', crate: '#c8935a', wall: '#7d7670', rubble: '#6f625c', plant: '#2f7f46', lounger: '#27b9c0', hedge: '#2f7f46', dock: '#f3b541', crop: '#5b8f3e', bale: '#d9b45c', trough: '#7f8b98', bed: '#8fb7d9', cabinet: '#7d8fa8', container: '#b5523f', barrier: '#f0806f', turbine: '#e8eef8', house: '#e08a6c', step: '#8d9bb8', pipe: '#e9a13b', tank: '#7f93b8', table: '#c8935a', belt: '#4b5a86', sofa: '#3aa6a8', kitchen: '#9fb4cf', person: '#ff6f5b', car: '#4d7fe0', bench: '#a97f4e', tree: '#3f9553' }
+const FILL: Record<Colour, string> = { red: '#c4402f', green: '#64864b', blue: '#3a74a6', yellow: '#efb11f', white: '#d9dad8', black: '#26292e', grey: '#4a4f56' }
+const OB: Record<Obstacle['kind'], string> = { rack: '#6b7178', crate: '#a48c70', wall: '#7d7670', rubble: '#6f625c', plant: '#4d6042', lounger: '#8b9096', hedge: '#4d6042', dock: '#fcbf1a', crop: '#64803f', bale: '#b9a578', trough: '#7f8b98', bed: '#a9b6bc', cabinet: '#8d959b', container: '#8a4a3e', barrier: '#c4402f', turbine: '#e6e6e3', house: '#c9c0b0', step: '#8b9096', pipe: '#b9bdc0', tank: '#c9ccce', table: '#9b8168', belt: '#5b6066', sofa: '#7a7f84', kitchen: '#b6babd', person: '#ff7a5c', car: '#4d6f82', bench: '#94785a', tree: '#506246' }
 const LIGHT: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue: '#5b8cff', yellow: '#ffd35c', teal: '#54e0e2', white: '#fff' }
 
 export type MapHandle = { update(s: Sim | null, ghosts?: Sim[]): void }
@@ -61,28 +61,28 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
           <pattern id="mg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke={print ? '#c9d2df' : site.floor === 'green' ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.14)'} strokeWidth=".4" /></pattern>
           <pattern id="ml" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="rgba(255,255,255,.06)" /></pattern>
         </defs>
-        <rect width={site.w} height={site.h} fill={print ? '#fff' : site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : FILL[site.floor]} stroke={site.walled ? (print ? '#223e7b' : '#8b97ad') : '#54c3c5'} strokeWidth={site.walled ? 2.4 : 1} />
+        <rect width={site.w} height={site.h} fill={print ? '#fff' : site.kind === 'garden' && site.floor === 'white' ? '#cfcabf' : FILL[site.floor]} stroke={site.walled ? (print ? '#22262d' : '#8b9096') : '#fcbf1a'} strokeWidth={site.walled ? 2.4 : 1} />
         {site.floor === 'green' && !print && <rect width={site.w} height={site.h} fill="url(#ml)" />}
         <rect width={site.w} height={site.h} fill="url(#mg)" />
         {site.zones.map((z, i) => <ZoneShape key={i} z={z} print={print} />)}
-        {(site.kind === 'garden' || site.clean) && !print && <polyline ref={cut} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#c8f08c" strokeOpacity=".35" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" />}
+        {(site.kind === 'garden' || site.clean) && !print && <polyline ref={cut} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#dbe8c4" strokeOpacity=".35" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" />}
         <g ref={solid}>{site.obstacles.map((o, i) => (
           <g key={i}>
-            {o.move && <path d={`M${o.x + o.w / 2} ${o.y + o.h / 2}l${o.move.dx} ${o.move.dy}`} stroke="#ff8d7b" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />}
-            <rect x={o.x} y={o.y} width={o.w} height={o.h} rx={o.kind === 'plant' ? o.w / 2 : 1} fill={print ? '#e3e8f1' : OB[o.kind]} stroke={print ? '#223e7b' : 'rgba(0,0,0,.35)'} strokeWidth=".8" />
-            {o.kind === 'crate' && <path d={`M${o.x} ${o.y}l${o.w} ${o.h}M${o.x + o.w} ${o.y}l${-o.w} ${o.h}`} stroke={print ? '#223e7b' : 'rgba(0,0,0,.3)'} strokeWidth=".7" />}
-            {o.kind === 'rack' && !print && <rect x={o.x + 1.5} y={o.y + 2} width={o.w - 3} height={o.h - 4} fill="#c39a6b" />}
+            {o.move && <path d={`M${o.x + o.w / 2} ${o.y + o.h / 2}l${o.move.dx} ${o.move.dy}`} stroke="#ff7a5c" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />}
+            <rect x={o.x} y={o.y} width={o.w} height={o.h} rx={o.kind === 'plant' ? o.w / 2 : 1} fill={print ? '#e6e6e3' : OB[o.kind]} stroke={print ? '#22262d' : 'rgba(0,0,0,.35)'} strokeWidth=".8" />
+            {o.kind === 'crate' && <path d={`M${o.x} ${o.y}l${o.w} ${o.h}M${o.x + o.w} ${o.y}l${-o.w} ${o.h}`} stroke={print ? '#22262d' : 'rgba(0,0,0,.3)'} strokeWidth=".7" />}
+            {o.kind === 'rack' && !print && <rect x={o.x + 1.5} y={o.y + 2} width={o.w - 3} height={o.h - 4} fill="#a48c70" />}
             {(o.kind === 'person' || o.kind === 'tree') && !print && <circle cx={o.x + o.w / 2} cy={o.y + o.h / 2} r={Math.min(o.w, o.h) * 0.3} fill="rgba(255,255,255,.55)" />}
           </g>
         ))}</g>
         {site.zones.map((z, i) => <ZoneLabel key={i} z={z} dark={print || (z.colour ? z.colour === 'yellow' || z.colour === 'white' : site.floor === 'white' || site.floor === 'yellow')} under={site.items?.find((t) => Math.abs(t.x - z.x - z.w / 2) < t.size && Math.abs(t.y - z.y - z.h / 2) < t.size)?.size} />)}
-        <g ref={things}>{(site.items ?? []).map((t) => <g key={t.name} transform={`translate(${t.x} ${t.y})`}><rect x={-t.size / 2} y={-t.size / 2} width={t.size} height={t.size} rx="1.2" fill={FILL[t.colour]} stroke={print ? '#223e7b' : '#fff'} strokeWidth=".9" /></g>)}</g>
-        {arm && <><line ref={boom} x1={s.x} y1={s.y} x2={at.x} y2={at.y} stroke={finish ?? '#fcc51d'} strokeWidth="5" strokeLinecap="round" /><circle cx={s.x} cy={s.y} r="10" fill="#1b222e" /></>}
-        <polyline ref={line} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={finish ?? '#f59688'} strokeWidth="1.6" strokeLinejoin="round" />
+        <g ref={things}>{(site.items ?? []).map((t) => <g key={t.name} transform={`translate(${t.x} ${t.y})`}><rect x={-t.size / 2} y={-t.size / 2} width={t.size} height={t.size} rx="1.2" fill={FILL[t.colour]} stroke={print ? '#22262d' : '#fff'} strokeWidth=".9" /></g>)}</g>
+        {arm && <><line ref={boom} x1={s.x} y1={s.y} x2={at.x} y2={at.y} stroke={finish ?? '#fcc51d'} strokeWidth="5" strokeLinecap="round" /><circle cx={s.x} cy={s.y} r="10" fill="#22262d" /></>}
+        <polyline ref={line} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={finish && finish !== '#d8382c' ? finish : '#fcbf1a'} strokeWidth="1.6" strokeLinejoin="round" />
         <g ref={gh}>{[0, 1, 2].map((i) => <g key={i} transform="translate(-99 -99)"><Bot ghost kind={robotOf(site)} /></g>)}</g>
         {robot && (
           <g ref={bot} transform={`translate(${at.x} ${at.y}) rotate(${at.h})`}>
-            <path ref={beam} fill="#54e0e2" fillOpacity=".25" />
+            <path ref={beam} fill="#bfe6f5" fillOpacity=".25" />
             <Bot finish={finish} kind={robotOf(site)} />
             <circle ref={lamp} r="2.2" cy="4.2" fill="transparent" />
           </g>
@@ -96,14 +96,14 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
 function ZoneLabel({ z, dark, under }: { z: Zone; dark: boolean; under?: number }) {
   if (!((z.role === 'goal' || z.role === 'mark') && z.label && Math.min(z.w, z.h) > 8)) return null
   const room = under ? (z.h - under) / 2 : z.h
-  return <text x={z.x + z.w / 2} y={z.y + room / 2} fontSize={Math.min(room * (under ? 0.85 : 0.42), (z.w * 1.4) / Math.max(2, z.label.length))} fontWeight="700" textAnchor="middle" dominantBaseline="central" fill={dark ? '#17233a' : '#fff'}>{z.label}</text>
+  return <text x={z.x + z.w / 2} y={z.y + room / 2} fontSize={Math.min(room * (under ? 0.85 : 0.42), (z.w * 1.4) / Math.max(2, z.label.length))} fontWeight="700" textAnchor="middle" dominantBaseline="central" fill={dark ? '#17191d' : '#fff'}>{z.label}</text>
 }
 function ZoneShape({ z, print }: { z: Zone; print: boolean }) {
   const bay = z.role === 'goal' || z.role === 'mark'
-  const fill = z.role === 'water' ? '#1f9ab5' : z.role === 'paving' ? '#efe9dc' : z.colour && !(bay && z.colour === 'white') ? FILL[z.colour] : bay && z.label ? 'rgba(84,195,197,.16)' : 'none'
+  const fill = z.role === 'water' ? '#3f6473' : z.role === 'paving' ? '#c8c3b7' : z.colour && !(bay && z.colour === 'white') ? FILL[z.colour] : bay && z.label ? 'rgba(255,255,255,.12)' : 'none'
   return (
     <g>
-      <rect x={z.x} y={z.y} width={z.w} height={z.h} fill={fill} fillOpacity={print && z.colour ? 0.35 : 1} stroke={bay && z.label ? (print ? '#223e7b' : '#fff') : 'none'} strokeWidth=".9" strokeDasharray={z.role === 'mark' ? '3 2' : undefined} />
+      <rect x={z.x} y={z.y} width={z.w} height={z.h} fill={fill} fillOpacity={print && z.colour ? 0.35 : 1} stroke={bay && z.label ? (print ? '#22262d' : '#fff') : 'none'} strokeWidth=".9" strokeDasharray={z.role === 'mark' ? '3 2' : undefined} />
       {z.role === 'water' && <text x={z.x + z.w / 2} y={z.y + z.h / 2} fontSize="5" textAnchor="middle" dominantBaseline="central" fill="#fff">Pool</text>}
     </g>
   )

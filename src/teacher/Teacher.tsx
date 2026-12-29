@@ -8,8 +8,9 @@ import { api, teacher, useBackend } from '../api/client.ts'
 import { devTeacher, refreshMe, updateClass } from '../api/sync.ts'
 import { go } from '../nav.ts'
 import { Icon } from '../ui/icons.tsx'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, Bar } from '../ui/ui.tsx'
+import { FilmSlot } from '../ui/unit.tsx'
 import { Answer, Player } from './Player.tsx'
 import { ClassPage, Setup, StudentPage } from './ClassPage.tsx'
 import { currentModule, demoOn, isLive, part, stuckOn, suggest, useClass, useDemo } from './data.ts'
@@ -108,7 +109,7 @@ function Today() {
       <div className="two">
         <div className={`shot big wide c-${toneOf(m.n)}`}>
           <img src={asset(`art/${m.id}.webp`)} alt="" />
-          <div className="in"><span className="tag">Lesson {m.n + 1} of 12</span><h2>{m.title}</h2><p>{l.goal}</p><div className="row" style={{ marginTop: 12 }}><button className="btn main" onClick={() => void start()}><Icon id="play" size={18} />Start lesson</button><a className="btn" href={`#teacher-lesson-${m.id}`}>Read the plan</a></div></div>
+          <i className="corners" aria-hidden="true" /><div className="in"><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>Lesson {m.n + 1} of 12</p><h2>{m.title}</h2><p>{l.goal}</p><div className="row" style={{ marginTop: 12 }}><button className="btn main" onClick={() => void start()}><Icon id="play" size={18} />Start lesson</button><a className="btn" href={`#teacher-lesson-${m.id}`}>Read the plan</a></div></div>
         </div>
         <div className="card">
           {!cls ? <><h2>Start with a class</h2><p className="mute">Give it a name and you get a code. Students type the code and their first name. That's all they need.</p><a className="btn main" href="#teacher-setup">Make a class</a></>
@@ -125,6 +126,7 @@ function Today() {
         {([['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
         <a data-rise href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
       </section>
+      <section className="sec"><div className="sec-head"><h2>From us to you</h2></div><FilmSlot id="teachers" wide /></section>
       <section className="sec"><h2>All lessons</h2><LessonList pupils={list} /></section>
     </div>
   )
@@ -141,7 +143,7 @@ function LessonPage({ id }: { id: string }) {
   const m = moduleById(id)!, l = lessonById(id)!
   return (
     <div className="wrap">
-      <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="eyebrow">Lesson {m.n + 1}. 40 minutes. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
+      <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>40 minutes. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
       <div className="two even sec brief-row"><div className="card tone c-lime"><h2>If you only read one thing</h2><p>{l.brief}</p></div><div className="card"><h2>Short of time?</h2><p>{l.short}</p></div></div>
       <div className="two sec">
         <div className="card">

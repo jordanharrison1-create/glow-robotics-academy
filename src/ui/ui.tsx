@@ -147,3 +147,10 @@ export function PrintButton({ children = 'Print', small }: { children?: ReactNod
   const [no, setNo] = useState(false)
   return <button className={cx('btn no-print', small ? 'sm' : 'main')} onClick={() => (import.meta.env.MODE === 'preview' ? setNo(true) : print())}><Icon id="print" size={18} />{no ? 'Printing works on the live site' : children}</button>
 }
+
+/** Progress drawn as ten slanted cells, like the marks on the logo. */
+export function Segments({ part }: { part: number }) { return <span className="cells" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={cx((i + 0.5) / 20 < part && 'on')} />)}</span> }
+export function Ring({ part, size = 34 }: { part: number; size?: number }) {
+  const full = part >= 1
+  return <svg className={cx('ring', full && 'full')} width={size} height={size} viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle className="r-on" cx="18" cy="18" r="15" pathLength="100" strokeDasharray={`${Math.min(1, part) * 100} 100`} transform="rotate(-90 18 18)" />{full && <path d="M11.500 18.500 16 23l8.500-9.500" />}</svg>
+}

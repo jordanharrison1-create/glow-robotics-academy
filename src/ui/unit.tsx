@@ -46,8 +46,8 @@ export function Head({ n, kicker, title, children }: { n?: string; kicker?: stri
 }
 
 /** A place kept for Jordan or Chris on camera. Plays the recording once there is one, and says what is coming until then. */
-export function FilmSlot({ id, wide }: { id: string; wide?: boolean }) {
-  const f = film(id), [open, setOpen] = useState(false)
+export function FilmSlot({ id, wide, open: start = false }: { id: string; wide?: boolean; open?: boolean }) {
+  const f = film(id), [open, setOpen] = useState(start)
   if (f.src) return (
     <figure className={cx('film-slot', wide && 'wide')}>
       <video controls playsInline preload="none" poster={asset(`video/${id}.webp`)} src={asset(`video/${f.src}`)}>{f.captions && <track kind="captions" src={asset(`video/${f.captions}`)} srcLang="en" default />}</video>

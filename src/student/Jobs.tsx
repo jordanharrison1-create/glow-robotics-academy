@@ -6,7 +6,7 @@ import type { SiteKind } from '../../engine/types.ts'
 import { useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Stars } from '../ui/ui.tsx'
 
 // Work for the robot, chosen by the student. Twelve places, real sorts of client, three grades.

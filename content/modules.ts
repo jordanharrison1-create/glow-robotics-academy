@@ -228,7 +228,7 @@ export const PARTS = [
   { id: 'hub', name: 'Hub', job: 'Runs your program and tells every other part what to do.', ask: 'The robot needs something to run the program. Which part?' },
   { id: 'motors', name: 'Two motors', job: 'Turn electricity into movement. One for each side.', ask: 'Now it needs to be able to move. Which part turns power into movement?' },
   { id: 'wheels', name: 'Drive wheels', job: 'Grip the floor. When one side turns faster, the robot steers.', ask: 'The motors are spinning, but the robot sits still. What is missing?' },
-  { id: 'caster', name: 'Back support', job: 'Rolls freely so the robot stays level on two wheels.', ask: 'The back of the robot is dragging on the floor. What would hold it up?' },
+  { id: 'caster', name: 'Back wheels', job: 'Roll freely, with no motor, so the robot stays level and can still turn.', ask: 'The back of the robot is dragging on the floor. What would hold it up?' },
   { id: 'distance', name: 'Distance sensor', job: 'Measures the gap to whatever is ahead, in centimetres.', ask: 'It has to stop before it hits a wall. Which part measures the gap?' },
   { id: 'colour', name: 'Colour sensor', job: 'Looks down and reads the colour of the floor.', ask: 'It has to stop on a blue line. Which part looks down at the floor?' },
   { id: 'bumper', name: 'Bumper', job: 'Presses in when the front touches something.', ask: 'Last one. How will it know it has touched something?' },

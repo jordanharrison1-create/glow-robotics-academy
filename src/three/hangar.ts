@@ -75,7 +75,7 @@ export class Hangar {
     this.plate = new T.Mesh(new T.CylinderGeometry(1, 1.02, 0.06, 72).translate(0, -0.032, 0), low ? new T.MeshLambertMaterial({ color: '#ffffff' }) : new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55 }))
     this.plate.receiveShadow = true
     this.stand.add(this.plate)
-    this.box = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), low ? new T.MeshLambertMaterial({ color: '#2f7fd6' }) : new T.MeshStandardMaterial({ color: '#2f7fd6', roughness: 0.5 }))
+    this.box = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), low ? new T.MeshLambertMaterial({ color: '#fcbf1a' }) : new T.MeshStandardMaterial({ color: '#fcbf1a', roughness: 0.5 }))
     this.box.castShadow = !low
     this.stand.add(this.box)
     this.scene.add(this.stand)

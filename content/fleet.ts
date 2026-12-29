@@ -161,6 +161,23 @@ export const FLEET_JOBS: Level[] = [
     hints: ['For the loop to work, the robot must end each round facing the next toy, just as it started.', 'Walk 40, pick up, turn round, walk 40, let go. Then move 40 to the side and face the sofa again.', 'Repeat 3: walk 40, pick up, right 180, walk 40, let go, left 90, walk 40, left 90.'],
     model: 'for i in range(3):\n    robot.drive(40)\n    robot.grab()\n    robot.turn(180)\n    robot.drive(40)\n    robot.release()\n    robot.turn(-90)\n    robot.drive(40)\n    robot.turn(-90)', wrong: ['for i in range(3):\n    robot.drive(40)\n    robot.grab()\n    robot.turn(180)\n    robot.drive(40)\n    robot.release()', 'for i in range(2):\n    robot.drive(40)\n    robot.grab()\n    robot.turn(180)\n    robot.drive(40)\n    robot.release()\n    robot.turn(-90)\n    robot.drive(40)\n    robot.turn(-90)', 'for i in range(3):\n    robot.drive(40)\n    robot.grab()\n    robot.turn(180)\n    robot.drive(40)\n    robot.release()\n    robot.turn(90)\n    robot.drive(40)\n    robot.turn(90)'],
   }),
+  // The factory humanoid
+  job({
+    id: 'f-worker-line', grade: 1, title: 'Feed the line', client: 'Machine builder', skill: 'Carry and place', sites: [F.bayLine], blocks: HANDS,
+    brief: 'New robot: the factory humanoid. The conveyor is waiting for a steel casing. Lift it from the bench and set it down on the belt.',
+    checks: [{ k: 'placed', zone: 'conveyor', high: 10 }], stars: [nobump, { k: 'maxBlocks', n: 6 }],
+    hints: ['Its hands reach about 14 cm ahead. The casing is 64 cm away.', 'Turn towards the belt, walk along, then face it again before letting go.', 'Walk 50, pick up, turn right, walk 90, turn left, let go.'],
+    model: 'robot.drive(50)\nrobot.grab()\nrobot.turn(90)\nrobot.drive(90)\nrobot.turn(-90)\nrobot.release()', wrong: ['robot.drive(30)\nrobot.grab()\nrobot.turn(90)\nrobot.drive(90)\nrobot.turn(-90)\nrobot.release()', 'robot.drive(50)\nrobot.grab()\nrobot.turn(90)\nrobot.drive(90)\nrobot.release()', 'robot.drive(50)\nrobot.grab()\nrobot.turn(90)\nrobot.drive(40)\nrobot.turn(-90)\nrobot.release()'],
+  }),
+  job({
+    id: 'f-worker-stack', grade: 3, title: 'Build the stack', client: 'Loading bay', skill: 'Variables in a loop', sites: [F.bayStack], blocks: [...HANDS, 'repeat', 'set', 'change', 'def'], maxTime: 90,
+    brief: 'Three crates in a row, one pallet. Stack all three. Each crate is further away than the last, so the distance has to change every time round the loop.',
+    start: 'far = 36\nfor i in range(3):\n    robot.turn(90)\n    robot.drive(far)\n    robot.turn(-90)\n    robot.grab()\n    robot.turn(-90)\n    robot.drive(far)\n    robot.turn(90)\n    robot.release()',
+    checks: [{ k: 'placed', zone: 'pallet', n: 3 }, { k: 'uses', what: 'var' }], stars: [nobump, { k: 'maxBlocks', n: 11 }],
+    hints: ['The first crate works. How much further away is the second one?', 'The crates are 36 cm apart. What must happen to the variable at the end of each round?', 'Add a change block as the last line inside the loop: change far by 36.'],
+    model: 'far = 36\nfor i in range(3):\n    robot.turn(90)\n    robot.drive(far)\n    robot.turn(-90)\n    robot.grab()\n    robot.turn(-90)\n    robot.drive(far)\n    robot.turn(90)\n    robot.release()\n    far += 36',
+    wrong: ['far = 36\nfor i in range(3):\n    robot.turn(90)\n    robot.drive(far)\n    robot.turn(-90)\n    robot.grab()\n    robot.turn(-90)\n    robot.drive(far)\n    robot.turn(90)\n    robot.release()', 'far = 36\nfor i in range(3):\n    robot.turn(90)\n    robot.drive(far)\n    robot.turn(-90)\n    robot.grab()\n    robot.turn(-90)\n    robot.drive(far)\n    robot.turn(90)\n    robot.release()\n    far += 30', 'far = 36\nfor i in range(2):\n    robot.turn(90)\n    robot.drive(far)\n    robot.turn(-90)\n    robot.grab()\n    robot.turn(-90)\n    robot.drive(far)\n    robot.turn(90)\n    robot.release()\n    far += 36'],
+  }),
   // Everyday robots
   job({
     id: 'f-street-doors', grade: 1, title: 'Three doors', client: 'Local bakery', skill: 'Drives and loops', sites: [F.streetDoors], blocks: ['drive', 'back', 'right', 'left', 'beep', 'light', 'repeat'],

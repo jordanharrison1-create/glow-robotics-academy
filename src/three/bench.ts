@@ -22,7 +22,7 @@ export class Bench {
     this.still = still
     this.renderer = new T.WebGLRenderer({ canvas, antialias: !low, alpha: true })
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1 : 2))
-    this.renderer.toneMapping = T.ACESFilmicToneMapping
+    this.renderer.toneMapping = T.NeutralToneMapping
     this.renderer.toneMappingExposure = 1.1
     if (!low) {
       const pm = new T.PMREMGenerator(this.renderer)
@@ -38,14 +38,14 @@ export class Bench {
       m.position.y = y
       this.stand.add(m)
     }
-    disc(0.62, 0.07, -0.042, '#f4f8ff', '#28303c')
-    disc(0.632, 0.02, -0.07, '#1a2a6c', '#0a1231')
+    disc(0.62, 0.07, -0.042, '#e6e7e7', '#141618')
+    disc(0.632, 0.02, -0.07, '#fcbf1a', '#3a2c06')
     // The top is a cutting mat: centimetre rings and angle marks, so it reads as a workbench
     const k = document.createElement('canvas'), n = 1024
     k.width = k.height = n
     const g = k.getContext('2d')!
-    g.fillStyle = '#1d3f9e'; g.fillRect(0, 0, n, n); g.translate(n / 2, n / 2)
-    g.strokeStyle = '#6f92f2'
+    g.fillStyle = '#2b3036'; g.fillRect(0, 0, n, n); g.translate(n / 2, n / 2)
+    g.strokeStyle = '#7c848c'
     for (let r = 1; r < 6; r++) { g.lineWidth = r === 5 ? 5 : 2; g.beginPath(); g.arc(0, 0, r * 88, 0, 7); g.stroke() }
     for (let i = 0; i < 72; i++) { const big = i % 9 === 0; g.lineWidth = big ? 6 : 2.5; g.beginPath(); g.moveTo(0, big ? -400 : -452); g.lineTo(0, -486); g.stroke(); g.rotate(Math.PI / 36) }
     g.lineWidth = 2; g.beginPath(); g.moveTo(-440, 0); g.lineTo(440, 0); g.moveTo(0, -440); g.lineTo(0, 440); g.stroke()

@@ -5,7 +5,7 @@ import type { Site } from '../../engine/types.ts'
 import { robotOf, twoLegs } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
-import { Batch, PAINT } from './batch.ts'
+import { Batch, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
 import { makeFamily, STAND } from './family.ts'
 import { item, moving } from './places.ts'
@@ -62,13 +62,14 @@ function floorCanvas(site: Site, low: boolean) {
     g.rect(x * px, y * px, w * px, h * px)
     g.clip()
     for (let i = Math.floor(x / 10); i <= (x + w) / 10; i++) {
-      g.fillStyle = i % 2 ? '#4c9a3a' : '#5cae46'
+      g.fillStyle = i % 2 ? '#647552' : '#6f815c'
       g.fillRect(i * 10 * px, y * px, 10 * px + 1, h * px)
     }
     speckle(x, y, w, h, (w * h) / (low ? 2 : 0.8), 0.16, 3)
     g.restore()
   }
-  const base = site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : site.kind === 'home' ? '#d9b98f' : site.kind === 'plant' ? '#8b96ae' : site.kind === 'factory' ? '#7587b4' : site.kind === 'street' ? '#b9c0cd' : (site.kind === 'farm' && site.floor === 'grey') ? '#c9b184' : site.kind === 'hospital' && site.floor === 'white' ? '#cfe6ea' : site.kind === 'port' && site.floor === 'grey' ? '#9ba8bd' : site.kind === 'warehouse' && site.floor === 'grey' ? '#a9b5c8' : site.kind === 'rescue' && site.floor === 'grey' ? '#59637a' : FLOOR[site.floor]
+  const base = site.kind === 'garden' && site.floor === 'white' ? '#cfcabf' : site.kind === 'home' ? '#a8927a' : site.kind === 'plant' ? '#8f9397' : site.kind === 'factory' ? '#a5a8aa' : site.kind === 'street' ? '#aeb0b0' : (site.kind === 'farm' && site.floor === 'grey') ? '#a8946f' : site.kind === 'hospital' && site.floor === 'white' ? '#dcdfdf' : site.kind === 'port' && site.floor === 'grey' ? '#999c9e' : site.kind === 'warehouse' && site.floor === 'grey' ? '#b4b6b6' : site.kind === 'rescue' && site.floor === 'grey' ? '#55575b' : FLOOR[site.floor]
+  const lum = site.floor === 'green' ? 0.3 : [1, 3, 5].reduce((a, i) => a + parseInt(base.slice(i, i + 2), 16) / 765, 0)
   g.fillStyle = base
   g.fillRect(0, 0, c.width, c.height)
   if (site.floor === 'green') grass(0, 0, site.w, site.h)
@@ -93,7 +94,7 @@ function floorCanvas(site: Site, low: boolean) {
   if (site.kind === 'hospital') {
     joints(20, 'rgba(70,95,120,.2)', 0.12)
     // Coloured wayfinding stripe, the way real hospitals do it
-    for (const [y, k] of [[site.h * 0.735, '#4fa9b8'], [site.h * 0.755, '#e08a7c']] as const) { g.fillStyle = k; g.fillRect(0, y * px, c.width, 1.6 * px) }
+    for (const [y, k] of [[site.h * 0.735, '#6f8d9b'], [site.h * 0.755, '#fcbf1a']] as const) { g.fillStyle = k; g.fillRect(0, y * px, c.width, 1.6 * px) }
     const sheen = g.createLinearGradient(0, 0, 0, c.height)
     sheen.addColorStop(0, 'rgba(255,255,255,.42)')
     sheen.addColorStop(0.35, 'rgba(255,255,255,0)')
@@ -103,8 +104,8 @@ function floorCanvas(site: Site, low: boolean) {
   if (site.kind === 'home') {
     // Floorboards
     for (let i = 0; i < site.w; i += 9) {
-      for (let y = -((i * 7) % 40); y < site.h; y += 46) { g.fillStyle = `rgba(${R() > 0.5 ? '120,72,30' : '255,236,205'},${0.05 + R() * 0.12})`; g.fillRect(i * px, y * px, 9 * px, 46 * px); g.fillStyle = 'rgba(70,40,15,.3)'; g.fillRect(i * px, y * px, 9 * px, px * 0.2) }
-      g.fillStyle = 'rgba(70,40,15,.34)'
+      for (let y = -((i * 7) % 40); y < site.h; y += 46) { g.fillStyle = `rgba(${R() > 0.5 ? '96,72,48' : '245,235,220'},${0.05 + R() * 0.12})`; g.fillRect(i * px, y * px, 9 * px, 46 * px); g.fillStyle = 'rgba(50,38,26,.3)'; g.fillRect(i * px, y * px, 9 * px, px * 0.2) }
+      g.fillStyle = 'rgba(50,38,26,.34)'
       g.fillRect(i * px, 0, px * 0.25, c.height)
     }
   }
@@ -115,9 +116,9 @@ function floorCanvas(site: Site, low: boolean) {
     joints(35, 'rgba(8,14,32,.35)', 0.3)
   }
   if (site.kind === 'factory') {
-    joints(40, 'rgba(20,32,70,.22)', 0.2)
+    joints(40, 'rgba(30,34,40,.25)', 0.2)
     // The ring nobody may step inside while the arm moves
-    g.strokeStyle = '#f3b541'
+    g.strokeStyle = '#fcbf1a'
     g.lineWidth = 1.6 * px
     g.setLineDash([6 * px, 3 * px])
     g.beginPath()
@@ -151,11 +152,11 @@ function floorCanvas(site: Site, low: boolean) {
   }
   if (site.kind === 'track') {
     for (let i = 0; i <= site.w; i += 10) {
-      g.fillStyle = i % 50 ? 'rgba(190,215,235,.12)' : 'rgba(190,215,235,.32)'
+      g.fillStyle = i % 50 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'
       g.fillRect(i * px - 0.5, 0, 1.4, c.height)
       g.fillRect(0, i * px - 0.5, c.width, 1.4)
     }
-    g.fillStyle = 'rgba(205,225,240,.75)'
+    g.fillStyle = 'rgba(255,255,255,.7)'
     g.font = `500 ${3 * px}px JetBrains Mono Variable, monospace`
     for (let i = 20; i < site.w; i += 20) {
       g.fillText(String(i), i * px + 4, site.h * px - px)
@@ -167,23 +168,24 @@ function floorCanvas(site: Site, low: boolean) {
     if (z.role === 'water') continue
     const isBay = z.role === 'goal' || z.role === 'mark'
     if (z.colour && !(isBay && z.colour === 'white')) {
-      g.fillStyle = z.role === 'paving' ? '#e5dfd2' : FLOOR[z.colour]
+      g.fillStyle = z.role === 'paving' ? '#c8c3b7' : FLOOR[z.colour]
       g.fillRect(z.x * px, z.y * px, z.w * px, z.h * px)
       speckle(z.x, z.y, z.w, z.h, z.w * z.h * 0.6, 0.08)
     }
     if (!isBay || !z.label) continue
     const thin = Math.min(z.w, z.h) < 8
     if (!thin) {
-      g.fillStyle = z.colour && z.colour !== 'white' ? 'rgba(10,18,32,.16)' : 'rgba(84,195,197,.13)'
+      const plain = !z.colour || z.colour === 'white', pale = plain && lum > 0.42
+      g.fillStyle = !plain ? 'rgba(10,18,32,.16)' : pale ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.12)'
       g.fillRect(z.x * px, z.y * px, z.w * px, z.h * px)
-      g.strokeStyle = z.role === 'goal' ? '#ffffff' : 'rgba(255,255,255,.75)'
+      g.strokeStyle = pale ? '#22262d' : z.role === 'goal' ? '#ffffff' : 'rgba(255,255,255,.75)'
       g.lineWidth = px * 0.7
       if (z.role === 'mark') g.setLineDash([px * 2, px * 1.4])
       g.strokeRect((z.x + 0.7) * px, (z.y + 0.7) * px, (z.w - 1.4) * px, (z.h - 1.4) * px)
       g.setLineDash([])
       const size = Math.min(z.h * 0.42, (z.w * 1.45) / Math.max(2, z.label.length))
-      g.fillStyle = z.colour === 'yellow' ? '#17233a' : '#fff'
-      g.font = `700 ${size * px}px Figtree Variable, sans-serif`
+      g.fillStyle = z.colour === 'yellow' || pale ? '#17191d' : '#fff'
+      g.font = `700 ${size * px}px Barlow, sans-serif`
       g.textAlign = 'center'
       g.textBaseline = 'middle'
       g.fillText(z.label, (z.x + z.w / 2) * px, (z.y + z.h / 2) * px)
@@ -196,7 +198,11 @@ function floorCanvas(site: Site, low: boolean) {
   g.shadowColor = site.kind === 'hospital' ? 'rgba(40,60,85,.55)' : 'rgba(0,0,0,.75)'
   g.shadowBlur = px * 7
   g.fillStyle = 'rgba(0,0,0,.5)'
-  for (const o of site.obstacles) if (!o.move) g.fillRect(o.x * px, o.y * px, o.w * px, o.h * px)
+  for (const o of site.obstacles) if (!o.move && o.kind !== 'pipe') {
+    if (!['tank', 'bale', 'turbine', 'tree', 'plant'].includes(o.kind)) { g.fillRect(o.x * px, o.y * px, o.w * px, o.h * px); continue }
+    const long = Math.max(o.w, o.h), s = Math.min(o.w, o.h), n = o.kind === 'tank' ? Math.max(1, Math.round(long / s)) : 1
+    for (let i = 0; i < n; i++) { const k = ((i + 0.5) * long) / n; g.beginPath(); g.arc((o.x + (o.w > o.h ? k : o.w / 2)) * px, (o.y + (o.w > o.h ? o.h / 2 : k)) * px, s * 0.42 * px, 0, 7); g.fill() }
+  }
   if (site.walled) { g.lineWidth = px * 3; g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(-px * 2, -px * 2, c.width + px * 4, c.height + px * 4) }
   g.restore()
   // Start box
@@ -205,7 +211,7 @@ function floorCanvas(site: Site, low: boolean) {
   g.save()
   g.translate(s.x * px, s.y * px)
   g.rotate((s.h * Math.PI) / 180)
-  g.strokeStyle = 'rgba(245,150,136,.95)'
+  g.strokeStyle = 'rgba(252,191,26,.95)'
   g.lineWidth = px * 0.6
   g.strokeRect(-9.5 * px, -10 * px, 19 * px, 20 * px)
   g.restore()
@@ -294,7 +300,7 @@ export class World {
       this.scene.environment = this.env.texture
       this.scene.environmentIntensity = dark ? 0.2 : look.env
       pm.dispose()
-    } else this.scene.add(new T.HemisphereLight(look.out ? '#dfeaff' : '#aebbd6', '#3a3f4c', dark ? 0.7 : look.fill))
+    } else this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark ? 0.7 : look.fill))
     this.build(low)
     this.robot = this.spawn(low)
     this.robot.root.traverse((o) => (o.castShadow = false))
@@ -310,7 +316,7 @@ export class World {
     const idx: number[] = []
     for (let i = 0; i < 5999; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
     tg.setIndex(idx)
-    this.trail = new T.Mesh(tg, new T.MeshBasicMaterial({ color: opt.finish ?? '#f59688', side: T.DoubleSide, transparent: true, opacity: 0.85 }))
+    this.trail = new T.Mesh(tg, new T.MeshBasicMaterial({ color: opt.finish && opt.finish !== ORIGINAL ? opt.finish : '#fcbf1a', side: T.DoubleSide, transparent: true, opacity: 0.85 }))
     this.trail.frustumCulled = false
     this.scene.add(this.trail)
     if (dark) {
@@ -357,9 +363,9 @@ export class World {
     const b = new Batch()
     const mats: typeof PAINT = {
       ...PAINT,
-      steel: ['#24387c', 0.45, 0.3], beam: ['#ff6f5b', 0.5, 0.1], deck: ['#566175', 0.6, 0.3], card0: ['#c8935a', 0.85], card1: ['#d6a46c', 0.85], card2: ['#b9824c', 0.85], tub: ['#27b9c0', 0.45],
-      tape: ['#d9c3a0', 0.8], wall: [dark ? '#6d6660' : '#8a93a5', 0.95], cap: [dark ? '#a59a90' : '#b9c1cf', 0.9], rubA: ['#7f7a76', 1], rubB: ['#8d5446', 1], rubC: ['#5c5f66', 1], wood: ['#a97f4e', 0.9],
-      hedge: ['#2f7f46', 1], hedge2: ['#3f9553', 1], pot: ['#b9674a', 0.9], coping: ['#ece6da', 0.8], frame: ['#dfe4ea', 0.5], cushion: ['#27b9c0', 0.8], fence: ['#8f7455', 0.9], fence2: ['#7d6449', 0.9], stripeB: ['#1b222e', 0.7], stripeY: ['#f3b541', 0.7], slab: ['#1a2334', 0.8], edge: ['#54c3c5', 0.5], trunk: ['#5e4a38', 1],
+      steel: ['#4a5058', 0.45, 0.4], beam: ['#e0a526', 0.5, 0.2], deck: ['#7b8086', 0.5, 0.4], card0: ['#a48c70', 0.95], card1: ['#b0987c', 0.95], card2: ['#967e64', 0.95], tub: ['#3a3f46', 0.5],
+      tape: ['#cdb795', 0.8], wall: [dark ? '#6d6660' : '#a2a5a7', 0.95], cap: [dark ? '#a59a90' : '#c9cbcb', 0.9], rubA: ['#7f7a76', 1], rubB: ['#85594a', 1], rubC: ['#4e5155', 1], wood: ['#94785a', 0.9],
+      hedge: ['#3e4f38', 1], hedge2: ['#506246', 1], pot: ['#8c6a56', 0.9], coping: ['#d9d5cb', 0.85], frame: ['#dfe0df', 0.5], cushion: ['#565b61', 0.9], fence: ['#7a6853', 0.9], fence2: ['#6b5b49', 0.9], stripeB: ['#24272c', 0.7], stripeY: ['#fcbf1a', 0.7], slab: ['#34383e', 0.7], edge: ['#fcbf1a', 0.5], trunk: ['#574a3d', 1],
     }
     const look = this.lookAt, night = dark && s.kind === 'garden'
     this.scene.background = night ? new T.Color('#0b1420') : sky(look)
@@ -375,7 +381,7 @@ export class World {
     const tex = new T.CanvasTexture(floorCanvas(s, low))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = low ? 2 : 8
-    const fm = this.mat(low, '#ffffff', look.out ? 1 : s.kind === 'hospital' ? 0.3 : 0.46, 0.04, { map: tex })
+    const fm = this.mat(low, '#ffffff', look.out ? 1 : s.kind === 'hospital' || s.kind === 'track' ? 0.32 : 0.5, 0.04, { map: tex })
     const floor = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), fm)
     floor.receiveShadow = true
     floor.position.y = 0.002
@@ -418,7 +424,7 @@ export class World {
           if (!green || s.obstacles.some((o) => over(o, px, py, 1))) continue
           list.push({ x: this.px(px), z: this.pz(py), cell: Math.floor(py) * s.w + Math.floor(px) })
         }
-        this.tufts = plants(list, 0.075, dark ? ['#2f5a2c', '#386a34'] : ['#3f7a33', '#4b8a3c', '#38702f', '#59994a'])
+        this.tufts = plants(list, 0.075, dark ? ['#2f5a2c', '#386a34'] : ['#526340', '#5e704a', '#48583a', '#6d7f57'])
         this.scene.add(this.tufts.mesh)
         this.movers.push(this.tufts.tick)
       }
@@ -426,8 +432,8 @@ export class World {
         // Fence along the back and part of one side, with planting in front of it
         const n = 14
         for (let i = 0; i < n; i++) b.box(i % 2 ? 'fence' : 'fence2', (W + 1.6) / n - 0.015, 0.85, 0.05, -W / 2 - 0.8 + ((i + 0.5) * (W + 1.6)) / n, 0.42, -H / 2 - 0.75)
-        for (let i = 0; i < 9; i++) b.box(i % 2 ? 'hedge' : 'hedge2', 0.5, 0.34 + R() * 0.16, 0.34, -W / 2 - 0.55 + i * 0.6, 0.18, -H / 2 - 0.42, R() * 0.2, 0.06)
-        for (let i = 0; i < 5; i++) b.box(i % 2 ? 'hedge2' : 'hedge', 0.34, 0.3 + R() * 0.1, 0.5, -W / 2 - 0.45, 0.16, -H / 2 + 0.2 + i * 0.62, R() * 0.2, 0.06)
+        foliage(b, R, 0, 0.2, -H / 2 - 0.45, W / 2 + 0.6, 0.2, 0.17, low ? 160 : 420, 0.075, true)
+        foliage(b, R, -W / 2 - 0.45, 0.18, -H / 2 + 1.1, 0.16, 0.18, 1.4, low ? 80 : 220, 0.075, true)
       }
     }
     surround(set)
@@ -471,8 +477,8 @@ export class World {
         for (let i = 0; i < 8; i++) b.box(i % 2 ? 'stripeB' : 'stripeY', 0.012, h * 0.4, d / 8, x - w / 2 - 0.004, h * 0.45, z - d / 2 + ((i + 0.5) * d) / 8)
       } else if (o.kind === 'wall' || o.kind === 'hedge') {
         if (o.kind === 'hedge') {
-          const nx = Math.max(1, Math.round(w / 0.45)), nz = Math.max(1, Math.round(d / 0.45))
-          for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.box((i + j) % 2 ? 'hedge' : 'hedge2', w / nx, h * (0.9 + R() * 0.2), d / nz, x - w / 2 + ((i + 0.5) * w) / nx, h / 2, z - d / 2 + ((j + 0.5) * d) / nz, 0, 0.05)
+          b.box('hedge', w - 0.06, h - 0.03, d - 0.06, x, (h - 0.03) / 2, z, 0, 0.04)
+          foliage(b, R, x, h / 2, z, w / 2 - 0.045, h / 2 - 0.03, d / 2 - 0.045, Math.min(low ? 160 : 420, Math.round((w * d + (w + d) * 2 * h) * (low ? 60 : 150))), 0.062, true)
         } else {
           b.box('wall', w, h, d, x, h / 2, z)
           b.box('cap', w, 0.012, d, x, h + 0.004, z)
@@ -579,9 +585,9 @@ export class World {
       const a = -f + (2 * f * i) / 14
       sh.lineTo(Math.sin(a), Math.cos(a))
     }
-    const m = new T.MeshBasicMaterial({ color: '#54e0e2', transparent: true, opacity: 0.24, side: T.DoubleSide, depthWrite: false })
+    const m = new T.MeshBasicMaterial({ color: '#bfe6f5', transparent: true, opacity: 0.26, side: T.DoubleSide, depthWrite: false })
     g.add(new T.Mesh(new T.ShapeGeometry(sh).rotateX(-Math.PI / 2), m))
-    const line = new T.MeshBasicMaterial({ color: '#8ff2f4', transparent: true, opacity: 0.85, depthWrite: false })
+    const line = new T.MeshBasicMaterial({ color: '#e6f7ff', transparent: true, opacity: 0.85, depthWrite: false })
     for (const u of [0.4, 0.7, 1]) g.add(new T.Mesh(new T.RingGeometry(u - 0.012, u, 14, 1, Math.PI / 2 - f, f * 2).rotateX(-Math.PI / 2), line))
     this.scene.add(g)
     return [g, m]
@@ -597,7 +603,7 @@ export class World {
     if (kind === 'arm') this.robot.root.position.set(this.px(this.site.start.x), 0, this.pz(this.site.start.y))
     else this.robot.root.position.set(x, kind === 'drone' ? up : 0, z)
     this.robot.root.rotation.y = a
-    if (!this.still && !this.trailOf) for (const k of this.markers) if (k.touch(p.x, p.y)) this.fx.burst({ n: 26, at: [k.mesh.position.x, 0.1, k.mesh.position.z], spread: 0.7, up: 1.5, out: 0.35, colour: ['#8dffb0', '#d7fff0', '#54e0e2'], life: 0.9, size: 0.035, fall: 1.4 })
+    if (!this.still && !this.trailOf) for (const k of this.markers) if (k.touch(p.x, p.y)) this.fx.burst({ n: 26, at: [k.mesh.position.x, 0.1, k.mesh.position.z], spread: 0.7, up: 1.5, out: 0.35, colour: ['#fcbf1a', '#ffffff', '#ffe08a'], life: 0.9, size: 0.035, fall: 1.4 })
     this.robot.setLight(p.light)
     this.robot.setScreen(p.screen)
     this.blob.position.set(x + 0.05, 0.009 + (p.under ?? 0) * U, z - 0.03)
@@ -607,7 +613,7 @@ export class World {
       this.blob.scale.setScalar(kind === 'arm' ? 0.32 : 1 + h * 0.12)
       ;(this.blob.material as T.MeshBasicMaterial).opacity = Math.max(0.35, 1 - h * 0.22)
       if (!this.drop) {
-        this.drop = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 1, 6).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#54e0e2', transparent: true, opacity: 0.55, depthWrite: false }))
+        this.drop = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 1, 6).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }))
         this.scene.add(this.drop)
       }
       this.drop.position.set(x, (p.under ?? 0) * U, z)
@@ -620,7 +626,7 @@ export class World {
     this.beam.rotation.y = a
     this.beam.scale.set(len, 1, len)
     this.beam.visible = kind !== 'arm' && !twoLegs(kind) && len > 0.05 && this.robot.parts.distance.visible
-    this.beamMat.color.set(p.d < 15 ? '#f59688' : '#54e0e2')
+    this.beamMat.color.set(p.d < 15 ? '#ff5a3c' : '#bfe6f5')
     if (this.head) {
       this.head.position.set(x + Math.sin(a) * 0.1, 0.42, z + Math.cos(a) * 0.1)
       this.head.target.position.set(x - Math.sin(a) * 2.2, 0, z - Math.cos(a) * 2.2)
@@ -662,9 +668,9 @@ export class World {
       const on = lawn[i] === 2
       const stripe = Math.floor((i % w) / 5) % 2
       const home = !!this.site.clean
-      img.data[o] = home ? 84 : stripe ? 168 : 150
-      img.data[o + 1] = home ? 214 : stripe ? 214 : 200
-      img.data[o + 2] = home ? 226 : 112
+      img.data[o] = home ? 236 : stripe ? 176 : 160
+      img.data[o + 1] = home ? 243 : stripe ? 200 : 186
+      img.data[o + 2] = home ? 247 : 120
       img.data[o + 3] = on ? (home ? 96 : 120) : 0
     }
     g.putImageData(img, 0, 0)
@@ -699,7 +705,7 @@ export class World {
     }
     if (!g) return
     const G = (this.ruler = new T.Group()), ax = this.px(g.x), az = this.pz(g.y), bx = this.px(g.tx), bz = this.pz(g.ty)
-    const len = Math.hypot(bx - ax, bz - az), step = 0.16, mat = new T.MeshBasicMaterial({ color: '#ffc234', toneMapped: false })
+    const len = Math.hypot(bx - ax, bz - az), step = 0.16, mat = new T.MeshBasicMaterial({ color: '#fcbf1a', toneMapped: false })
     const wide = Math.max(0.045, this.site.w * U * 0.012), dash = new T.PlaneGeometry(wide, step * 0.6).rotateX(-Math.PI / 2)
     const n = Math.max(1, Math.floor(len / step)), line = new T.InstancedMesh(dash, mat, n), o = new T.Object3D()
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; o.position.set(ax + (bx - ax) * t, 0.024, az + (bz - az) * t); o.rotation.y = Math.atan2(bx - ax, bz - az); o.updateMatrix(); line.setMatrixAt(i, o.matrix) }
@@ -707,8 +713,8 @@ export class World {
     ring.position.set(bx, 0.026, bz)
     const c = document.createElement('canvas'); c.width = 320; c.height = 128
     const k = c.getContext('2d')!
-    k.fillStyle = '#ffc234'; k.beginPath(); k.moveTo(50, 6); k.arcTo(314, 6, 314, 122, 44); k.arcTo(314, 122, 6, 122, 44); k.arcTo(6, 122, 6, 6, 44); k.arcTo(6, 6, 314, 6, 44); k.fill()
-    k.fillStyle = '#14215a'; k.font = '800 66px Unbounded Variable, Figtree Variable, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(`${g.cm} cm`, 160, 68, 280)
+    k.fillStyle = '#fcbf1a'; k.beginPath(); k.moveTo(50, 6); k.arcTo(314, 6, 314, 122, 44); k.arcTo(314, 122, 6, 122, 44); k.arcTo(6, 122, 6, 6, 44); k.arcTo(6, 6, 314, 6, 44); k.fill()
+    k.fillStyle = '#17191d'; k.font = '700 66px Goldman, Barlow, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(`${g.cm} cm`, 160, 68, 280)
     const tag = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, toneMapped: false })), size = Math.max(this.site.w, this.site.h) * U * 0.17
     ;(tag.material.map as T.Texture).colorSpace = T.SRGBColorSpace
     tag.scale.set(size, size * 0.4, 1); tag.position.set((ax + bx) / 2, 0.3, (az + bz) / 2); tag.renderOrder = 9
@@ -719,7 +725,7 @@ export class World {
   setGhosts(list: { x: number; y: number; h: number; z?: number }[]) {
     while (this.ghosts.length < list.length) {
       const model = this.spawn(true)
-      const m = new T.MeshBasicMaterial({ color: '#9fe9ea', transparent: true, opacity: 0.32, depthWrite: false })
+      const m = new T.MeshBasicMaterial({ color: '#dff3ff', transparent: true, opacity: 0.32, depthWrite: false })
       model.root.traverse((o) => { if (o instanceof T.Mesh) { o.material = m; o.castShadow = false } })
       this.scene.add(model.root)
       this.ghosts.push({ root: model.root, model })
@@ -764,7 +770,7 @@ export class World {
     this.party = 4.5
     this.swing = this.openSide()
     this.since = 0
-    for (let i = 0; i < stars; i++) this.burst({ n: 60, y: 0.35, up: 2.6, out: 1.1, colour: ['#54c3c5', '#f59688', '#f3b541', '#ffffff'], life: 1.9, size: 0.045, fall: 2.3 })
+    for (let i = 0; i < stars; i++) this.burst({ n: 60, y: 0.35, up: 2.6, out: 1.1, colour: ['#fcbf1a', '#ffffff', '#ffdf85'], life: 1.9, size: 0.045, fall: 2.3 })
   }
   private swing: [number, number] = [0, 1.25]
   private since = 0
@@ -871,8 +877,8 @@ export class World {
       if (busy && Math.abs(v) > 12 && this.kind !== 'drone' && this.kind !== 'cleaner' && (this.puff += dt) > 0.07 && this.level !== 'low') {
         this.puff = 0
         const g = this.site.kind
-        if (g === 'garden') this.burst({ n: 3, back: 0.28, spread: 0.3, up: 0.8, out: 0.3, colour: ['#8fce5a', '#5fa348', '#b7e07a'], life: 0.5, size: 0.022, fall: 3 })
-        else if (g !== 'hospital' && g !== 'track' && g !== 'home') this.burst({ n: 1, back: 0.24, spread: 0.36, up: 0.1, out: 0.08, colour: g === 'farm' ? '#c9b48c' : '#aab4c6', life: 0.8, size: 0.09, fall: 0, grow: 0.22 })
+        if (g === 'garden') this.burst({ n: 3, back: 0.28, spread: 0.3, up: 0.8, out: 0.3, colour: ['#8aa35f', '#627f45', '#a9bd80'], life: 0.5, size: 0.022, fall: 3 })
+        else if (g !== 'hospital' && g !== 'track' && g !== 'home') this.burst({ n: 1, back: 0.24, spread: 0.36, up: 0.1, out: 0.08, colour: g === 'farm' ? '#b3a283' : '#b3b5b7', life: 0.8, size: 0.09, fall: 0, grow: 0.22 })
       }
       if (this.shake > 0) {
         this.shake = Math.max(0, this.shake - dt * 1.8)

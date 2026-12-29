@@ -8,10 +8,10 @@ const files: string[] = []
 const walk = (dir: string) => readdirSync(dir).forEach((f) => { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else if (!p.endsWith('.br')) files.push(p) })
 walk('dist')
 const LATIN = /-(cyrillic|greek|vietnamese)(-ext)?-/
-const keep = files.filter((f) => !f.endsWith('sw.js') && !f.includes('spin/') && !f.endsWith('.html') && !LATIN.test(f) && !f.includes('lexend-latin-ext')).map((f) => f.slice(4).replaceAll('\\', '/'))
+const keep = files.filter((f) => !f.endsWith('sw.js') && !f.endsWith('.html') && !LATIN.test(f) && !f.includes('lexend-latin-ext')).map((f) => f.slice(4).replaceAll('\\', '/'))
 const print = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 8)
 // Code, main fonts and icons at once. Pictures, printed pages and spare fonts later.
-const isCore = (f: string) => /\.(js|css|webmanifest|png)$/.test(f) || /(figtree|unbounded|jetbrains-mono)-latin-wght/.test(f)
+const isCore = (f: string) => /\.(js|css|webmanifest|png)$/.test(f) || /(goldman|barlow|jetbrains-mono)-latin-[^e]/.test(f)
 const core = keep.filter(isCore), rest = keep.filter((f) => !isCore(f))
 const version = createHash('sha256').update(files.map((f) => f + createHash('sha256').update(readFileSync(f)).digest('hex')).join()).digest('hex').slice(0, 10)
 const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).replace('CORE = {}', `CORE = ${JSON.stringify(Object.fromEntries([['/', print('dist/index.html')], ...core.map((f) => [f, print(`dist${f}`)])]))}`).replace('REST = {}', `REST = ${JSON.stringify(Object.fromEntries(rest.map((f) => [f, print(`dist${f}`)])))}`)

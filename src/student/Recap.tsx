@@ -4,8 +4,8 @@ import { Stage } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { progress, settings } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A } from '../ui/Marks.tsx'
 import { burst } from '../ui/motion.ts'
+import { asset } from '../ui/ui.tsx'
 import { recapOf, type Slide } from './recap.ts'
 
 // The end-of-course film. Behind each line, the student's own program drives the robot.
@@ -32,7 +32,7 @@ export function Recap() {
   const s = slides[i]
   return (
     <div className={`film c-${s.tone}`}>
-      {s.run ? <Clip key={i} run={s.run} paused={paused} /> : <Marks at={SET_A} />}
+      {s.run ? <Clip key={i} run={s.run} paused={paused} /> : <img className="film-bot" src={asset('art/unit/exo.webp')} alt="" />}
       <div className="film-bars" aria-hidden="true">{slides.map((_, k) => <i key={k}><b className={k < i ? 'full' : k === i && !paused ? 'run' : ''} style={{ animationDuration: `${SECONDS}s` }} /></i>)}</div>
       <div className="film-text" key={`t${i}`} aria-live="polite"><h1>{s.big}</h1><p>{s.small}</p>{i === n - 1 && <div className="row"><a className="btn main" href="#studio">Open Mission Studio</a><button className="btn line" onClick={() => setI(0)}>Watch it again</button></div>}</div>
       <div className="film-tools"><button className="ib" disabled={!i} onClick={() => setI(i - 1)} aria-label="Back one"><Icon id="back" /></button><button className="ib" onClick={() => setPaused(!paused)} aria-label={paused ? 'Play' : 'Pause'}><Icon id={paused ? 'play' : 'pause'} /></button><button className="ib" disabled={i === n - 1} onClick={() => setI(i + 1)} aria-label="Forward one"><Icon id="next" /></button><a className="btn sm" href="#portfolio">Close</a></div>

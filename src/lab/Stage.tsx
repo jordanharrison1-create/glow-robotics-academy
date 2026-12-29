@@ -75,7 +75,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
     loadWorld().then(async (m) => {
       if (dead) return
       if (!m.webglWorks()) return setFail(true)
-      await document.fonts?.load('700 20px "Figtree Variable"').catch(() => null)
+      await document.fonts?.load('700 20px "Barlow"').catch(() => null)
       if (dead) return
       try {
         const q = settings.get().quality

@@ -1,3 +1,4 @@
+import { robotOf } from '../../engine/types.ts'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { CASES, type Case } from '../../content/cases.ts'
 import { XP } from '../../content/game.ts'
@@ -12,7 +13,7 @@ import { useReplay } from '../lab/Rewind.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { completeStage, useProgress } from '../store.ts'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { Icon } from '../ui/icons.tsx'
 import { asset, cx, Hex } from '../ui/ui.tsx'
 
@@ -104,7 +105,7 @@ export function DebugHome() {
       <h1>Debugging Detective</h1>
       <p className="mute" style={{ margin: '8px 0 20px', maxWidth: '60ch' }}>Fourteen robots that went wrong, from a mower to a humanoid. Wind the run back, read the data, find the block, change one thing and prove it works.</p>
       <div className="cards">
-        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/s/${['m0', 'garden', 'rescue', 'm3', 'm9', 'm4', 'warehouse', 'm11', 'm2', 'm6', 'factory', 'm10', 'street', 'home'][i]}.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2></div></a>)}
+        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/unit/${robotOf(c.site)}-s.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2></div></a>)}
       </div>
     </div>
   )

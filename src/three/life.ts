@@ -19,7 +19,7 @@ export class Marker {
   constructor(zone: Zone, p: Place) {
     this.zone = zone
     const main = zone.role === 'goal'
-    this.base = new T.Color(zone.colour === 'red' ? '#ff7a68' : zone.colour === 'yellow' ? '#ffd35c' : zone.colour === 'blue' ? '#6fb2ff' : '#6ff0ec')
+    this.base = new T.Color(zone.colour === 'red' ? '#ff6a50' : zone.colour === 'yellow' ? '#fcbf1a' : zone.colour === 'blue' ? '#6fb2ff' : '#ffffff')
     this.u.c.value.copy(this.base)
     const w = zone.w * U - 0.03, d = zone.h * U - 0.03, h = main ? 0.62 : 0.24
     const m = new T.ShaderMaterial({
@@ -41,7 +41,7 @@ export class Marker {
     if (this.hit || x < z.x || y < z.y || x > z.x + z.w || y > z.y + z.h) return false
     this.hit = true
     this.flash = 1
-    this.u.c.value.set('#8dffb0')
+    this.u.c.value.set('#fcbf1a')
     return true
   }
   reset() {
@@ -57,7 +57,7 @@ export class Marker {
   }
 }
 
-export function water(w: number, d: number, deep = '#1284a6', pale = '#7fe4ec'): [T.Mesh, Mover] {
+export function water(w: number, d: number, deep = '#3f6473', pale = '#a9c4ce'): [T.Mesh, Mover] {
   const u = { t: { value: 0 }, a: { value: new T.Color(deep) }, b: { value: new T.Color(pale) }, s: { value: new T.Vector2(w, d) } }
   const m = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new T.ShaderMaterial({
     uniforms: u,
@@ -161,7 +161,7 @@ export function motes(W: number, H: number, colour: string, n = 60): [T.Points, 
   }]
 }
 /** A screen that shows a moving trace, for a ward monitor or a control desk. */
-export function monitor(w: number, h: number, colour = '#7dffb2'): [T.Mesh, Mover] {
+export function monitor(w: number, h: number, colour = '#cfeefa'): [T.Mesh, Mover] {
   const c = document.createElement('canvas')
   c.width = 128
   c.height = 72
@@ -173,7 +173,7 @@ export function monitor(w: number, h: number, colour = '#7dffb2'): [T.Mesh, Move
     const n = Math.floor(t * 12)
     if (n === last) return
     last = n
-    g.fillStyle = '#071720'
+    g.fillStyle = '#16181c'
     g.fillRect(0, 0, 128, 72)
     g.strokeStyle = colour
     g.lineWidth = 3
@@ -183,5 +183,5 @@ export function monitor(w: number, h: number, colour = '#7dffb2'): [T.Mesh, Move
     tex.needsUpdate = true
   }]
 }
-export const goalColour = (z: Zone) => (z.colour ? FLOOR[z.colour] : '#54c3c5')
+export const goalColour = (z: Zone) => (z.colour ? FLOOR[z.colour] : '#fcbf1a')
 export const markersFor = (s: Site, p: Place) => s.zones.filter((z) => (z.role === 'goal' || z.role === 'mark') && (z.label || z.role === 'goal') && Math.min(z.w, z.h) >= 8).map((z) => new Marker(z, p))

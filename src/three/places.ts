@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Item, Obstacle } from '../../engine/types.ts'
 import type { Set } from './dress.ts'
+import { foliage } from './batch.ts'
 import { FLOOR, U } from './units.ts'
 import { glow, monitor, motes, smoke } from './life.ts'
 
@@ -22,7 +23,7 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
     b.box('unit2', 0.16, 0.34, 0.02, x, 0.23, z + 0.262)
     b.box('white', 0.3, 0.3, 0.74, x, h + 0.08, z + 0.04, 0, 0.09)
     b.box('warnA', 0.304, 0.04, 0.5, x, h + 0.08, z + 0.0, 0, 0.01)
-    const g = new T.Group(), m = lam('#f7f9fb'), tip = lam('#ff6f5b')
+    const g = new T.Group(), m = lam('#f7f9fb'), tip = lam('#c4402f')
     const nose = new T.Mesh(new T.SphereGeometry(0.14, 20, 14).scale(1, 1, 1.25), m)
     g.add(nose)
     for (let i = 0; i < 3; i++) {
@@ -102,12 +103,18 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
     b.box('rubC', w, 0.08, d * 0.8, x, 0.04, z - 0.01)
   } else if (o.kind === 'car') {
     const long = w > d, L = long ? w : d, S = long ? d : w, c = ['c0', 'c1', 'c3', 'c4'][Math.floor(R() * 4)]
-    const put = (m: string, l: number, hh: number, s: number, a: number, y: number, r: number) => (long ? b.box(m, l, hh, s, x + a, y, z, 0, r) : b.box(m, s, hh, l, x, y, z + a, 0, r))
-    put(c, L, h * 0.42, S, 0, h * 0.42, 0.08)
-    put('window', L * 0.56, h * 0.42, S * 0.86, L * 0.03, h * 0.76, 0.1)
-    put(c, L * 0.44, 0.05, S * 0.84, L * 0.03, h * 0.97, 0.024)
-    put('stripeB', L * 0.98, 0.05, S * 0.94, 0, h * 0.2, 0.02)
-    for (const i of [-1, 1]) for (const j of [-1, 1]) { b.rod('rubC', h * 0.21, 0.09, x + (long ? i * L * 0.31 : j * S * 0.46), h * 0.21, z + (long ? j * S * 0.46 : i * L * 0.31), long ? 'z' : 'x', 22); b.rod('c4', h * 0.11, 0.1, x + (long ? i * L * 0.31 : j * S * 0.46), h * 0.21, z + (long ? j * S * 0.46 : i * L * 0.31), long ? 'z' : 'x', 16) }
+    // Side view drawn as an outline, then given the width of the car
+    const side = (m: string, pts: [number, number][], wide: number, bevel: number) => {
+      const p = new T.Shape()
+      pts.forEach(([a, y], k) => (k ? p.lineTo(a * L, y * h) : p.moveTo(a * L, y * h)))
+      const g = new T.ExtrudeGeometry(p, { depth: wide * S - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -(wide * S) / 2 + bevel)
+      b.put(m, (long ? g : g.rotateY(-PI / 2)).translate(x, 0, z))
+    }
+    side(c, [[-0.47, 0.22], [0.47, 0.22], [0.48, 0.5], [0.44, 0.62], [0.28, 0.63], [-0.18, 0.62], [-0.4, 0.55], [-0.48, 0.46]], 0.98, 0.03)
+    side('window', [[-0.2, 0.6], [0.4, 0.6], [0.33, 0.88], [0.24, 0.95], [0, 0.95], [-0.08, 0.9]], 0.86, 0.03)
+    side(c, [[-0.08, 0.93], [0.02, 0.985], [0.25, 0.985], [0.33, 0.93]], 0.8, 0.02)
+    side('stripeB', [[-0.47, 0.18], [0.47, 0.18], [0.47, 0.26], [-0.47, 0.26]], 1, 0.01)
+    for (const i of [-1, 1]) for (const j of [-1, 1]) { b.rod('rubC', h * 0.21, 0.09, x + (long ? i * L * 0.31 : j * S * 0.46), h * 0.21, z + (long ? j * S * 0.46 : i * L * 0.31), long ? 'z' : 'x', 22); b.rod('rail', h * 0.12, 0.1, x + (long ? i * L * 0.31 : j * S * 0.46), h * 0.21, z + (long ? j * S * 0.46 : i * L * 0.31), long ? 'z' : 'x', 16) }
     for (const j of [-1, 1]) { if (long) { b.box('lit', 0.02, 0.06, 0.12, x - L / 2 - 0.004, h * 0.46, z + j * S * 0.33); b.box('warnA', 0.02, 0.05, 0.12, x + L / 2 + 0.004, h * 0.46, z + j * S * 0.33) } }
   } else if (o.kind === 'bench') {
     for (let i = 0; i < 4; i++) b.box('wood', w, 0.03, d / 5, x, h * 0.62, z - d / 2 + ((i + 0.5) * d) / 4)
@@ -116,7 +123,7 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
   } else if (o.kind === 'tree') {
     b.put('trunk', new T.CylinderGeometry(0.06, 0.1, h * 0.5, 9).translate(x, h * 0.25, z))
     b.rod('slab2', w * 0.52, 0.05, x, 0.025, z, 'y', 24)
-    for (let i = 0; i < 10; i++) b.put(['hedge', 'hedge2', 'leaf'][i % 3], new T.IcosahedronGeometry(0.3 + R() * 0.16, 1).translate(x + (R() - 0.5) * 0.62, h * (0.56 + R() * 0.34), z + (R() - 0.5) * 0.62))
+    foliage(b, R, x, h * 0.72, z, 0.48, h * 0.24, 0.48, low ? 80 : 240, 0.1)
   } else return false
   void low
   return true
@@ -139,14 +146,14 @@ export function item(i: Item, mat: Mat): T.Group {
   } else if (i.look === 'medicine') {
     put(c, box(s, s * 0.9, s * 0.8, 0, s * 0.45, 0, 0.03))
     put(pale, box(s * 1.01, s * 0.34, s * 0.81, 0, s * 0.45, 0, 0.006), box(s * 0.5, s * 0.1, s * 0.16, 0, s * 0.95, 0, 0.01))
-    put(mat('#12757a'), box(s * 0.26, s * 0.08, 0.008, 0, s * 0.45, s * 0.41, 0.001), box(s * 0.08, s * 0.26, 0.008, 0, s * 0.45, s * 0.41, 0.001))
+    put(mat('#2c3037'), box(s * 0.26, s * 0.08, 0.008, 0, s * 0.45, s * 0.41, 0.001), box(s * 0.08, s * 0.26, 0.008, 0, s * 0.45, s * 0.41, 0.001))
   } else if (i.look === 'toy') {
     if (i.name === 'ball') { put(c, new T.SphereGeometry(s / 2, 24, 18).translate(0, s / 2, 0)); put(pale, new T.TorusGeometry(s / 2, s * 0.035, 8, 32).rotateX(PI / 2).translate(0, s / 2, 0)) } else if (i.name === 'car') {
       put(c, box(s * 0.7, s * 0.3, s, 0, s * 0.3, 0, 0.03)); put(pale, box(s * 0.56, s * 0.26, s * 0.5, 0, s * 0.56, s * 0.04, 0.03))
       put(dark, ...[-1, 1].flatMap((a) => [-1, 1].map((b) => new T.CylinderGeometry(s * 0.16, s * 0.16, s * 0.14, 16).rotateZ(PI / 2).translate(a * s * 0.34, s * 0.16, b * s * 0.3))))
     } else { put(c, box(s * 0.9, s * 0.9, s * 0.9, 0, s * 0.45, 0, 0.03)); put(pale, box(s * 0.5, s * 0.5, s * 0.92, 0, s * 0.45, 0, 0.01)) }
   } else {
-    put(mat('#c8935a', 0.85), box(s, s * 0.8, s, 0, s * 0.4, 0, 0.012))
+    put(mat('#b08a62', 0.85), box(s, s * 0.8, s, 0, s * 0.4, 0, 0.012))
     put(c, box(s * 0.2, s * 0.81, s * 1.01, 0, s * 0.4, 0, 0.004))
   }
   return g
@@ -155,7 +162,7 @@ export function item(i: Item, mat: Mat): T.Group {
 /** A person walking, or someone on a bike. They turn to face the way they go. */
 export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number, z: number) => void] {
   const g = new T.Group(), h = o.tall * U, bike = o.name === 'cyclist'
-  const coat = mat(bike ? '#ffbf2e' : '#ff6f5b'), leg = mat('#22316f'), skin = mat('#c98f6b'), dark = mat('#1b222e'), pale = mat('#f3f5f8')
+  const coat = mat(bike ? '#fcbf1a' : '#59646e'), leg = mat('#2c3037'), skin = mat('#c98f6b'), dark = mat('#1b222e'), pale = mat('#f3f5f8')
   const mesh = (p: T.Object3D, m: T.Material, q: T.BufferGeometry) => { const k = new T.Mesh(q, m); k.castShadow = true; p.add(k); return k }
   const top = new T.Group()
   g.add(top)
@@ -185,7 +192,7 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
       g.add(w)
       wheels.push(w)
     }
-    const bar = (a: [number, number], b: [number, number]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); mesh(g, mat('#27b9c0'), new T.CylinderGeometry(0.02 * S, 0.02 * S, L * S, 8).rotateX(Math.atan2(b[0] - a[0], b[1] - a[1])).translate(0, ((a[1] + b[1]) / 2) * S, ((a[0] + b[0]) / 2) * S)) }
+    const bar = (a: [number, number], b: [number, number]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); mesh(g, mat('#3a3f46'), new T.CylinderGeometry(0.02 * S, 0.02 * S, L * S, 8).rotateX(Math.atan2(b[0] - a[0], b[1] - a[1])).translate(0, ((a[1] + b[1]) / 2) * S, ((a[0] + b[0]) / 2) * S)) }
     bar([0.42, 0.32], [0.18, 0.78]); bar([-0.42, 0.32], [-0.3, 0.92]); bar([0.18, 0.78], [-0.3, 0.8]); bar([0.05, 0.34], [0.2, 0.8]); bar([0.05, 0.34], [-0.32, 0.78]); bar([0.05, 0.34], [0.42, 0.32])
     mesh(g, dark, new T.BoxGeometry(0.4 * S, 0.03 * S, 0.03 * S).translate(0, 0.95 * S, -0.3 * S))
     mesh(g, dark, new RoundedBoxGeometry(0.1 * S, 0.04 * S, 0.2 * S, 2, 0.015).translate(0, 0.84 * S, 0.18 * S))
@@ -218,7 +225,7 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
 
 const tree = ({ b, R }: Set, x: number, z: number, k: number) => {
   b.put('trunk', new T.CylinderGeometry(0.05 * k, 0.08 * k, 0.8 * k, 7).translate(x, 0.4 * k, z))
-  for (let i = 0; i < 8; i++) b.put(i % 2 ? 'hedge' : i % 3 ? 'hedge2' : 'leaf', new T.IcosahedronGeometry((0.3 + R() * 0.18) * k, 1).translate(x + (R() - 0.5) * 0.7 * k, (1 + R() * 0.55) * k, z + (R() - 0.5) * 0.7 * k))
+  foliage(b, R, x, 1.25 * k, z, 0.55 * k, 0.5 * k, 0.55 * k, 170, 0.11 * k)
 }
 export function placeSurround(s: Set) {
   const { site, b, W, H, R, low, add, life } = s, back = -H / 2
@@ -242,7 +249,7 @@ export function placeSurround(s: Set) {
     for (const [x, z, k] of [[-W / 2 - 1.4, back - 0.9, 1.1], [-W / 2 - 2.6, back - 2, 1.5], [W / 2 + 2.6, back - 1.8, 1.3], [-0.6, back - 2.6, 1.2]]) tree(s, x, z, k)
     // Wind sock
     b.box('white', 0.03, 1.3, 0.03, -W / 2 - 0.4, 0.65, H * 0.2)
-    const sock = new T.Mesh(new T.CylinderGeometry(0.09, 0.05, 0.5, 12, 3, true).rotateZ(PI / 2).translate(0.25, 0, 0), new T.MeshLambertMaterial({ color: '#ff6f5b', side: T.DoubleSide }))
+    const sock = new T.Mesh(new T.CylinderGeometry(0.09, 0.05, 0.5, 12, 3, true).rotateZ(PI / 2).translate(0.25, 0, 0), new T.MeshLambertMaterial({ color: '#c4402f', side: T.DoubleSide }))
     sock.position.set(-W / 2 - 0.4, 1.26, H * 0.2)
     add(sock)
     life((t) => void sock.rotation.set(0, Math.sin(t * 0.7) * 0.4, -0.2 + Math.sin(t * 3) * 0.08))
@@ -270,12 +277,12 @@ export function placeSurround(s: Set) {
     for (let i = 0; i < 4; i++) b.box('cool', W / 4 - 0.7, 0.07, 0.03, -W / 2 + ((i + 0.5) * W) / 4, 1.55, back + 0.02)
     b.box('c1', W, 0.05, 0.02, 0, 1.3, back + 0.012)
     const n = 8, mesh = new T.InstancedMesh(new RoundedBoxGeometry(0.22, 0.2, 0.22, 2, 0.03), lam('#ffffff'), n), o = new T.Object3D(), c = new T.Color()
-    for (let i = 0; i < n; i++) mesh.setColorAt(i, c.set(['#2f7fd6', '#ffc234', '#e8503f', '#27b9c0'][i % 4]))
+    for (let i = 0; i < n; i++) mesh.setColorAt(i, c.set(['#dfe0de', '#fcbf1a', '#4d6f82', '#8d959b'][i % 4]))
     mesh.frustumCulled = false
     add(mesh)
     life((t) => { for (let i = 0; i < n; i++) { o.position.set(((t * 0.26 + (i * W) / n) % W) - W / 2, 0.48, back + 0.24); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix) } mesh.instanceMatrix.needsUpdate = true })
     for (const e of [-1, 1]) {
-      const [m, f] = monitor(0.5, 0.28, e < 0 ? '#7dffb2' : '#ffd35c')
+      const [m, f] = monitor(0.5, 0.28, e < 0 ? '#cfeefa' : '#fcbf1a')
       m.position.set(e * W * 0.36, 1.18, back + 0.05)
       add(m)
       life(f)

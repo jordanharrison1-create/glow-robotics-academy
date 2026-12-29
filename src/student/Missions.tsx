@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { dayKey, moduleDone, modulesDone, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
+import { BADGES, dayKey, moduleDone, modulesDone, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
 import { CHECK, checkCount, endOpen } from '../../content/check.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import { MODULES, stageKey, type Module } from '../../content/modules.ts'
@@ -8,8 +8,9 @@ import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
 import { useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { toneOf } from '../ui/Marks.tsx'
-import { asset, Bar, cx, Hex } from '../ui/ui.tsx'
+import { toneOf } from '../ui/tone.ts'
+import { asset, Bar, cx, Hex, Medal, Ring, Segments } from '../ui/ui.tsx'
+import { FilmSlot, UnitCards } from '../ui/unit.tsx'
 
 export const nextStage = (p: Progress, m: Module) => { const i = m.stages.findIndex((_, k) => !p.done[stageKey(m, k)]); return i < 0 ? 0 : i }
 export function useOpenTo() {
@@ -17,7 +18,7 @@ export function useOpenTo() {
   return s?.pace === 'together' ? s.open : 99
 }
 // Counted by hand so this page doesn't load every job. tests/structure checks it.
-export const JOB_COUNT = 44
+export const JOB_COUNT = 46
 export const CASE_COUNT = 14
 const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$)/.test(k)
 
@@ -30,33 +31,40 @@ export function Missions() {
   const counts = p.counts[day] ?? {}
   const st = streak(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
+  const got = BADGES.filter((b) => b.have(p)), quests = questsFor(day)
   return (
-    <div className="wrap">
+    <div className="wrap deck">
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
-      <div className="me-row">
-        <h1>{me ? `Missions, ${me.user!.name}` : 'Missions'}</h1>
-        <span className="row">{st > 0 && <span className="lv"><Icon id="flame" />{st} day{st === 1 ? '' : 's'}</span>}</span>
-      </div>
+      <a className="status" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP. Open your portfolio`}>
+        <Hex tone="amber" size={64}>{r.level}</Hex>
+        <span className="st-main"><span className="row spread"><b>{r.name}</b><span className="mono">{xp} XP{r.to ? ` of ${r.to}` : ''}</span></span><Segments part={r.part} /><small>{r.to ? `${r.to - xp} XP to ${rankOf(r.to).name}` : 'Top rank reached'}</small></span>
+        <span className="st-stat"><Icon id="flame" size={22} /><b>{st}</b><small>day{st === 1 ? '' : 's'} in a row</small></span>
+        <span className="st-stat"><Icon id="star" size={22} /><b>{got.length}</b><small>of {BADGES.length} badges</small></span>
+      </a>
+      <h1 className="sr">{me ? `Missions, ${me.user!.name}` : 'Missions'}</h1>
       <div className="shot-grid">
         {next ? (
-          <a className={`shot big c-${toneOf(next.n)}`} href={`#${next.id}-${nextStage(p, next) + 1}`}>
-            <img src={asset(`art/${next.id}.webp`)} alt="" className="travel" />
-            <div className="in"><span className="tag">{nextStage(p, next) ? 'Carry on' : `Week ${next.n + 1}`}</span><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={next.stages.filter((_, i) => p.done[stageKey(next, i)]).length / next.stages.length} label="Progress in this module" />}<span className="btn dark go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="next" size={18} /></span></div>
+          <a className="shot big" href={`#${next.id}-${nextStage(p, next) + 1}`}>
+            <i className="corners" aria-hidden="true" />
+            <img src={asset(`art/${next.id}.webp`)} alt="" />
+            <div className="in"><p className="kick mono"><b>{String(next.n + 1).padStart(2, '0')}</b><i>/</i>{nextStage(p, next) ? 'Carry on' : `Week ${next.n + 1}`}</p><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={next.stages.filter((_, i) => p.done[stageKey(next, i)]).length / next.stages.length} label="Progress in this module" />}<span className="btn main slant go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="arrow" size={20} /></span></div>
           </a>
         ) : (
-          <a className="shot big c-amber" href="#portfolio"><img src={asset('art/trophy.webp')} alt="" /><div className="in"><span className="tag">All done</span><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
+          <a className="shot big" href="#portfolio"><i className="corners" aria-hidden="true" /><img src={asset('art/unit/exo.webp')} alt="" /><div className="in"><p className="kick mono"><b>12</b><i>/</i>All done</p><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
         )}
-        <a className="shot c-amber" href="#stop"><img src={asset('art/stop.webp')} alt="" /><div className="in"><span className={cx('tag', p.daily[day] !== undefined ? 'quiet' : 'teal')}>{p.daily[day] !== undefined ? <><Icon id="check" size={16} />{p.daily[day]} of 500 today</> : 'Daily'}</span><h2>Where Will It Stop?</h2><p>Read the code. Tap the spot.</p></div></a>
-        <a className="shot c-coral" href="#debug"><img src={asset('art/debug.webp')} alt="" /><div className="in"><span className="tag quiet">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of {CASE_COUNT} solved</span><h2>Debugging Detective</h2><p>Robots that went wrong. Wind back and find the block.</p></div></a>
+        <a className="shot" href="#stop"><img src={asset('art/stop.webp')} alt="" /><div className="in"><p className="kick mono">{p.daily[day] !== undefined ? <><Icon id="check" size={16} />{p.daily[day]} of 500 today</> : 'Daily'}</p><h2>Where Will It Stop?</h2><p>Read the code. Tap the spot.</p></div></a>
+        <a className="shot" href="#debug"><img src={asset('art/debug.webp')} alt="" /><div className="in"><p className="kick mono">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of {CASE_COUNT} solved</p><h2>Debugging Detective</h2><p>Robots that went wrong. Wind back and find the block.</p></div></a>
       </div>
-      <div className="two sec">
-        <div className="card c-lime rank-card">
-          <div className="row"><Hex tone="navy" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono">{xp} XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small><div style={{ marginTop: 8 }}><Bar part={r.part} label="Progress to the next rank" /></div></div></div>
-        </div>
+      <div className="deck-row sec">
         <div className="card">
-          <h3>Today</h3>
-          <ul className="quests">{questsFor(day).map((q) => { const n = Math.min(q.need, counts[q.count] ?? 0); return <li key={q.id} className={n >= q.need ? 'done' : ''}><span>{q.text}</span><span className="mono">{n >= q.need ? 'Done' : `+${q.xp} XP`}</span><Bar part={n / q.need} label={q.text} /></li> })}</ul>
+          <div className="row spread"><h3>Today</h3><span className="mono mute">{quests.filter((q) => (counts[q.count] ?? 0) >= q.need).length} of {quests.length} done</span></div>
+          <ul className="quests">{quests.map((q) => { const n = Math.min(q.need, counts[q.count] ?? 0); return <li key={q.id} className={n >= q.need ? 'done' : ''}><Ring part={n / q.need} /><span>{q.text}</span><span className="mono">{n >= q.need ? 'Done' : `+${q.xp} XP`}</span></li> })}</ul>
         </div>
+        <a className="card next-badges" href="#portfolio">
+          <h3>Next badges</h3>
+          <div>{BADGES.filter((b) => !b.have(p)).slice(0, 3).map((b) => <span key={b.id}><Medal id={b.id} size={76} off /><b>{b.name}</b><small>{b.line}</small></span>)}{got.length === BADGES.length && <p>You have every badge there is.</p>}</div>
+        </a>
+        <FilmSlot id={(next ?? MODULES[11]).id} />
       </div>
       {me && <ClassMission />}
       <section className="sec">
@@ -71,12 +79,15 @@ export function Missions() {
           })}
         </ol>
       </section>
-      <a className="py-cta sec" href="#python"><img src={asset('art/python.webp')} alt="" loading="lazy" /><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
-      <a className="meet sec c-blue" href="#robots"><h2>Seven robots</h2><p>One flies, one climbs, one has hands. See how each moves and pick one to program.</p><div className="row3">{['dog', 'humanoid', 'drone'].map((k) => <img key={k} src={asset(`art/unit/${k}-s.webp`)} alt="" loading="lazy" />)}</div></a>
+      <a className="py-cta sec" href="#python"><div><p className="kick mono">{pySteps} of 12 steps</p><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><pre aria-hidden="true">{'for side in range(4):\n    robot.drive(60)\n    robot.turn(90)'}</pre></a>
+      <section className="sec">
+        <div className="sec-head"><h2>Nine units</h2><a href="#robots">Meet them all</a></div>
+        <div className="unit-strip"><UnitCards /></div>
+      </section>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
         <div className="places">{(['wind', 'plant', 'factory', 'home', 'street', 'hospital', 'port', 'farm'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/s/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
-        <section className="studio-cta" style={{ marginTop: 14 }}><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
+        <section className="studio-cta"><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main slant" href="#studio">Build one<Icon id="arrow" size={18} /></a></section>
       </section>
     </div>
   )

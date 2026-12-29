@@ -8,7 +8,7 @@ import { SiteMap } from '../lab/SiteMap.tsx'
 import { go } from '../nav.ts'
 import { ls, makeStore, toast, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { toneOf } from '../ui/Marks.tsx'
+import { toneOf } from '../ui/tone.ts'
 import { asset, CopyButton, cx, Seg, Stars } from '../ui/ui.tsx'
 
 // Mission Studio: draw a site, set the rules, solve it yourself, share it.
@@ -118,7 +118,7 @@ function Build({ m, set, bad, ok, next }: { m: Mission; set: (p: Partial<Mission
           <rect x={0} y={0} width={w} height={h} fill="transparent" onPointerDown={place} style={{ cursor: tool ? 'copy' : 'default' }} />
           {m.items.map((it, i) => { const r = rectOf(it); return <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill="transparent" role="button" tabIndex={0} aria-label={`${nameOf(i)}. Use the arrow keys to move it.`} style={{ cursor: 'grab', touchAction: 'none' }} onFocus={() => setSel(i)} onPointerDown={down(i)} onPointerMove={(e) => drag.current && drop(e)} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} /> })}
           <circle cx={m.start.x} cy={m.start.y} r={10} fill="transparent" role="button" tabIndex={0} aria-label="Robot. Use the arrow keys to move it." style={{ cursor: 'grab', touchAction: 'none' }} onFocus={() => setSel('robot')} onPointerDown={down('robot')} onPointerMove={(e) => drag.current && drop(e)} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} />
-          {box && <rect x={box.x - 1} y={box.y - 1} width={box.w + 2} height={box.h + 2} rx={2} fill="none" stroke="#f3b541" strokeWidth={1.4} strokeDasharray="3 2" pointerEvents="none" />}
+          {box && <rect x={box.x - 1} y={box.y - 1} width={box.w + 2} height={box.h + 2} rx={2} fill="none" stroke="#fcbf1a" strokeWidth={1.4} strokeDasharray="3 2" pointerEvents="none" />}
         </SiteMap>
       </div>
       <div className="side">

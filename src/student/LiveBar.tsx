@@ -4,7 +4,6 @@ import { useBackend } from '../api/client.ts'
 import { liveNow, sendVote } from '../api/live.ts'
 import { useHash } from '../nav.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A } from '../ui/Marks.tsx'
 
 /** What the teacher's live lesson shows on a student's screen: where to go, a quick vote, and "eyes up". */
 export default function LiveBar() {
@@ -19,7 +18,7 @@ export default function LiveBar() {
   }, [eyes, at])
   if (!live) return null
   if (eyes) return (
-    <div className="eyes" role="alert"><Marks at={SET_A} /><h1>Eyes on the board</h1><p>Your work is saved. This screen comes back in a moment.</p>{demo && <button className="btn line" onClick={() => liveNow.set({ live: { ...live, eyes: false }, mine })}>This is a demo. Let me back in</button>}</div>
+    <div className="eyes" role="alert"><h1>Eyes on the board</h1><p>Your work is saved. This screen comes back in a moment.</p>{demo && <button className="btn line" onClick={() => liveNow.set({ live: { ...live, eyes: false }, mine })}>This is a demo. Let me back in</button>}</div>
   )
   const g = guide(live), here = `#${at}` === g.href || (g.stage === 0 && at === g.module.id), v = voteOf(live.m)
   return (

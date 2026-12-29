@@ -30,7 +30,7 @@ export function PlanForm({ onDone }: { onDone: () => void }) {
   const s = PROJECT_SITES[f.site] ?? PROJECT_SITES[blank.site]
   return (
     <div className="flood c-amber plan"><div className="wrap stack">
-      <div className="plan-top"><div><h1>Plan your robot</h1><p>Start with a person, not a robot. Work in a team of two to four on one device.</p></div><img src={asset('art/m10.webp')} alt="" /></div>
+      <div className="plan-top"><div><h1>Plan your robot</h1><p>Start with a person, not a robot. Work in a team of two to four on one device.</p></div><img src={asset('art/unit/humanoid.webp')} alt="" /></div>
       <div className="picks">{NEEDS.map(([n, user, need]) => <button key={n} onClick={() => set({ user, need })}>Idea: {n}</button>)}</div>
       <div className="two even">
         <div className="stack">

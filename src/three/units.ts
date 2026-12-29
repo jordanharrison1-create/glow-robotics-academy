@@ -1,23 +1,23 @@
 import type { Colour, SiteKind } from '../../engine/types.ts'
 /** One scene unit is 27 cm. */
 export const U = 1 / 27
-export const FLOOR: Record<Colour, string> = { red: '#e8503f', green: '#5aa642', blue: '#2f7fd6', yellow: '#ffc234', white: '#e4e6ea', black: '#262a33', grey: '#33499a' }
+export const FLOOR: Record<Colour, string> = { red: '#c4402f', green: '#64864b', blue: '#3a74a6', yellow: '#efb11f', white: '#e6e6e2', black: '#26292e', grey: '#4a4f56' }
 
 /** Light, sky and walls for each kind of place, by day and in the dark. */
 export type Look = { sky: string; haze: string; ground: string; walls: string; tall: number; sun: string; power: number; from: [number, number, number]; env: number; fill: number; fogAt: number; out?: boolean }
-const L = (o: Partial<Look>): Look => ({ sky: '#0f1725', haze: '#0f1725', ground: '#1a2332', walls: '#2a3753', tall: 2, sun: '#dfe9ff', power: 2.2, from: [-4, 8, 4], env: 0.34, fill: 2.4, fogAt: 13, ...o })
+const L = (o: Partial<Look>): Look => ({ sky: '#e3e5e7', haze: '#d3d6d9', ground: '#a9adb1', walls: '#d8dadb', tall: 2, sun: '#fff8ee', power: 2.3, from: [-4, 8, 4], env: 0.48, fill: 2.4, fogAt: 13, ...o })
 export const LOOK: Record<SiteKind, Look> = {
-  track: L({ sky: '#bdeef0', haze: '#7fdde0', ground: '#4fcfd2', sun: '#fff6e8', power: 2.6, env: 0.5 }),
-  warehouse: L({ sky: '#dfe9f5', haze: '#c3d2e6', ground: '#8f9fb9', walls: '#dfe7f2', sun: '#fff4e2', power: 2.4, env: 0.5 }),
-  rescue: L({ sky: '#080b12', haze: '#080b12', ground: '#14171e', walls: '#4d4a49', tall: 0.6, sun: '#8fa6d8', power: 0.8, env: 0.2, fill: 0.7 }),
-  garden: L({ sky: '#9ddcf8', haze: '#d3eef8', ground: '#d8cdb9', walls: '#2c5233', tall: 0.6, sun: '#ffe6c4', power: 3, env: 0.5, fill: 2, out: true }),
-  farm: L({ sky: '#ffd99e', haze: '#ffe9c6', ground: '#83b04e', walls: '#83b04e', tall: 0, sun: '#ffd2a0', power: 3.1, from: [-6, 6, 2.4], env: 0.48, fill: 2, fogAt: 15, out: true }),
-  hospital: L({ sky: '#bfe8ee', haze: '#d3eef1', ground: '#9fc9d2', walls: '#d5e2e8', tall: 1.5, sun: '#fff4e4', power: 1.7, env: 0.36, fill: 2 }),
-  port: L({ sky: '#a9dcf6', haze: '#dcebf3', ground: '#8c9cb4', walls: '#8c9cb4', tall: 0, sun: '#ffdfb8', power: 2.9, from: [-7, 5, 1.5], env: 0.36, fill: 1.8, fogAt: 15, out: true }),
-  wind: L({ sky: '#8fd0f7', haze: '#def1f8', ground: '#7fb457', walls: '#7fb457', tall: 0, sun: '#fff0d6', power: 3, from: [-6, 8, 3], env: 0.5, fill: 2, fogAt: 16, out: true }),
-  plant: L({ sky: '#ffcf9a', haze: '#ffd9ae', ground: '#8791aa', walls: '#a9b6cf', tall: 1.2, sun: '#ffdcb0', power: 2.4, from: [-5, 7, 3], env: 0.42, fill: 2.1 }),
-  factory: L({ sky: '#e4edf8', haze: '#cbd8ea', ground: '#93a3bf', walls: '#cfdaf0', tall: 1.7, sun: '#fff1dc', power: 2.1, env: 0.36 }),
-  home: L({ sky: '#ffe6cf', haze: '#ffefdf', ground: '#c9b79f', walls: '#fff3e4', tall: 1.35, sun: '#fff0d8', power: 2.2, from: [-5, 7, 4], env: 0.4, fill: 2.1 }),
-  street: L({ sky: '#a5d9f6', haze: '#dff0f7', ground: '#98a4b8', walls: '#98a4b8', tall: 0, sun: '#ffeccb', power: 2.9, from: [-6, 7, 3], env: 0.42, fill: 2, fogAt: 15, out: true }),
+  track: L({ sky: '#eceeef', haze: '#cfd3d7', ground: '#b9bdc1', power: 2.5, env: 0.5 }),
+  warehouse: L({ sky: '#e8e9ea', haze: '#c9ccd0', ground: '#93979b', walls: '#d3d5d6', power: 2.3 }),
+  rescue: L({ sky: '#0b0d10', haze: '#0b0d10', ground: '#16181b', walls: '#4b4845', tall: 0.6, sun: '#9fb0cc', power: 0.8, env: 0.2, fill: 0.7 }),
+  garden: L({ sky: '#c9d8e2', haze: '#e4eaec', ground: '#c4bfb3', walls: '#3a5238', tall: 0.6, sun: '#ffeed6', power: 2.8, env: 0.48, fill: 2, out: true }),
+  farm: L({ sky: '#d5dde2', haze: '#ece6da', ground: '#7f8862', walls: '#7f8862', tall: 0, sun: '#ffe2bd', power: 2.9, from: [-6, 6, 2.4], env: 0.46, fill: 2, fogAt: 15, out: true }),
+  hospital: L({ sky: '#eef1f2', haze: '#dde1e3', ground: '#c3c8cb', walls: '#e6e8e8', tall: 1.5, power: 1.8, env: 0.4, fill: 2 }),
+  port: L({ sky: '#c3cfd8', haze: '#dfe4e7', ground: '#8f9498', walls: '#8f9498', tall: 0, sun: '#ffe9cf', power: 2.8, from: [-7, 5, 1.5], env: 0.4, fill: 1.8, fogAt: 15, out: true }),
+  wind: L({ sky: '#bccddb', haze: '#e3e9ec', ground: '#6d7a58', walls: '#6d7a58', tall: 0, sun: '#fff1dc', power: 2.8, from: [-6, 8, 3], env: 0.46, fill: 2, fogAt: 16, out: true }),
+  plant: L({ sky: '#cfd3d6', haze: '#dcdcd8', ground: '#84888c', walls: '#b7babd', tall: 1.2, sun: '#ffeed6', power: 2.3, from: [-5, 7, 3], env: 0.44, fill: 2.1 }),
+  factory: L({ sky: '#e6e8e9', haze: '#ccd0d3', ground: '#94989c', walls: '#d6d9da', tall: 1.7, power: 2.2, env: 0.42 }),
+  home: L({ sky: '#efebe4', haze: '#f1ede6', ground: '#c4bbad', walls: '#ebe7df', tall: 1.35, sun: '#fff1de', power: 2.2, from: [-5, 7, 4], env: 0.42, fill: 2.1 }),
+  street: L({ sky: '#c5d0d8', haze: '#e4e8ea', ground: '#8f9295', walls: '#8f9295', tall: 0, sun: '#fff0d8', power: 2.7, from: [-6, 7, 3], env: 0.44, fill: 2, fogAt: 15, out: true }),
 }
-export const DARK: Partial<Look> = { sky: '#080b12', haze: '#080b12', ground: '#14171e', sun: '#8fa6d8', power: 0.8, env: 0.2, fill: 0.7, tall: 0.6, walls: '#4d4a49' }
+export const DARK: Partial<Look> = { sky: '#0b0d10', haze: '#0b0d10', ground: '#16181b', sun: '#9fb0cc', power: 0.8, env: 0.2, fill: 0.7, tall: 0.6, walls: '#4b4845' }
