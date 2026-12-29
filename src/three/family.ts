@@ -16,7 +16,7 @@ import { U } from './units.ts'
 const PI = Math.PI
 const ease = (a: number, b: number, dt: number, k = 10) => a + (b - a) * (1 - Math.exp(-dt * k))
 /** Two-part limb hanging from a joint. Returns the angles that put its end `fore` ahead and `down` below. */
-function bend(fore: number, down: number, a: number, b: number, side: 1 | -1): [number, number] {
+export function bend(fore: number, down: number, a: number, b: number, side: 1 | -1): [number, number] {
   const d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, Math.hypot(fore, down)))
   const top = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))))
   const mid = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b))))
@@ -186,9 +186,9 @@ function mower(k: Kit) {
 }
 
 /** The colour each unit was designed in, and the colour of its lamps. */
-const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#f2f3f2', '#e4f3ff'], dog: ['#ffb000', '#ff9d00'], drone: ['#ffb000', '#ff9d00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
+export const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#f2f3f2', '#e4f3ff'], dog: ['#ffb000', '#ff9d00'], drone: ['#ffb000', '#ff9d00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
 /** How big a scratch is, in the units each one is modelled in. */
-const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
+export const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
   const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp

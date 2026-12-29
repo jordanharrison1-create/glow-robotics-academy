@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+import type { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { makeExo } from './exo.ts'
 import type { Figure, Part } from './figure.ts'
+import { HOT, INK, inkOf, paperOf, thinOf } from './ink.ts'
 import { skin, studio } from './skin.ts'
 
 // The opening picture. The EXO unit turns as a working drawing, its real parts fly in and lock on in a new order each
@@ -17,7 +18,7 @@ type Piece = Part & {
 }
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const soft = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x) }
-const FLIGHT = 0.85, GAP = 0.23, INK = new T.Color('#16191d'), HOT = new T.Color('#fcbf1a'), HEIGHT = 9.13
+const FLIGHT = 0.85, GAP = 0.23, HEIGHT = 9.13
 
 export class Draft {
   onStage: (s: Stage) => void = () => null
@@ -84,30 +85,14 @@ export class Draft {
     const real = low ? new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : skin(38)
     real.clippingPlanes = [this.keepReal]
     this.lamp.clippingPlanes = [this.keepReal]
-    const paper = new T.MeshBasicMaterial({ color: '#fbfaf7', toneMapped: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: [this.keepDraw] })
-    const thin = (opacity: number, linewidth: number, p: T.Plane) => { const m = new LineMaterial({ color: '#1d2126', linewidth, transparent: true, opacity }); m.clippingPlanes = [p]; m.clipping = true; return m }
-    this.thinA = thin(0.82, 1.05, this.keepDraw); this.thinB = thin(0.34, 0.7, this.keepReal)
-    const inkOf = (plane: T.Plane) => new T.ShaderMaterial({
-      side: T.BackSide, clipping: true, clippingPlanes: [plane], uniforms: { px: this.px, wide: { value: 1 }, tint: { value: INK.clone() } },
-      vertexShader: `attribute vec3 out_; uniform vec2 px; uniform float wide;
-#include <clipping_planes_pars_vertex>
-void main(){ vec4 mvPosition = modelViewMatrix*vec4(position,1.); vec4 p = projectionMatrix*mvPosition; vec3 q = normalMatrix*out_; vec2 n = length(out_)<.5 ? vec2(0.) : normalize(q.xy+1e-5); p.xy += n*px*wide*p.w; gl_Position = p;
-#include <clipping_planes_vertex>
-}`,
-      fragmentShader: `uniform vec3 tint;
-#include <clipping_planes_pars_fragment>
-void main(){
-#include <clipping_planes_fragment>
-gl_FragColor = vec4(tint,1.);
-#include <colorspace_fragment>
-}`,
-    })
-    const inkA = inkOf(this.keepDraw)
+    const paper = paperOf(this.keepDraw)
+    this.thinA = thinOf(0.82, 1.05, this.keepDraw); this.thinB = thinOf(0.34, 0.7, this.keepReal)
+    const inkA = inkOf(this.keepDraw, this.px)
     this.junk.push(real, paper, this.thinA, this.thinB, inkA, this.lamp)
 
     // ---- every part twice: drawn, and real ----
     this.pieces = this.exo.parts.map((p) => {
-      const lines = new LineSegmentsGeometry().setPositions(p.edges), draw = new T.Group(), body = new T.Group(), ink = inkOf(this.keepReal)
+      const lines = new LineSegmentsGeometry().setPositions(p.edges), draw = new T.Group(), body = new T.Group(), ink = inkOf(this.keepReal, this.px)
       draw.add(new T.Mesh(p.solid, paper), new T.Mesh(p.solid, inkA), new LineSegments2(lines, this.thinA))
       const solid = new T.Mesh(p.solid, real)
       solid.castShadow = solid.receiveShadow = !low

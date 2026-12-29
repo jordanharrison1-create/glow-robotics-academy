@@ -13,6 +13,7 @@ import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Stars } from '../ui/ui.tsx'
 import { FilmSlot } from '../ui/unit.tsx'
+import { Workshop } from './Workshop.tsx'
 
 // Every robot in the academy, moving, with the code only it understands and the missions it is for.
 
@@ -83,6 +84,7 @@ export function Robots({ at }: { at: string }) {
         <div className="lineup" ref={row} role="group" aria-label="Choose a robot">
           {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/unit/${x.kind}-s.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
         </div>
+        <section className="sec" id="workshop"><div className="sec-head"><h2>Take it apart</h2></div><Workshop kind={r.kind} /></section>
         <a className="drive-cta" href={`#drive-${r.kind}`}><Icon id="wheel" size={30} /><span><b>Drive it yourself</b><small>{courseOf(r.kind)!.name}. {courseOf(r.kind)!.line}{hand ? ` Your best is ${hand.toFixed(1)} s.` : ''}</small></span><Icon id="arrow" /></a>
         <div className="two">
           <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="think"><b>Think about it.</b> {r.think}</p></section>

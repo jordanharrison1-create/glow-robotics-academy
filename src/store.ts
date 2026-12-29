@@ -128,6 +128,14 @@ export function recordPass(id: string, program: Program, py: string, time: numbe
   })
   return { better: !!old && better, old }
 }
+/** A finished round of Find the Part. */
+export function recordParts(kind: string, stars: number) {
+  const key = `parts:${kind}`
+  change((p) => {
+    const was = p.done[key]?.stars ?? 0
+    return active(withXp({ ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(was, stars) } } }, key, XP.parts + (stars - 1) * 5))
+  })
+}
 /** A finished Test Drive. Returns the old best time, if there was one. */
 export function recordDrive(kind: string, time: number, stars: number) {
   const key = `drive:${kind}`, old = progress.get().drives[kind]
