@@ -1,8 +1,9 @@
+import type { RobotKind } from '../../engine/types.ts'
 import { Icon } from './icons.tsx'
 import { asset } from './ui.tsx'
 
 export type Door = 'student' | 'teacher' | 'parent'
-export const DOORS: { id: Door; hash: string; name: string; art: string; title: string; line: string }[] = [
+export const DOORS: { id: Door; hash: string; name: string; art: RobotKind; title: string; line: string }[] = [
   { id: 'student', hash: 'join', name: 'Student', art: 'rover', title: 'Join your class', line: 'All you need is the code on the board and your first name.' },
   { id: 'teacher', hash: 'teacher-signin', name: 'Teacher', art: 'worker', title: 'Teacher sign-in', line: 'Set up a class in two minutes, then press start.' },
   { id: 'parent', hash: 'parent', name: 'Parent', art: 'humanoid', title: 'Follow along from home', line: 'See where your teenager is in the course and what to ask them about it.' },

@@ -5,6 +5,7 @@ import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { demoOn } from '../teacher/data.ts'
 import { Icon } from '../ui/icons.tsx'
+import { robotInfo } from '../../content/robots.ts'
 import { asset, By, cx } from '../ui/ui.tsx'
 import { DOORS, type Door } from '../ui/Doors.tsx'
 
@@ -19,7 +20,7 @@ export function SignIn({ as, code = '' }: { as: Door; code?: string }) {
   const mine = me && (me.kind === 'family' ? 'parent' : me.kind)
   return (
     <div className="signin">
-      <div className="si-art" aria-hidden="true"><img key={d.art} src={asset(`art/unit/${d.art}.webp`)} alt="" /><i className="corners" /></div>
+      <div className="si-art" aria-hidden="true"><img key={d.art} src={asset(`art/unit/${d.art}.webp`)} alt="" /><p className="si-tag"><i className="mono">{robotInfo(d.art).unit}</i>{robotInfo(d.art).name}</p><i className="corners" /></div>
       <div className="si-in">
         <nav className="si-tabs" aria-label="Who is signing in">{DOORS.map((x) => <a key={x.id} href={`#${x.hash}`} aria-current={x.id === as ? 'page' : undefined}>{x.name}</a>)}</nav>
         <h1>{d.title}</h1><p className="lead">{d.line}</p>

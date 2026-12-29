@@ -363,6 +363,24 @@ async function layout(theme: string) {
       }
       // Text cut off inside a button
       for (const { e } of boxes) if (e.matches('.btn,.chip,.opt') && e.scrollWidth > e.clientWidth + 2) out.push(`cut off: ${e.innerText.slice(0, 30)}`)
+      // A robot is always shown whole. Only the faint drawings behind text may run off an edge.
+      for (const i of document.querySelectorAll<HTMLImageElement>('main img[src*="art/unit/"]')) {
+        const q = i.getBoundingClientRect(), s = getComputedStyle(i)
+        if (!i.naturalWidth || !q.width || +s.opacity < 0.05) continue
+        const a = i.naturalWidth / i.naturalHeight, k = s.objectFit === 'contain', w = k ? Math.min(q.width, q.height * a) : q.width, h = k ? Math.min(q.height, q.width / a) : q.height
+        const at = s.objectPosition.split(' ').map((v) => parseFloat(v) / 100), x = q.left + (q.width - w) * at[0], y = q.top + (q.height - h) * at[1]
+        let l = x, t = y, r = x + w, b = y + h, row = false
+        for (let e = i.parentElement; e && e !== document.body; e = e.parentElement) {
+          const c = getComputedStyle(e), z = e.getBoundingClientRect()
+          if (/auto|scroll/.test(c.overflowX)) row = true
+          else if (c.overflowX === 'visible' && !/polygon|inset/.test(c.clipPath)) continue
+          if (!row) { l = Math.max(l, z.left); r = Math.min(r, z.right) }
+          t = Math.max(t, z.top); b = Math.min(b, z.bottom)
+        }
+        const seen = (Math.max(0, r - l) * Math.max(0, b - t)) / (w * h)
+        if (seen < 0.97) out.push(`${i.src.split('/').pop()} is cut off, ${Math.round(seen * 100)}% shows`)
+        if (!k && s.objectFit === 'fill' && Math.abs(q.width / q.height / a - 1) > 0.03) out.push(`${i.src.split('/').pop()} is stretched`)
+      }
       return [...new Set(out)].slice(0, 4)
     })
     say(!r.length, `${name} at ${w}px`, r.join('; '))
