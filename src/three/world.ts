@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Gates } from './gates.ts'
 import { Cells, Marks, rain, reachRing, Route } from './race.ts'
 import { ceiling, ROOMS, wallPicture, type Side } from './rooms.ts'
+import { Lens } from './lens.ts'
 import { nightOf, skyDome, wetOf } from './sky.ts'
 import type { Cell, Gate } from '../../engine/drive.ts'
 import { POWER, ROBOT } from '../../engine/sim.ts'
@@ -272,6 +273,7 @@ export class World {
   private times: number[] = []
   private lastT = 0
   private env: T.Texture | null = null
+  private lens: Lens | null = null
   private lookAt: Look
   private movers: Mover[] = []
   private markers: Marker[] = []
@@ -326,6 +328,9 @@ export class World {
       this.scene.environment = this.env
       this.scene.environmentIntensity = (dark && !outNight ? 0.26 : look.env * 1.25) * (low ? 0.75 : 1)
     }
+    if (level === 'high') this.lens = new Lens(r, dark)
+    // A little light from all round, so the shaded side of things keeps its colour
+    if (!low) this.scene.add(new T.HemisphereLight(look.out ? '#dfe9f2' : '#e6e8ea', look.out ? '#8a8a7c' : '#6d6f72', dark ? 0.12 : look.out ? 0.75 : 0.5))
     if (low) this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill))
     this.build(low)
     this.robot = this.spawn(level === 'low')
@@ -400,7 +405,7 @@ export class World {
     const look = this.lookAt, night = dark && s.kind === 'garden' && !s.rail
     this.scene.background = night ? new T.Color('#0b1420') : sky(look)
     if ((look.out || s.kind === 'plant') && !night) {
-      this.dome = skyDome(look, { night: dark, wet: !!s.wet })
+      this.dome = skyDome(look, { night: dark, wet: !!s.wet, land: s.kind === 'port' || s.kind === 'plant' || s.kind === 'street' ? 'town' : 'hills' })
       this.scene.add(this.dome.mesh)
       this.movers.push(this.dome.tick)
     }
@@ -413,7 +418,7 @@ export class World {
     const set: Dress = { site: s, b, W, H, R, low, add: (o) => this.scene.add(o), life: (m) => { this.movers.push(m); m(4, 0) } }
 
     // Ground around the site, then the site's own floor
-    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), skin(this.mat(low, night ? '#26332b' : look.ground, 0.95), this.level === 'low' || !look.out ? 'none' : 'ground', false))
+    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), skin(this.mat(low, night ? '#26332b' : look.ground, 0.95), this.level === 'low' || !look.out ? 'none' : ['garden', 'farm', 'wind'].includes(s.kind) ? 'fields' : 'ground', false))
     ground.position.y = s.walled ? -0.002 : look.out ? -0.004 : -0.5
     ground.receiveShadow = true
     this.scene.add(ground)
@@ -887,8 +892,10 @@ export class World {
     this.camera.updateProjectionMatrix()
     this.fx.view(h * this.ratio, this.camera.fov)
     // A new size clears the canvas, so paint it again now. Otherwise the view blinks.
-    if (this.started) this.renderer.render(this.scene, this.camera)
+    this.lens?.size(w, h, this.ratio)
+    if (this.started) this.paint()
   }
+  private paint() { if (this.lens) this.lens.draw(this.scene, this.camera); else this.renderer.render(this.scene, this.camera) }
   // ---------- moments ----------
   /** Seconds left of any animation that should keep the picture moving. */
   get lively() { return this.party > 0 || this.shake > 0.001 || this.intro > 0 || this.fx.busy }
@@ -1174,7 +1181,7 @@ export class World {
     if (this.casts && (busy || this.lively) && (this.level === 'high' || (this.even = !this.even))) this.renderer.shadowMap.needsUpdate = true
     this.camera.lookAt(this.look)
     if (this.mode === 'eye' && !this.still && busy) this.camera.rotateZ(Math.max(-0.05, Math.min(0.05, -this.w * 0.0004)))
-    this.renderer.render(this.scene, this.camera)
+    this.paint()
     return this.eye.distanceToSquared(this.eyeTo) > 0.0004 || this.lively
   }
   private lastPower = false
@@ -1232,7 +1239,8 @@ export class World {
     const mid = [...this.times].sort((a, b) => a - b)[20]
     this.times = []
     if (mid < 30) return
-    if (this.ratio > 1) {
+    if (this.lens) { this.lens.dispose(); this.lens = null }
+    else if (this.ratio > 1) {
       this.ratio = Math.max(1, this.ratio * 0.75)
       this.renderer.setPixelRatio(this.ratio)
       const c = this.renderer.domElement
@@ -1258,6 +1266,7 @@ export class World {
     this.fx.dispose()
     this.robot.dispose()
     this.env?.dispose()
+    this.lens?.dispose()
     this.renderer.dispose()
   }
 }

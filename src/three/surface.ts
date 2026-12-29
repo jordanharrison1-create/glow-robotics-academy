@@ -4,8 +4,8 @@ import * as T from 'three'
 // ground and a slightly uneven shine. It is worked out from where a point is in the room, so nothing needs its own
 // texture file, and one small picture of noise (made here) serves every material.
 
-export type Skin = 'grain' | 'card' | 'brick' | 'wood' | 'steel' | 'paint' | 'stone' | 'cloth' | 'ground' | 'none'
-const KIND: Record<Exclude<Skin, 'none'>, number> = { grain: 0, card: 1, brick: 2, wood: 3, steel: 4, paint: 5, stone: 6, cloth: 7, ground: 8 }
+export type Skin = 'grain' | 'card' | 'brick' | 'wood' | 'steel' | 'paint' | 'stone' | 'cloth' | 'ground' | 'fields' | 'none'
+const KIND: Record<Exclude<Skin, 'none'>, number> = { grain: 0, card: 1, brick: 2, wood: 3, steel: 4, paint: 5, stone: 6, cloth: 7, ground: 8, fields: 9 }
 /** What each paint in PAINT is made of. Anything that glows or can be seen through is left alone. */
 export function skinOf(k: string): Skin {
   if (/^(card|tape)/.test(k)) return 'card'
@@ -54,12 +54,12 @@ export function skin<M extends T.Material>(mat: M, what: Skin, fine: boolean): M
     s.fragmentShader = `varying vec3 sP; varying vec3 sN; uniform sampler2D grit; float sH=.5;\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 sA=abs(sN); vec2 sU=sA.y>.7?sP.xz:sA.x>sA.z?sP.zy:sP.xy;
-        ${n === 8 ? 'vec3 sF=texture2D(grit,sU*1.7).rgb;' : 'vec3 sB=texture2D(grit,sU*.31).rgb, sF=texture2D(grit,sU*2.3).rgb;'}
+        ${n >= 8 ? 'vec3 sF=texture2D(grit,sU*1.7).rgb;' : 'vec3 sB=texture2D(grit,sU*.31).rgb, sF=texture2D(grit,sU*2.3).rgb;'}
         float sT=1.;
         ${SHADE[n]}
         ${n > 6 ? '' : 'if(sA.y<.6) sT*=mix(.7,1.,smoothstep(0.,.34,sP.y+sB.r*.12-.06));'}
         diffuseColor.rgb*=sT;`)
-      .replace('#include <roughnessmap_fragment>', n === 8 ? '#include <roughnessmap_fragment>' : `#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(sB.r-.5)*${n === 4 || n === 5 ? '.55' : '.3'},.08,1.);`)
+      .replace('#include <roughnessmap_fragment>', n >= 8 ? '#include <roughnessmap_fragment>' : `#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(sB.r-.5)*${n === 4 || n === 5 ? '.55' : '.3'},.08,1.);`)
     if (fine) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 a=dFdx(-vViewPosition), b=dFdy(-vViewPosition), r1=cross(b,normal), r2=cross(normal,a); float t=dot(a,r1); vec3 g=sign(t)*(dFdx(sH)*r1+dFdy(sH)*r2);
           normal=normalize(abs(t)*normal-g*${BUMP[n]}); }`)
@@ -89,8 +89,15 @@ const SHADE = [
   'sT=.86+sB.r*.18+(sF.g-.5)*.12; sH=sF.g;',
   // Open ground: drifts of lighter and darker over metres, with fine grit close up
   'float far=texture2D(grit,sU*.055).r; sT=.8+far*.36+(sF.g-.5)*.1; sH=.5;',
+  // Farmland: a patchwork of fields with hedges between them, once clear of where the robot works
+  `float far=texture2D(grit,sU*.055).r; sT=.8+far*.36+(sF.g-.5)*.1; sH=.5;
+   vec2 q=mat2(.86,.5,-.5,.86)*sU+vec2(far*.8); q.y/=4.6; float row=floor(q.y); q.x=q.x/(5.2+2.*fract(sin(row*7.3)*43.))+row*.37; vec2 id=vec2(floor(q.x),row),f=fract(q),w=fwidth(q);
+   float each=fract(sin(dot(id,vec2(12.98,78.23)))*4375.5), e=min(min(f.x,1.-f.x)*5.2,min(f.y,1.-f.y)*4.6), on=smoothstep(8.,9.5,length(sU));
+   vec3 crop=each<.18?vec3(1.62,1.34,.95):each<.36?vec3(.72,.86,.7):each<.6?vec3(1.12,1.2,.86):each<.8?vec3(.92,1.02,.8):vec3(1.3,1.32,1.);
+   float lines=.96+.06*sin((each<.5?f.x*5.2:f.y*4.6)*9.)*(1.-clamp(max(w.x,w.y)*14.,0.,1.));
+   diffuseColor.rgb*=mix(vec3(1.),crop*lines*mix(.34+far*.2,1.,smoothstep(.1,.2+max(w.x,w.y)*4.,e)),on);`,
 ]
-const BUMP = ['.003', '.0025', '.006', '.004', '.0', '.0012', '.008', '.003', '.0']
+const BUMP = ['.003', '.0025', '.006', '.004', '.0', '.0012', '.008', '.003', '.0', '.0']
 
 let leafMap: T.CanvasTexture | null = null
 /** One spray of leaves, drawn pale so each clump can take its own green. */
