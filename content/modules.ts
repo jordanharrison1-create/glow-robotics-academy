@@ -146,7 +146,7 @@ const COURSE: Module[] = [
     n: 7, id: 'm7', title: 'Debugging Detective', site: 'rescue', idea: 'Fixing is a method', minutes: 40,
     hook: 'Professional programmers spend a large part of their time finding faults. Today you do it the way they do.',
     stages: [
-      { k: 'case', id: 'c1' }, { k: 'case', id: 'c2' }, { k: 'case', id: 'c3' },
+      { k: 'case', id: 'c1' }, { k: 'case', id: 'c9' }, { k: 'case', id: 'c12' },
       { k: 'level', id: 'm7-two', role: 'Make' },
       reflect('Describe one bug you found: what you saw, what you guessed, what you changed and how you proved it was fixed.', 'What I saw was', 'I guessed that', 'I changed', 'I knew it was fixed when'),
     ],

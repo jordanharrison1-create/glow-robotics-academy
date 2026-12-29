@@ -106,7 +106,7 @@ export function plants(list: { x: number; z: number; cell: number }[], tall: num
     mesh, tick: (t) => void (u.value = t),
     cut(lawn) {
       let any = false
-      for (let i = 0; i < list.length; i++) if (!gone[i] && lawn[list[i].cell] === 2) { gone[i] = 1; put(i, 0.24); any = true }
+      for (let i = 0; i < list.length; i++) { const n = lawn[list[i].cell] === 2 ? 1 : 0; if (gone[i] !== n) { gone[i] = n; put(i, n ? 0.24 : 1); any = true } }
       if (any) mesh.instanceMatrix.needsUpdate = true
     },
     reset() {

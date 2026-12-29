@@ -104,7 +104,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   useEffect(() => {
     let raf = 0, last = 0, seen = -1, frames = 0, events = 0, idle = performance.now(), drawn = 0
     const poke = () => { idle = performance.now(); wake.current() }
-    let cutAt = 0, won0 = wonRef.current
+    let cutAt = -1, won0 = wonRef.current
     const paint = (s: Sim | null) => {
       const d = s ? s.distance : null
       const set = (k: string, v: string) => {
@@ -138,7 +138,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       if (l.version !== seen) {
         seen = l.version
         world.current?.reset()
-        cutAt = 0
+        cutAt = -1
         events = 0
       }
       if (busy) idle = now
@@ -150,6 +150,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
         const m = modeRef.current
         w.mode = m === 'auto' ? (busy && s && s.t > 0.3 && site.w > 120 && site.robot !== 'arm' ? 'follow' : 'site') : m
         if (s) {
+          if (r.at !== null) { w.showTrail((l.whole ?? s).trace); events = s.events.length }
           w.setPose({ x: s.x, y: s.y, h: s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen, z: s.z, reach: s.reach, stance: s.stance, hold: s.held?.size ?? 0, stoop: s.hands === null ? 0 : Math.max(0.12, 1 - s.hands / 27), under: site.robot === 'drone' || site.robot === 'arm' ? s.below(s.x, s.y, s.held) : 0 })
           if (s.items.length) w.setThings(s.items, s.held ? s.items.indexOf(s.held) : -1)
           w.setSolids(s.solids)
@@ -164,7 +165,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
           }
         }
         if (wonRef.current !== won0) { won0 = wonRef.current; if (won0) w.cheer(won0) }
-        w.measure(gapRef.current ?? null)
+        w.measure(r.at !== null && l.sim !== l.whole ? null : (gapRef.current ?? null))
         moving = w.render(now, busy)
       }
       map.current?.update(s, ghosts)
@@ -180,7 +181,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
     return () => { cancelAnimationFrame(raf); motor(0); removeEventListener('pointerdown', poke); document.removeEventListener('visibilitychange', poke) }
   }, [site, flat])
   useEffect(() => { wonRef.current = won; wake.current() }, [won])
-  useEffect(() => wake.current(), [run.state, run.index, mode, ready, gap])
+  useEffect(() => wake.current(), [run.state, run.index, run.at, mode, ready, gap])
 
   const cells: [string, string][] = site.robot && CELLS[site.robot] ? CELLS[site.robot]! : site.kind === 'garden' ? [['distance', 'Distance'], ['colour', 'Colour'], ['mowed', 'Mowed'], ['heading', 'Heading']] : [['distance', 'Distance'], ['colour', 'Colour'], ['speed', 'Speed'], ['heading', 'Heading']]
   return (

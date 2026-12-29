@@ -93,4 +93,5 @@ test('the robots page and the job count match the missions that exist', () => {
   for (const r of ROBOTS) assert.ok(all.some((l) => (l.sites[0].robot ?? 'rover') === r.kind), `${r.kind} has no mission`)
   const page = readFileSync(new URL('../src/student/Missions.tsx', import.meta.url), 'utf8')
   assert.equal(Number(page.match(/JOB_COUNT = (\d+)/)![1]), JOBS.length)
+  assert.equal(Number(page.match(/CASE_COUNT = (\d+)/)![1]), CASES.length)
 })

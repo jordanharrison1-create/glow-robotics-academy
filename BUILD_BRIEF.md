@@ -99,3 +99,7 @@ Seven robots, all our own designs: rover, quadcopter, robot dog, factory arm, hu
 - **Content**: sites `content/fleet-sites.ts`, missions `content/fleet.ts`, facts with sources `content/robots.ts`.
 - **In the course**: week 3 drone, week 6 delivery robot, week 7 dog, week 9 arm, week 11 humanoid (stretch). The rover missions they replaced moved to the job board, so old progress still counts.
 - **Artwork**: `node scripts/art3d/family.mjs DIR`, then `scripts/art3d/family.py`, then `scripts/art3d/towebp.py`.
+
+## Rewind
+
+Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/useRun.ts`). Nothing is recorded: the engine always gives the same answer, so a moment is worked out again from the start, which takes under 50 ms for the longest run. `World.showTrail` draws the whole line first, then only the robot moves along it. The fourteen debugging cases use the same thing through `open`, so they play in 3D with the graph as the slider. New cases go in `content/cases.ts`; the tests check that each one is broken as given, fixed by one changed line, and that `CASE_COUNT` in `Missions.tsx` matches.

@@ -4,6 +4,7 @@ import { findLevel } from '../../content/find.ts'
 import { DESCRIPTOR } from '../../content/descriptor.ts'
 import { MODULES } from '../../content/modules.ts'
 import { asset, PrintButton } from '../ui/ui.tsx'
+import { CASES } from '../../content/cases.ts'
 import { caseCount, part, starCount, useClass, xpOf } from './data.ts'
 
 // One page about one student, for a parent meeting or the TY folder. It shows evidence and leaves the
@@ -30,7 +31,7 @@ export function Report({ id }: { id: string }) {
         <img src={asset('logo.png')} alt="Glow Group" height={54} style={{ justifySelf: 'start' }} />
         <p>Coding and Robotics, Transition Year. {cls.name}. {new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <h1>{s.name}</h1><hr />
-        <div className="facts">{[[`${modulesDone(p)} of 12`, 'modules finished'], [String(passed.length), 'challenges passed'], [String(starCount(p)), 'stars'], [`${caseCount(p)} of 8`, 'faults traced'], [rankOf(xpOf(p)).name, 'rank']].map(([n, l]) => <div key={l}><b>{n}</b><span>{l}</span></div>)}</div>
+        <div className="facts">{[[`${modulesDone(p)} of 12`, 'modules finished'], [String(passed.length), 'challenges passed'], [String(starCount(p)), 'stars'], [`${caseCount(p)} of ${CASES.length}`, 'faults traced'], [rankOf(xpOf(p)).name, 'rank']].map(([n, l]) => <div key={l}><b>{n}</b><span>{l}</span></div>)}</div>
         <h2>What {s.name} has shown</h2>
         {can.length ? <ul>{can.map(([n]) => <li key={n}>{n}</li>)}</ul> : <p>It is too early to say. Finished challenges will add to this list.</p>}
         {hard && <p><b>Kept going:</b> passed {findLevel(hard[0])!.title} after {hard[1]} tries.</p>}

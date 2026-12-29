@@ -26,6 +26,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 let bad = 0
 const say = (ok: boolean, what: string, more = '') => { if (!ok) bad++; if (!ok || part === 'flows') console.log(`${ok ? 'ok  ' : 'FAIL'} ${part}: ${what}${more ? ` (${more})` : ''}`) }
 const outside: string[] = []
+const missing = new Set<string>()
 async function open(o: any = {}, settings: any = {}) {
   const c = await browser.newContext(o)
   await c.addInitScript((s: any) => { if (!localStorage['glow-settings']) localStorage['glow-settings'] = JSON.stringify({ quality: 'low', view: '2d', motion: false, sound: false, ...s }) }, settings)
@@ -33,6 +34,7 @@ async function open(o: any = {}, settings: any = {}) {
   p.on('pageerror', (e: Error) => say(false, 'page error', `${p.url()} ${e.message}`))
   p.on('console', (m: any) => /Content Security|Refused/.test(m.text()) && say(false, 'blocked by our own security rules', m.text()))
   p.on('request', (r: any) => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) outside.push(r.url()) })
+  p.on('response', (r: any) => { if (/\/art\//.test(r.url()) && !/^image/.test(r.headers()['content-type'] ?? 'image')) missing.add(r.url()) })
   return p
 }
 const go = async (p: any, h: string, wait = 350) => { await p.goto(`${base}/#${h}`); await p.waitForFunction(() => !document.querySelector('.spin') && !!document.querySelector('main')?.textContent, null, { timeout: 15000 }); await p.waitForTimeout(wait) }
@@ -171,6 +173,19 @@ async function flows() {
   await k.keyboard.press('Control+Enter')
   await k.locator('.result.no').waitFor({ timeout: 25000 })
   say(true, 'an endless loop stops safely', (await k.locator('.result').innerText()).split('\n').slice(0, 2).join(': '))
+  // Going back over a run that failed
+  await go(k, 'level-m6-dog')
+  await k.locator('.runbar .main').first().click()
+  await k.locator('.result.no').waitFor({ timeout: 25000 })
+  await k.getByRole('button', { name: 'Rewind' }).click()
+  const clockAt = () => k.locator('.stage-top .mono').innerText()
+  const end = await clockAt()
+  await k.locator('.rewind input').fill('1')
+  await k.waitForTimeout(400)
+  say((await clockAt()) !== end && (await k.locator('[data-b].run').count()) > 0, 'a failed run can be wound back, and shows the block that was running', `${end} to ${await clockAt()}`)
+  await k.getByRole('button', { name: 'Fix it' }).click()
+  say((await k.locator('.rewind').count()) === 0 && (await k.locator('[data-chip]').count()) > 0, 'after winding back, the program can be changed')
+  await go(k, 'm8-4')
   await k.locator('.py-edit textarea').fill('for i in range(3)\n    robot.drive(30)')
   await k.waitForTimeout(200)
   say(/colon/i.test(await k.locator('.py-err').innerText()), 'Python mistakes are explained in plain English', await k.locator('.py-err').innerText())
@@ -189,7 +204,7 @@ async function flows() {
   say(outside.length === 0, 'nothing is loaded from any other company', outside[0])
 }
 
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'join', 'schools', 'privacy', 'speed']
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'join', 'schools', 'privacy', 'speed']
 const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 } }
 const only = process.argv[3]?.split(',')
@@ -234,6 +249,7 @@ async function access() {
   })))
 }
 try { await (part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
+say(!missing.size, 'every picture exists', [...missing].slice(0, 5).join(', '))
 console.log(`${part}: ${bad ? `${bad} problems` : 'all clear'}`)
 await browser.close()
 server.kill()

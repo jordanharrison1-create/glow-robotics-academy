@@ -69,7 +69,7 @@ export const BADGES: Badge[] = [
   { id: 'perfect', name: 'Clean Sheet', line: 'Three stars on five challenges', have: (p) => Object.values(p.done).filter((d) => d.stars === 3).length >= 5 },
   { id: 'stretch', name: 'Extra Mile', line: 'Finished four stretch tasks', have: (p) => MODULES.filter((m) => m.stretch && p.done[`l:${m.stretch}`]).length >= 4 },
   { id: 'streak5', name: 'Five in a Row', line: 'Practised five school days in a row', have: (p) => streak(p.days) >= 5 },
-  { id: 'closer', name: 'Case Closed', line: 'Solved every debugging case', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('case:')).length >= 8 },
+  { id: 'closer', name: 'Case Closed', line: 'Solved ten debugging cases', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('case:')).length >= 10 },
   { id: 'fluent', name: 'Fluent', line: 'Finished the Python path', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length >= 12 },
   { id: 'blackout', name: 'Lights On', line: 'Beat Blackout', have: (p) => !!p.done['l:boss'] },
 ]

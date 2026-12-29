@@ -17,7 +17,8 @@ import { burst } from '../ui/motion.ts'
 import { cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
 import { Stage } from './Stage.tsx'
 import { PairBar } from './Pair.tsx'
-import { useRun } from './useRun.ts'
+import { Jump, Rewind } from './Rewind.tsx'
+import { useRun, type Run } from './useRun.ts'
 
 // One challenge from brief to stars. The robot stays in view while the code runs, on every size of screen.
 
@@ -43,7 +44,7 @@ export type LabProps = {
 /** The path has no blocks, so the shared wording about blocks is put in Python's own words. */
 const inPython = (t: string) => t.replace('a repeat until block', 'a while loop').replace('a repeat block', 'a for loop').replace('an if block', 'an if').replace('your own block', 'a function').replace('Tap a block to add it', 'Add a line').replace(/\bblock(s?)\b/g, 'command$1')
 
-type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; log: string[]; site: number; gap?: Gap | null; stars3: { label: string; ok: boolean }[] }
+type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; site: number; gap?: Gap | null; stars3: { label: string; ok: boolean }[] }
 
 export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank, step: where }: LabProps) {
   const key = `glow-draft:${level.id}`
@@ -86,14 +87,14 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       const time = Math.round(all.reduce((a, x) => a + x.t, 0) * 100) / 100
       const py = toPython(progRef.current).text
       const r = quiet ? { better: false } : recordPass(level.id, progRef.current, py, time, stars, base)
-      setResult({ v, stars, time, blocks: countBlocks(progRef.current), better: r.better, log: s.log, site: i, stars3: extraStars })
+      setResult({ v, stars, time, blocks: countBlocks(progRef.current), better: r.better, site: i, stars3: extraStars })
       win()
       setTimeout(() => { const b = document.querySelector('.result .stars')?.getBoundingClientRect(); if (b) burst(b.left + b.width / 2, b.top, 14 + stars * 14, 0.7 + stars * 0.13) }, 380)
       onPass?.(progRef.current, py, s, stars)
     } else {
       miss()
       if (!quiet) recordFail(level.id, v.headline, toPython(progRef.current).text)
-      setResult({ v, stars: 0, time: s.t, blocks: countBlocks(progRef.current), log: s.log, site: i, gap: gapOf(s, level), stars3: [] })
+      setResult({ v, stars: 0, time: s.t, blocks: countBlocks(progRef.current), site: i, gap: gapOf(s, level), stars3: [] })
     }
     return 'stop'
   }, [level, quiet, base, onPass])
@@ -176,6 +177,8 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const showPy = level.python || level.module >= 8
   const busy = run.state === 'running'
   const live = busy || run.state === 'paused'
+  /** Looking back over a run that did not pass. */
+  const back = run.at !== null
   const nudge = tries >= 3 && !result?.v.pass && !!level.easier
   const changed = oneChange ? diff(oneChange, toPython(program).text) : 0
 
@@ -191,10 +194,10 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const coach = quiet || best || live || result ? null : COACH[level.id]?.({ tries, edited }) ?? null
 
   return (
-    <div className={cx('lab', live && 'live', edited && !result && 'editing', coach && `coach-${coach[0]}`)}>
+    <div className={cx('lab', (live || back) && 'live', back && 'rw', edited && !result && 'editing', coach && `coach-${coach[0]}`)}>
       <div className="lab-view">
         <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} gap={result && run.state === 'done' ? result.gap : null} />
-        {result && run.state === 'done' && <Result r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
+        {result && run.state === 'done' && <Result run={run} r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
       </div>
       <div className="lab-code">
         <div className={cx('brief', slim && 'slim')}>
@@ -213,8 +216,8 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
         {coach && <p className="coach" role="status" key={coach[1]}>{coach[1]}</p>}
         {lang === 'python' && showPy && !pure && !canBlocks && !err && <p className="note tight">This program uses Python that blocks can't show, so it stays in Python.</p>}
         {lang === 'blocks'
-          ? <Blocks key={level.id} program={program} onChange={live ? undefined : change} blocks={level.blocks} site={run.site} active={live ? run.active : ''} errorId={run.live.current.sim?.status === 'error' ? run.live.current.sim.active : undefined} />
-          : live ? <PyView code={text} active={srcLine(run.active)} /> : bank ? <Arrange lines={bank} code={text} onChange={typed} error={err} /> : <PyEdit robot={level.sites[0].robot} code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
+          ? <Blocks key={level.id} program={program} onChange={live || back ? undefined : change} blocks={level.blocks} site={run.site} active={live || back ? run.active : ''} errorId={run.live.current.sim?.status === 'error' ? run.live.current.sim.active : undefined} />
+          : live || back ? <PyView code={text} active={srcLine(run.active)} /> : bank ? <Arrange lines={bank} code={text} onChange={typed} error={err} /> : <PyEdit robot={level.sites[0].robot} code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
       </div>
       <div className="runbar">
         {live ? (
@@ -259,12 +262,12 @@ export function diff(a: string, b: string) {
   return d[x.length][y.length]
 }
 
-function Result({ r, level, onNext, nextLabel, onAgain, onReplay, onHint }: { r: RunResult; level: Level; onNext?: () => void; nextLabel: string; onAgain: () => void; onReplay: () => void; onHint: () => void }) {
+function Result({ run, r, level, onNext, nextLabel, onAgain, onReplay, onHint }: { run: Run; r: RunResult; level: Level; onNext?: () => void; nextLabel: string; onAgain: () => void; onReplay: () => void; onHint: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const back = run.at !== null
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   return (
-    <div className={cx('result', r.v.pass ? 'ok' : 'no')} ref={ref} tabIndex={-1} role="group" aria-label="Result">
+    <div className={cx('result', r.v.pass ? 'ok' : 'no', back && 'rw')} ref={ref} tabIndex={-1} role="group" aria-label="Result">
       {r.v.pass ? (
         <>
           <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} {level.id.startsWith('p-') ? 'command' : 'block'}{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p></div></div>
@@ -274,9 +277,8 @@ function Result({ r, level, onNext, nextLabel, onAgain, onReplay, onHint }: { r:
       ) : (
         <>
           <h3>{level.sites.length > 1 && r.site > 0 ? `Site ${r.site + 1}: ${r.v.headline.toLowerCase()}` : r.v.headline}</h3>
-          <p>{r.v.detail}</p>
-          {open && <ol className="log">{r.log.slice(-14).map((l, i) => <li key={i}>{l}</li>)}</ol>}
-          <div className="res-btns"><button className="btn quiet" onClick={() => setOpen(!open)} aria-expanded={open}>What it did</button><button className="btn quiet" onClick={onHint}>Hint</button><button className="btn main" onClick={onAgain}>Fix it</button></div>
+          {back ? <Rewind run={run} /> : <p>{r.v.detail}</p>}
+          <div className="res-btns">{!back && r.time > 0.3 && <button className="btn quiet" onClick={() => run.seek(run.length())}><Icon id="undo" size={18} />Rewind</button>}{back ? <Jump run={run} /> : <button className="btn quiet" onClick={onHint}>Hint</button>}<button className="btn main" onClick={onAgain}>Fix it</button></div>
         </>
       )}
     </div>

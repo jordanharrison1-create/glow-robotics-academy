@@ -57,7 +57,8 @@ export function Blocks({ program, onChange, blocks, site, active, errorId, onPic
   useEffect(() => {
     if (!active) return
     const e = list.current?.querySelector<HTMLElement>(`[data-b="${active}"]`)
-    const box = list.current
+    // In the lab the whole column scrolls. Anywhere else it stays put, so a slider never moves from under a finger.
+    const box = list.current?.closest<HTMLElement>('.lab-code') ?? list.current
     if (e && box) {
       const a = e.getBoundingClientRect(), b = box.getBoundingClientRect()
       if (a.top < b.top + 8 || a.bottom > b.bottom - 8) box.scrollTop += a.top - b.top - b.height / 2

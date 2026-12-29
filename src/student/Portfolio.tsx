@@ -82,7 +82,7 @@ export function Certificate() {
         <p>{n === 12 ? 'has completed all twelve modules in coding and robotics, programming a robot in blocks and Python.' : `has completed ${n} of 12 modules in coding and robotics.`}</p>
         <hr />
         <ul className="cert-list">{done.map((m) => <li key={m.id}><b>{m.title}</b>: {m.idea[0].toLowerCase() + m.idea.slice(1)}</li>)}</ul>
-        <p className="mute">{Object.values(p.done).reduce((a, d) => a + (d.stars ?? 0), 0)} stars. {Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of 8 debugging cases closed. {new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <p className="mute">{Object.values(p.done).reduce((a, d) => a + (d.stars ?? 0), 0)} stars. {Object.keys(p.done).filter((k) => k.startsWith('case:')).length} debugging cases closed. {new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <div className="row spread" style={{ marginTop: 22 }}><span className="sign">Teacher</span><span className="sign">School</span></div>
         <div className="row spread"><img src={asset('logo.png')} alt="Glow Group" height={70} /><p style={{ color: '#0f6b70', fontWeight: 650 }}>Where Creativity Meets Coding</p></div>
       </div>

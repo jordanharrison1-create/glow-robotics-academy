@@ -54,6 +54,11 @@ export function Landing() {
       </div></section>
 
       <section className="band"><div className="wrap">
+        <div className="head" data-rise><h2>Went wrong? Wind it back.</h2><p className="lead">Any run that fails can be dragged back to the second it went wrong. The robot, the readings and the block that was running all go back with it.</p></div>
+        <a className="shot-wide" data-rise="pop" href="#case-c9"><img src={asset('art/ui-rewind.webp')} alt="A robot dog stopped in front of a low pipe, with a slider for moving through the run" loading="lazy" /><span className="btn dark">Solve a case<Icon id="next" size={18} /></span></a>
+      </div></section>
+
+      <section className="band"><div className="wrap">
         <div className="head" data-rise><h2>Twelve weeks, first drive to final project</h2><p className="lead">Tap blocks together at first. In week nine the same program appears as Python, and they carry on in the real language.</p></div>
         <Route><ol className="weeks">{MODULES.map((m) => <li key={m.id} className={`c-${toneOf(m.n)}`}><a href={`#${m.id}-1`}><b className="wk"><img src={asset(`art/${m.id}.webp`)} alt="" loading="lazy" /><i>{m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span></a></li>)}</ol></Route>
       </div></section>

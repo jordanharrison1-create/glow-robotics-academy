@@ -1,5 +1,6 @@
 import type { Site } from '../engine/types.ts'
 import type { Goal } from '../engine/judge.ts'
+import * as F from './fleet-sites.ts'
 import * as S from './sites.ts'
 
 // Broken programs, handled the way an engineer would: watch it, read the data, find the line,
@@ -12,7 +13,7 @@ export type Case = Goal & {
   site: Site
   report: string
   code: string
-  graph: 'distance' | 'heading' | 'speed'
+  graph: 'distance' | 'heading' | 'speed' | 'height'
   /** Dashed line on the graph, if a number in the code matters. */
   mark?: number
   /** Python line number, counting from 1, where the fault is. */
@@ -120,5 +121,77 @@ export const CASES: Case[] = [
     ],
     cause: 2, fix: 'while not robot.at("exit"):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.turn(90)\n    if robot.distance() < 20:\n        robot.turn(180)',
     explain: 'Turns add up. Stand up, act it out, and count which way you are facing.', checks: [{ k: 'end', zone: 'exit' }],
+  }),
+  c({
+    id: 'c9', no: '09', title: 'Clipped the hedge', site: F.windFirst, graph: 'height', mark: 22,
+    report: 'The drone takes off without trouble. Half way to the landing pad there are leaves everywhere.',
+    code: 'robot.up(18)\nrobot.drive(74)\nrobot.turn(90)\nrobot.drive(72)\nrobot.down(40)', line: 1,
+    causes: [
+      { label: 'It flew too far', reply: 'The distance is right. It would have reached the pad if nothing had been in the way.' },
+      { label: 'It was too low', reply: 'Yes. The graph levels off at 18 cm and the dashed line is the top of the hedge, 22 cm up.' },
+      { label: 'It turned too late', reply: 'It never got as far as the turn. The hedge came first.' },
+    ],
+    cause: 1, fix: 'robot.up(40)\nrobot.drive(74)\nrobot.turn(90)\nrobot.drive(72)\nrobot.down(40)',
+    explain: 'A fault can start long before anything goes wrong. The first block set the height, and the crash came later.', checks: [{ k: 'end', zone: 'landing pad' }, { k: 'did', what: 'land', zone: 'landing pad' }],
+  }),
+  c({
+    id: 'c10', no: '10', title: 'The step it could not see', site: F.plantLane(['step']), graph: 'distance', mark: 10,
+    report: 'The robot dog walks up to a small step, crouches in front of it and pushes.',
+    code: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nif robot.height_ahead() < 10:\n    robot.stance("climb")\nelse:\n    robot.stance("crouch")\nrobot.drive(34)\nrobot.stance("walk")\nrobot.drive(14)', line: 5,
+    causes: [
+      { label: 'It stopped too early', reply: 'Ten centimetres is enough room to lift a foot. Look at what it chose to do next.' },
+      { label: 'The number in the decision', reply: 'Yes. The step is 14 cm high. 14 is not less than 10, so the dog took it for a pipe and crouched.' },
+      { label: 'It cannot climb', reply: 'It can climb steps up to 22 cm. It was never told to.' },
+    ],
+    cause: 1, fix: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nif robot.height_ahead() < 20:\n    robot.stance("climb")\nelse:\n    robot.stance("crouch")\nrobot.drive(34)\nrobot.stance("walk")\nrobot.drive(14)',
+    explain: 'The sensor told the truth and the program was logical. The number in the middle was wrong. Pick a threshold between the two things you want to tell apart: a 14 cm step and a 30 cm pipe.', checks: [{ k: 'end', zone: 'control room' }, { k: 'nobump' }],
+  }),
+  c({
+    id: 'c11', no: '11', title: 'The box it missed', site: F.armStack(3), graph: 'height', maxTime: 60,
+    report: 'The factory arm stacks two boxes and then closes its gripper on thin air.',
+    code: 'pick = 21\nplace = 37\nrobot.turn(-90)\nfor i in range(3):\n    robot.down(pick)\n    robot.grab()\n    robot.up(pick)\n    robot.turn(180)\n    robot.down(place)\n    robot.release()\n    robot.up(place)\n    robot.turn(-180)\n    pick += 5\n    place -= 8', line: 13,
+    causes: [
+      { label: 'The gripper is worn out', reply: 'It gripped the first box perfectly. A worn gripper would fail at random.' },
+      { label: 'It does not go down far enough', reply: 'Yes. Each box is 8 cm tall, so the pile drops by 8 every time. The arm only goes 5 cm lower, and the gap grows with every trip.' },
+      { label: 'The pile was too tall', reply: 'The pile gets shorter each time. Compare the dips on the graph.' },
+    ],
+    cause: 1, fix: 'pick = 21\nplace = 37\nrobot.turn(-90)\nfor i in range(3):\n    robot.down(pick)\n    robot.grab()\n    robot.up(pick)\n    robot.turn(180)\n    robot.down(place)\n    robot.release()\n    robot.up(place)\n    robot.turn(-180)\n    pick += 8\n    place -= 8',
+    explain: 'A small error in a variable builds up each time round the loop. If something works once and fails later, look at what changes between trips.', checks: [{ k: 'placed', zone: 'pallet', n: 3 }],
+  }),
+  c({
+    id: 'c12', no: '12', title: 'The wrong medicine', site: F.homeMeds(['blue', 'green', 'red']), graph: 'distance', maxTime: 60,
+    report: 'The person in the armchair needs the red box. The helper brings the blue one, straight away and without hesitating.',
+    code: 'while robot.colour() == "red":\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)\nrobot.grab()\nrobot.turn(180)\nrobot.drive(46)\nrobot.release()', line: 1,
+    causes: [
+      { label: 'It cannot see red', reply: 'It reads the first box as blue, which is right. Think about what the loop does with that.' },
+      { label: 'It walks too far', reply: 'It never walked along the counter at all.' },
+      { label: 'The test is back to front', reply: 'Yes. It keeps looking while the box is red. The first box is blue, so it stops looking at once and picks that one up.' },
+    ],
+    cause: 2, fix: 'while robot.colour() != "red":\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)\nrobot.grab()\nrobot.turn(180)\nrobot.drive(46)\nrobot.release()',
+    explain: 'One symbol changed who got which medicine. That is why software for care is tested on the cases that must never go wrong, by people who did not write it.', checks: [{ k: 'placed', zone: 'armchair', colour: 'red' }],
+  }),
+  c({
+    id: 'c13', no: '13', title: 'It looked, then went anyway', site: F.streetCross(94, 3), graph: 'distance', mark: 15,
+    report: 'The delivery robot stops at the yellow line, checks the road and rolls straight at someone crossing.',
+    code: 'robot.forward()\nwhile robot.colour() != "yellow":\n    pass\nrobot.stop()\nwhile robot.distance() <= 15:\n    pass\nrobot.drive(80)', line: 5,
+    causes: [
+      { label: 'It missed the line', reply: 'It stopped at the line. Look at the reading at that moment.' },
+      { label: 'The sensor did not see them', reply: 'It did. The reading drops as soon as someone is in front.' },
+      { label: 'It only waits for very close things', reply: 'Yes. The person was further away than 15 cm, so the robot decided the road was clear.' },
+    ],
+    cause: 2, fix: 'robot.forward()\nwhile robot.colour() != "yellow":\n    pass\nrobot.stop()\nwhile robot.distance() <= 60:\n    pass\nrobot.drive(80)',
+    explain: 'Seeing something and reacting to it are two different jobs. A safe distance has to cover everything you are about to drive through.', checks: [{ k: 'end', zone: 'front door' }, { k: 'nobump' }],
+  }),
+  c({
+    id: 'c14', no: '14', title: 'Stripes on the floor', site: F.homeClean, graph: 'heading', maxTime: 90,
+    report: 'The cleaner says it has finished. The floor has dusty stripes all the way across.',
+    code: 'gap = 27\nfor i in range(3):\n    robot.drive(80)\n    robot.turn(90)\n    robot.drive(gap)\n    robot.turn(90)\n    robot.drive(80)\n    robot.turn(-90)\n    robot.drive(gap)\n    robot.turn(-90)', line: 1,
+    causes: [
+      { label: 'The rows are too far apart', reply: 'Yes. The brush is 14 cm wide. Moving over 27 cm leaves a strip that nothing touches.' },
+      { label: 'It turns the wrong way', reply: 'Right, right, left, left is the correct pattern for going up and down.' },
+      { label: 'Not enough rows', reply: 'It ran out of room, not rows. Look at the spaces between them.' },
+    ],
+    cause: 0, fix: 'gap = 13\nfor i in range(3):\n    robot.drive(80)\n    robot.turn(90)\n    robot.drive(gap)\n    robot.turn(90)\n    robot.drive(80)\n    robot.turn(-90)\n    robot.drive(gap)\n    robot.turn(-90)',
+    explain: 'Both sideways moves use the same variable, so one change fixed them both. That is the reason to give a number a name.', checks: [{ k: 'cover', min: 70, verb: 'Clean' }],
   }),
 ]

@@ -18,6 +18,7 @@ export function useOpenTo() {
 }
 // Counted by hand so this page doesn't load every job. tests/structure checks it.
 export const JOB_COUNT = 44
+export const CASE_COUNT = 14
 const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$)/.test(k)
 
 export function Missions() {
@@ -46,7 +47,7 @@ export function Missions() {
           <a className="shot big c-amber" href="#portfolio"><img src={asset('art/trophy.webp')} alt="" /><div className="in"><span className="tag">All done</span><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
         )}
         <a className="shot c-amber" href="#stop"><img src={asset('art/stop.webp')} alt="" /><div className="in"><span className={cx('tag', p.daily[day] !== undefined ? 'quiet' : 'teal')}>{p.daily[day] !== undefined ? <><Icon id="check" size={16} />{p.daily[day]} of 500 today</> : 'Daily'}</span><h2>Where Will It Stop?</h2><p>Read the code. Tap the spot.</p></div></a>
-        <a className="shot c-coral" href="#debug"><img src={asset('art/debug.webp')} alt="" /><div className="in"><span className="tag quiet">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of 8 solved</span><h2>Debugging Detective</h2><p>Eight broken robots. Find the line.</p></div></a>
+        <a className="shot c-coral" href="#debug"><img src={asset('art/debug.webp')} alt="" /><div className="in"><span className="tag quiet">{Object.keys(p.done).filter((k) => k.startsWith('case:')).length} of {CASE_COUNT} solved</span><h2>Debugging Detective</h2><p>Robots that went wrong. Wind back and find the block.</p></div></a>
       </div>
       <div className="two sec">
         <div className="card c-lime rank-card">

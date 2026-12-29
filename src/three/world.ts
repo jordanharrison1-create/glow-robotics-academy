@@ -251,6 +251,7 @@ export class World {
   private trail: T.Mesh
   private trailPos: Float32Array
   private trailN = 0
+  private trailOf: unknown = null
   private trailLast: [number, number, number] | null = null
   private cut: { tex: T.CanvasTexture; g: CanvasRenderingContext2D; img: ImageData } | null = null
   private ghosts: { root: T.Object3D; model: RobotModel }[] = []
@@ -594,7 +595,7 @@ export class World {
     if (kind === 'arm') this.robot.root.position.set(this.px(this.site.start.x), 0, this.pz(this.site.start.y))
     else this.robot.root.position.set(x, kind === 'drone' ? up : 0, z)
     this.robot.root.rotation.y = a
-    if (!this.still) for (const k of this.markers) if (k.touch(p.x, p.y)) this.fx.burst({ n: 26, at: [k.mesh.position.x, 0.1, k.mesh.position.z], spread: 0.7, up: 1.5, out: 0.35, colour: ['#8dffb0', '#d7fff0', '#54e0e2'], life: 0.9, size: 0.035, fall: 1.4 })
+    if (!this.still && !this.trailOf) for (const k of this.markers) if (k.touch(p.x, p.y)) this.fx.burst({ n: 26, at: [k.mesh.position.x, 0.1, k.mesh.position.z], spread: 0.7, up: 1.5, out: 0.35, colour: ['#8dffb0', '#d7fff0', '#54e0e2'], life: 0.9, size: 0.035, fall: 1.4 })
     this.robot.setLight(p.light)
     this.robot.setScreen(p.screen)
     this.blob.position.set(x + 0.05, 0.009 + (p.under ?? 0) * U, z - 0.03)
@@ -622,6 +623,18 @@ export class World {
       this.head.position.set(x + Math.sin(a) * 0.1, 0.42, z + Math.cos(a) * 0.1)
       this.head.target.position.set(x - Math.sin(a) * 2.2, 0, z - Math.cos(a) * 2.2)
     }
+    if (!this.trailOf) this.addTrail(p)
+  }
+  /** Draws the whole line of a finished run, so someone looking back can see where it came from and where it goes. */
+  showTrail(run: { x: number; y: number; z?: number }[]) {
+    if (this.trailOf === run) return
+    this.trailOf = run
+    this.trailN = 0
+    this.trailLast = null
+    run.forEach((p) => this.addTrail(p))
+  }
+  private addTrail(p: { x: number; y: number; z?: number }) {
+    const x = this.px(p.x), z = this.pz(p.y), up = (p.z ?? 0) * U, kind = this.kind
     const last = this.trailLast
     if (!last || Math.hypot(p.x - last[0], p.y - last[1], (p.z ?? 0) - last[2]) > 0.8) {
       if (this.trailN < 6000) {
@@ -657,6 +670,7 @@ export class World {
   }
   reset() {
     this.trailN = 0
+    this.trailOf = null
     this.trailLast = null
     this.markers.forEach((m) => m.reset())
     this.tufts?.reset()

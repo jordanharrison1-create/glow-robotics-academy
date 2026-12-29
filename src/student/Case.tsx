@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { CASES, type Case } from '../../content/cases.ts'
 import { XP } from '../../content/game.ts'
 import { programOf, type Level } from '../../content/levels.ts'
@@ -7,7 +7,9 @@ import { allStmts, countBlocks } from '../../engine/program.ts'
 import { toPython } from '../../engine/python.ts'
 import { runAll, type Sample } from '../../engine/sim.ts'
 import { Blocks, varsOf } from '../editor/Blocks.tsx'
-import { SiteMap } from '../lab/SiteMap.tsx'
+import { Stage } from '../lab/Stage.tsx'
+import { useReplay } from '../lab/Rewind.tsx'
+import { useRun } from '../lab/useRun.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { completeStage, useProgress } from '../store.ts'
 import { toneOf } from '../ui/Marks.tsx'
@@ -20,7 +22,7 @@ import { asset, cx, Hex } from '../ui/ui.tsx'
 /** The robot's own data, drawn against time, with a slider that moves the replay. */
 export function Graph({ trace, kind, mark, at, onAt }: { trace: Sample[]; kind: Case['graph']; mark?: number; at: number; onAt: (i: number) => void }) {
   const W = 360, H = 150, L = 36, B = 20
-  const val = (s: Sample) => (kind === 'distance' ? Math.min(s.d, 120) : kind === 'speed' ? s.v : s.h - trace[0].h)
+  const val = (s: Sample) => (kind === 'distance' ? Math.min(s.d, 120) : kind === 'speed' ? s.v : kind === 'height' ? (s.z ?? 0) : s.h - trace[0].h)
   const vs = trace.map(val)
   const hi = Math.max(kind === 'heading' ? 90 : 20, ...vs, mark ?? 0), lo = Math.min(0, ...vs)
   const end = trace[trace.length - 1].t || 1
@@ -29,10 +31,10 @@ export function Graph({ trace, kind, mark, at, onAt }: { trace: Sample[]; kind: 
   const ticks: number[] = []
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v)
   const s = trace[at]
-  const unit = kind === 'distance' ? 'cm' : kind === 'speed' ? 'cm/s' : '°'
+  const unit = kind === 'distance' || kind === 'height' ? 'cm' : kind === 'speed' ? 'cm/s' : '°'
   return (
     <figure>
-      <figcaption className="row spread note"><span>{kind === 'distance' ? 'Distance ahead, cm' : kind === 'speed' ? 'Speed, cm a second' : 'Heading, degrees'}</span><b className="mono">{s.t.toFixed(1)} s: {Math.round(val(s))}{unit === '°' ? '°' : ` ${unit}`}</b></figcaption>
+      <figcaption className="row spread note"><span>{kind === 'distance' ? 'Distance ahead, cm' : kind === 'speed' ? 'Speed, cm a second' : kind === 'height' ? 'Height, cm' : 'Heading, degrees'}</span><b className="mono">{s.t.toFixed(1)} s: {Math.round(val(s))}{unit === '°' ? '°' : ` ${unit}`}</b></figcaption>
       <svg className="graph" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${kind} over ${end.toFixed(1)} seconds, from ${Math.round(vs[0])} to ${Math.round(vs[vs.length - 1])} ${unit}`}>
         {ticks.map((v) => <g key={v}><path d={`M${L} ${y(v)}H${W - 8}`} stroke="var(--line)" /><text x={L - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
         <text x={L} y={H - 4}>0 s</text><text x={W - 8} y={H - 4} textAnchor="end">{end.toFixed(1)} s</text>
@@ -48,28 +50,21 @@ export function Graph({ trace, kind, mark, at, onAt }: { trace: Sample[]; kind: 
 export function CaseView({ c, onDone, doneLabel }: { c: Case; onDone: () => void; doneLabel: string }) {
   const prog = useMemo(() => programOf(c.code), [c])
   const sim = useMemo(() => runAll(c.site, prog, { maxTime: c.maxTime }, stopEarly(c)), [c, prog])
+  const sites = useMemo(() => [c.site], [c])
+  const run = useRun(sites, { goal: c })
+  const { open } = run
+  useEffect(() => open(prog), [open, prog])
   const fault = useMemo(() => allStmts(prog).find((s) => s.line === c.line)!.id, [prog, c])
   const [step, setStep] = useState<'look' | 'fix' | 'done'>('look')
-  const [at, setAt] = useState(sim.trace.length - 1)
-  const [playing, setPlaying] = useState(false)
+  const [playing, setPlaying] = useReplay(run)
+  const last = sim.trace.length - 1
+  const next = run.at === null ? -1 : sim.trace.findIndex((s) => s.t > run.at! + 0.001)
+  const at = next < 0 ? last : Math.max(0, next - 1)
   const [pick, setPick] = useState<string>()
   const [miss, setMiss] = useState(0)
   const [cause, setCause] = useState<number>()
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined)
   const s = sim.trace[at]
   const found = pick === fault
-  const play = () => {
-    clearInterval(timer.current)
-    if (playing) return setPlaying(false)
-    setPlaying(true)
-    let i = at >= sim.trace.length - 1 ? 0 : at
-    const jump = Math.max(1, Math.round(sim.trace.length / 90))
-    timer.current = setInterval(() => {
-      i = Math.min(sim.trace.length - 1, i + jump)
-      setAt(i)
-      if (i === sim.trace.length - 1) { clearInterval(timer.current); setPlaying(false) }
-    }, 90)
-  }
   const level = useMemo<Level>(() => ({
     id: `case-${c.id}`, module: 7, title: 'Change one thing, then test it', brief: c.causes[c.cause].reply, sites: [c.site], checks: c.checks, early: c.early, maxTime: c.maxTime ?? 60, start: c.code,
     blocks: varsOf(prog).length ? ['drive', 'back', 'right', 'left', 'set', 'change'] : ['drive', 'back', 'right', 'left', 'go', 'stop', 'waitUntil'], stars: [{ k: 'maxBlocks', n: countBlocks(prog) }, { k: 'nobump' }], hints: ['Which block did you point at?', 'Only one value in that block needs to change.', c.explain], model: c.fix, wrong: ['', '', ''],
@@ -85,11 +80,11 @@ export function CaseView({ c, onDone, doneLabel }: { c: Case; onDone: () => void
     )
   return (
     <div className="split">
-      <div className="view"><div className="tapmap" style={{ cursor: 'default' }}><SiteMap site={c.site} trail={sim.trace.slice(0, at + 1)} end={s} /></div><button className="btn sm" style={{ position: 'absolute', left: 12, bottom: 12 }} onClick={play}><Icon id={playing ? 'pause' : 'play'} size={16} />{playing ? 'Pause' : 'Replay'}</button></div>
+      <div className="view"><Stage run={run} title={c.title} /><button className="btn sm replay-btn" onClick={() => setPlaying(!playing)}><Icon id={playing ? 'pause' : 'play'} size={16} />{playing ? 'Pause' : 'Replay'}</button></div>
       <div className="side">
         <div><p className="note">Case {c.no}</p><h1 style={{ fontSize: '1.6rem' }}>{c.title}</h1></div>
         <p>{c.report}</p>
-        <Graph trace={sim.trace} kind={c.graph} mark={c.mark} at={at} onAt={setAt} />
+        <Graph trace={sim.trace} kind={c.graph} mark={c.mark} at={at} onAt={(i) => { setPlaying(false); run.seek(i === last ? run.length() : sim.trace[i].t) }} />
         <p className="note">What happened: {judgeRun(sim, c).detail}</p>
         <h2>{found ? 'What is wrong with it?' : 'Tap the block that caused it'}</h2>
         <div className="code-card"><Blocks program={prog} blocks={[]} site={c.site} active={s.id} picked={pick} onPick={(id) => { if (found) return; setPick(id); if (id !== fault) setMiss(miss + 1) }} /></div>
@@ -107,9 +102,9 @@ export function DebugHome() {
   return (
     <div className="wrap">
       <h1>Debugging Detective</h1>
-      <p className="mute" style={{ margin: '8px 0 20px', maxWidth: '60ch' }}>Each case is a real robot run that went wrong. Watch it, read the data, find the block, change one thing and prove it works.</p>
+      <p className="mute" style={{ margin: '8px 0 20px', maxWidth: '60ch' }}>Fourteen robots that went wrong, from a mower to a humanoid. Wind the run back, read the data, find the block, change one thing and prove it works.</p>
       <div className="cards">
-        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/${['m5', 'm3', 'rescue', 'warehouse', 'garden', 'm9', 'm8', 'port'][i]}.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2></div></a>)}
+        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/${['m5', 'm3', 'rescue', 'warehouse', 'garden', 'm9', 'm8', 'port', 'm2', 'm6', 'factory', 'm10', 'street', 'home'][i]}.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2></div></a>)}
       </div>
     </div>
   )

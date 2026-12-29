@@ -15,8 +15,10 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
   const [index, setIndex] = useState(0)
   const [active, setActive] = useState('')
   const [speed, setSpeed] = useState(1)
+  /** The moment being looked at after a run, in seconds, or null when nobody has gone back. */
+  const [at, setAt] = useState<number | null>(null)
   const site = sites[Math.min(index, sites.length - 1)]
-  const live = useRef({ sim: null as Sim | null, over: null as Sim | null, ghosts: [] as Sim[], acc: 0, checks: 0, stepFrom: -1, prog: null as Program | null, sim0: {} as SimOptions, ghostProgs: [] as Program[], beeps: 0, version: 0 })
+  const live = useRef({ sim: null as Sim | null, over: null as Sim | null, whole: null as Sim | null, ghosts: [] as Sim[], acc: 0, checks: 0, stepFrom: -1, prog: null as Program | null, sim0: {} as SimOptions, ghostProgs: [] as Program[], beeps: 0, version: 0 })
   const onEnd = useRef(opt.onEnd)
   onEnd.current = opt.onEnd
   const stop = useMemo(() => (opt.goal ? stopEarly(opt.goal) : undefined), [opt.goal])
@@ -37,6 +39,8 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
     l.checks = 0
     l.beeps = 0
     l.version++
+    l.whole = null
+    setAt(null)
     setIndex(i)
   }, [maxTime])
 
@@ -50,6 +54,8 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
     live.current.sim = null
     live.current.ghosts = []
     live.current.version++
+    live.current.whole = null
+    setAt(null)
     setActive('')
     setIndex(0)
     setState('idle')
@@ -64,6 +70,36 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
     } else l.stepFrom = (l.sim?.started ?? 0) + 1
     setState('running')
   }, [load])
+
+  /** Goes to any moment of a finished run. The engine is exact, so the run is simply worked out again up to there. */
+  const seek = useCallback((t: number, quiet = false) => {
+    const l = live.current
+    if (!l.sim) return
+    const whole = (l.whole ??= l.sim)
+    let s = l.sim
+    if (t >= whole.t - DT / 2) s = whole
+    else {
+      if (s === whole || s.t > t + DT / 2) s = new Sim(whole.site, l.prog!, { maxTime, ...l.sim0 })
+      while (s.t < t - DT / 2 && s.status === 'running') s.step()
+    }
+    l.sim = s
+    if (quiet) return
+    setAt(t)
+    setActive(s.active)
+  }, [maxTime])
+  /** Works a whole run out at once, ready to look back over. */
+  const open = useCallback((prog: Program) => {
+    const l = live.current
+    Object.assign(l, { prog, sim0: {}, ghostProgs: [], stepFrom: -1 })
+    load(0)
+    const s = l.sim!
+    let n = 0
+    while (s.status === 'running') { s.step(); if (stop && ++n % 25 === 0 && stop(s)) break }
+    l.over = s
+    stateRef.current = 'done'
+    setState('done')
+    seek(s.t)
+  }, [load, seek, stop])
 
   const tick = useCallback((ms: number) => {
     const l = live.current
@@ -109,7 +145,8 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
 
   useEffect(() => () => void (live.current.sim = null), [])
   return {
-    live, state, index, site, active, speed, setSpeed, start, reset, step, tick,
+    live, state, index, site, active, speed, setSpeed, start, reset, step, tick, at, seek, open,
+    length: () => (live.current.whole ?? live.current.sim)?.t ?? 0,
     pause: () => setState('paused'),
     resume: () => { live.current.stepFrom = -1; setState('running') },
   }
