@@ -56,7 +56,7 @@ export function Hex({ children, tone = 'teal', size = 56, off }: { children: Rea
     </span>
   )
 }
-const EMBLEM: Record<string, string> = { 'first-run': 'play', pilot: 'wheel', proven: 'shield', engineer: 'wrench', planner: 'route', loop: 'loop', 'on-the-mark': 'target', sensor: 'signal', decider: 'branch', detective: 'bug', python: 'code', autonomy: 'chip', designer: 'users', showcase: 'flag', comeback: 'undo', perfect: 'star', stretch: 'layers', streak5: 'flame', closer: 'check', fluent: 'book', blackout: 'bolt' }
+const EMBLEM: Record<string, string> = { 'first-run': 'play', pilot: 'wheel', weather: 'rain', copilot: 'branch', steady: 'hand', proven: 'shield', engineer: 'wrench', planner: 'route', loop: 'loop', 'on-the-mark': 'target', sensor: 'signal', decider: 'branch', detective: 'bug', python: 'code', autonomy: 'chip', designer: 'users', showcase: 'flag', comeback: 'undo', perfect: 'star', stretch: 'layers', streak5: 'flame', closer: 'check', fluent: 'book', blackout: 'bolt' }
 const RARE = ['comeback', 'perfect', 'closer', 'fluent', 'blackout', 'showcase']
 /** One badge: a machined plate with four screws, an emblem cut into it and the academy's bars. Locked ones are still only a drawing. */
 export function Medal({ id, size = 84, off }: { id: string; size?: number; off?: boolean }) {

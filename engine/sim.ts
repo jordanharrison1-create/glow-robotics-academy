@@ -56,7 +56,13 @@ export class RobotError extends Error {
 }
 
 /** What a person's hands are asking for, each from -1 to 1. `lift` is height for the drone and the arm. */
-export type Stick = { go: number; turn: number; lift: number; act: boolean; stance: string }
+export type Stick = { go: number; turn: number; lift: number; act: boolean; stance: string
+  /** Spend the battery on the robot's own ability. */
+  boost?: boolean
+  /** The handbrake: the back lets go, and the robot slides round. */
+  slide?: boolean
+  bell?: boolean
+}
 export const HANDS_OFF: Stick = { go: 0, turn: 0, lift: 0, act: false, stance: 'walk' }
 /** How each robot drives by hand. top: cm/s. pull: how hard it gets away. grip: how fast sideways slide dies. spin: degrees/s. */
 export const FEEL: Record<RobotKind, { top: number; pull: number; brake: number; grip: number; spin: number }> = {
@@ -64,6 +70,22 @@ export const FEEL: Record<RobotKind, { top: number; pull: number; brake: number;
   courier: { top: 66, pull: 70, brake: 150, grip: 10, spin: 135 }, dog: { top: 74, pull: 130, brake: 240, grip: 12, spin: 170 }, drone: { top: 92, pull: 85, brake: 62, grip: 2.2, spin: 150 },
   worker: { top: 44, pull: 90, brake: 200, grip: 20, spin: 150 }, humanoid: { top: 40, pull: 90, brake: 200, grip: 20, spin: 150 }, arm: { top: 42, pull: 160, brake: 320, grip: 20, spin: 105 },
 }
+
+/**
+ * What the battery is spent on. top and pull make a robot faster; wide makes it cut or clean a wider strip.
+ * last: seconds from full to empty. Braking and sliding charge it, as they do on a real electric robot.
+ */
+export type Power = { name: string; does: string; top: number; pull: number; wide: number; last: number; fill: number }
+const fast = (name: string, does: string, top = 1.38, pull = 1.9, last = 2.4, fill = 0.03): Power => ({ name, does, top, pull, wide: 1, last, fill })
+export const POWER: Record<RobotKind, Power> = {
+  rover: fast('Boost', 'More speed while it lasts'), courier: fast('Boost', 'More speed while it lasts'), dog: fast('Sprint', 'Runs flat out', 1.35, 1.6), drone: fast('Dash', 'Full power to the rotors', 1.35, 1.8),
+  worker: fast('Stride', 'Longer steps', 1.45, 1.6, 3), humanoid: fast('Stride', 'Longer steps', 1.45, 1.6, 3), arm: fast('Fast', 'Quicker joints', 1.6, 1.6, 3, 0.06),
+  mower: { ...fast('Wide cut', 'Cuts a wider strip', 1, 1, 3.2, 0.055), wide: 1.6 }, cleaner: { ...fast('Turbo', 'Cleans a wider strip', 1, 1, 3.2, 0.055), wide: 1.6 },
+}
+/** The robots with a handbrake. */
+export const SLIDES = (k: RobotKind) => k === 'rover' || k === 'mower'
+/** How long the bell makes people wait, how far it carries, and how long until it can ring again. */
+export const BELL = { hush: 2.2, far: 70, rest: 5 }
 
 type Cmd = { k: 'drive' | 'turn' | 'rise' | 'reach'; rem: number; dir: number; total: number } | { k: 'wait'; rem: number } | { k: 'brake' }
 type Signal = 'break' | 'continue' | { ret: Val } | undefined
@@ -240,9 +262,10 @@ export class Sim {
   }
   /** Moves the parts of the site that move by themselves. */
   private shift() {
-    this.solids = this.site.obstacles.map((o) => {
+    this.solids = this.site.obstacles.map((o, i) => {
       if (!o.move) return o
-      const { dx, dy, every, wait } = o.move, lap = (every + wait) * 2, t = this.t % lap
+      if (this.t < this.quiet && this.near.has(i)) this.lag[i] = (this.lag[i] ?? 0) + DT
+      const { dx, dy, every, wait } = o.move, lap = (every + wait) * 2, t = (this.t - (this.lag[i] ?? 0)) % lap
       const k = t < wait ? 0 : t < wait + every ? (t - wait) / every : t < wait * 2 + every ? 1 : 1 - (t - wait * 2 - every) / every
       return { ...o, x: o.x + dx * k, y: o.y + dy * k }
     })
@@ -736,7 +759,14 @@ export class Sim {
    * fast corner. It slips along a wall and doesn't stop dead, because nobody means to press into one.
    */
   private byHand(s: Stick) {
-    const f = FEEL[this.kind], soft = (now: number, want: number, up: number, down: number) => {
+    const P = POWER[this.kind], base = FEEL[this.kind]
+    this.power = !!s.boost && (this.power ? this.charge > 0 : this.charge > 0.12)
+    this.charge = Math.max(0, Math.min(1, this.charge + (this.power ? -1 / P.last : P.fill) * DT))
+    this.sliding = !!s.slide && SLIDES(this.kind) && Math.abs(this.v) > 12
+    if (s.bell && this.kind === 'courier') this.ring()
+    const hold = this.grip * (this.sliding ? 0.2 : 1), quick = this.power ? P : null
+    const f = { top: base.top * (quick?.top ?? 1), pull: base.pull * (quick?.pull ?? 1) * (0.5 + 0.5 * this.grip), brake: base.brake * (0.35 + 0.65 * this.grip), grip: base.grip * hold, spin: base.spin * (this.sliding ? 1.4 : 1) }
+    const v0 = Math.abs(this.v), soft = (now: number, want: number, up: number, down: number) => {
       const r = (Math.abs(want) < Math.abs(now) || want * now < 0 ? down : up) * DT
       return Math.abs(want - now) <= r ? want : now + (want > now ? r : -r)
     }
@@ -755,7 +785,7 @@ export class Sim {
       this.stance = s.stance
       if (this.hit(this.x, this.y, BODY.dog.r)) this.stance = old
     }
-    this.w = soft(this.w, s.turn * f.spin * calm * (1 - 0.22 * Math.min(1, Math.abs(this.v) / f.top)), f.spin * 6, f.spin * 9)
+    this.w = soft(this.w, s.turn * f.spin * calm * (1 - 0.22 * Math.min(1, Math.abs(this.v) / base.top)), f.spin * 6, f.spin * 9)
     const h0 = this.h
     this.h += this.w * DT
     if (this.kind === 'arm') {
@@ -773,10 +803,15 @@ export class Sim {
       const flying = this.kind === 'drone', down = flying && this.z <= this.below(this.x, this.y, this.held) + 0.5
       const slow = this.kind === 'dog' && this.stance !== 'walk' ? 0.62 : 1
       this.v = down && s.lift <= 0 ? soft(this.v, 0, f.pull, 200) : soft(this.v, (down ? 0 : s.go) * f.top * calm * slow * (s.go < 0 ? 0.6 : 1), f.pull, f.brake)
+      if (this.sliding) this.v -= this.v * 0.55 * DT
+      // Slowing down on purpose turns movement back into charge, and so does a slide
+      if (Math.abs(s.go) < 0.3 || s.go * this.v < 0) this.charge = Math.min(1, this.charge + (Math.max(0, v0 - Math.abs(this.v)) / base.top) * 0.16)
+      this.charge = Math.min(1, this.charge + (this.sliding ? (Math.abs(this.side) / base.top) * 0.9 * DT : 0))
+      const [wx, wy] = this.gust
       // Turning at speed throws some of the movement sideways, and the grip brings it back
-      this.side += -this.v * ((this.w * DT * Math.PI) / 180) * (flying ? 0.85 : 0.5)
+      this.side += -this.v * ((this.w * DT * Math.PI) / 180) * (flying ? 0.85 : this.sliding ? 0.95 : 0.5)
       this.side -= this.side * Math.min(1, f.grip * DT)
-      const fx = sinDeg(this.h), fy = -cosDeg(this.h), dx = (fx * this.v - fy * this.side) * DT, dy = (fy * this.v + fx * this.side) * DT, r = BODY[this.kind].r
+      const fx = sinDeg(this.h), fy = -cosDeg(this.h), dx = (fx * this.v - fy * this.side + wx) * DT, dy = (fy * this.v + fx * this.side + wy) * DT, r = BODY[this.kind].r
       let name: string | null = null
       if (!this.hit(this.x + dx, this.y + dy, r)) { this.x += dx; this.y += dy } else {
         name = this.hit(this.x + dx, this.y + dy, r)
@@ -805,6 +840,36 @@ export class Sim {
     if (this.status === 'running' && this.t >= this.maxTime) this.status = 'timeout'
   }
   private lastHit = -9
+  // ---------- driving by hand ----------
+  /** The battery for the robot's ability, 0 to 1. */
+  charge = 0.4
+  /** The ability is on now. */
+  power = false
+  sliding = false
+  /** How well the wheels hold: 1 when dry. */
+  grip = 1
+  /** How hard the wind blows on a flying robot, in cm/s. */
+  wind = 0
+  private quiet = -1
+  private near = new Set<number>()
+  private lag: number[] = []
+  /** When the bell can ring again. */
+  bellAt = 0
+  ring() {
+    if (this.t < this.bellAt) return false
+    this.bellAt = this.t + BELL.rest
+    this.quiet = this.t + BELL.hush
+    this.near = new Set(this.solids.flatMap((o, i) => (o.move && Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) < BELL.far ? [i] : [])))
+    return true
+  }
+  /** Which way the wind pushes at this moment. It comes in gusts and swings about, but is the same on every run. */
+  get gust(): [number, number] {
+    if (!this.wind || this.z < 3) return [0, 0]
+    const k = this.wind * (0.55 + 0.45 * Math.sin(this.t * 1.1) * Math.sin(this.t * 0.37 + 1)), a = 0.9 + Math.sin(this.t * 0.23) * 0.7
+    return [Math.cos(a) * k, Math.sin(a) * k]
+  }
+  /** How much sideways slip there is, in cm/s. */
+  get sideways() { return Math.abs(this.side) }
   /** Hands are less exact than code, so the gripper settles the last few centimetres by itself. */
   private close() {
     const i = this.kind === 'arm' ? this.itemNear(10) : null
@@ -911,7 +976,7 @@ export class Sim {
       return
     }
     if (this.lawnTotal) {
-      const r = ROBOT.cut
+      const r = ROBOT.cut * (this.power ? POWER[this.kind].wide : 1)
       for (let j = Math.max(0, Math.floor(this.y - r)); j < Math.min(s.h, this.y + r); j++)
         for (let i = Math.max(0, Math.floor(this.x - r)); i < Math.min(s.w, this.x + r); i++) {
           const dx = i + 0.5 - this.x, dy = j + 0.5 - this.y

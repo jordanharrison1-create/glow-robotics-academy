@@ -21,7 +21,7 @@ export function skinOf(k: string): Skin {
 
 let noise: T.DataTexture | null = null
 /** Three kinds of noise that repeat without a seam: soft clouds, fine speckle, and long streaks. */
-function noiseMap() {
+export function noiseMap() {
   if (noise) return noise
   const N = 128, d = new Uint8Array(N * N * 4)
   let s = 7
@@ -164,4 +164,31 @@ export function crown(list: Leaf[], shadow: boolean): { mesh: T.Mesh; tick: (t: 
   mesh.castShadow = shadow
   mesh.receiveShadow = true
   return { mesh, tick: (t) => void (u.value = t) }
+}
+
+/** Shared by every material in one place: where the robot is, how wide a hole to cut, and whether to cut at all. */
+export type Cutaway = { cutTo: { value: T.Vector3 }; cutR: { value: number } }
+export const cutaway = (): Cutaway => ({ cutTo: { value: new T.Vector3() }, cutR: { value: 0 } })
+/**
+ * Lets the camera look through whatever stands between it and the robot. Points close to that line are left out in a
+ * fine pattern, more of them nearer the middle, so a wall seems to thin and not to vanish.
+ */
+export function seeThrough<M extends T.Material>(mat: M, u: Cutaway): M {
+  const raw = mat.onBeforeCompile, old = raw.bind(mat), tag = Object.hasOwn(mat, 'customProgramCacheKey') ? mat.customProgramCacheKey() : raw.toString()
+  mat.onBeforeCompile = (s, r) => {
+    old(s, r)
+    Object.assign(s.uniforms, u)
+    s.vertexShader = `varying vec3 cP;\n${s.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 cW=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        cW=instanceMatrix*cW;
+      #endif
+      cP=(modelMatrix*cW).xyz; }`)
+    s.fragmentShader = `varying vec3 cP; uniform vec3 cutTo; uniform float cutR;\n${s.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if(cutR>0.){ vec3 cA=cutTo-cameraPosition, cB=cP-cameraPosition; float cL=length(cA); vec3 cD=cA/cL; float cT=dot(cB,cD);
+        if(cT<cL-.42){ float cK=1.-smoothstep(.45,1.,length(cB-cD*cT)/(cutR*mix(.7,1.,clamp(cT/cL,0.,1.))));
+          if(cK>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*.96+.03) discard; } }`)
+  }
+  mat.customProgramCacheKey = () => `${tag}|cut`
+  return mat
 }

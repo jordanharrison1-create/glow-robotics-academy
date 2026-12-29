@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course } from '../../../content/drive.ts'
+import { assist, type Rule } from '../../../engine/copilot.ts'
 import { Drive } from '../../../engine/drive.ts'
+import type { Rival } from '../../../engine/pilot.ts'
 import { DT, type Sample, type Sim, type Stick } from '../../../engine/sim.ts'
 import { wasAt, type Run, type Was } from '../../lab/useRun.ts'
 import { ls } from '../../store.ts'
-import { chime, thud, tick as click } from '../../ui/sound.ts'
+import { bellRing, cellUp, gatePass, go as goSound, thud, tick as click, whoosh } from '../../ui/sound.ts'
 import { Controls } from './controls.ts'
 
 // Runs a drive in real time. It gives the Stage the same shape a program's run has, so one window shows both.
+// Every push of the stick is kept, so the same drive can be run again afterwards and filmed from the trackside.
 
 export type Phase = 'ready' | 'count' | 'drive' | 'paused' | 'over'
-type Saved = { time: number; trace: number[][] }
 const KEY = (k: string) => `glow-drive:${k}`
-const loadBest = (k: string): Saved | null => { try { const s = JSON.parse(ls.get(KEY(k)) ?? 'null') as Saved | null; return s && Array.isArray(s.trace) ? s : null } catch { return null } }
+/** The student's own best run on a course, kept on this device. */
+export const loadBest = (k: string): Rival | null => { try { const s = JSON.parse(ls.get(KEY(k)) ?? 'null') as Rival | null; return s && Array.isArray(s.trace) && s.trace.length > 3 ? { ...s, splits: s.splits ?? [] } : null } catch { return null } }
 
-/** The best drive so far, played back beside this one. */
+/** Another run, played back beside this one. */
 class Echo {
   site; x; y; h; z = 0
   private i = 0
@@ -29,41 +32,59 @@ class Echo {
     this.z = a[4] + (b[4] - a[4]) * k
   }
 }
+export type Moment = { k: 'gate'; n: number; gap: number | null; clean: number } | { k: 'cell'; n: number } | { k: 'bump' } | { k: 'bell' }
 
-export function useDrive(c: Course, onOver: (d: Drive) => void) {
+export function useDrive(c: Course, opt: { rules: Rule[]; rival: Rival | null; onOver: (d: Drive) => void; onMoment?: (m: Moment) => void }) {
   const [phase, setPhase] = useState<Phase>('ready')
   const [n, setN] = useState(3)
+  const [film, setFilm] = useState(false)
   const now = useRef<Phase>('ready')
   const drive = useRef<Drive>(null as never)
   drive.current ??= new Drive(c)
   const controls = useMemo(() => new Controls(c.kind), [c.kind])
-  const live = useRef({ sim: null as Sim | null, whole: null as Sim | null, ghosts: [] as unknown[], version: 0, acc: 0, bumps: 0, was: null as Was | null, part: 1 })
-  const best = useRef<Saved | null>(null)
+  const live = useRef({ sim: null as Sim | null, whole: null as Sim | null, ghosts: [] as unknown[], version: 0, acc: 0, bumps: 0, cells: 0, was: null as Was | null, part: 1, quiet: false })
+  /** What the driver did, step by step, and where in it the film is. */
+  const reel = useRef<{ sticks: Stick[]; at: number }>({ sticks: [], at: 0 })
+  /** Which rules hold right now, and which have at any time in this run. */
+  const ruling = useRef<{ on: boolean[]; ever: boolean }>({ on: [], ever: false })
   const echo = useRef<Echo | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const over = useRef(onOver)
-  over.current = onOver
+  const o = useRef(opt)
+  o.current = opt
   const go = (p: Phase) => { now.current = p; setPhase(p) }
 
   const fresh = useCallback(() => {
     clearTimeout(timer.current)
-    const l = live.current, d = (drive.current = new Drive(c))
-    best.current = loadBest(c.kind)
-    echo.current = best.current && best.current.trace.length > 3 ? new Echo(c, best.current.trace) : null
-    Object.assign(l, { sim: d.sim, ghosts: echo.current ? [echo.current] : [], acc: 0, bumps: 0 })
+    const l = live.current, d = (drive.current = new Drive(c)), r = o.current.rival
+    echo.current = r ? new Echo(c, r.trace) : null
+    ruling.current = { on: [], ever: false }
+    reel.current = { sticks: [], at: 0 }
+    Object.assign(l, { sim: d.sim, ghosts: echo.current ? [echo.current] : [], acc: 0, bumps: 0, cells: 0, was: null, part: 1, quiet: false })
     l.version++
+    setFilm(false)
   }, [c])
   const start = useCallback(() => {
     fresh()
+    controls.clear()
     go('count')
     const down = (k: number) => {
       setN(k)
-      if (k === 0) { chime(); go('drive'); timer.current = setTimeout(() => setN(-1), 700) } else { click(); timer.current = setTimeout(() => down(k - 1), 650) }
+      if (k === 0) { goSound(); controls.buzz(40); go('drive'); timer.current = setTimeout(() => setN(-1), 700) } else { click(); controls.buzz(10); timer.current = setTimeout(() => down(k - 1), 620) }
     }
     down(3)
-  }, [fresh])
-  const pause = useCallback(() => { if (now.current === 'drive') go('paused') }, [])
+  }, [fresh, controls])
+  const pause = useCallback(() => { if (now.current === 'drive') { controls.clear(); go('paused') } }, [controls])
   const resume = useCallback(() => { if (now.current === 'paused') { live.current.acc = 0; go('drive') } }, [])
+  /** Runs the same drive again, for the cameras. */
+  const replay = useCallback(() => {
+    if (!reel.current.sticks.length) return
+    const l = live.current, d = (drive.current = new Drive(c)), r = o.current.rival
+    reel.current.at = 0
+    echo.current = r ? new Echo(c, r.trace) : null
+    Object.assign(l, { sim: d.sim, ghosts: echo.current ? [echo.current] : [], acc: 0, was: null, part: 1, quiet: true })
+    l.version++
+    setFilm(true)
+  }, [c])
   useEffect(() => {
     fresh()
     const off = controls.attach(), hide = () => { if (document.hidden) pause() }
@@ -73,29 +94,59 @@ export function useDrive(c: Course, onOver: (d: Drive) => void) {
     addEventListener('keydown', esc)
     return () => { off(); clearTimeout(timer.current); document.removeEventListener('visibilitychange', hide); removeEventListener('keydown', esc) }
   }, [fresh, controls, pause, resume, start])
+  // A new rival takes its place on the start line at once
+  useEffect(() => { if (now.current === 'ready') fresh() }, [opt.rival, fresh])
 
   const tick = useCallback((ms: number) => {
     const l = live.current, d = drive.current
+    if (now.current === 'over' && l.quiet) {
+      l.acc = Math.min(l.acc + ms / 1000, 0.25)
+      const r = reel.current
+      while (l.acc >= DT) {
+        l.acc -= DT
+        if (r.at >= r.sticks.length) { if (++r.at > r.sticks.length + 70) return replay(); continue }
+        if (l.acc < DT) l.was = wasAt(d.sim)
+        d.step(r.sticks[r.at++])
+      }
+      l.part = l.acc / DT
+      echo.current?.to(d.sim.t - (1 - l.part) * DT)
+      return
+    }
     if (now.current !== 'drive') return
     l.acc = Math.min(l.acc + ms / 1000, 0.25)
-    const stick = controls.read(), hands = (globalThis as { glowHands?: (d: Drive) => Stick }).glowHands // the browser tests drive with this
+    const mine = controls.read(), hands = (globalThis as { glowHands?: (d: Drive) => Stick }).glowHands // the browser tests drive with this
+    const was = d.sim.power
     while (l.acc >= DT && !d.over) {
       l.acc -= DT
       if (l.acc < DT) l.was = wasAt(d.sim)
-      if (d.step(hands?.(d) ?? stick) >= 0 && !d.over) chime()
+      const rung = d.sim.bellAt
+      const { stick, on } = assist(o.current.rules, d, hands?.(d) ?? mine)
+      ruling.current.on = on
+      if (on.some(Boolean)) ruling.current.ever = true
+      reel.current.sticks.push(stick)
+      if (d.step(stick) >= 0) {
+        const i = d.next - 1, theirs = o.current.rival?.splits[i]
+        if (!d.over) gatePass(d.clean)
+        controls.buzz(15)
+        o.current.onMoment?.({ k: 'gate', n: d.next, gap: theirs === undefined ? null : d.splits[i] + d.bumps * 2 - theirs, clean: d.clean })
+      }
+      if (d.sim.bellAt !== rung) { bellRing(); o.current.onMoment?.({ k: 'bell' }) }
     }
+    if (d.sim.power && !was) { whoosh(); controls.buzz(25) }
     l.part = d.over ? 1 : l.acc / DT
     echo.current?.to(d.sim.t - (1 - l.part) * DT)
-    if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); try { navigator.vibrate?.(35) } catch { /* not on this device */ } }
-    if (d.over) { go('over'); over.current(d) }
-  }, [controls])
+    if (d.got.size > l.cells) { l.cells = d.got.size; cellUp(); controls.buzz([12, 30, 12]); o.current.onMoment?.({ k: 'cell', n: l.cells }) }
+    if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); controls.buzz(45); o.current.onMoment?.({ k: 'bump' }) }
+    if (d.over) { go('over'); o.current.onOver(d) }
+  }, [controls, replay])
   /** Keeps a drive that beat the last one, thinned out, so it can be raced. */
   const keep = (d: Drive) => {
-    if (best.current && best.current.time <= d.time) return
+    const old = loadBest(c.key)
+    if (old && old.time <= d.time) return
     const r = (v: number) => Math.round(v * 10) / 10
-    ls.set(KEY(c.kind), JSON.stringify({ time: d.time, trace: d.sim.trace.map((s: Sample) => [r(s.t), r(s.x), r(s.y), r(s.h), r(s.z ?? 0)]) }))
+    ls.set(KEY(c.key), JSON.stringify({ time: d.time, splits: d.splits.map(r), trace: d.sim.trace.map((s: Sample) => [r(s.t), r(s.x), r(s.y), r(s.h), r(s.z ?? 0)]) }))
   }
 
-  const run = { live, state: phase === 'drive' ? 'running' : phase === 'over' ? 'done' : 'idle', index: 0, site: c.site, active: '', speed: 1, at: null, tick } as unknown as Run
-  return { run, phase, n, start, pause, resume, controls, drive, keep, best: () => best.current }
+  const run = { live, state: phase === 'drive' || film ? 'running' : phase === 'over' ? 'done' : 'idle', index: 0, site: c.site, active: '', speed: 1, at: null, tick } as unknown as Run
+  return { run, phase, n, start, pause, resume, controls, drive, keep, ruling, film, replay }
 }

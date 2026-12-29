@@ -1,40 +1,52 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { courseOf, COURSES, DRIVE_LEVELS, MEDALS, starsFor, type Course as CourseT } from '../../content/drive.ts'
-import { XP } from '../../content/game.ts'
+import { courseFor, COURSES, courseOf, DRIVE_LEVELS, goalKey, goalsFor, MEDALS, MODES, modesFor, starsFor, todaysRun, type Course as CourseT } from '../../content/drive.ts'
+import { dayKey, XP } from '../../content/game.ts'
 import { JOBS } from '../../content/jobs.ts'
 import { ROBOTS } from '../../content/robots.ts'
+import { cleanRules, COPILOT, ACTS, SENSES, type Rule } from '../../engine/copilot.ts'
 import { toCode, type Draft, type Drive as DriveRun } from '../../engine/drive.ts'
+import { rival as makeRival } from '../../engine/pilot.ts'
+import { POWER } from '../../engine/sim.ts'
 import { robotOf } from '../../engine/types.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { Stage, type Course } from '../lab/Stage.tsx'
-import { ls, recordDrive, useProgress } from '../store.ts'
+import { ls, recordDrive, recordGoals, settings, useProgress } from '../store.ts'
 import type { CameraMode, World } from '../three/world.ts'
 import { Icon } from '../ui/icons.tsx'
-import { miss, wakeSound, win } from '../ui/sound.ts'
+import { beat, miss, wakeSound, win } from '../ui/sound.ts'
 import { asset, cx } from '../ui/ui.tsx'
-import { helpFor } from './drive/controls.ts'
+import { Debrief } from './drive/Debrief.tsx'
 import { Pad } from './drive/Pad.tsx'
-import { useDrive } from './drive/useDrive.ts'
+import { Conditions, ControlSheet, CoPilot, Goals, Medalet, MODE_ICON, RivalPick, RIVALS, sec, type RivalId } from './drive/Setup.tsx'
+import { loadBest, useDrive, type Moment } from './drive/useDrive.ts'
 
-// Test Drive: take a robot round its course by hand, then see the same drive as a program.
+// Test Drive: take a robot round its course by hand, then see the same drive as data and as a program.
 
-const sec = (t: number) => `${t.toFixed(1)} s`
 const name = (kind: string) => ROBOTS.find((r) => r.kind === kind)!
-const Medalet = ({ n, size = 26 }: { n: number; size?: number }) => <span className={cx('medalet', n ? `m${n}` : 'none')} style={{ width: size, height: size }} role="img" aria-label={n ? `${MEDALS[3 - n]} medal` : 'No medal yet'}><Icon id="star" size={size * 0.56} fill={n > 0} /></span>
+const pip = (n: number) => <i className={n ? `m${n}` : ''} />
 
 export function DriveHome() {
   const p = useProgress((x) => x)
   const got = COURSES.filter((c) => p.drives[c.kind]).length, gold = COURSES.filter((c) => p.done[`drive:${c.kind}`]?.stars === 3).length
+  const all = COURSES.flatMap((c) => [c.kind, ...modesFor(c.kind).map((m) => `${c.kind}:${m}`)]), won = all.filter((k) => p.drives[k]).length
+  const today = todaysRun(dayKey()), beaten = p.drives[today.key]
   return (
     <div className="wrap drive-home">
-      <header className="page-head"><p className="kick mono"><b>{got} of {COURSES.length}</b><i>/</i>{gold} gold</p><h1>Test Drive</h1><p className="lead">Drive all nine robots yourself. Then turn what your hands did into a program, and make the program better than you.</p></header>
+      <header className="page-head"><p className="kick mono"><b>{got} of {COURSES.length}</b><i>/</i>{gold} gold<i>/</i>{won} of {all.length} runs</p><h1>Test Drive</h1><p className="lead">Drive all nine robots yourself. Race a rival, find the cells, write rules that drive with you. Then turn what your hands did into a program that beats them.</p></header>
+      <a className="today" href={`#drive-${today.key}`} data-rise>
+        <img src={asset(`art/unit/${today.kind}.webp`)} alt="" />
+        <span><small className="mono">Today's run</small><b>{today.name}, {MODES[today.mode!].name.toLowerCase()}</b><span>{MODES[today.mode!].line}</span></span>
+        <em className="mono">{beaten ? <><Medalet n={p.done[`drive:${today.key}`]?.stars ?? 0} />{sec(beaten)}</> : <><Icon id={MODE_ICON[today.mode!]} size={26} />Gold {today.times[0]} s</>}</em>
+      </a>
       <ol className="courses">
         {COURSES.map((c) => {
-          const s = p.done[`drive:${c.kind}`]?.stars ?? 0, r = name(c.kind)
+          const s = p.done[`drive:${c.kind}`]?.stars ?? 0, r = name(c.kind), goals = goalsFor(c.kind)
           return (
             <li key={c.kind} data-rise><a href={`#drive-${c.kind}`}>
               <span className="pic"><img src={asset(`art/unit/${c.kind}.webp`)} alt="" loading="lazy" /></span>
-              <span className="txt"><small className="mono">{r.unit} {r.name}</small><b>{c.name}</b><span>{c.line}</span></span>
+              <span className="txt"><small className="mono">{r.unit} {r.name}</small><b>{c.name}</b><span>{c.line}</span>
+                <span className="pips" role="img" aria-label={`${modesFor(c.kind).filter((m) => p.drives[`${c.kind}:${m}`]).length} of ${modesFor(c.kind).length} other conditions done, ${goals.filter((g) => p.done[goalKey(c.kind, g.id)]).length} of ${goals.length} goals`}>{modesFor(c.kind).map((m) => <span key={m}><Icon id={MODE_ICON[m]} size={15} />{pip(p.done[`drive:${c.kind}:${m}`]?.stars ?? 0)}</span>)}<b>{goals.map((g) => <i key={g.id} className={p.done[goalKey(c.kind, g.id)] ? 'm3' : ''} />)}</b></span>
+              </span>
               <span className="res"><Medalet n={s} /><b className="mono">{p.drives[c.kind] ? sec(p.drives[c.kind]) : `Gold ${c.times[0]} s`}</b></span>
             </a></li>
           )
@@ -42,104 +54,185 @@ export function DriveHome() {
       </ol>
       <section className="sec two even">
         <div className="card"><h2>Why drive first?</h2><p>To program a robot you have to picture how it moves. A few minutes with the controls shows you how far it slides, how wide it is and where it gets stuck. Then you can write that down.</p></div>
-        <div className="card"><h2>Hands or code?</h2><p>Your hands can react to anything, but never do the same thing twice. A program does exactly the same thing every time, for better or worse. Real robot teams use both.</p></div>
+        <div className="card"><h2>Hands or code?</h2><p>Your hands can react to anything, but never do the same thing twice. A program does exactly the same thing every time, for better or worse. The co-pilot is the bit in between, and it is how most real robots are driven.</p></div>
       </section>
     </div>
   )
 }
 
 export function Drive({ kind }: { kind: string }) {
-  const c = courseOf(kind)
+  const c = courseFor(decodeURIComponent(kind))
   if (!c) return <DriveHome />
-  return <Course1 key={c.kind} c={c} />
+  return <Course1 key={c.key} c={c} />
 }
 
-type End = { over: DriveRun['over']; time: number; raw: number; bumps: number; stars: number; old?: number; code: Draft | null }
+type End = { over: DriveRun['over']; time: number; raw: number; bumps: number; stars: number; old?: number; code: Draft | null; fresh: string[]; d: DriveRun }
 const CAMS: [CameraMode, string][] = [['chase', 'Behind the robot'], ['eye', 'What the robot sees'], ['site', 'Whole site']]
+const RKEY = 'glow-rival', PKEY = (k: string) => `glow-copilot:${k}`
 
 function Course1({ c }: { c: CourseT }) {
   const [end, setEnd] = useState<End | null>(null)
   const [cam, setCam] = useState(c.kind === 'arm' ? 2 : 0)
-  const keepRef = useRef<(d: DriveRun) => void>(() => {})
+  const [sheet, setSheet] = useState<'copilot' | 'controls' | null>(null)
+  const kept = useProgress((p) => p.drives[c.key]), stars0 = useProgress((p) => p.done[`drive:${c.key}`]?.stars ?? 0)
+  const [rules, setRules] = useState<Rule[]>(() => { try { return cleanRules(JSON.parse(ls.get(PKEY(c.kind)) ?? '[]'), c.kind) } catch { return [] } })
+  const saveRules = (r: Rule[]) => { setRules(r); ls.set(PKEY(c.kind), JSON.stringify(r)) }
+
+  // Who to race. Left alone, it is whoever is one step ahead of you.
+  const [against, setAgainst] = useState<RivalId>(() => (ls.get(RKEY) === 'none' ? 'none' : stars0 === 3 && loadBest(c.key) ? 'you' : stars0 >= 2 ? 'gold' : stars0 === 1 ? 'silver' : 'bronze'))
+  const rival = useMemo(() => (against === 'none' ? null : against === 'you' ? loadBest(c.key) : makeRival(c, against === 'gold' ? c.times[0] - 0.1 : against === 'silver' ? c.times[1] - 0.1 : c.times[2] * 0.85)), [c, against, end]) // eslint-disable-line react-hooks/exhaustive-deps
+  const who = against === 'you' ? 'You before' : against === 'none' ? '' : RIVALS[against].name
+  const raced = useRef({ rival, who })
+
+  const keepRef = useRef<(d: DriveRun) => void>(() => {}), ruled = useRef<() => boolean>(() => false)
   const onOver = useCallback((d: DriveRun) => {
     const time = Math.round(d.time * 10) / 10, ok = d.over === 'done', stars = ok ? starsFor(c, time) : 0
-    const code = ok ? toCode(c, d.sim.trace, d.sim.events) : null
-    let old: number | undefined
-    if (ok) { keepRef.current(d); old = recordDrive(c.kind, time, stars); win() } else miss()
+    const code = ok && c.level ? toCode(c, d.sim.trace, d.sim.events) : null
+    let old: number | undefined, fresh: string[] = []
+    if (ok) {
+      keepRef.current(d)
+      old = recordDrive(c.key, time, stars)
+      const did = { clean: !d.bumps, cells: d.got.size === c.cells?.length, rule: ruled.current() }
+      fresh = recordGoals(goalsFor(c.kind).filter((g) => did[g.id]).map((g) => goalKey(c.kind, g.id))).map((k) => k.split(':')[2])
+      win()
+    } else miss()
     // A moment to see the finish before the panel comes up
-    setTimeout(() => setEnd({ over: d.over, time, raw: d.sim.t, bumps: d.bumps, stars, old, code }), ok ? 900 : 300)
+    setTimeout(() => setEnd({ over: d.over, time, raw: d.sim.t, bumps: d.bumps, stars, old, code, fresh, d }), ok ? 1500 : 500)
   }, [c])
-  const { run, phase, n, start, pause, resume, controls, drive, keep, best } = useDrive(c, onOver)
+
+  // Short messages in the middle of the picture: the gap at each gate, a cell, a run of clean gates
+  const say = useRef<HTMLDivElement>(null), gone = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onMoment = useCallback((m: Moment) => {
+    const e = say.current
+    if (!e) return
+    const [text, tone] = m.k === 'gate' ? (m.gap !== null ? [`${m.gap <= 0 ? '−' : '+'}${Math.abs(m.gap).toFixed(1)}`, m.gap <= 0 ? 'good' : 'bad'] : m.clean > 2 ? [`${m.clean} clean`, 'good'] : ['', '']) : m.k === 'cell' ? [`Cell ${m.n} of ${c.cells?.length}`, 'good'] : m.k === 'bump' ? ['+2 s', 'bad'] : ['They are waiting', 'good']
+    if (!text) return
+    e.textContent = text
+    e.className = `say mono ${tone}`
+    void e.offsetWidth
+    e.classList.add('on')
+    clearTimeout(gone.current)
+    gone.current = setTimeout(() => e.classList.remove('on'), 1100)
+  }, [c])
+  useEffect(() => () => clearTimeout(gone.current), [])
+
+  const { run, phase, n, start, pause, resume, controls, drive, keep, ruling, film, replay } = useDrive(c, { rules, rival, onOver, onMoment })
   keepRef.current = keep
-  const hud = useRef<HTMLDivElement>(null), arrow = useRef<HTMLDivElement>(null)
+  ruled.current = () => ruling.current.ever
+  const hud = useRef<HTMLDivElement>(null), arrow = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), world = useRef<World | null>(null)
   const [used, setUsed] = useState(controls.used)
   useEffect(() => { const t = setInterval(() => setUsed(controls.used), 400); return () => clearInterval(t) }, [controls])
-  const r = name(c.kind), kept = useProgress((p) => p.drives[c.kind])
+  // The film starts once there has been time to read the result
+  useEffect(() => { if (end?.over !== 'done' || !settings.get().motion || settings.get().view === '2d') return; const t = setTimeout(replay, 2600); return () => clearTimeout(t) }, [end, replay])
+  useEffect(() => { if (phase !== 'drive') beat(0) ; return () => beat(0) }, [phase])
+  const r = name(c.kind)
+
+  const held = useRef(false)
+  const look = useCallback((dx: number, dy: number, on: boolean) => {
+    held.current = on
+    if (dx || dy) world.current?.orbit(-dx * 0.008, dy * 0.005)
+  }, [])
 
   const course = useMemo<Course>(() => {
     const put = (k: string, v: string) => { const e = hud.current?.querySelector(`[data-k="${k}"]`); if (e && e.textContent !== v) e.textContent = v }
-    let w0: World | null = null
+    let on = '', last = 0
     return {
-      gates: c.gates, next: () => drive.current.next,
+      gates: c.gates, cells: c.cells, next: () => drive.current.next, got: () => drive.current.got,
       frame: (w) => {
-        const d = drive.current, s = d.sim
+        const d = drive.current, s = d.sim, t = performance.now(), dt = Math.min(0.1, (t - last) / 1000)
+        last = t
+        world.current = w
+        if (w) {
+          // The camera swings back behind the robot when the finger lifts
+          if (controls.look.x || controls.look.y) w.orbit(-controls.look.x * dt * 2.6, controls.look.y * dt * 1.4)
+          else if (!held.current && w.turnedBy) { const k = Math.exp(-dt * 3.2); w.view.yaw = (((w.view.yaw + Math.PI) % (2 * Math.PI)) - Math.PI) * k; w.view.pitch *= k }
+        }
         put('time', d.time.toFixed(1))
         put('part', c.gates.length ? `${d.next}/${c.gates.length}` : c.job!.checks[0].k === 'cover' ? `${Math.floor(s.coverage)}%` : `${Math.round(d.part * c.job!.checks.reduce((a, x) => a + ('n' in x ? x.n ?? 1 : 1), 0))}/${c.job!.checks.reduce((a, x) => a + ('n' in x ? x.n ?? 1 : 1), 0)}`)
         put('speed', `${Math.round(c.kind === 'arm' ? s.z : Math.abs(s.v))}`)
         put('height', `${Math.round(s.z)}`)
         put('bumps', d.bumps ? `+${d.bumps * 2} s` : '')
-        const pace = hud.current?.querySelector<HTMLElement>('.pace i')
-        if (pace) pace.style.transform = `scaleX(${Math.min(1, d.time / (c.times[2] * 1.1))})`
+        const el = root.current
+        if (el) {
+          el.style.setProperty('--charge', s.charge.toFixed(3))
+          el.style.setProperty('--pace', String(Math.min(1, d.time / (c.times[2] * 1.1))))
+          el.style.setProperty('--bell', String(c.kind === 'courier' ? Math.max(0, Math.min(1, (s.bellAt - s.t) / 5)) : 0))
+          el.classList.toggle('power', s.power)
+          el.classList.toggle('ready-boost', s.charge > 0.12)
+        }
+        beat(phaseRef.current === 'drive' ? 1 + Math.min(4, Math.floor(d.clean / 2)) + (s.power ? 1 : 0) : 0)
+        const now = ruling.current.on.map((x) => (x ? '1' : '0')).join('')
+        if (now !== on) { on = now; hud.current?.querySelectorAll('.h-rules li').forEach((e, i) => e.classList.toggle('on', on[i] === '1')) }
         const a = arrow.current
         if (!a || !w) return
-        if (w !== w0) w0 = w
-        const q = c.gates.length && !d.over && s.t > 0 ? w.whereNext() : null
+        const q = c.gates.length && !d.over && s.t > 0 && phaseRef.current === 'drive' ? w.whereNext() : null
         a.hidden = !q || q.seen
         if (q && !q.seen) {
-          const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), x = Math.max(-0.86, Math.min(0.86, q.x * k)), y = Math.max(controls.used === 'touch' ? 0.05 : -0.5, Math.min(0.55, q.y * k))
+          const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), x = Math.max(-0.86, Math.min(0.86, q.x * k)), y = Math.max(controls.used === 'touch' ? 0.05 : -0.5, Math.min(0.5, q.y * k))
           a.style.left = `${50 + x * 50}%`
           a.style.top = `${50 - y * 50}%`
           a.style.rotate = `${Math.atan2(q.x, q.y)}rad`
         }
       },
     }
-  }, [c, drive, controls])
-  const begin = () => { wakeSound(); setEnd(null); (document.activeElement as HTMLElement | null)?.blur?.(); start() }
-  const at = COURSES.indexOf(c), next = COURSES[(at + 1) % COURSES.length]
+  }, [c, drive, controls, ruling])
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
+  const begin = () => { wakeSound(); raced.current = { rival, who }; setEnd(null); setSheet(null); (document.activeElement as HTMLElement | null)?.blur?.(); start() }
+  const at = COURSES.indexOf(courseOf(c.kind)!), next = COURSES[(at + 1) % COURSES.length]
   const lab = DRIVE_LEVELS.find((l) => l.id === c.level) ?? JOBS.find((j) => robotOf(j.sites[0]) === c.kind)
+  const pick = (id: RivalId) => { setAgainst(id); ls.set(RKEY, id === 'none' ? 'none' : '') }
 
   return (
-    <div className={cx('drive', `ph-${phase}`, used === 'touch' && 'touch')}>
-      <Stage run={run} title={c.name} bare camera={CAMS[cam][0]} course={course} won={phase === 'over' && end?.over === 'done' && c.kind !== 'arm' ? end.stars : 0} />
+    <div className={cx('drive', `ph-${phase}`, used === 'touch' && 'touch', film && 'film-on', c.mode && `c-${c.mode}`)} ref={root}>
+      <Stage run={run} title={c.name} bare camera={film ? 'film' : CAMS[cam][0]} course={course} won={phase === 'over' && end?.over === 'done' && c.kind !== 'arm' ? end.stars : 0} />
+      <div className="rush" aria-hidden="true" />
       <div className="drive-hud" ref={hud} aria-hidden={phase !== 'drive'}>
         <div className="h-time"><b className="mono" data-k="time">0.0</b><em className="mono" data-k="bumps" /><span className="pace"><i />{c.times.slice(0, 3).map((t, i) => <u key={t} className={`m${3 - i}`} style={{ left: `${(t / (c.times[2] * 1.1)) * 100}%` }} />)}</span></div>
         <div className="h-part"><small>{c.gates.length ? 'Gate' : c.job!.checks[0].k === 'cover' ? (c.kind === 'mower' ? 'Cut' : 'Clean') : 'Placed'}</small><b className="mono" data-k="part">0</b></div>
-        <div className="h-speed"><b className="mono" data-k={c.kind === 'drone' ? 'height' : 'speed'}>0</b><small>{c.kind === 'arm' || c.kind === 'drone' ? 'cm high' : 'cm/s'}</small></div>
+        <div className="h-speed"><span className="cells-bar"><i /></span><b className="mono" data-k={c.kind === 'drone' ? 'height' : 'speed'}>0</b><small>{c.kind === 'arm' || c.kind === 'drone' ? 'cm high' : 'cm/s'}</small></div>
+        {rules.length > 0 && <ul className="h-rules">{rules.map((q, i) => <li key={i}><i />{ACTS[q.then].name}<small>{SENSES[q.when].name} {q.op} {q.n}</small></li>)}</ul>}
       </div>
+      <div className="say mono" ref={say} aria-hidden="true" />
       <div className="next-arrow" ref={arrow} hidden aria-hidden="true"><Icon id="up" size={30} /></div>
       <div className="stage-tools">
-        <button onClick={() => setCam((cam + 1) % CAMS.length)} aria-label={`Camera: ${CAMS[cam][1].toLowerCase()}. Tap to change.`} title="Change camera"><Icon id={CAMS[cam][0] === 'eye' ? 'eye' : 'camera'} /></button>
+        {!film && <button onClick={() => setCam((cam + 1) % CAMS.length)} aria-label={`Camera: ${CAMS[cam][1].toLowerCase()}. Tap to change.`} title="Change camera"><Icon id={CAMS[cam][0] === 'eye' ? 'eye' : 'camera'} /></button>}
         {phase === 'drive' && <><button onClick={pause} aria-label="Pause"><Icon id="pause" /></button><button onClick={begin} aria-label="Start again"><Icon id="undo" /></button></>}
       </div>
-      {phase === 'drive' && <Pad c={controls} kind={c.kind} />}
+      {(phase === 'drive' || phase === 'count') && <Pad c={controls} kind={c.kind} look={look} />}
       {(phase === 'count' || (phase === 'drive' && n === 0)) && <div className="count" aria-live="assertive"><b key={n}>{n || 'Go'}</b></div>}
       {phase === 'ready' && (
-        <div className="drive-card">
-          <p className="kick mono"><b>{r.unit}</b><i>/</i>{r.name}</p>
-          <h1>{c.name}</h1>
-          <p>{c.how}</p>
-          <dl className="keys">{helpFor(c.kind, used).map(([k, d]) => <div key={k}><dt>{k}</dt><dd>{d}</dd></div>)}</dl>
-          <ul className="targets">{c.times.map((t, i) => <li key={t}><Medalet n={3 - i} size={22} /><span className="mono">{i === 2 ? 'Finish' : `${t} s`}</span></li>)}{kept && <li className="you"><small>Your best</small><span className="mono">{sec(kept)}</span></li>}</ul>
-          <button className="btn main wide" onClick={begin} autoFocus><Icon id="play" size={18} />Start{best() ? ' and race your best' : ''}</button>
+        <div className="drive-card setup">
+          <div className="setup-top"><div><p className="kick mono"><b>{r.unit}</b><i>/</i>{r.name}</p><h1>{c.name}</h1></div>{kept && <span className="you"><Medalet n={stars0} size={30} /><b className="mono">{sec(kept)}</b></span>}</div>
+          <p>{c.mode ? MODES[c.mode].line : c.how}</p>
+          <Conditions c={c} />
+          <RivalPick c={c} value={against} onChange={pick} best={loadBest(c.key)?.time} />
+          <Goals kind={c.kind} />
+          <button className="btn main wide" onClick={begin} autoFocus><Icon id="play" size={18} />Start</button>
+          <div className="row two-up">
+            {COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}><Icon id="branch" size={18} />Co-pilot{rules.length ? <b className="mono">{rules.length}</b> : null}</button>}
+            <button className="btn quiet grow" onClick={() => setSheet('controls')}><Icon id="wheel" size={18} />Controls</button>
+          </div>
         </div>
       )}
-      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={resume}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={begin}>Start again</button><a className="btn ghost wide" href="#drive">All courses</a></div>}
-      {phase === 'over' && end && <Finish c={c} end={end} again={begin} next={next} lab={lab?.id} />}
+      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={resume}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={begin}>Start again</button><div className="row two-up">{COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}>Co-pilot</button>}<button className="btn quiet grow" onClick={() => setSheet('controls')}>Controls</button></div><a className="btn ghost wide" href="#drive">All courses</a></div>}
+      {phase === 'over' && end && <Finish c={c} end={end} raced={raced.current} again={begin} next={next} lab={lab?.id} copilot={COPILOT[c.kind] && !rules.length ? () => setSheet('copilot') : undefined} />}
+      {sheet === 'copilot' && <CoPilot c={c} rules={rules} onChange={saveRules} onClose={() => setSheet(null)} />}
+      {sheet === 'controls' && <ControlSheet c={c} used={used} onClose={() => setSheet(null)} />}
     </div>
   )
 }
 
-function Finish({ c, end, again, next, lab }: { c: CourseT; end: End; again: () => void; next: CourseT; lab?: string }) {
+/** One thing worth doing next, picked from what just happened. */
+function tipFor(c: CourseT, e: End): string {
+  if (e.bumps > 1) return 'Bumps cost more than anything else. Lift off a little earlier and let the robot roll into the corner.'
+  if (e.stars < 3 && e.d.sim.charge > 0.75) return `You finished with a nearly full battery. Spend it: ${POWER[c.kind].name} is there to be used.`
+  if (e.stars < 3) return c.kind === 'rover' || c.kind === 'mower' ? 'Hold Slide going into a tight corner. The back swings round and the slide charges the battery.' : 'Ease off before each turn and power out of it. Slowing down charges the battery.'
+  const m = modesFor(c.kind).find((x) => x !== c.mode)
+  return c.mode || !m ? 'Nothing left to win here by hand. Can a program beat you?' : `Gold by day. Now try it in ${m === 'mirror' ? 'the mirror' : MODES[m].name.toLowerCase()}.`
+}
+
+function Finish({ c, end, raced, again, next, lab, copilot }: { c: CourseT; end: End; raced: { rival: ReturnType<typeof makeRival>; who: string }; again: () => void; next: CourseT; lab?: string; copilot?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   const k = end.code, key = `glow-draft:${c.level}`, had = c.level ? ls.get(key) : null
@@ -155,14 +248,19 @@ function Finish({ c, end, again, next, lab }: { c: CourseT; end: End; again: () 
       <h2>{end.over === 'wet' ? 'In the water' : 'Out of time'}</h2>
       <p>{end.over === 'wet' ? 'The mower needs a wide berth near the pool. Slow down before you turn.' : 'The course is still there. Look for the yellow gate and take it one at a time.'}</p>
       <button className="btn main wide" onClick={again} autoFocus>Try again</button>
+      {copilot && <button className="btn quiet wide" onClick={copilot}><Icon id="branch" size={18} />Write a rule to help you</button>}
       <a className="btn ghost wide" href="#drive">All courses</a>
     </div>
   )
-  const up = end.stars < 3 ? c.times[end.stars === 2 ? 0 : 1] : 0
+  const gap = raced.rival ? end.time - raced.rival.time : null, them = raced.who === 'You before' ? 'your old best' : `the ${raced.who.toLowerCase()}`
   return (
     <div className="drive-card over" ref={ref} tabIndex={-1} role="group" aria-label="Result">
-      <div className="result-top"><Medalet n={end.stars} size={64} /><div><h2 className="mono">{sec(end.time)}</h2><p>{end.old === undefined ? `${MEDALS[3 - end.stars]}. First time round.` : end.time < end.old ? `${MEDALS[3 - end.stars]}. ${(end.old - end.time).toFixed(1)} s faster than before.` : `${MEDALS[3 - end.stars]}. Your best is ${sec(end.old)}.`}</p></div></div>
-      <p className="note">{end.bumps ? `${end.bumps} bump${end.bumps === 1 ? '' : 's'} cost you ${end.bumps * 2} s. ` : 'No bumps. '}{up ? `${MEDALS[end.stars === 2 ? 0 : 1]} is ${up} s.` : 'Nothing left to win here by hand.'}</p>
+      <div className="result-top"><Medalet n={end.stars} size={64} /><div><h2 className="mono">{sec(end.time)}</h2><p>{MEDALS[3 - end.stars]}. {gap !== null ? (Math.abs(gap) < 0.05 ? `Level with ${them}.` : `${Math.abs(gap).toFixed(1)} s ${gap < 0 ? 'ahead of' : 'behind'} ${them}.`) : end.old === undefined ? 'First time round.' : end.time < end.old ? `${(end.old - end.time).toFixed(1)} s faster than before.` : `Your best is ${sec(end.old)}.`}</p></div></div>
+      <Goals kind={c.kind} now={Object.fromEntries(end.fresh.map((f) => [f, true]))} />
+      <p className="note">{end.bumps ? `${end.bumps} bump${end.bumps === 1 ? '' : 's'} cost you ${end.bumps * 2} s. ` : ''}{tipFor(c, end)}</p>
+      <div className="row two-up"><button className="btn main grow" onClick={again}><Icon id="undo" size={18} />Go again</button><a className="btn quiet grow" href={`#drive-${next.kind}`}>{name(next.kind).name}<Icon id="arrow" size={18} /></a></div>
+      {copilot && end.stars < 3 && <button className="btn quiet wide" onClick={copilot}><Icon id="branch" size={18} />Write a rule to help you</button>}
+      {c.kind !== 'arm' && <Debrief c={c} d={end.d} rival={raced.rival} who={raced.who} />}
       {k && c.level ? (
         <section className="as-code">
           <h3>Your drive as a program</h3>
@@ -171,8 +269,8 @@ function Finish({ c, end, again, next, lab }: { c: CourseT; end: End; again: () 
           {sure && <p className="note" role="status">You already have a program saved for this course. Opening this one replaces it.</p>}
           <button className="btn main wide" onClick={open}><Icon id="code" size={18} />{sure ? 'Replace it and open' : 'Turn it into code'}</button>
         </section>
-      ) : lab && <section className="as-code"><h3>Now write it down</h3><p>{c.kind === 'arm' ? 'You did four parts by hand. A real arm does thousands a day from one short program.' : 'Following a pattern by hand is tiring. A program with a sensor and a loop never gets bored.'}</p><a className="btn main wide" href={`#level-${lab}`}><Icon id="code" size={18} />Program the {name(c.kind).name.toLowerCase()}</a></section>}
-      <div className="row"><button className="btn quiet grow" onClick={again}><Icon id="undo" size={18} />Go again</button><a className="btn quiet grow" href={`#drive-${next.kind}`}>{name(next.kind).name}<Icon id="arrow" size={18} /></a></div>
+      ) : lab && <section className="as-code"><h3>Now write it down</h3><p>{c.kind === 'arm' ? 'You did four parts by hand. A real arm does thousands a day from one short program.' : c.gates.length ? 'You know this course now. A program can drive it the same way every time.' : 'Following a pattern by hand is tiring. A program with a sensor and a loop never gets bored.'}</p><a className="btn main wide" href={`#level-${lab}`}><Icon id="code" size={18} />Program the {name(c.kind).name.toLowerCase()}</a></section>}
+      <a className="btn ghost wide" href="#drive">All courses</a>
     </div>
   )
 }

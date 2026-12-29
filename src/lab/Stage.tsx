@@ -4,7 +4,7 @@ import { RANGE, type Sim } from '../../engine/sim.ts'
 import type { RobotKind } from '../../engine/types.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import type { Gate } from '../../engine/drive.ts'
+import type { Cell, Gate } from '../../engine/drive.ts'
 import type { Gap } from '../../engine/judge.ts'
 import type { CameraMode, Level, World } from '../three/world.ts'
 import { motor, splash, thud } from '../ui/sound.ts'
@@ -22,7 +22,7 @@ const CELLS: Partial<Record<RobotKind, [string, string][]>> = {
 const QKEY = 'glow-quality'
 
 /** A course to drive by hand: its gates, which one is next, and a look at the picture each frame. */
-export type Course = { gates: Gate[]; next: () => number; frame?: (w: World | null, s: Sim | null) => void }
+export type Course = { gates: Gate[]; cells?: Cell[]; next: () => number; got?: () => Set<number>; frame?: (w: World | null, s: Sim | null) => void }
 
 export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto', gap = null, course }: { course?: Course; run: Run; gap?: Gap | null; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
   const st = settings.use((s) => s)
@@ -69,7 +69,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       world.current = w
       w.still = !settings.get().motion
       w.inset = bare ? 0 : Math.min(0.24, 76 / Math.max(200, b.clientHeight))
-      if (courseRef.current) w.setCourse(courseRef.current.gates)
+      if (courseRef.current) { w.setCourse(courseRef.current.gates); w.setDriven(courseRef.current.cells ?? []); w.driving = true }
       if (!opened.current && !courseRef.current) w.open()
       opened.current = true
       w.resize(b.clientWidth, b.clientHeight)
@@ -151,18 +151,19 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
         gate = 0
       }
       if (busy) idle = now
-      motor(busy && s ? Math.abs(s.v) + (Math.abs(s.w) > 5 ? 14 : 0) : 0, site.robot ?? 'rover', busy && !!s && s.z > 0.3)
+      motor(busy && s && !(l as { quiet?: boolean }).quiet ? Math.abs(s.v) + (Math.abs(s.w) > 5 ? 14 : 0) : 0, site.robot ?? 'rover', busy && !!s && s.z > 0.3)
       const ghosts = l.ghosts.filter((g) => g.site === site)
       const w = world.current
       let moving = false
       if (w) {
         const m = modeRef.current
+        w.inset = bare && m === 'film' && box.current && box.current.clientWidth < 640 ? 0.34 : bare ? 0 : w.inset
         w.mode = m === 'auto' ? (busy && s && s.t > 0.3 && site.w > 120 && site.robot !== 'arm' ? 'follow' : 'site') : m
         if (s) {
           if (r.at !== null) { w.showTrail((l.whole ?? s).trace); events = s.events.length }
           // Draw between the last two steps: the engine works at 50 a second and screens at 60, 90 or 120
           const a = l.was?.of === s ? l.was : null, k = a ? l.part : 1, mix = (p: number, q: number) => (Math.abs(q - p) > 30 ? q : p + (q - p) * k)
-          w.setPose({ x: a ? mix(a.x, s.x) : s.x, y: a ? mix(a.y, s.y) : s.y, h: a ? mix(a.h, s.h) : s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen, z: a ? mix(a.z, s.z) : s.z, reach: a ? mix(a.reach, s.reach) : s.reach, stance: s.stance, hold: s.held?.size ?? 0, stoop: s.hands === null ? 0 : Math.max(0.12, 1 - s.hands / 27), under: site.robot === 'drone' || site.robot === 'arm' ? s.below(s.x, s.y, s.held) : 0 })
+          w.setPose({ x: a ? mix(a.x, s.x) : s.x, y: a ? mix(a.y, s.y) : s.y, h: a ? mix(a.h, s.h) : s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen, z: a ? mix(a.z, s.z) : s.z, reach: a ? mix(a.reach, s.reach) : s.reach, stance: s.stance, hold: s.held?.size ?? 0, stoop: s.hands === null ? 0 : Math.max(0.12, 1 - s.hands / 27), under: site.robot === 'drone' || site.robot === 'arm' ? s.below(s.x, s.y, s.held) : 0, power: s.power, slip: s.sideways, sliding: s.sliding })
           if (s.items.length) w.setThings(a && a.items.length === s.items.length * 3 ? s.items.map((t, i) => ({ x: mix(a.items[i * 3], t.x), y: mix(a.items[i * 3 + 1], t.y), z: mix(a.items[i * 3 + 2], t.z) })) : s.items, s.held ? s.items.indexOf(s.held) : -1)
           let n = 0
           w.setSolids(a?.solids.length ? s.solids.map((o) => (o.move ? { ...o, x: mix(a.solids[n++], o.x), y: mix(a.solids[n++], o.y) } : o)) : s.solids)
@@ -173,12 +174,15 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
           w.setGhosts(ghosts)
           for (; events < s.events.length; events++) {
             const e = s.events[events].type
-            if (e === 'bump') { w.hit('bump'); thud() } else if (e === 'water') { w.hit('water'); splash() } else if (e === 'edge') { w.hit('edge'); thud() } else if (e === 'light') w.burst({ n: 8, y: 0.42, up: 0.5, out: 0.3, colour: '#ffe9a8', life: 0.5, size: 0.03, fall: 0 })
+            const loud = !(l as { quiet?: boolean }).quiet
+            if (e === 'bump') { w.hit('bump'); if (loud && !courseRef.current) thud() } else if (e === 'water') { w.hit('water'); if (loud) splash() } else if (e === 'edge') { w.hit('edge'); thud() } else if (e === 'light') w.burst({ n: 8, y: 0.42, up: 0.5, out: 0.3, colour: '#ffe9a8', life: 0.5, size: 0.03, fall: 0 })
           }
         }
         if (wonRef.current !== won0) { won0 = wonRef.current; if (won0) w.cheer(won0) }
         w.measure(r.at !== null && l.sim !== l.whole ? null : (gapRef.current ?? null))
         for (const n = courseRef.current?.next() ?? 0; gate < n; gate++) w.passGate(gate)
+        const got = courseRef.current?.got?.()
+        if (got) w.takeCells(got)
         moving = w.render(now, busy)
       }
       map.current?.update(s, ghosts)

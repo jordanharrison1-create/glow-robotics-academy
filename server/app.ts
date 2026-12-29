@@ -45,7 +45,7 @@ function familyView(r: { id: string; name: string; class: string; settings: stri
   const p = progressOf(r.progress), s = settingsOf(r.settings), done = MODULES.filter((m) => moduleDone(p, m.id))
   return {
     id: r.id, name: r.name, class: r.class, done: done.map((m) => m.id), rank: rankOf(totalXp(p)).name, badges: BADGES.filter((b) => b.have(p)).map((b) => b.id),
-    drives: Object.entries(p.drives).map(([kind, time]) => ({ kind, time })), start: s.start, days: s.days,
+    drives: Object.entries(p.drives).filter(([k]) => !k.includes(':')).map(([kind, time]) => ({ kind, time })), start: s.start, days: s.days,
   }
 }
 const today = () => new Date().toISOString().slice(0, 10)

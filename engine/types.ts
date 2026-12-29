@@ -97,6 +97,8 @@ export type Site = {
   /** Low barriers round an outdoor course. Solid, but the site beyond them is still in view. */
   rail?: boolean
   dark?: boolean
+  /** Raining: the ground is slick, for hands and for the picture. */
+  wet?: boolean
   /** The robot that works here. Left out, it is the workshop robot. */
   robot?: RobotKind
   items?: Item[]

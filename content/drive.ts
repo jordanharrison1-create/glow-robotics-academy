@@ -1,4 +1,4 @@
-import type { Gate, Track } from '../engine/drive.ts'
+import type { Cell, Gate, Track } from '../engine/drive.ts'
 import type { Obstacle, RobotKind, Site, Zone } from '../engine/types.ts'
 import * as F from './fleet-sites.ts'
 import type { BlockId, Level } from './levels.ts'
@@ -17,7 +17,11 @@ export type Course = Track & {
   times: [number, number, number]
   /** The mission to open when the drive becomes a program. */
   level?: string
+  /** What times are kept under: the robot on its own, or with the conditions after a colon. */
+  key: string
+  mode?: Mode
 }
+export type Mode = 'mirror' | 'night' | 'rain' | 'wind'
 const tall = (o: Obstacle, t: number, under?: number): Obstacle => ({ ...o, tall: t, ...(under === undefined ? {} : { under }) })
 const box = (x: number, y: number, w: number, h: number, n: number, t = 26): Obstacle => tall(ob('container', x, y, w, h, `container ${n}`), t)
 const walker = (x: number, y: number, dx: number, dy: number, every: number, wait: number, name = 'person'): Obstacle => ({ ...ob('person', x, y, 12, 12, name), move: { dx, dy, every, wait } })
@@ -44,9 +48,16 @@ const plant: Site = {
   id: 'drive-plant', name: 'Power plant', kind: 'plant', robot: 'dog', w: 240, h: 230, floor: 'grey', start: { x: 58, y: 212, h: 0 }, walled: true, zones: [],
   obstacles: [tall(ob('tank', 2, 60, 34, 124, 'tank'), 30), tall(ob('tank', 80, 56, 34, 132, 'tank'), 30), tall(ob('tank', 126, 56, 34, 132, 'tank'), 26), tall(ob('tank', 204, 60, 34, 124, 'tank'), 24), step(36, 150, 10, 14), pipe(36, 106), step(36, 62, 12, 20), pipe(160, 70), step(160, 104, 10, 14), pipe(160, 150)],
 }
+const c = (x: number, y: number, z?: number): Cell => ({ x, y, ...(z === undefined ? {} : { z }) })
 const orderly = F.armSort(['red', 'blue', 'red', 'blue'])
 
-export const COURSES: Course[] = [
+/** Cells lie off the quickest line on purpose: is the detour worth the charge? */
+const CELLS: Record<RobotKind, Cell[]> = {
+  rover: [c(100, 152), c(178, 206), c(226, 24), c(290, 72)], drone: [c(76, 180, 18), c(22, 62, 82), c(266, 112, 50), c(230, 182, 62)], dog: [c(16, 24), c(120, 12), c(224, 24), c(100, 212)], courier: [c(24, 24), c(262, 62), c(60, 150), c(180, 160)],
+  worker: [c(150, 100), c(20, 24), c(90, 104)], humanoid: [c(154, 24), c(152, 124), c(90, 62)], arm: [c(140, 45, 40), c(60, 45, 40), c(100, 140, 50)], mower: [c(12, 88), c(88, 88), c(60, 38)], cleaner: [c(106, 14), c(12, 14), c(108, 98)],
+}
+const course = (o: Omit<Course, 'key' | 'cells'>): Course => ({ ...o, key: o.kind, cells: CELLS[o.kind] })
+export const COURSES: Course[] = ([
   { kind: 'rover', name: 'Quay sprint', line: 'Weave through the container stacks.', how: 'Twelve gates. Lift off before the corners, because it slides.', site: port, max: 180, times: [22.5, 29, 46], level: 'd-rover',
     gates: [gate(34, 120), gate(34, 38), gate(108, 32), gate(133, 70), gate(133, 146), gate(184, 164), gate(190, 90), gate(247, 90), gate(247, 174), gate(304, 174), gate(304, 112), gate(304, 44)] },
   { kind: 'drone', name: 'Turbine run', line: 'Eight rings, up and round the tower.', how: 'Climb before you go. Each ring is at its own height, and the drone drifts after you let go.', site: wind, max: 180, times: [16, 23, 40], level: 'd-drone',
@@ -60,11 +71,51 @@ export const COURSES: Course[] = [
   { kind: 'arm', name: 'Hand sorting', line: 'Red to the left, blue to the right.', how: 'Turn, reach and lower, then press Grab. Lift before you turn, or you knock the pile.', site: orderly, gates: [], job: { checks: [{ k: 'placed', zone: 'red tray', colour: 'red', n: 2 }, { k: 'placed', zone: 'blue tray', colour: 'blue', n: 2 }] }, max: 240, times: [30, 42, 80] },
   { kind: 'mower', name: 'Beat the rain', line: 'Cut 80% of the lawn. Mind the pool.', how: 'Whatever you drive over is cut. Overlap your rows a little.', site: { ...mower3, id: 'drive-lawn', walled: false, rail: true }, gates: [], job: { checks: [{ k: 'cover', min: 80 }] }, max: 180, times: [34, 48, 80] },
   { kind: 'cleaner', name: 'Before they get home', line: 'Clean 65% of the room.', how: 'It turns on the spot. Work in rows, then go back for the corners.', site: { ...F.homeRoom, id: 'drive-room' }, gates: [], job: { checks: [{ k: 'cover', min: 65, verb: 'Clean' }] }, max: 180, times: [36, 50, 85] },
-]
+] satisfies Omit<Course, 'key' | 'cells'>[]).map(course)
 export const courseOf = (k: string) => COURSES.find((c) => c.kind === k)
 export const MEDALS = ['Gold', 'Silver', 'Bronze'] as const
 /** 3 for gold, 2 for silver, 1 for finishing. */
 export const starsFor = (c: Course, time: number) => (time <= c.times[0] ? 3 : time <= c.times[1] ? 2 : 1)
+
+// ---------- the same courses, in other conditions ----------
+export const MODES: Record<Mode, { name: string; line: string; slower: number }> = {
+  mirror: { name: 'Mirror', line: 'Left is right. Your thumbs only learned one way round.', slower: 1 },
+  night: { name: 'Night', line: 'The lights are off. You see what the lamp sees.', slower: 1.05 },
+  rain: { name: 'Rain', line: 'Half the grip. Brake twice as early.', slower: 1.18 },
+  wind: { name: 'Gale', line: 'The wind swings and gusts. Lean into it.', slower: 1.2 },
+}
+/** The conditions a robot can meet. Wheels mind the rain and rotors mind the wind. Indoors there is neither. */
+export const modesFor = (k: RobotKind): Mode[] => ['mirror', 'night', ...(k === 'rover' || k === 'courier' || k === 'mower' ? ['rain' as const] : k === 'drone' ? ['wind' as const] : [])]
+const flip = (s: Site): Site => ({
+  ...s, start: { ...s.start, x: s.w - s.start.x, h: s.start.h ? 360 - s.start.h : 0 }, zones: s.zones.map((z) => ({ ...z, x: s.w - z.x - z.w })), items: s.items?.map((i) => ({ ...i, x: s.w - i.x })),
+  obstacles: s.obstacles.map((o) => ({ ...o, x: s.w - o.x - o.w, ...(o.move ? { move: { ...o.move, dx: -o.move.dx } } : {}) })),
+})
+const made = new Map<string, Course>()
+/** A course by its key, such as rover or rover:rain. Always the same object, so nothing is built twice. */
+export function courseFor(key: string): Course | undefined {
+  const [kind, m] = key.split(':'), c = courseOf(kind)
+  if (!c || !m) return c
+  const mode = m as Mode
+  if (!modesFor(c.kind).includes(mode)) return undefined
+  const old = made.get(key)
+  if (old) return old
+  const k = MODES[mode].slower, id = `${c.site.id}-${mode}`, turn = (q: number) => (mode === 'mirror' ? c.site.w - q : q)
+  const site: Site = { ...(mode === 'mirror' ? flip(c.site) : c.site), id, ...(mode === 'night' ? { dark: true } : mode === 'rain' ? { wet: true } : {}) }
+  const next: Course = { ...c, key, mode, site, gates: c.gates.map((g) => ({ ...g, x: turn(g.x) })), cells: c.cells?.map((q) => ({ ...q, x: turn(q.x) })), times: c.times.map((t) => Math.round(t * k * 2) / 2) as Course['times'], ...(mode === 'rain' ? { grip: 0.5 } : mode === 'wind' ? { wind: 18 } : {}) }
+  delete next.level // the program belongs to the plain course
+  made.set(key, next)
+  return next
+}
+/** The run of the day: the same for everybody, and different tomorrow. */
+export function todaysRun(day: string): Course {
+  const all = COURSES.flatMap((c) => modesFor(c.kind).map((m) => `${c.kind}:${m}`)), n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 864e5)
+  return courseFor(all[(((n * 11) % all.length) + all.length) % all.length])!
+}
+/** What else to go for on a course, besides the clock. */
+export const GOALS = [{ id: 'clean', name: 'Touch nothing' }, { id: 'cells', name: 'Pick up every cell' }, { id: 'rule', name: 'Finish with a co-pilot rule' }] as const
+export type GoalId = (typeof GOALS)[number]['id']
+export const goalKey = (kind: string, g: GoalId) => `goal:${kind}:${g}`
+export const goalsFor = (k: RobotKind) => GOALS.filter((g) => g.id !== 'rule' || k !== 'arm')
 
 // ---------- the same courses, in code ----------
 const marked = (c: Course): Site => ({ ...c.site, id: `${c.site.id}-code`, zones: [...c.site.zones.filter((z) => z.role !== 'goal'), ...c.gates.map((g, i) => zone(`gate ${i + 1}`, Math.round(g.x - g.r * 0.8), Math.round(g.y - g.r * 0.8), Math.round(g.r * 1.6), Math.round(g.r * 1.6), { role: i === c.gates.length - 1 && c.kind !== 'drone' ? 'goal' : 'mark', label: String(i + 1) })), ...c.site.zones.filter((z) => z.role === 'goal')] })

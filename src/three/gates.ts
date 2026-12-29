@@ -52,6 +52,18 @@ export class Gates {
         }
         g.add(new T.Mesh(new T.BoxGeometry((w - 0.14) * 2, 0.05, 0.05).translate(0, h + 0.13, 0), frame), new T.Mesh(new T.PlaneGeometry(w * 2 - 0.05, h + 0.1).translate(0, (h + 0.1) / 2, 0), pane))
       }
+      if (i === gates.length - 1 && !air) {
+        // The finish: a chequered board over the last gate
+        const c = document.createElement('canvas')
+        c.width = 512; c.height = 128
+        const k = c.getContext('2d')!
+        k.fillStyle = '#17191d'; k.fillRect(0, 0, 512, 128)
+        for (let y = 0; y < 2; y++) for (let x = 0; x < 20; x++) for (const at of [0, 104]) { k.fillStyle = (x + y) % 2 ? '#f4f4f2' : '#17191d'; k.fillRect(x * 25.6, at + y * 12, 25.6, 12) }
+        k.fillStyle = '#fcbf1a'; k.font = '700 58px Goldman, Barlow, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('FINISH', 256, 67)
+        const t = new T.CanvasTexture(c)
+        t.colorSpace = T.SRGBColorSpace
+        for (const e of [0, Math.PI]) g.add(new T.Mesh(new T.PlaneGeometry(w * 1.7, w * 0.425).translate(0, h + 0.16 + w * 0.24, 0.03).rotateY(e), new T.MeshBasicMaterial({ map: t, toneMapped: false })))
+      }
       this.root.add(g)
       return { g, frame, pane, u, flash: 0, gone: 0, dot }
     })

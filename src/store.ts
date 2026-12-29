@@ -42,11 +42,13 @@ export const useProgress = <U,>(f: (p: Progress) => U) => progress.use(f)
 export type Settings = {
   theme: 'dark' | 'light' | 'auto'; size: number; font: 'default' | 'lexend'; contrast: boolean; motion: boolean; sound: boolean
   view: '3d' | '2d'; quality: 'auto' | 'high' | 'low'; pair: boolean; relaxed: boolean
+  /** Test Drive: which thumb steers, one stick or two, how quickly it turns, whether the phone buzzes, and music. */
+  thumb: 'left' | 'right'; sticks: 'one' | 'two'; quick: number; buzz: boolean; music: boolean
 }
 const SKEY = 'glow-settings'
 const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 export const settings = makeStore<Settings>(
-  { theme: 'auto', size: 100, font: 'default', contrast: false, motion: !calm, sound: true, view: '3d', quality: 'auto', pair: false, relaxed: false, ...(parse(ls.get(SKEY)) as object | null) },
+  { theme: 'auto', size: 100, font: 'default', contrast: false, motion: !calm, sound: true, view: '3d', quality: 'auto', pair: false, relaxed: false, thumb: 'left', sticks: 'one', quick: 1, buzz: true, music: false, ...(parse(ls.get(SKEY)) as object | null) },
   (s) => ls.set(SKEY, JSON.stringify(s)),
 )
 export const setSettings = (p: Partial<Settings>) => settings.set({ ...settings.get(), ...p })
@@ -136,6 +138,12 @@ export function recordDrive(kind: string, time: number, stars: number) {
     return old !== undefined && time < old ? active(r, 'better') : r
   })
   return old
+}
+/** The other things to go for on a course: touching nothing, every cell, a rule of your own. Returns the new ones. */
+export function recordGoals(keys: string[]) {
+  const fresh = keys.filter((k) => !progress.get().done[k])
+  if (fresh.length) change((p) => fresh.reduce((q, k) => active(withXp({ ...q, done: { ...q.done, [k]: { t: Date.now() } } }, k, XP.goal), 'drive'), p))
+  return fresh
 }
 /** How many of 100 new sites a program got through. */
 export function recordProof(id: string, n: number, stars: number) {

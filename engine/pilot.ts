@@ -1,20 +1,20 @@
-import type { Course } from '../content/drive.ts'
-import { Drive } from '../engine/drive.ts'
-import { HANDS_OFF, type Stick } from '../engine/sim.ts'
-import { wrap } from '../engine/maths.ts'
-import { twoLegs } from '../engine/types.ts'
+import { Drive, type Track } from './drive.ts'
+import { HANDS_OFF, type Stick } from './sim.ts'
+import { wrap } from './maths.ts'
+import { twoLegs, type RobotKind } from './types.ts'
 
 // A simple driver for the Test Drive courses. It steers at the next thing and lifts off for corners, as a
-// careful person would. It shows that every course can be finished, and roughly how fast.
+// careful person would. The tests use it to show that every course can be finished, and roughly how fast. Students race it.
 
+type Driven = Track & { kind: RobotKind }
 const clamp = (v: number, a = -1, b = 1) => Math.max(a, Math.min(b, v))
-export function pilot(c: Course, keen = 1): Drive {
+export function pilot(c: Driven, keen = 1): Drive {
   const d = new Drive(c), hand = hands(c, d, keen)
   while (!d.over) { const k = hand(); if (!k) return d; d.step(k) }
   return d
 }
 /** The driver on its own: call it before each step to get the stick. Null when it has nothing left to do. */
-export function hands(c: Course, d: Drive, keen = 1): () => Stick | null {
+export function hands(c: Driven, d: Drive, keen = 1): () => Stick | null {
   const s = d.sim
   let press = 0, back = 0, still = 0, away = 0, at = 0
   const aim = (x: number, y: number, slow = 0): Stick => {
@@ -100,4 +100,13 @@ export function hands(c: Course, d: Drive, keen = 1): () => Stick | null {
     }
     return k
   }
+}
+
+/** A rival to race: the careful driver's whole run, played back so that it finishes in `secs`. Null if it could not get round. */
+export type Rival = { time: number; trace: number[][]; splits: number[] }
+export function rival(c: Driven, secs: number): Rival | null {
+  const d = pilot(c)
+  if (d.over !== 'done') return null
+  const k = secs / d.sim.t
+  return { time: secs, splits: d.splits.map((t) => t * k), trace: d.sim.trace.map((s) => [s.t * k, s.x, s.y, s.h, s.z ?? 0]) }
 }

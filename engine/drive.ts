@@ -10,7 +10,11 @@ import { robotOf } from './types.ts'
 
 /** Somewhere to pass through. z is the height of a ring's middle, for the drone. */
 export type Gate = { x: number; y: number; r: number; z?: number }
-export type Track = { site: Site; gates: Gate[]; job?: Goal; max: number }
+/** A battery cell lying on the course. It charges the robot's ability, and picking up all of them is a goal. */
+export type Cell = { x: number; y: number; z?: number }
+export type Track = { site: Site; gates: Gate[]; job?: Goal; max: number; cells?: Cell[]; grip?: number; wind?: number }
+/** How much of the battery one cell fills. */
+export const CELL = 0.4
 export const EMPTY: Program = { main: [], defs: [] }
 /** Seconds added for each bump. */
 export const PENALTY = 2
@@ -22,11 +26,18 @@ export class Drive {
   next = 0
   /** When each gate was passed. */
   splits: number[] = []
+  /** Cells picked up, by number. */
+  got = new Set<number>()
+  /** Gates in a row without touching anything. */
+  clean = 0
+  private seen = 0
   over: 'done' | 'late' | 'wet' | null = null
   constructor(track: Track) {
     this.track = track
     this.sim = new Sim(track.site, EMPTY, { maxTime: track.max })
     this.sim.stick = { ...HANDS_OFF }
+    this.sim.grip = track.grip ?? 1
+    this.sim.wind = track.wind ?? 0
   }
   get bumps() { return this.sim.events.reduce((n, e) => n + (e.type === 'bump' ? 1 : 0), 0) }
   get time() { return this.sim.t + this.bumps * PENALTY }
@@ -48,9 +59,12 @@ export class Drive {
     s.stick = stick
     s.step()
     let hit = -1
+    if (this.bumps > this.seen) { this.seen = this.bumps; this.clean = 0 }
+    this.track.cells?.forEach((c, i) => { if (!this.got.has(i) && near(c, s)) { this.got.add(i); s.charge = Math.min(1, s.charge + CELL) } })
     const g = this.track.gates[this.next]
     if (g && passes(g, s)) {
       hit = this.next++
+      this.clean++
       this.splits.push(s.t)
     }
     if (s.status === 'water') this.over = 'wet'
@@ -60,6 +74,8 @@ export class Drive {
   }
 }
 export const passes = (g: Gate, s: { x: number; y: number; z: number }) => (s.x - g.x) ** 2 + (s.y - g.y) ** 2 < g.r ** 2 && (g.z === undefined || Math.abs(s.z + 5 - g.z) < g.r)
+
+export const near = (c: Cell, s: { x: number; y: number; z: number }) => (s.x - c.x) ** 2 + (s.y - c.y) ** 2 < 12 ** 2 && (c.z === undefined || Math.abs(s.z - c.z) < 15)
 
 // ---------- from hands to code ----------
 type P = { x: number; y: number; z: number; h: number; do?: string }

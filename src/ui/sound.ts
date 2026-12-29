@@ -29,6 +29,14 @@ export const tick = () => tone([1320], 0.05, 0.02)
 export const chime = () => tone([784, 1175], 0.18, 0.045)
 export const miss = () => tone([330, 247], 0.18, 0.04)
 
+// Gates climb a scale while the run stays clean, so a good run can be heard building
+const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+export const gatePass = (clean: number) => { const f = 392 * 2 ** (STEPS[Math.min(STEPS.length, Math.max(1, clean)) - 1] / 12); tone([f, f * 1.5], 0.16, 0.05) }
+export const go = () => tone([523, 1047], 0.3, 0.06)
+export const cellUp = () => tone([988, 1319, 1976], 0.09, 0.045)
+export const bellRing = () => { tone([1568, 1568, 2093], 0.16, 0.05) }
+export const whoosh = () => { noise(0.5, 2600, 0.07); tone([196, 294, 440], 0.09, 0.03) }
+
 function noise(len: number, freq: number, vol: number) {
   if (!settings.get().sound) return
   try {
@@ -86,4 +94,41 @@ export function motor(speed: number, kind = 'rover', up = false) {
 export function wakeSound() {
   if (!settings.get().sound) return
   try { ctx ??= new AudioContext(); void ctx.resume() } catch { /* no sound on this device */ }
+}
+
+// Music for Test Drive, off unless someone turns it on. A bass note and a hat to begin with; more parts join as the run stays clean.
+let bar = 0, nextAt = 0, level = 0, clockId: ReturnType<typeof setInterval> | undefined
+const BASS = [55, 55, 0, 55, 65.4, 0, 49, 0, 55, 55, 0, 55, 73.4, 0, 65.4, 49], LEAD = [440, 0, 523, 0, 659, 0, 523, 587, 0, 440, 0, 392, 0, 440, 523, 0]
+function note(f: number, t: number, len: number, vol: number, wave: OscillatorType, cut: number) {
+  const o = ctx!.createOscillator(), g = ctx!.createGain(), q = ctx!.createBiquadFilter()
+  o.type = wave
+  o.frequency.value = f
+  q.type = 'lowpass'
+  q.frequency.setValueAtTime(cut, t)
+  q.frequency.exponentialRampToValueAtTime(cut * 0.3, t + len)
+  g.gain.setValueAtTime(vol, t)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  o.connect(q).connect(g).connect(ctx!.destination)
+  o.start(t)
+  o.stop(t + len + 0.02)
+}
+/** 0 stops it. Higher numbers bring in more of the parts. */
+export function beat(n: number) {
+  level = settings.get().music && settings.get().sound && ctx ? n : 0
+  if (!level) { clearInterval(clockId); clockId = undefined; return }
+  if (clockId) return
+  bar = 0
+  nextAt = ctx!.currentTime + 0.05
+  // Notes are booked a little ahead, so a slow frame never makes the beat stumble
+  clockId = setInterval(() => {
+    while (level && nextAt < ctx!.currentTime + 0.18) {
+      const i = bar++ % 16
+      if (BASS[i]) note(BASS[i] * 2, nextAt, 0.2, 0.035, 'sawtooth', 500 + level * 120)
+      if (i % 8 === 0) note(62, nextAt, 0.16, 0.1, 'sine', 300)
+      if (level > 1 && i % 4 === 2) note(6200, nextAt, 0.03, 0.006, 'square', 9000)
+      if (level > 2 && i % 8 === 4) note(190, nextAt, 0.09, 0.03, 'triangle', 1500)
+      if (level > 3 && LEAD[i]) note(LEAD[i], nextAt, 0.16, 0.012, 'square', 1800)
+      nextAt += 0.125
+    }
+  }, 60)
 }

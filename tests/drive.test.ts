@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { COURSES, DRIVE_LEVELS, starsFor } from '../content/drive.ts'
+import { courseFor, COURSES, DRIVE_LEVELS, modesFor, starsFor, todaysRun } from '../content/drive.ts'
 import { ROBOTS } from '../content/robots.ts'
-import { Drive, EMPTY, toCode } from '../engine/drive.ts'
+import { cleanRules, COPILOT, assist } from '../engine/copilot.ts'
+import { Drive, EMPTY, near, toCode } from '../engine/drive.ts'
 import { cleanProgress, emptyProgress, mergeProgress } from '../engine/progress.ts'
-import { FEEL, HANDS_OFF, Sim } from '../engine/sim.ts'
-import { pilot } from './pilot.ts'
+import { FEEL, HANDS_OFF, POWER, Sim, BODY, type Stick } from '../engine/sim.ts'
+import { hands, pilot, rival } from '../engine/pilot.ts'
 
 test('there is one course for every robot', () => assert.deepEqual(COURSES.map((c) => c.kind).sort(), ROBOTS.map((r) => r.kind).sort()))
 for (const c of COURSES) {
@@ -53,3 +54,60 @@ test('best times are kept when two copies meet', () => {
   assert.deepEqual(cleanProgress({ drives: { rover: 'x', dog: 12.5 } }).drives.dog, 12.5)
 })
 test('course programs link back to their courses', () => { for (const l of DRIVE_LEVELS) assert.ok(COURSES.some((c) => c.level === l.id)) })
+
+for (const c of COURSES.flatMap((x) => modesFor(x.kind).map((m) => courseFor(`${x.kind}:${m}`)!))) test(`${c.key}: can be finished inside silver`, () => {
+  const d = pilot(c)
+  if (process.env.V) console.log(c.key, d.over, d.time.toFixed(1), d.bumps, c.times)
+  assert.equal(d.over, 'done', `gate ${d.next} at ${d.sim.x.toFixed(0)},${d.sim.y.toFixed(0)}`)
+  assert.ok(d.time <= c.times[1], `${d.time} against ${c.times}`)
+})
+test('every cell can be reached, and none is on the quickest line', () => {
+  for (const c of COURSES) {
+    const d = pilot(c), s = c.site, G = 2, r = BODY[c.kind].r + 1, free = (x: number, y: number) => x > r && y > r && x < s.w - r && y < s.h - r && !s.obstacles.some((o) => !o.move && !(c.kind === 'dog' && (o.kind === 'step' || o.kind === 'pipe')) && !(c.kind === 'drone' && o.tall < 60) && x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r)
+    const seen = new Set<string>(), q = [[Math.floor(s.start.x / G), Math.floor(s.start.y / G)]]
+    while (q.length) { const [i, j] = q.pop()!, k = `${i},${j}`; if (seen.has(k) || !free(i * G, j * G)) continue; seen.add(k); q.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]) }
+    assert.ok(c.cells!.length >= 3)
+    c.cells!.forEach((p, i) => {
+      if (c.kind === 'arm') assert.ok(Math.hypot(p.x - s.start.x, p.y - s.start.y) < 90, `${c.kind} ${i}`)
+      else assert.ok([...seen].some((k) => { const [a, b] = k.split(',').map(Number); return Math.hypot(a * G - p.x, b * G - p.y) < 10 }), `${c.kind} cell ${i}`)
+    })
+    if (c.gates.length) assert.ok(d.got.size < c.cells!.length, `${c.kind} picks up ${d.got.size} without trying`)
+  }
+})
+test('the battery: braking charges it, the ability empties it, and it is quicker', () => {
+  const run = (s: Partial<Stick>, n: number, d = new Drive(courseFor('rover')!)) => { for (let i = 0; i < n; i++) d.step({ ...HANDS_OFF, ...s }); return d }
+  const slow = run({ go: 1 }, 40), quick = run({ go: 1, boost: true }, 40)
+  assert.ok(quick.sim.v > slow.sim.v + 8)
+  assert.ok(quick.sim.charge < slow.sim.charge)
+  const before = slow.sim.charge
+  run({ go: 0 }, 40, slow)
+  assert.ok(slow.sim.charge > before + 0.1)
+  const flat = run({ go: 1, boost: true }, 200)
+  assert.ok(Math.abs(flat.sim.v) <= FEEL.rover.top * POWER.rover.top + 1)
+})
+test('the handbrake lets go of the road, and rain does too', () => {
+  const side = (key: string, s: Partial<Stick>) => { const d = new Drive({ ...courseFor(key)!, site: { ...courseFor(key)!.site, obstacles: [] } }); let k = 0; for (let i = 0; i < 90; i++) { d.step({ ...HANDS_OFF, go: 1, turn: i > 50 ? 1 : 0, ...(i > 50 ? s : {}) }); k = Math.max(k, d.sim.sideways) } return k }
+  assert.ok(side('rover', { slide: true }) > side('rover', {}) * 1.8)
+  assert.ok(side('rover:rain', {}) > side('rover', {}) * 1.3)
+})
+test('the bell makes people near by wait', () => {
+  const at = (bell: boolean) => { const d = new Drive(courseFor('courier')!); d.sim.x = 80; d.sim.y = 70; for (let i = 0; i < 170; i++) d.step({ ...HANDS_OFF, bell: bell && i === 90 }); return d.sim.solids.filter((o) => o.move).map((o) => o.y) }
+  const a = at(false), b = at(true)
+  assert.ok(Math.abs(a[0] - b[0]) > 5, `${a} ${b}`)
+})
+test('co-pilot rules take over what they say they do', () => {
+  const drone = courseFor('drone')!, d = new Drive(drone), h = hands(drone, d)
+  // The driver never touches the height
+  while (!d.over) { const k = h(); if (!k) break; d.step(assist(COPILOT.drone!.try, d, { ...k, lift: 0 }).stick) }
+  assert.equal(d.over, 'done')
+  const dog = courseFor('dog')!, g = new Drive(dog), hg = hands(dog, g)
+  while (!g.over) { const k = hg(); if (!k) break; g.step(assist(COPILOT.dog!.try, g, { ...k, stance: 'walk' }).stick) }
+  assert.equal(g.over, 'done')
+  const r = new Drive(courseFor('rover')!), back = assist([{ when: 'distance', op: '<', n: 120, then: 'stop' }], r, { ...HANDS_OFF, go: -1 })
+  assert.equal(back.stick.go, -1)
+  assert.deepEqual(cleanRules([{ when: 'ring', op: '>', n: 1, then: 'up' }, { when: 'distance', op: '<', n: 9999, then: 'stop' }, 4], 'rover'), [{ when: 'distance', op: '<', n: 120, then: 'stop' }])
+})
+test('a rival finishes exactly when it says', () => {
+  for (const c of COURSES) { const r = rival(c, c.times[0])!; assert.ok(Math.abs(r.trace[r.trace.length - 1][0] - c.times[0]) < 0.3); if (c.gates.length) assert.equal(r.splits.length, c.gates.length) }
+})
+test('there is a run for every day, and the next day is different', () => { assert.notEqual(todaysRun('2027-01-11').key, todaysRun('2027-01-12').key); assert.ok(near({ x: 1, y: 1 }, { x: 2, y: 2, z: 0 })) })
