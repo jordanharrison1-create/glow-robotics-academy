@@ -1,6 +1,6 @@
 import { hashText, rng } from '../engine/maths.ts'
 import { runAll } from '../engine/sim.ts'
-import type { Site } from '../engine/types.ts'
+import type { RobotKind, Site } from '../engine/types.ts'
 import type { Goal } from '../engine/judge.ts'
 import { ARM, CLEAN, DATA, FLY, GO, WALK, dogLane } from './fleet.ts'
 import * as F from './fleet-sites.ts'
@@ -9,7 +9,8 @@ import * as S from './sites.ts'
 
 // ---------- Where Will It Stop? Five new rounds each school day, the same for everyone. ----------
 export type Round = { site: Site; code: string; x: number; y: number }
-const START: Site[] = [S.trackOpen, S.mowerOpen, S.mowerCentre, S.whFirst]
+const as = (s: Site, robot: RobotKind): Site => ({ ...s, id: `${s.id}-${robot}`, robot })
+const START: Site[] = [S.trackOpen, S.mowerOpen, S.mowerCentre, S.whFirst, as(S.trackOpen, 'courier'), as(S.mowerOpen, 'dog'), as(S.trackOpen, 'cleaner'), as(S.whFirst, 'courier')]
 
 export function dailyRounds(day: string, n = 5): Round[] {
   const R = rng(hashText(`stop:${day}`))
