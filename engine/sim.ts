@@ -55,6 +55,16 @@ export class RobotError extends Error {
   }
 }
 
+/** What a person's hands are asking for, each from -1 to 1. `lift` is height for the drone and the arm. */
+export type Stick = { go: number; turn: number; lift: number; act: boolean; stance: string }
+export const HANDS_OFF: Stick = { go: 0, turn: 0, lift: 0, act: false, stance: 'walk' }
+/** How each robot drives by hand. top: cm/s. pull: how hard it gets away. grip: how fast sideways slide dies. spin: degrees/s. */
+export const FEEL: Record<RobotKind, { top: number; pull: number; brake: number; grip: number; spin: number }> = {
+  rover: { top: 78, pull: 95, brake: 190, grip: 7, spin: 165 }, mower: { top: 58, pull: 80, brake: 170, grip: 12, spin: 150 }, cleaner: { top: 52, pull: 130, brake: 260, grip: 20, spin: 210 },
+  courier: { top: 66, pull: 70, brake: 150, grip: 10, spin: 135 }, dog: { top: 74, pull: 130, brake: 240, grip: 12, spin: 170 }, drone: { top: 92, pull: 85, brake: 62, grip: 2.2, spin: 150 },
+  worker: { top: 44, pull: 90, brake: 200, grip: 20, spin: 150 }, humanoid: { top: 40, pull: 90, brake: 200, grip: 20, spin: 150 }, arm: { top: 42, pull: 160, brake: 320, grip: 20, spin: 105 },
+}
+
 type Cmd = { k: 'drive' | 'turn' | 'rise' | 'reach'; rem: number; dir: number; total: number } | { k: 'wait'; rem: number } | { k: 'brake' }
 type Signal = 'break' | 'continue' | { ret: Val } | undefined
 
@@ -125,6 +135,11 @@ export class Sim {
   private usesTimer: boolean
   private hasWater: boolean
   private goFrom = 0
+  /** Set this to drive by hand. The program is ignored while it is there. */
+  stick: Stick | null = null
+  private side = 0
+  private was = false
+  private busy = 0
   private odo = 0
 
   constructor(site: Site, program: Program, opt: SimOptions = {}) {
@@ -240,7 +255,7 @@ export class Sim {
   private ray(x: number, y: number, dx: number, dy: number) {
     let best = RANGE
     const s = this.site
-    if (s.walled) {
+    if (s.walled || s.rail) {
       if (dx > 0) best = Math.min(best, (s.w - x) / dx)
       if (dx < 0) best = Math.min(best, -x / dx)
       if (dy > 0) best = Math.min(best, (s.h - y) / dy)
@@ -266,7 +281,7 @@ export class Sim {
       for (const i of this.items) if (i !== this.held && i.z + i.size > this.base + 0.5 && Math.abs(i.x - x) < i.size / 2 + 3 && Math.abs(i.y - y) < i.size / 2 + 3 && !(Math.abs(i.x - this.x) < i.size / 2 + 3 && Math.abs(i.y - this.y) < i.size / 2 + 3)) return i.name
       return null
     }
-    if (s.walled && (x < r || y < r || x > s.w - r || y > s.h - r)) return 'wall'
+    if ((s.walled || s.rail) && (x < r || y < r || x > s.w - r || y > s.h - r)) return 'wall'
     return null
   }
   /** The bumper is only on the front. */
@@ -464,20 +479,7 @@ export class Sim {
         yield
         this.hands = null
         if (this.held) { this.say(`Already holding the ${this.held.name}.`); return }
-        const i = this.itemNear(this.kind === 'arm' ? 6 : this.kind === 'drone' ? 9 : 11)
-        const gap = i ? this.z - (i.z + i.size) : 0
-        const ok = i && (this.kind === 'arm' ? Math.abs(gap) <= 3 : this.kind === 'drone' ? gap <= 12 : true)
-        if (!i || !ok) {
-          this.event('miss', i ? `${i.name}, ${Math.round(gap)} cm too high` : '')
-          this.say(i ? `Tried to grab, but the ${i.name} was ${Math.round(gap)} cm further down.` : 'Tried to grab, but nothing was there.')
-          return
-        }
-        this.held = i
-        // It settles in the middle of the gripper, so it can't trail to one side
-        if (this.kind === 'drone' && this.z < i.z + i.size + 2) this.z = i.z + i.size + 2
-        this.carry()
-        this.event('grab', i.name)
-        this.say(`Picked up the ${i.name}.`)
+        this.take()
         return
       }
       case 'drop': {
@@ -485,16 +487,8 @@ export class Sim {
         this.cmd = { k: 'wait', rem: twoLegs(this.kind) ? 0.7 : 0.4 }
         yield
         this.hands = null
-        const i = this.held
-        if (!i) { this.say('Let go, but nothing was in the gripper.'); return }
-        this.held = null
-        const k = twoLegs(this.kind) ? HANDS : 0
-        i.x = this.x + sinDeg(this.h) * k
-        i.y = this.y - cosDeg(this.h) * k
-        const from = i.z
-        i.z = this.below(i.x, i.y, i)
-        this.event('drop', `${i.name}${!twoLegs(this.kind) && from - i.z > 12 ? ', from too high' : ''}`)
-        this.say(`Put down the ${i.name}${i.z > 1 ? `, ${Math.round(i.z)} cm up` : ''}.`)
+        if (!this.held) { this.say('Let go, but nothing was in the gripper.'); return }
+        this.put()
         return
       }
       case 'stance': {
@@ -519,6 +513,35 @@ export class Sim {
   private ready(s: Stmt) {
     if (this.kind === 'arm') throw new RobotError('The arm is bolted to the floor, so it can\'t drive. Use turn, reach, up and down.', s.id)
     if (this.kind === 'drone' && this.z <= this.below(this.x, this.y, this.held) + 1) throw new RobotError('The drone is still on the ground. Fly up before you fly forward.', s.id)
+  }
+  /** Closes the hands on whatever is there. */
+  private take() {
+    const i = this.itemNear(this.kind === 'arm' ? 6 : this.kind === 'drone' ? 9 : 11)
+    const gap = i ? this.z - (i.z + i.size) : 0
+    const ok = i && (this.kind === 'arm' ? Math.abs(gap) <= 3 : this.kind === 'drone' ? gap <= 12 : true)
+    if (!i || !ok) {
+      this.event('miss', i ? `${i.name}, ${Math.round(gap)} cm too high` : '')
+      this.say(i ? `Tried to grab, but the ${i.name} was ${Math.round(gap)} cm further down.` : 'Tried to grab, but nothing was there.')
+      return false
+    }
+    this.held = i
+    // It settles in the middle of the gripper, so it can't trail to one side
+    if (this.kind === 'drone' && this.z < i.z + i.size + 2) this.z = i.z + i.size + 2
+    this.carry()
+    this.event('grab', i.name)
+    this.say(`Picked up the ${i.name}.`)
+    return true
+  }
+  private put() {
+    const i = this.held!
+    this.held = null
+    const k = twoLegs(this.kind) ? HANDS : 0
+    i.x = this.x + sinDeg(this.h) * k
+    i.y = this.y - cosDeg(this.h) * k
+    const from = i.z
+    i.z = this.below(i.x, i.y, i)
+    this.event('drop', `${i.name}${!twoLegs(this.kind) && from - i.z > 12 ? ', from too high' : ''}`)
+    this.say(`Put down the ${i.name}${i.z > 1 ? `, ${Math.round(i.z)} cm up` : ''}.`)
   }
   private carry() {
     const i = this.held
@@ -621,6 +644,7 @@ export class Sim {
   /** Moves the whole world on by 1/50 of a second. */
   step() {
     if (this.status !== 'running') return
+    if (this.stick) return this.byHand(this.stick)
     if (!this.cmd && !this.ending) {
       try {
         if (this.gen.next().done) {
@@ -707,6 +731,95 @@ export class Sim {
     }
   }
 
+  /**
+   * One tick with a person driving. It has weight: it takes time to get away and to stop, and it slides a little in a
+   * fast corner. It slips along a wall and doesn't stop dead, because nobody means to press into one.
+   */
+  private byHand(s: Stick) {
+    const f = FEEL[this.kind], soft = (now: number, want: number, up: number, down: number) => {
+      const r = (Math.abs(want) < Math.abs(now) || want * now < 0 ? down : up) * DT
+      return Math.abs(want - now) <= r ? want : now + (want > now ? r : -r)
+    }
+    if (this.moving) this.shift()
+    this.busy = Math.max(0, this.busy - DT)
+    if (this.busy <= 0) this.hands = null
+    if (s.act && !this.was && this.busy <= 0) {
+      if (this.held) { this.put(); this.busy = 0.35 } else if (this.close()) this.busy = 0.45
+      if (this.busy > 0 && twoLegs(this.kind)) this.hands = this.held ? 0 : this.below(this.x, this.y)
+    }
+    this.was = s.act
+    const calm = this.busy > 0 && this.kind !== 'drone' ? 0.25 : 1
+    if (this.kind === 'dog') {
+      // It can't stand up under a pipe or drop its feet while it is on a step
+      const old = this.stance
+      this.stance = s.stance
+      if (this.hit(this.x, this.y, BODY.dog.r)) this.stance = old
+    }
+    this.w = soft(this.w, s.turn * f.spin * calm * (1 - 0.22 * Math.min(1, Math.abs(this.v) / f.top)), f.spin * 6, f.spin * 9)
+    const h0 = this.h
+    this.h += this.w * DT
+    if (this.kind === 'arm') {
+      const swing = (r: number) => this.hit(this.site.start.x + sinDeg(this.h) * r, this.site.start.y - cosDeg(this.h) * r, BODY.arm.r)
+      let name = this.w ? swing(this.reach) : null
+      if (name) { this.h = h0; this.w = 0 } else this.swing()
+      this.v = soft(this.v, s.go * f.top, f.pull, f.brake)
+      if (this.v) {
+        const r = Math.min(ARM.max, Math.max(ARM.min, this.reach + this.v * DT)), n = swing(r)
+        if (n) { name = n; this.v = 0 } else { this.reach = r; this.swing() }
+      }
+      if (name && !this.bumping) this.event('bump', name)
+      this.bumping = !!name
+    } else {
+      const flying = this.kind === 'drone', down = flying && this.z <= this.below(this.x, this.y, this.held) + 0.5
+      const slow = this.kind === 'dog' && this.stance !== 'walk' ? 0.62 : 1
+      this.v = down && s.lift <= 0 ? soft(this.v, 0, f.pull, 200) : soft(this.v, (down ? 0 : s.go) * f.top * calm * slow * (s.go < 0 ? 0.6 : 1), f.pull, f.brake)
+      // Turning at speed throws some of the movement sideways, and the grip brings it back
+      this.side += -this.v * ((this.w * DT * Math.PI) / 180) * (flying ? 0.85 : 0.5)
+      this.side -= this.side * Math.min(1, f.grip * DT)
+      const fx = sinDeg(this.h), fy = -cosDeg(this.h), dx = (fx * this.v - fy * this.side) * DT, dy = (fy * this.v + fx * this.side) * DT, r = BODY[this.kind].r
+      let name: string | null = null
+      if (!this.hit(this.x + dx, this.y + dy, r)) { this.x += dx; this.y += dy } else {
+        name = this.hit(this.x + dx, this.y + dy, r)
+        const ok = (a: number, b: number) => !this.hit(this.x + a, this.y + b, r)
+        const [a, b] = ok(dx, 0) && Math.abs(dx) >= Math.abs(dy) * 0.12 ? [dx, 0] : ok(0, dy) ? [0, dy] : [0, 0]
+        this.x += a * 0.8
+        this.y += b * 0.8
+        const kept = Math.hypot(a, b) / (Math.hypot(dx, dy) || 1)
+        // A scrape costs speed. A square hit costs all of it.
+        this.v *= kept > 0.5 ? 0.97 : kept > 0.15 ? 0.86 : -0.12
+        this.side *= 0.5
+      }
+      if (name && !this.bumping && this.kept(name)) this.event('bump', name)
+      this.bumping = !!name
+    }
+    if (this.kind === 'drone' || this.kind === 'arm') {
+      this.vz = soft(this.vz, s.lift * (this.kind === 'arm' ? 40 : 52), 210, 260)
+      if (this.vz && !this.lift(this.vz * DT, 0)) this.vz = 0
+      const low = this.below(this.x, this.y, this.held) + this.z - this.base
+      if (this.kind === 'drone' && this.z < low) this.z = low
+    }
+    this.tick++
+    this.t = this.tick / 50
+    this.afterMove()
+    if (this.tick % 5 === 0) this.sample()
+    if (this.status === 'running' && this.t >= this.maxTime) this.status = 'timeout'
+  }
+  private lastHit = -9
+  /** Hands are less exact than code, so the gripper settles the last few centimetres by itself. */
+  private close() {
+    const i = this.kind === 'arm' ? this.itemNear(10) : null
+    if (i && this.z - (i.z + i.size) <= 16) {
+      this.reach = Math.min(ARM.max, Math.max(ARM.min, Math.hypot(i.x - this.site.start.x, i.y - this.site.start.y)))
+      const was = this.h, to = (Math.atan2(i.x - this.site.start.x, this.site.start.y - i.y) * 180) / Math.PI
+      this.h = was + wrap(to - was)
+      this.z = i.z + i.size
+      this.swing()
+    }
+    return this.take()
+  }
+  /** Touches less than half a second apart are one bump. */
+  private kept(_name: string) { const ok = this.t - this.lastHit > 0.5; this.lastHit = this.t; return ok }
+
   private get pace() {
     return this.speed * (this.kind === 'dog' && this.stance !== 'walk' ? 0.6 : 1)
   }
@@ -791,7 +904,7 @@ export class Sim {
           this.status = 'water'
           return
         }
-    if (!s.walled && this.kind !== 'arm' && (this.x < 0 || this.y < 0 || this.x > s.w || this.y > s.h)) {
+    if (!s.walled && !s.rail && this.kind !== 'arm' && (this.x < 0 || this.y < 0 || this.x > s.w || this.y > s.h)) {
       this.event('edge')
       this.say('Drove off the edge.')
       this.status = 'edge'

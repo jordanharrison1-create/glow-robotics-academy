@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FINISHES, rankOf, totalXp } from '../../content/game.ts'
+import { courseOf } from '../../content/drive.ts'
 import { JOBS } from '../../content/jobs.ts'
 import { LEVELS } from '../../content/levels.ts'
 import { moduleById } from '../../content/modules.ts'
@@ -55,7 +56,7 @@ export function Robots({ at }: { at: string }) {
   const first = Math.max(0, ROBOTS.findIndex((r) => r.kind === at))
   const [n, setN] = useState(first)
   useEffect(() => setN(first), [first])
-  const r = ROBOTS[n], tone = toneOf(n), done = useProgress((p) => p.done)
+  const r = ROBOTS[n], tone = toneOf(n), done = useProgress((p) => p.done), hand = useProgress((p) => p.drives[r.kind])
   const missions = [...LEVELS, ...JOBS].filter((l) => robotOf(l.sites[0]) === r.kind)
   const show = r.kind === 'rover' ? missions.filter((l) => l.job).slice(0, 4) : missions
   const go = (i: number) => { const k = (i + ROBOTS.length) % ROBOTS.length; setN(k); history.replaceState(null, '', `#robots-${ROBOTS[k].kind}`) }
@@ -82,6 +83,7 @@ export function Robots({ at }: { at: string }) {
         <div className="lineup" ref={row} role="group" aria-label="Choose a robot">
           {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/unit/${x.kind}-s.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
         </div>
+        <a className="drive-cta" href={`#drive-${r.kind}`}><Icon id="wheel" size={30} /><span><b>Drive it yourself</b><small>{courseOf(r.kind)!.name}. {courseOf(r.kind)!.line}{hand ? ` Your best is ${hand.toFixed(1)} s.` : ''}</small></span><Icon id="arrow" /></a>
         <div className="two">
           <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="ask"><b>Think about it.</b> {r.think}</p></section>
           <section className="card dark-card"><h2>{r.kind === 'rover' ? 'The basics' : 'What it adds'}</h2>

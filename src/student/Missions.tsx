@@ -79,6 +79,7 @@ export function Missions() {
           })}
         </ol>
       </section>
+      <a className="drive-band sec" href="#drive"><img src={asset('art/drive.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>{Object.keys(p.drives).filter((k) => !k.includes(':')).length} of 9</b><i>/</i>By hand</p><h2>Test Drive</h2><p>Take the controls of all nine robots. Then turn your drive into code and beat it.</p><span className="btn main"><Icon id="wheel" size={18} />Drive</span></div></a>
       <a className="py-cta sec" href="#python"><div><p className="kick mono">{pySteps} of 12 steps</p><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><pre aria-hidden="true">{'for side in range(4):\n    robot.drive(60)\n    robot.turn(90)'}</pre></a>
       <section className="sec">
         <div className="sec-head"><h2>Nine units</h2><a href="#robots">Meet them all</a></div>

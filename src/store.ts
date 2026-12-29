@@ -126,6 +126,17 @@ export function recordPass(id: string, program: Program, py: string, time: numbe
   })
   return { better: !!old && better, old }
 }
+/** A finished Test Drive. Returns the old best time, if there was one. */
+export function recordDrive(kind: string, time: number, stars: number) {
+  const key = `drive:${kind}`, old = progress.get().drives[kind]
+  change((p) => {
+    const was = p.done[key]?.stars ?? 0
+    const q: Progress = { ...p, drives: { ...p.drives, [kind]: Math.min(time, old ?? 9999) }, done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(was, stars) } } }
+    const r = active(withXp(q, key, XP.drive + (stars - 1) * 5), 'drive')
+    return old !== undefined && time < old ? active(r, 'better') : r
+  })
+  return old
+}
 export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
 export const answerQuiz = (id: string, ok: boolean) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now() } } }))
 export const saveDaily = (day: string, score: number) =>

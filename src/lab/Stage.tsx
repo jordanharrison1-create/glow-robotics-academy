@@ -4,6 +4,7 @@ import { RANGE, type Sim } from '../../engine/sim.ts'
 import type { RobotKind } from '../../engine/types.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
+import type { Gate } from '../../engine/drive.ts'
 import type { Gap } from '../../engine/judge.ts'
 import type { CameraMode, Level, World } from '../three/world.ts'
 import { motor, splash, thud } from '../ui/sound.ts'
@@ -20,7 +21,10 @@ const CELLS: Partial<Record<RobotKind, [string, string][]>> = {
 }
 const QKEY = 'glow-quality'
 
-export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto', gap = null }: { run: Run; gap?: Gap | null; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
+/** A course to drive by hand: its gates, which one is next, and a look at the picture each frame. */
+export type Course = { gates: Gate[]; next: () => number; frame?: (w: World | null, s: Sim | null) => void }
+
+export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto', gap = null, course }: { course?: Course; run: Run; gap?: Gap | null; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
   const st = settings.use((s) => s)
   const look = useProgress((p) => p.look)
   const finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#d8382c'
@@ -36,6 +40,8 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   const world = useRef<World | null>(null)
   const gapRef = useRef(gap)
   gapRef.current = gap
+  const courseRef = useRef(course)
+  courseRef.current = course
   const runRef = useRef(run)
   runRef.current = run
   const modeRef = useRef(mode)
@@ -62,7 +68,8 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       world.current = w
       w.still = !settings.get().motion
       w.inset = bare ? 0 : Math.min(0.24, 76 / Math.max(200, b.clientHeight))
-      if (!opened.current) w.open()
+      if (courseRef.current) w.setCourse(courseRef.current.gates)
+      if (!opened.current && !courseRef.current) w.open()
       opened.current = true
       w.resize(b.clientWidth, b.clientHeight)
       w.onSlow = (l) => {
@@ -102,7 +109,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
 
   // One loop drives the engine and the picture. It rests when nothing is moving.
   useEffect(() => {
-    let raf = 0, last = 0, seen = -1, frames = 0, events = 0, idle = performance.now(), drawn = 0
+    let raf = 0, last = 0, seen = -1, frames = 0, events = 0, gate = 0, idle = performance.now(), drawn = 0
     const poke = () => { idle = performance.now(); wake.current() }
     let cutAt = -1, won0 = wonRef.current
     const paint = (s: Sim | null) => {
@@ -140,6 +147,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
         world.current?.reset()
         cutAt = -1
         events = 0
+        gate = 0
       }
       if (busy) idle = now
       motor(busy && s ? s.v + (Math.abs(s.w) > 5 ? 14 : 0) : 0)
@@ -166,9 +174,11 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
         }
         if (wonRef.current !== won0) { won0 = wonRef.current; if (won0) w.cheer(won0) }
         w.measure(r.at !== null && l.sim !== l.whole ? null : (gapRef.current ?? null))
+        for (const n = courseRef.current?.next() ?? 0; gate < n; gate++) w.passGate(gate)
         moving = w.render(now, busy)
       }
       map.current?.update(s, ghosts)
+      courseRef.current?.frame?.(w, s)
       if (frames++ % 4 === 0 || !busy) paint(s)
       const alive = !!world.current?.alive && now - idle < 60_000 && !document.hidden
       if (busy || moving || alive) raf = requestAnimationFrame(loop)
@@ -195,7 +205,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       </div>
       <div className="stage-tools">
         {!flat && (
-          <button onClick={() => setMode(mode === 'auto' ? 'chase' : mode === 'chase' ? 'follow' : mode === 'follow' ? 'top' : mode === 'top' ? 'site' : 'auto')} aria-label={`Camera: ${mode === 'auto' ? 'automatic' : mode === 'site' ? 'whole site' : mode === 'top' ? 'from above' : mode === 'chase' ? 'behind the robot' : 'close up'}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>
+          <button onClick={() => setMode(mode === 'auto' ? 'chase' : mode === 'chase' ? 'eye' : mode === 'eye' ? 'follow' : mode === 'follow' ? 'top' : mode === 'top' ? 'site' : 'auto')} aria-label={`Camera: ${mode === 'auto' ? 'automatic' : mode === 'site' ? 'whole site' : mode === 'top' ? 'from above' : mode === 'chase' ? 'behind the robot' : mode === 'eye' ? 'what the robot sees' : 'close up'}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>
         )}
         {!fail && <button className="mono" onClick={() => setSettings({ view: flat ? '3d' : '2d' })} aria-label={flat ? 'Switch to 3D view' : 'Switch to flat view'}>{flat ? '3D' : '2D'}</button>}
       </div>

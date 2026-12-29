@@ -26,6 +26,9 @@ const Robots = lazy(() => import('./student/Robots.tsx').then((m) => ({ default:
 const PyPath = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyPath })))
 const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyStepPage })))
 const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
+const Drive = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.Drive })))
+const DriveCode = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveCode })))
+const DriveHome = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveHome })))
 const Play = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.PlayMission })))
 const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default: m.Daily })))
 const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.CasePage })))
@@ -55,6 +58,7 @@ function route(h: string): Page {
   if (h === 'python') return { el: <PyPath />, title: 'Python path', tab: 'home', area: 'student' }
   const step = PY_LEVELS.find((x) => `level-${x.id}` === h)
   if (step) return { el: <PyStepPage key={h} id={step.id} />, title: step.title, tab: 'home', area: 'student', lab: true }
+  if (h.startsWith('level-d-')) return { el: <DriveCode key={h} id={h.slice(6)} />, title: 'Test Drive in code', tab: 'jobs', area: 'student', lab: true }
   if (h.startsWith('level-')) {
     const l = LEVELS.find((x) => x.id === h.slice(6))
     const j = l ? undefined : JOBS.find((x) => x.id === h.slice(6))
@@ -63,6 +67,8 @@ function route(h: string): Page {
   }
   if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs key={h} at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
   if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots key={h} at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
+  if (h === 'drive') return { el: <DriveHome />, title: 'Test Drive', tab: 'jobs', area: 'student' }
+  if (h.startsWith('drive-')) return { el: <Drive key={h} kind={h.slice(6)} />, title: 'Test Drive', tab: 'jobs', area: 'student', lab: true }
   if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'jobs', area: 'student', lab: true }
   if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'jobs', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }

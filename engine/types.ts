@@ -94,6 +94,8 @@ export type Site = {
   obstacles: Obstacle[]
   /** true: solid walls round the edge. false: the robot can drive off. */
   walled: boolean
+  /** Low barriers round an outdoor course. Solid, but the site beyond them is still in view. */
+  rail?: boolean
   dark?: boolean
   /** The robot that works here. Left out, it is the workshop robot. */
   robot?: RobotKind

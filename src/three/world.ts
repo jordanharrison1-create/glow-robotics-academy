@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { Gates } from './gates.ts'
+import type { Gate } from '../../engine/drive.ts'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Site } from '../../engine/types.ts'
@@ -23,7 +25,7 @@ import { DARK, FLOOR, LOOK, U, type Look } from './units.ts'
 export { U, FLOOR }
 export type Level = 'high' | 'mid' | 'low'
 export type Pose = { x: number; y: number; h: number; d: number; v: number; light: string; screen: string; z?: number; reach?: number; stance?: string; hold?: number; stoop?: number; under?: number }
-export type CameraMode = 'site' | 'follow' | 'top' | 'chase'
+export type CameraMode = 'site' | 'follow' | 'top' | 'chase' | 'eye'
 
 
 export function webglWorks() {
@@ -273,6 +275,13 @@ export class World {
   private time = 0
   private shake = 0
   private party = 0
+  private casts = false
+  private gates: Gates | null = null
+  /** Which way the chasing camera points. It lags a little behind the robot, so turns can be seen. */
+  private swung = 0
+  private fov = 32
+  /** Driving by hand: the camera sits lower and closer, and widens with speed. */
+  driving = false
   private intro = 0
   private puff = 0
   private lastV = 0
@@ -293,7 +302,7 @@ export class World {
     this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.4 : 1)
     r.setPixelRatio(this.ratio)
     const dark = !!site.dark
-    const look = (this.lookAt = { ...LOOK[site.kind], ...(dark && site.kind !== 'garden' ? DARK : {}) })
+    const look = (this.lookAt = { ...LOOK[site.kind], ...(dark && site.kind !== 'garden' ? DARK : {}), ...(site.rail && site.kind === 'garden' ? { ground: '#788a56', haze: '#dfe7e4' } : {}) })
     if (!low) {
       const pm = new T.PMREMGenerator(r)
       this.env = pm.fromScene(new RoomEnvironment(), 0.04)
@@ -303,7 +312,10 @@ export class World {
     } else this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark ? 0.7 : look.fill))
     this.build(low)
     this.robot = this.spawn(low)
-    this.robot.root.traverse((o) => (o.castShadow = false))
+    // The robot throws a real shadow where the device can draw one each frame; the soft patch under it stays for contact
+    this.casts = !low && !dark
+    this.robot.root.traverse((o) => (o.castShadow = this.casts && o instanceof T.Mesh))
+    r.shadowMap.autoUpdate = false
     this.robot.setFinish(opt.finish ?? ORIGINAL)
     this.robot.setExtra(opt.part ?? 'none')
     this.robot.root.rotation.order = 'YXZ'
@@ -434,19 +446,25 @@ export class World {
         for (let i = 0; i < n; i++) b.box(i % 2 ? 'fence' : 'fence2', (W + 1.6) / n - 0.015, 0.85, 0.05, -W / 2 - 0.8 + ((i + 0.5) * (W + 1.6)) / n, 0.42, -H / 2 - 0.75)
         foliage(b, R, 0, 0.2, -H / 2 - 0.45, W / 2 + 0.6, 0.2, 0.17, low ? 160 : 420, 0.075, true)
         foliage(b, R, -W / 2 - 0.45, 0.18, -H / 2 + 1.1, 0.16, 0.18, 1.4, low ? 80 : 220, 0.075, true)
+        // Seen from low down, a garden needs edges on every side
+        if (s.rail) for (const e of [-1, 1]) foliage(b, R, e * (W / 2 + 0.75), 0.3, 0.2, 0.26, 0.32, H / 2 + 0.4, low ? 120 : 380, 0.085, true)
+        if (s.rail) foliage(b, R, 0, 0.2, H / 2 + 0.75, W / 2 + 0.6, 0.22, 0.22, low ? 100 : 320, 0.08, true)
       }
     }
     surround(set)
     if (s.walled) {
       // Outer walls face inwards only, so the camera can always see in
       const h = look.tall || 0.6
-      const wm = this.mat(low, look.walls, 0.95)
+      const wm = this.mat(low, look.walls, 0.95, 0, { emissive: look.walls, emissiveIntensity: dark ? 0.04 : 0.24 })
+      const skirt = this.mat(low, '#2a2e34', 0.8), line = this.mat(low, '#fcbf1a', 0.7), works = ['factory', 'plant', 'warehouse'].includes(s.kind) && !dark
       const plane = (w: number, x: number, z: number, r: number) => {
         const m = new T.Mesh(new T.PlaneGeometry(w, h), wm)
         m.position.set(x, h / 2, z)
         m.rotation.y = r
         m.receiveShadow = true
         this.scene.add(m)
+        const strip = (hh: number, y: number, mat: T.Material) => { const q = new T.Mesh(new T.PlaneGeometry(w, hh), mat); q.position.set(x + Math.sin(r) * 0.006, y, z + Math.cos(r) * 0.006); q.rotation.y = r; this.scene.add(q) }
+        if (works) { strip(0.3, 0.15, skirt); strip(0.045, 0.34, line) } else if (!dark && s.kind !== 'rescue' && s.kind !== 'home') strip(0.1, 0.05, skirt)
       }
       plane(W, 0, -H / 2, 0)
       plane(W, 0, H / 2, Math.PI)
@@ -464,6 +482,16 @@ export class World {
     this.solids = s.obstacles
     this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
     this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7) => this.mat(low, c, r)); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
+    // Driven courses are seen from low down and from every side, so the place carries on past the barriers
+    if (s.rail && (s.kind === 'port' || s.kind === 'street')) {
+      const port = s.kind === 'port', step = port ? 2.7 : 2.1
+      const put = (x: number, z: number, across: boolean) => {
+        const kind = port ? 'container' as const : R() < 0.45 ? 'tree' as const : 'house' as const, [w, d] = kind === 'tree' ? [0.52, 0.52] : port ? (across ? [2.2, 0.9] : [0.9, 2.2]) : [1.6, 1.1], h = port ? 0.85 + Math.floor(R() * 3) * 0.55 : 0.6
+        obstacle(set, { x: 0, y: 0, w: w / U, h: d / U, tall: h / U, kind, name: '' }, x, z, w, d, h)
+      }
+      for (const e of [-1, 1]) for (let z = -H / 2 + 0.6; z < H / 2 + 2; z += step) put(e * (W / 2 + 1.7 + R() * 0.5), z, false)
+      for (let x = -W / 2; x < W / 2 + 0.5; x += step) put(x, H / 2 + 1.7 + R() * 0.5, true)
+    }
     for (const o of s.obstacles) {
       if (o.move) continue
       const w = o.w * U, d = o.h * U, h = o.tall * U, x = this.px(o.x + o.w / 2), z = this.pz(o.y + o.h / 2)
@@ -531,6 +559,25 @@ export class World {
       p.position.set(W * x, 2.6, -H * 0.2)
       this.scene.add(p)
     }
+    // Low barriers round a course
+    if (s.rail && this.kind !== 'drone') {
+      const rail = new T.InstancedMesh(new T.BoxGeometry(0.36, 0.16, 0.09), this.mat(low, '#ffffff', 0.7), 2 * (Math.ceil(W / 0.38) + Math.ceil(H / 0.38))), o = new T.Object3D()
+      let n = 0
+      const c = [new T.Color('#fcbf1a'), new T.Color('#2a2e34')]
+      for (const [len, dx] of [[W, 1], [H, 0]] as const) for (const e of [-1, 1]) {
+        const k = Math.ceil(len / 0.38)
+        for (let i = 0; i < k; i++) {
+          const at = -len / 2 + ((i + 0.5) * len) / k
+          o.position.set(dx ? at : e * (W / 2 + 0.05), 0.08, dx ? e * (H / 2 + 0.05) : at)
+          o.rotation.y = dx ? 0 : Math.PI / 2
+          o.updateMatrix()
+          rail.setMatrixAt(n, o.matrix)
+          rail.setColorAt(n++, c[i % 2])
+        }
+      }
+      rail.castShadow = rail.receiveShadow = true
+      this.scene.add(rail)
+    }
     this.markers = markersFor(s, { x: this.px, z: this.pz })
     this.markers.forEach((m) => this.scene.add(m.mesh))
     if (dark) {
@@ -591,6 +638,24 @@ export class World {
     for (const u of [0.4, 0.7, 1]) g.add(new T.Mesh(new T.RingGeometry(u - 0.012, u, 14, 1, Math.PI / 2 - f, f * 2).rotateX(-Math.PI / 2), line))
     this.scene.add(g)
     return [g, m]
+  }
+
+  /** The course for driving by hand. */
+  setCourse(list: Gate[]) {
+    if (this.gates) this.scene.remove(this.gates.root)
+    this.gates = list.length ? new Gates(list, this.site.start, this.px, this.pz) : null
+    if (this.gates) this.scene.add(this.gates.root)
+  }
+  passGate(i: number) {
+    const at = this.gates?.pass(i)
+    if (at && !this.still) this.fx.burst({ n: 34, at, spread: 0.9, up: 1.1, out: 1.2, colour: ['#fcbf1a', '#ffffff', '#ffe08a'], life: 0.7, size: 0.035, fall: 1.6 })
+  }
+  /** Where the next gate is on the picture, for the arrow at the edge: x and y from -1 to 1, and whether it is in view. */
+  whereNext(): { x: number; y: number; seen: boolean } | null {
+    const p = this.gates?.at(this.gates.next)
+    if (!p) return null
+    const v = new T.Vector3(p.x, p.y + 0.4, p.z).project(this.camera), behind = v.z > 1
+    return { x: behind ? -v.x : v.x, y: behind ? -1 : v.y, seen: !behind && Math.abs(v.x) < 0.94 && Math.abs(v.y) < 0.94 }
   }
 
   // ---------- each frame ----------
@@ -681,6 +746,8 @@ export class World {
     this.trailOf = null
     this.trailLast = null
     this.markers.forEach((m) => m.reset())
+    this.gates?.reset()
+    this.swung = this.site.start.h
     this.tufts?.reset()
     this.fx.clear()
     this.party = this.shake = 0
@@ -809,13 +876,46 @@ export class World {
     const w = Math.min(s.w, Math.max(84, r - l + 16)), h = Math.min(s.h, Math.max(84, b - t + 12)), fit = (c: number, d: number, all: number) => Math.max(d / 2, Math.min(all - d / 2, c))
     return { x: fit((l + r) / 2, w, s.w), y: fit((t + b) / 2, h, s.h), w, h }
   }
+  /** How much of the way back from the robot is free of anything as tall as the camera, 0 to 1. */
+  private clear(a: number, r: number, y: number) {
+    const s = this.site
+    for (let k = 2; k <= 10; k++) {
+      const px = this.pose.x + (Math.sin(a) * r * k) / 10 / U, py = this.pose.y + (Math.cos(a) * r * k) / 10 / U
+      if (this.solids.some((o) => !o.move && o.kind !== 'pipe' && o.tall * U * (o.kind === 'house' || o.kind === 'turbine' ? 3 : 1.15) > y * (k / 10) && px > o.x - 5 && px < o.x + o.w + 5 && py > o.y - 5 && py < o.y + o.h + 5)) return (k - 1) / 10
+      if (!s.walled && s.kind === 'garden' && py < -13 && y * (k / 10) < 1.15) return (k - 1) / 10 // the fence
+      if (s.walled && this.lookAt.tall * 0.6 > y * (k / 10) && (px < 2 || py < 2 || px > s.w - 2 || py > s.h - 2)) return (k - 1) / 10
+    }
+    return 1
+  }
   private aim() {
+    if (this.party <= 0 && this.mode === 'eye') {
+      // What the robot itself sees, from just in front of its own front panel
+      const p = this.pose, hd = (-p.h * Math.PI) / 180, x = this.px(p.x), z = this.pz(p.y), k = this.kind
+      if (k === 'arm') {
+        const y = (p.z ?? 0) * U
+        this.eyeTo.set(x + Math.sin(hd) * 0.5, y + 0.75, z + Math.cos(hd) * 0.5)
+        this.lookTo.set(x - Math.sin(hd) * 0.12, y - 0.4, z - Math.cos(hd) * 0.12)
+        return
+      }
+      const front = k === 'drone' ? 0.34 : k === 'dog' ? 0.52 : twoLegs(k) ? 0.2 : 0.33
+      const high = (k === 'drone' ? 0.2 : k === 'dog' ? 0.5 : twoLegs(k) ? 1.6 : k === 'courier' ? 0.5 : k === 'cleaner' ? 0.16 : 0.32) + (k === 'drone' || k === 'dog' ? (p.z ?? 0) * U : 0)
+      this.eyeTo.set(x - Math.sin(hd) * front, high, z - Math.cos(hd) * front)
+      this.lookTo.set(x - Math.sin(hd) * (front + 2), high - (twoLegs(k) ? 1.5 : 0.24), z - Math.cos(hd) * (front + 2))
+      return
+    }
     if (this.party > 0 || this.mode === 'chase') {
-      const hd = (-this.pose.h * Math.PI) / 180, x = this.px(this.pose.x), z = this.pz(this.pose.y)
-      const [r, up, a] = this.party > 0 ? [this.swing[1] > 2 ? 1.7 : 2.5, this.swing[1], this.swing[0] + Math.sin(this.since * 0.75 - 0.9) * 0.55] : [2.1, 1.3, hd]
-      const ahead = this.party > 0 ? 0 : 0.8
-      const tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'dog' ? (this.pose.z ?? 0) * U : 0, far = 1 + tall * 0.55 + (this.kind === 'drone' ? 0.15 : 0)
-      this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 + tall * 0.4 + air - this.inset * 0.9, z - Math.cos(hd) * ahead)
+      const show = this.party > 0, hd = ((show ? -this.pose.h : -this.swung) * Math.PI) / 180, x = this.px(this.pose.x), z = this.pz(this.pose.y)
+      const arm = this.kind === 'arm', tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'dog' || arm ? (this.pose.z ?? 0) * U : 0, far = 1 + tall * 0.55 + (this.kind === 'drone' ? 0.15 : 0)
+      const narrow = this.camera.aspect < 0.8 ? 1.25 : 1
+      let [r, up, a] = show ? [this.swing[1] > 2 ? 1.7 : 2.5, this.swing[1], this.swing[0] + Math.sin(this.since * 0.75 - 0.9) * 0.55] : [1.75 * narrow, 0.72 * narrow, hd]
+      if (!show) {
+        // Come in closer and higher rather than look through something that stands behind the robot
+        const free = this.clear(a, r * far, up + tall * 0.55 + air)
+        up += (1 - free) * 1.5
+        r *= Math.max(0.3, free)
+      }
+      const ahead = show ? 0 : 1.1
+      this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 + tall * (show ? 0.4 : 0.5) + air - this.inset * 0.9, z - Math.cos(hd) * ahead)
       this.eyeTo.set(x + Math.sin(a) * r * far, up + tall * 0.55 + air, z + Math.cos(a) * r * far)
       return
     }
@@ -824,7 +924,7 @@ export class World {
     const s = this.site, arm = this.kind === 'arm', box = this.mode === 'site' && asp < 1.45 ? this.work() : null
     const W = (box ? box.w : arm ? Math.min(s.w, 158) : s.w) * U, H = (box ? box.h : arm ? Math.min(s.h, 150) : s.h) * U
     const t = Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
-    const tilt = this.mode === 'top' ? 89.5 : s.walled ? 60 : 50
+    const tilt = this.mode === 'top' ? 89.5 : this.mode === 'follow' ? (s.walled ? 52 : 42) : s.walled ? 60 : 50
     const a = (tilt * Math.PI) / 180
     const pad = this.mode === 'top' ? 1.06 : 1.1
     const free = 1 - this.inset
@@ -852,8 +952,18 @@ export class World {
     const dt = Math.min(0.1, (now - this.lastT) / 1000)
     if (busy && this.lastT) this.watchSpeed(now - this.lastT)
     this.lastT = now
+    const turn = ((this.pose.h - this.swung + 540) % 360 + 360) % 360 - 180
+    this.swung += this.still || Math.abs(turn) > 150 ? turn : turn * (1 - Math.exp(-dt * 4.2))
     this.aim()
     this.time += dt
+    // A wider view close behind the robot, and wider still at speed
+    const wide = this.party > 0 ? 32 : this.mode === 'eye' ? 64 : this.mode === 'chase' ? 46 + (this.still ? 0 : Math.min(12, Math.abs(this.pose.v) * 0.12)) : 32
+    if (Math.abs(wide - this.fov) > 0.05) {
+      this.fov += (wide - this.fov) * (this.still || !this.started ? 1 : 1 - Math.exp(-dt * 4))
+      this.camera.fov = this.fov
+      this.camera.updateProjectionMatrix()
+      this.fx.view(this.renderer.domElement.height, this.fov)
+    }
     if (!this.started && this.intro) {
       const [x, , z] = this.near(0), a = (-this.pose.h * Math.PI) / 180 + 0.7
       this.eye.set(x + Math.sin(a) * 1.7, 0.7, z + Math.cos(a) * 1.7)
@@ -863,7 +973,7 @@ export class World {
     if (this.intro > 0) this.intro = Math.max(0, this.intro - dt / 1.7)
     this.party = Math.max(0, this.party - dt)
     this.since += dt
-    const k = !this.started || this.still ? 1 : 1 - Math.exp(-dt * (this.intro > 0 ? 0.6 + (1 - this.intro) * 3 : this.mode === 'chase' ? 5 : 3.2))
+    const k = !this.started || this.still ? 1 : 1 - Math.exp(-dt * (this.intro > 0 ? 0.6 + (1 - this.intro) * 3 : this.mode === 'eye' ? 26 : this.mode === 'chase' ? 7.5 : 3.2))
     this.eye.lerp(this.eyeTo, k)
     this.look.lerp(this.lookTo, k)
     this.started = true
@@ -891,10 +1001,16 @@ export class World {
       for (const m of this.markers) m.tick(this.time, dt)
     }
     this.act(dt, busy)
+    if (this.gates) this.gates.tick(this.time, dt)
+    this.robot.root.visible = this.mode !== 'eye' || this.kind === 'arm' || this.party > 0
+    this.beam.visible &&= this.robot.root.visible
+    if (this.casts && (busy || this.lively) && (this.level === 'high' || (this.even = !this.even))) this.renderer.shadowMap.needsUpdate = true
     this.camera.lookAt(this.look)
+    if (this.mode === 'eye' && !this.still && busy) this.camera.rotateZ(Math.max(-0.05, Math.min(0.05, -this.w * 0.0004)))
     this.renderer.render(this.scene, this.camera)
     return this.eye.distanceToSquared(this.eyeTo) > 0.0004 || this.lively
   }
+  private even = false
   private stoop = 0
   private turned = 0
   private w = 0

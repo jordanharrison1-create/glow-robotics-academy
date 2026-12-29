@@ -40,6 +40,7 @@ export function Jobs({ at }: { at: string }) {
             )
           })}
         </div>
+        <a className="drive-cta sec" href="#drive"><Icon id="wheel" size={30} /><span><b>Test Drive</b><small>Nine courses to drive by hand, one for each robot.</small></span><Icon id="arrow" /></a>
         <section className="sec studio-cta"><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Build your own job</h2><p>Draw a site, set the rules, prove it can be done, then send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Open Mission Studio</a></section>
       </div>
     </div>

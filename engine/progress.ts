@@ -24,10 +24,12 @@ export type Progress = {
   quiz: Record<string, { ok: boolean; t: number }>
   /** The last program that did not pass, so a teacher can see where someone is stuck. */
   last: Record<string, { py: string; t: number }>
+  /** Best time on each Test Drive course, in seconds. */
+  drives: Record<string, number>
 }
 
 export const emptyProgress = (): Progress => ({
-  v: 1, done: {}, xp: {}, reflect: {}, best: {}, tries: {}, hints: {}, slips: {}, days: [], daily: {}, counts: {}, plan: null, look: { finish: 'coral', part: 'none', t: 0 }, passport: [], quiz: {}, last: {},
+  v: 1, done: {}, xp: {}, reflect: {}, best: {}, tries: {}, hints: {}, slips: {}, days: [], daily: {}, counts: {}, plan: null, look: { finish: 'coral', part: 'none', t: 0 }, passport: [], quiz: {}, last: {}, drives: {},
 })
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
@@ -66,6 +68,7 @@ export function cleanProgress(raw: unknown): Progress {
     passport: Array.isArray(r.passport) ? r.passport.filter((x): x is string => typeof x === 'string').slice(0, 12) : [],
     quiz: mapOf(r.quiz, (x) => ({ ok: obj(x).ok === true, t: numb(obj(x).t) }), 120),
     last: mapOf(r.last, (x) => ({ py: text(obj(x).py, 4000), t: numb(obj(x).t) }), 40),
+    drives: mapOf(r.drives, (x) => numb(x, 9999), 60),
   }
 }
 
@@ -95,5 +98,6 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     passport: [...new Set([...a.passport, ...b.passport])],
     quiz: join(a.quiz, b.quiz, (x, y) => (y.t < x.t ? y : x)),
     last: Object.fromEntries(Object.entries(join(a.last, b.last, newer)).sort((x, y) => y[1].t - x[1].t).slice(0, 12)),
+    drives: join(a.drives, b.drives, Math.min),
   }
 }

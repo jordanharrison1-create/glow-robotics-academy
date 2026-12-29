@@ -1,0 +1,93 @@
+import * as T from 'three'
+import type { Gate } from '../../engine/drive.ts'
+import { U } from './units.ts'
+
+// The gates of a Test Drive course: a frame to pass through on the ground, a ring to fly through in the air.
+// The next one is yellow with a slow light running round it, the one after is pale, and passed ones fold away.
+
+const YELLOW = new T.Color('#fcbf1a'), PALE = new T.Color('#c9ced3'), WHITE = new T.Color('#ffffff')
+type One = { g: T.Group; frame: T.MeshBasicMaterial; pane: T.ShaderMaterial; u: { t: { value: number }; c: { value: T.Color }; k: { value: number } }; flash: number; gone: number; dot: T.Mesh | null }
+
+export class Gates {
+  root = new T.Group()
+  next = 0
+  private all: One[]
+  constructor(gates: Gate[], from: { x: number; y: number }, px: (x: number) => number, pz: (y: number) => number) {
+    this.all = gates.map((q, i) => {
+      const a = gates[i - 1] ?? from, b = gates[i + 1] ?? q, air = q.z !== undefined
+      // Face half way between the way in and the way out
+      const l1 = Math.hypot(q.x - a.x, q.y - a.y) || 1, l2 = Math.hypot(b.x - q.x, b.y - q.y) || 1
+      let dx = (q.x - a.x) / l1 + (i < gates.length - 1 ? ((b.x - q.x) / l2) * 0.6 : 0), dy = (q.y - a.y) / l1 + (i < gates.length - 1 ? ((b.y - q.y) / l2) * 0.6 : 0)
+      if (Math.hypot(dx, dy) < 0.3) { dx = (q.x - a.x) / l1; dy = (q.y - a.y) / l1 }
+      const g = new T.Group(), w = q.r * U * 0.86, h = 0.95
+      g.position.set(px(q.x), air ? q.z! * U : 0, pz(q.y))
+      g.rotation.y = Math.atan2(dx, dy)
+      const frame = new T.MeshBasicMaterial({ color: PALE, toneMapped: false, transparent: true })
+      const u = { t: { value: 0 }, c: { value: PALE.clone() }, k: { value: 0 } }
+      const pane = new T.ShaderMaterial({
+        transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: u,
+        vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: air
+          ? 'varying vec2 v; uniform float t,k; uniform vec3 c; void main(){ float r=length(v-.5)*2.; float a=smoothstep(.55,1.,r)*.45+smoothstep(.05,.0,abs(r-fract(t*.55)))*.3*(1.-r*.4); gl_FragColor=vec4(c,a*k); }'
+          : 'varying vec2 v; uniform float t,k; uniform vec3 c; void main(){ float e=abs(v.x-.5)*2.; float a=pow(e,5.)*.5+pow(1.-v.y,3.)*.28+smoothstep(.05,.0,abs(fract(v.y-t*.5)-.5))*.16; gl_FragColor=vec4(c,a*k); }',
+      })
+      let dot: T.Mesh | null = null
+      if (air) {
+        g.add(new T.Mesh(new T.TorusGeometry(w, 0.03, 10, 48), frame), new T.Mesh(new T.CircleGeometry(w, 40), pane))
+        // A thin line to the ground, so the height can be judged
+        const pole = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, q.z! * U - w, 6).translate(0, -w - (q.z! * U - w) / 2, 0), frame)
+        dot = new T.Mesh(new T.RingGeometry(0.1, 0.15, 28).rotateX(-Math.PI / 2).translate(0, 0.03 - q.z! * U, 0), frame)
+        g.add(pole, dot)
+      } else {
+        for (const e of [-1, 1]) {
+          g.add(new T.Mesh(new T.BoxGeometry(0.05, h, 0.05).translate(e * w, h / 2, 0), frame))
+          const foot = new T.Mesh(new T.CylinderGeometry(0.1, 0.13, 0.05, 6).translate(e * w, 0.025, 0), new T.MeshStandardMaterial({ color: '#2a2e34', roughness: 0.6 }))
+          foot.castShadow = true
+          g.add(foot)
+          // Angled top corners, like the panels in the drawings
+          const c = new T.Mesh(new T.BoxGeometry(0.05, 0.22, 0.05), frame)
+          c.position.set(e * (w - 0.07), h + 0.06, 0)
+          c.rotation.z = e * 0.7
+          g.add(c)
+        }
+        g.add(new T.Mesh(new T.BoxGeometry((w - 0.14) * 2, 0.05, 0.05).translate(0, h + 0.13, 0), frame), new T.Mesh(new T.PlaneGeometry(w * 2 - 0.05, h + 0.1).translate(0, (h + 0.1) / 2, 0), pane))
+      }
+      this.root.add(g)
+      return { g, frame, pane, u, flash: 0, gone: 0, dot }
+    })
+    this.reset()
+  }
+  /** Lights the next gate. Returns where the one just passed stands. */
+  pass(i: number): [number, number, number] | null {
+    const o = this.all[i]
+    if (!o) return null
+    o.flash = 1
+    this.next = i + 1
+    return [o.g.position.x, o.g.position.y + (o.dot ? 0 : 0.5), o.g.position.z]
+  }
+  reset(next = 0) {
+    this.next = next
+    this.all.forEach((o, i) => { o.flash = 0; o.gone = i < next ? 1 : 0; o.g.visible = i >= next; o.g.scale.setScalar(1) })
+  }
+  at(i: number) { return this.all[i]?.g.position ?? null }
+  tick(t: number, dt: number) {
+    this.all.forEach((o, i) => {
+      const n = i - this.next
+      o.u.t.value = t
+      if (n < 0) {
+        o.flash = Math.max(0, o.flash - dt * 2)
+        o.gone = Math.min(1, o.gone + dt * 1.8)
+        o.u.k.value = o.flash * 2.4
+        o.frame.color.copy(WHITE)
+        o.frame.opacity = 1 - o.gone
+        o.g.scale.setScalar(1 + o.gone * 0.35)
+        o.g.visible = o.gone < 1
+        return
+      }
+      o.frame.color.copy(n === 0 ? YELLOW : PALE)
+      o.frame.opacity = n === 0 ? 1 : n === 1 ? 0.7 : 0.28
+      o.u.c.value.copy(n === 0 ? YELLOW : PALE)
+      o.u.k.value = n === 0 ? 1 + Math.sin(t * 4) * 0.15 : n === 1 ? 0.22 : 0.05
+    })
+  }
+}
