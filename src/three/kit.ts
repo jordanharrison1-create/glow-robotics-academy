@@ -88,9 +88,9 @@ export function kit(low: boolean, accent: string, glow = '#dff1ff', unit = 0.042
     ? new T.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
     : new T.MeshStandardMaterial({ color, roughness, metalness, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
   // White lamps can burn bright. Coloured ones wash out if they do.
-  const soft = new T.Color(glow).getHSL({ h: 0, s: 0, l: 0 }).l > 0.85 ? 1.5 : 0.55
+  const soft = new T.Color(glow).getHSL({ h: 0, s: 0, l: 0 }).l > 0.85 ? 1.5 : 1.15, hot = soft > 1.4 ? glow : new T.Color(glow).multiplyScalar(0.12).getStyle()
   const own = low ? null : [skin(unit), skin(unit, { color: accent })]
-  const m = { body: own?.[0] ?? mat('#ffffff', 0.55, 0.06, { vertexColors: true }), accent: own?.[1] ?? mat(accent, 0.45, 0.1), glow: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
+  const m = { body: own?.[0] ?? mat('#ffffff', 0.55, 0.06, { vertexColors: true }), accent: own?.[1] ?? mat(accent, 0.45, 0.1), glow: mat(hot, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
   const lines = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42 })
   const pile = new Map<T.Object3D, Partial<Record<keyof typeof m, Geo[]>>>()
   const edge = new Map<T.Object3D, Geo[]>()

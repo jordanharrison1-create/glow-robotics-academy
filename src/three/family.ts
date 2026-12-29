@@ -1,9 +1,11 @@
 import * as T from 'three'
 import type { RobotKind } from '../../engine/types.ts'
-import { both, box, cyl, hull, kit, loft, mark, onX, onY, plain, ring, rod, slab, slabY, slabZ, slashes, tube, wheel, type Kit, type P2 } from './kit.ts'
+import { both, box, cyl, hull, kit, mark, onX, onY, plain, ring, rod, slab, slabY, slabZ, wheel, type Kit } from './kit.ts'
 import { makeExo } from './exo.ts'
 import { mount, type Figure } from './figure.ts'
+import { DOG, makeDog, makeDrone } from './field.ts'
 import { makeHome } from './home.ts'
+import { ARM, makeArm } from './robotarm.ts'
 import { camera, lamps, LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
 import { U } from './units.ts'
 
@@ -27,129 +29,66 @@ function stride(u: number): [number, number] {
   return [-0.5 + k * k * (3 - 2 * k), Math.sin(k * PI)]
 }
 
+// Drawn facing +Z and turned round, so leaning forwards is a positive turn about x in here.
+
 // ---------- Q-04 quadcopter ----------
+const DS = 0.00094
 function drone(k: Kit) {
-  const { add, group, root } = k
-  const body = group(root)
-  add(body, 'dark', slab([[-0.235, 0.15], [-0.15, 0.205], [0.13, 0.215], [0.215, 0.175], [0.215, 0.13], [-0.2, 0.115]], -0.066, 0.066, 0.026), slab([[-0.19, 0.155], [-0.12, 0.182], [0.12, 0.19], [0.18, 0.16], [0.15, 0.118], [-0.15, 0.115]], -0.1, 0.1, 0.02))
-  add(body, 'mid', slab([[-0.15, 0.206], [-0.13, 0.216], [0.04, 0.22], [0.05, 0.205]], -0.045, 0.045, 0.006), slab([[0.07, 0.212], [0.09, 0.224], [0.17, 0.205], [0.2, 0.18]], -0.036, 0.036, 0.005))
-  add(body, 'black', slab([[-0.19, 0.12], [0.17, 0.12], [0.13, 0.095], [-0.15, 0.095]], -0.06, 0.06, 0.012), ...both((e) => rod([e * 0.045, 0.2, 0.15], [e * 0.062, 0.34, 0.205], 0.011, 6, 0.006)))
-  add(body, 'accent', ...both((e) => [slab([[-0.02, 0.198], [0.03, 0.198], [0.05, 0.178], [0.0, 0.178]], e * 0.074, e * 0.092, 0.003), slab([[0.12, 0.19], [0.17, 0.176], [0.165, 0.158], [0.12, 0.165]], e * 0.07, e * 0.09, 0.003)]))
-  lamps(k, body, 0.078, 0.148, -0.198, 0.06, 0.62, 0.32)
-  // The bracketed square on the top plate
-  add(body, 'white', ...[-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [box(0.016, 0.003, 0.005, i * 0.02, 0.2205, -0.05 + j * 0.026), box(0.005, 0.003, 0.016, i * 0.0265, 0.2205, -0.05 + j * 0.02)])))
-  const rotors: T.Group[] = []
-  const blur = new T.MeshBasicMaterial({ color: '#8f989f', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })
-  for (const i of [-1, 1]) for (const j of [-1, 1]) {
-    const x = i * 0.265, z = j * 0.255, a = Math.atan2(i * 0.18, j * 0.17)
-    add(body, 'dark', plain(new T.BoxGeometry(0.036, 0.034, 0.2).rotateY(a).translate(i * 0.165, 0.152, j * 0.158)))
-    add(body, 'mid', plain(new T.BoxGeometry(0.05, 0.046, 0.045).rotateY(a).translate(i * 0.1, 0.152, j * 0.098)), plain(new T.BoxGeometry(0.046, 0.044, 0.035).rotateY(a).translate(i * 0.222, 0.152, j * 0.212)))
-    add(body, 'accent', plain(new T.BoxGeometry(0.0375, 0.008, 0.05).rotateY(a).translate(i * 0.165, 0.152, j * 0.158)))
-    add(body, 'dark', cyl(0.044, 0.05, x, 0.142, z, 'y', 20), cyl(0.046, 0.022, x, 0.188, z, 'y', 20), cyl(0.014, 0.045, x, 0.095, z, 'y', 14, 0.036))
-    add(body, 'glow', cyl(0.0455, 0.013, x, 0.171, z, 'y', 20))
-    add(body, 'mid', cyl(0.036, 0.01, x, 0.204, z, 'y', 20))
-    const r = group(body, x, 0.222, z)
-    const blade = (s: 1 | -1, a0: number, b0: number, w0: number, w1: number) => hull([[a0, 0.002, -w0], [a0, 0.002, w0 * 0.6], [b0, 0.006, -w1], [b0, 0.004, w1 * 0.7], [a0, -0.004, -w0], [a0, -0.002, w0 * 0.6], [b0, 0.001, -w1], [b0, 0, w1 * 0.7]].map(([x0, y0, z0]) => [s * x0, y0, s * z0]))
-    add(r, 'black', cyl(0.019, 0.03, 0, 0, 0, 'y', 16), blade(1, 0.012, 0.075, 0.011, 0.022), blade(1, 0.075, 0.142, 0.022, 0.013), blade(-1, 0.012, 0.075, 0.011, 0.022), blade(-1, 0.075, 0.142, 0.022, 0.013))
-    add(r, 'accent', blade(1, 0.142, 0.158, 0.013, 0.007), blade(-1, 0.142, 0.158, 0.013, 0.007))
-    const d = new T.Mesh(new T.CircleGeometry(0.155, 28).rotateX(-PI / 2), blur)
-    d.position.y = 0.004
-    r.add(d)
-    rotors.push(r)
-  }
-  // Skids, and a camera that stays level while the body tilts
-  add(body, 'black', ...both((e) => [rod([e * 0.06, 0.115, -0.07], [e * 0.15, 0.012, -0.1], 0.011, 6), rod([e * 0.06, 0.115, 0.07], [e * 0.15, 0.012, 0.1], 0.011, 6), rod([e * 0.15, 0.012, -0.125], [e * 0.15, 0.012, 0.125], 0.012, 6)]))
-  const cam = group(body, 0, 0.085, -0.165)
-  add(cam, 'dark', slabZ([[-0.045, 0.01], [-0.03, 0.03], [0.03, 0.03], [0.045, 0.01], [0.045, -0.02], [-0.045, -0.02]], -0.02, 0.02, 0.006), ...both((e) => cyl(0.02, 0.014, e * 0.05, -0.005, 0, 'x', 14)))
-  camera(k, cam, -0.006, -0.045, 0.034)
-  const winch = group(body)
-  add(winch, 'metal', cyl(0.004, 1, 0, -0.5, 0, 'y', 6))
-  k.build()
+  const x = makeDrone(k.low), { body, cam, ...rotor } = x.joints
+  mount(k, x, DS)
+  const spins = Object.values(rotor), blur = new T.MeshBasicMaterial({ color: '#8f989f', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })
+  for (const r of spins) r.add(new T.Mesh(new T.RingGeometry(26, 210, 36).rotateX(-PI / 2), blur))
+  const winch = new T.Mesh(new T.CylinderGeometry(4, 4, 1, 6).translate(0, -0.5, 0), new T.MeshStandardMaterial({ color: '#8f959b', metalness: 0.7, roughness: 0.4 }))
+  winch.scale.y = 110; winch.position.y = -40
+  body.add(winch)
   let spin = 0, tilt = 0, roll = 0, power = 0
   return (s: Motion) => {
     const up = s.z > 0.3 || s.busy
     power = ease(power, up ? 1 : 0, s.dt, up ? 5 : 1.6)
     spin += s.dt * power * 46
-    rotors.forEach((r, i) => (r.rotation.y = spin * (i === 0 || i === 3 ? 1 : -1)))
-    blur.opacity = power * 0.3
-    tilt = ease(tilt, s.z > 0.3 ? -s.v * 0.0085 : 0, s.dt, 6)
-    roll = ease(roll, s.z > 0.3 ? -s.w * 0.0012 : 0, s.dt, 6)
-    const air = Math.min(1, s.z / 8)
+    // Neighbours turn opposite ways, as on a real quadcopter
+    spins.forEach((r, i) => (r.rotation.y = spin * (i === 0 || i === 3 ? 1 : -1)))
+    blur.opacity = power * 0.26
+    tilt = ease(tilt, s.z > 0.3 ? s.v * 0.0085 : 0, s.dt, 6)
+    roll = ease(roll, s.z > 0.3 ? s.w * 0.0012 : 0, s.dt, 6)
     body.rotation.set(tilt, 0, roll)
-    body.position.y = air * Math.sin(s.t * 2.3) * 0.018
+    body.position.y = x.at.body.y + (Math.min(1, s.z / 8) * Math.sin(s.t * 2.3) * 0.018) / DS
     cam.rotation.x = -tilt
     winch.visible = s.hold > 0
-    winch.scale.y = 0.1
   }
 }
 
 // ---------- K-09 quadruped ----------
+const KS = 0.00095
 function dog(k: Kit) {
-  const { add, group, root } = k
-  const body = group(root)
-  const A = 0.27, B = 0.29, HX = 0.135, HZ = 0.235
-  add(body, 'dark', slab([[-0.27, 0.06], [-0.2, 0.09], [0.24, 0.09], [0.31, 0.05], [0.3, -0.03], [0.22, -0.075], [-0.2, -0.075], [-0.28, -0.03]], -0.085, 0.085, 0.022))
-  add(body, 'black', slab([[-0.14, -0.06], [0.14, -0.06], [0.1, -0.105], [-0.1, -0.105]], -0.065, 0.065, 0.014), slab([[-0.33, 0.05], [-0.24, 0.06], [-0.24, -0.02], [-0.32, 0.0]], -0.045, 0.045, 0.01))
-  const side: P2[] = [[-0.13, 0.045], [-0.1, 0.07], [0.09, 0.07], [0.12, 0.045], [0.12, -0.03], [0.09, -0.055], [-0.1, -0.055], [-0.13, -0.03]]
-  add(body, 'mid', ...both((e) => slab(side, e * 0.08, e * 0.116, 0.014)))
-  add(body, 'white', ...both((e) => mark(0.075, onX(e * 0.118, 0.006, -0.005))))
-  add(body, 'accent', slab([[0.145, 0.094], [0.19, 0.094], [0.19, 0.04], [0.145, 0.04]], -0.09, 0.09, 0.006), ...both((e) => slab([[0.145, -0.03], [0.19, -0.03], [0.2, -0.062], [0.15, -0.075]], e * 0.06, e * 0.092, 0.005)))
-  add(body, 'mid', slab([[-0.19, 0.09], [-0.17, 0.104], [0.1, 0.104], [0.12, 0.088]], -0.05, 0.05, 0.006))
-  add(body, 'black', ...both((e) => [rod([e * 0.04, 0.1, -0.12], [e * 0.04, 0.142, -0.09], 0.008, 6), rod([e * 0.04, 0.142, -0.09], [e * 0.04, 0.142, 0.06], 0.008, 6), rod([e * 0.04, 0.142, 0.06], [e * 0.04, 0.1, 0.09], 0.008, 6), rod([e * 0.045, 0.09, 0.225], [e * 0.055, 0.245, 0.27], 0.011, 8, 0.007)]), rod([-0.04, 0.142, -0.09], [0.04, 0.142, -0.09], 0.008, 6))
-  add(body, 'led', box(0.03, 0.012, 0.02, 0, 0.107, 0.05))
-  const head = group(body, 0, 0.1, -0.35)
-  add(head, 'dark', slab([[-0.215, -0.01], [-0.18, 0.04], [-0.06, 0.092], [0.05, 0.088], [0.08, 0.03], [0.04, -0.03], [-0.08, -0.045], [-0.2, -0.045]], -0.078, 0.078, 0.03))
-  add(head, 'mid', slab([[-0.17, 0.047], [-0.06, 0.096], [0.03, 0.094], [0.03, 0.08], [-0.16, 0.036]], -0.04, 0.04, 0.005), ...both((e) => [cyl(0.034, 0.02, e * 0.08, 0.025, 0.02, 'x', 20)]))
-  add(head, 'black', slab([[-0.2, -0.04], [-0.1, -0.04], [-0.09, -0.075], [-0.12, -0.1], [-0.19, -0.095]], -0.05, 0.05, 0.012), ...both((e) => cyl(0.018, 0.024, e * 0.08, 0.025, 0.02, 'x', 14)), rod([0, -0.02, 0.0], [0, -0.06, 0.12], 0.045, 12))
-  add(head, 'glow', ...both((e) => hull([[0.074, 0.0, -0.165], [0.087, 0.026, -0.05], [0.087, 0.048, -0.05], [0.076, 0.026, -0.165], [0.04, -0.002, -0.213], [0.04, 0.018, -0.209], [0.06, 0.016, -0.04]].map(([x, y, z]) => [e * x, y, z]))))
-  camera(k, head, -0.066, -0.212, 0.028)
-  const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => {
-    const e = i as 1 | -1, hip = group(body, i * HX, 0, j * HZ)
-    add(hip, 'black', cyl(0.06, 0.05, i * -0.012, 0, 0, 'x', 20))
-    const thigh = group(hip, i * 0.03, 0, 0)
-    add(thigh, 'dark', cyl(0.066, 0.052, 0, 0, 0, 'x', 14), ...loft([[0.03, 0.03, 0.05], [-0.05, 0.034, 0.062], [-0.15, 0.029, 0.045], [-A + 0.03, 0.022, 0.03]]))
-    add(thigh, 'mid', cyl(0.04, 0.058, 0, 0, 0, 'x', 14))
-    add(thigh, 'accent', slab([[0.03, 0.035], [0.05, 0.01], [0.04, -0.06], [0.015, -0.13], [0.004, -0.13], [0.018, -0.05]], e * 0.026, e * 0.04, 0.003), slab([[0.03, 0.035], [-0.01, 0.045], [-0.03, 0.03], [0.02, 0.018]], e * 0.026, e * 0.04, 0.003))
-    add(thigh, 'metal', cyl(0.036, 0.06, 0, -A, 0, 'x', 20))
-    add(thigh, 'black', cyl(0.02, 0.066, 0, -A, 0, 'x', 14))
-    const shin = group(thigh, 0, -A, 0)
-    add(shin, 'dark', ...loft([[-0.02, 0.018, 0.022], [-0.06, 0.024, 0.032], [-0.13, 0.021, 0.026], [-0.165, 0.014, 0.016]]), ...loft([[-0.16, 0.013, 0.014], [-0.2, 0.017, 0.02], [-B + 0.035, 0.013, 0.015]]))
-    add(shin, 'accent', slab([[-0.036, -0.05], [-0.026, -0.05], [-0.022, -0.13], [-0.03, -0.12]], -0.013, 0.013, 0.003))
-    const foot = group(shin, 0, -B + 0.024, 0)
-    add(foot, 'mid', cyl(0.018, 0.04, 0, 0.006, 0, 'x', 14))
-    add(foot, 'dark', slab([[-0.062, -0.052], [-0.055, -0.03], [-0.015, 0.0], [0.02, -0.004], [0.034, -0.03], [0.034, -0.052]], -0.028, 0.028, 0.008))
-    add(foot, 'black', slab([[-0.064, -0.053], [0.036, -0.053], [0.036, -0.044], [-0.062, -0.044]], -0.03, 0.03, 0.003))
-    return { hip, thigh, shin, foot, i, j, y: 0 }
-  })
-  k.build()
-  let phase = 0, amp = 0, turn = 0, high = 0.47, pitch = 0, lift = 0.09
+  const x = makeDog(k.low), j = x.joints, A = DOG.thigh * KS, B = DOG.shin * KS, HZ = DOG.reach * KS, TALL = DOG.hip * KS
+  mount(k, x, KS)
+  const legs = (['F', 'B'] as const).flatMap((f) => (['R', 'L'] as const).map((e) => ({ thigh: j[`thigh${f}${e}`], shin: j[`shin${f}${e}`], foot: j[`foot${f}${e}`], i: e === 'R' ? -1 : 1, j: f === 'F' ? -1 : 1, y: 0 })))
+  let phase = 0, amp = 0, turn = 0, high = TALL, pitch = 0, lift = 0.09, y = 0
   return (s: Motion) => {
     const speed = Math.abs(s.v) * U, S = 0.3
     amp = ease(amp, Math.min(1, speed / 0.25), s.dt)
     turn = ease(turn, Math.min(1, Math.abs(s.w) / 60), s.dt)
     phase += (Math.max(speed, Math.abs(s.w) * 0.0055) * s.dt * Math.sign(s.v || 1)) / (S * 2)
-    high = ease(high, s.stance === 'crouch' ? 0.255 : s.stance === 'climb' ? 0.5 : 0.47, s.dt, 7)
-    lift = ease(lift, s.stance === 'climb' ? 0.26 : s.stance === 'crouch' ? 0.045 : 0.085, s.dt)
+    high = ease(high, s.stance === 'crouch' ? 0.27 : s.stance === 'climb' ? TALL + 0.015 : TALL, s.dt, 7)
+    lift = ease(lift, s.stance === 'climb' ? 0.24 : s.stance === 'crouch' ? 0.045 : 0.085, s.dt)
     // The body leans to match the ground under its feet
     const front = s.ground(0, -HZ), rear = s.ground(0, HZ)
     pitch = ease(pitch, Math.atan2(front - rear, HZ * 2) * 0.8, s.dt, 7)
-    const y = (body.position.y = ease(body.position.y || high, high + (front + rear) / 2, s.dt, 9))
-    body.rotation.x = pitch
-    const breathe = (1 - amp) * Math.sin(s.t * 1.8) * 0.006
-    body.position.y += breathe
-    body.rotation.z = Math.sin(phase * PI * 4) * 0.02 * amp
+    y = ease(y || high, high + (front + rear) / 2, s.dt, 9)
+    j.body.position.y = (y + (1 - amp) * Math.sin(s.t * 1.8) * 0.006) / KS
+    j.body.rotation.set(-pitch, 0, -Math.sin(phase * PI * 4) * 0.02 * amp)
     for (const g of legs) {
       const [f, l] = stride(phase + (g.i * g.j > 0 ? 0 : 0.5))
       const fore = f * S * amp, up = l * lift * Math.max(amp, turn * 0.7)
       g.y = ease(g.y, s.ground(g.i * 0.16, g.j * HZ - fore), s.dt, 24)
       const hipY = y + Math.sin(pitch) * -g.j * HZ
-      const down = hipY - g.y - up - 0.028
-      const [a, k] = bend(fore, down, A, B, -1)
-      g.thigh.rotation.x = a - pitch
-      g.shin.rotation.x = k
-      g.foot.rotation.x = -(a + k) - (l ? 0.3 * amp * (f < 0 ? 1 : -0.7) : 0)
+      const [a, b] = bend(fore, hipY - g.y - up - DOG.ankle * KS, A, B, -1)
+      g.thigh.rotation.x = -a + pitch
+      g.shin.rotation.x = -b
+      g.foot.rotation.x = a + b + (l ? 0.3 * amp * (f < 0 ? 1 : -0.7) : 0)
     }
-    head.rotation.set((1 - amp) * Math.sin(s.t * 0.7) * 0.05 - pitch * 0.5, (1 - amp) * Math.sin(s.t * 0.45) * 0.22, 0)
+    j.head.rotation.set((amp - 1) * Math.sin(s.t * 0.7) * 0.05 + pitch * 0.5, (1 - amp) * Math.sin(s.t * 0.45) * 0.22, 0)
   }
 }
 
@@ -195,83 +134,22 @@ const worker = (k: Kit) => walker(k, makeExo(true, k.low), 0.00197, 0.06)
 // ---------- A-01 factory arm ----------
 export const SHOULDER = 30 * U
 function arm(k: Kit) {
-  const { add, group, root } = k
-  const A = 58 * U, B = 58 * U, TOOL = 14 * U
-  // The base is bolted down, so it stays put while everything above it turns
-  const base = group(root)
-  const oct = (r: number, c = 0.42): P2[] => [[-r, -r * c], [-r * c, -r], [r * c, -r], [r, -r * c], [r, r * c], [r * c, r], [-r * c, r], [-r, r * c]]
-  add(base, 'black', slabY(oct(0.47), 0, 0.06, 0.014))
-  add(base, 'dark', hull([...oct(0.44).map(([x, z]) => [x, 0.05, z]), ...oct(0.36).map(([x, z]) => [x, 0.3, z])]))
-  for (let i = 0; i < 4; i++) {
-    const turn = (g: T.BufferGeometry) => g.rotateY((i * PI) / 2)
-    add(base, 'accent', ...both((e) => turn(hull([[0.19, 0.075, -0.445], [0.13, 0.075, -0.447], [0.19, 0.24, -0.392], [0.15, 0.24, -0.392], [0.1, 0.21, -0.402], [0.12, 0.24, -0.392], [0.19, 0.075, -0.42], [0.19, 0.24, -0.37]].map(([x, y, z]) => [e * x, y, z])))))
-    add(base, 'black', turn(box(0.13, 0.05, 0.01, 0, 0.18, -0.408, -0.31)))
-    add(base, 'metal', ...both((e) => turn(cyl(0.02, 0.02, e * 0.34, 0.068, -0.3, 'y', 6))))
-  }
-  add(base, 'metal', cyl(0.35, 0.03, 0, 0.312, 0, 'y', 40))
-  add(root, 'mid', cyl(0.33, 0.05, 0, 0.352, 0, 'y', 40), cyl(0.3, 0.05, 0, 0.4, 0, 'y', 40))
-  add(root, 'black', ring(0.335, 0.012, 0, 0.352, 0, 'y', 40))
-  // Turret with the big shoulder joint
-  const S = SHOULDER
-  add(root, 'accent', ...both((e) => slab([[0.3, 0.42], [0.33, 0.62], [0.16, S + 0.17], [-0.12, S + 0.2], [-0.24, S], [-0.22, 0.6], [-0.28, 0.42]], e * 0.2, e * 0.3, 0.03)))
-  add(root, 'dark', slab([[0.34, 0.42], [0.34, 0.7], [0.2, S], [-0.05, 0.72], [-0.28, 0.5], [-0.28, 0.42]], -0.2, 0.2, 0.03), ...both((e) => cyl(0.2, 0.04, e * 0.315, S, 0, 'x', 36)))
-  add(root, 'mid', ...both((e) => cyl(0.15, 0.03, e * 0.335, S, 0, 'x', 32)))
-  add(root, 'black', ...both((e) => [...[0, 1, 2].map((i) => box(0.004, 0.012, 0.09, e * 0.302, 0.5 + i * 0.03, 0.16)), ...[0, 1, 2, 3, 4, 5].map((i) => cyl(0.013, 0.02, e * 0.345, S + Math.cos((i * PI) / 3) * 0.115, Math.sin((i * PI) / 3) * 0.115, 'x', 6))]))
-  add(root, 'led', cyl(0.028, 0.05, 0.22, S + 0.2, 0.12, 'y', 14, 0.022))
-  const joint = (g: T.Object3D, r: number, w: number) => {
-    add(g, 'accent', cyl(r, w, 0, 0, 0, 'x', 36))
-    add(g, 'dark', cyl(r * 0.76, w * 1.12, 0, 0, 0, 'x', 32))
-    add(g, 'black', ...both((e) => [0, 1, 2, 3, 4, 5].map((i) => cyl(r * 0.07, 0.02, e * w * 0.56, Math.cos((i * PI) / 3) * r * 0.55, Math.sin((i * PI) / 3) * r * 0.55, 'x', 6))))
-  }
-  const upper = group(root, 0, S, 0)
-  add(upper, 'dark', cyl(0.18, 0.38, 0, 0, 0, 'x', 32), ...loft([[0.05, 0.19, 0.22], [0.4, 0.18, 0.21], [A * 0.62, 0.155, 0.175], [A - 0.1, 0.14, 0.15]], 0.35))
-  add(upper, 'accent', ...loft([[0.24, 0.192, 0.226], [0.31, 0.19, 0.223]], 0.35), ...loft([[0.39, 0.187, 0.217], [0.46, 0.184, 0.212]], 0.35))
-  add(upper, 'silver', ...loft([[0.31, 0.188, 0.222], [0.39, 0.186, 0.217]], 0.35))
-  add(upper, 'mid', ...both((e) => slab([[-0.06, 0.62], [0.06, 0.62], [0.05, A - 0.32], [-0.05, A - 0.32]], e * 0.13, e * 0.172, 0.012)))
-  add(upper, 'black', tube([[0.1, 0.1, 0.17], [0.12, 0.35, 0.31], [0.1, 0.8, 0.27], [0.09, 1.25, 0.28], [0.08, A - 0.12, 0.2]], 0.034))
-  add(upper, 'accent', ...[0.36, 0.84, 1.3].map((y) => box(0.09, 0.05, 0.09, 0.1, y, y === 0.36 ? 0.305 : 0.275)))
-  const fore = group(upper, 0, A, 0)
-  joint(fore, 0.25, 0.36)
-  add(fore, 'dark', ...loft([[0.1, 0.155, 0.2], [0.45, 0.145, 0.175], [B * 0.55, 0.12, 0.14]], 0.35), ...loft([[B * 0.55, 0.1, 0.115], [B - 0.08, 0.09, 0.095]], 0.35))
-  add(fore, 'accent', ...loft([[B * 0.52, 0.134, 0.152], [B * 0.68, 0.118, 0.134]], 0.35), ...both((e) => slab([[-0.12, 0.2], [0.02, 0.2], [-0.06, 0.4], [-0.135, 0.4]], e * 0.12, e * 0.166, 0.008)))
-  // The factory mark and hazard bars run along the link
-  const lay = (e: 1 | -1, y: number) => (g: T.BufferGeometry) => g.rotateZ(-PI / 2 * e).rotateY((e * PI) / 2).translate(e * 0.15, y, 0.02)
-  add(fore, 'white', ...both((e) => [box(0.11, 0.034, 0.006, 0, -0.02, 0), ...[-1, 0, 1].map((i) => hull([[-0.018, 0, -0.003], [0.018, 0, -0.003], [0.018, 0.03, -0.003], [-0.018, 0, 0.003], [0.018, 0, 0.003], [0.018, 0.03, 0.003]].map(([a, c, d]) => [a + i * 0.037, c - 0.003, d]))), box(0.016, 0.08, 0.006, 0.043, 0.02, 0)].map(lay(e, 0.56))))
-  add(fore, 'accent', ...both((e) => slashes(4, 0.05, lay(e, 0.78))))
-  add(fore, 'black', tube([[0.06, -0.12, 0.2], [0.07, 0.1, 0.26], [0.07, 0.6, 0.24], [0.06, 1.2, 0.21], [0.05, B - 0.1, 0.13], [0.04, B, 0.11]], 0.03))
-  add(fore, 'accent', ...[0.16, 1.16].map((y) => box(0.08, 0.05, 0.08, 0.07, y, y < 1 ? 0.255 : 0.2)))
-  const wrist = group(fore, 0, B, 0)
-  joint(wrist, 0.135, 0.25)
-  const tool = group(wrist)
-  add(tool, 'dark', cyl(0.085, 0.09, 0, -0.135, 0, 'y', 28), cyl(0.07, 0.06, 0, -0.235, 0, 'y', 28))
-  add(tool, 'metal', cyl(0.095, 0.02, 0, -0.18, 0, 'y', 28))
-  add(tool, 'accent', cyl(0.09, 0.03, 0, -0.205, 0, 'y', 28))
-  add(tool, 'dark', slabY([[-0.15, -0.045], [-0.12, -0.065], [0.12, -0.065], [0.15, -0.045], [0.15, 0.045], [0.12, 0.065], [-0.12, 0.065], [-0.15, 0.045]], -0.31, -0.25, 0.01))
-  add(tool, 'accent', box(0.12, 0.022, 0.136, 0, -0.282, 0))
-  const fingers = [-1, 1].map((i) => {
-    const e = i as 1 | -1, f = group(tool, i * 0.13, -0.27, 0), L = TOOL - 0.27 + 0.1
-    add(f, 'mid', hull([[-0.02, 0, -0.045], [0.02, 0, -0.045], [-0.02, 0, 0.045], [0.02, 0, 0.045], [0.05, -L * 0.45, -0.045], [0.05, -L * 0.45, 0.045], [0.005, -L * 0.45, -0.045], [0.005, -L * 0.45, 0.045]].map(([x, y, z]) => [e * x, y, z])), hull([[0.05, -L * 0.45, -0.045], [0.05, -L * 0.45, 0.045], [0.005, -L * 0.45, -0.045], [0.005, -L * 0.45, 0.045], [-0.016, -L, -0.03], [-0.016, -L, 0.03], [0.004, -L, -0.03], [0.004, -L, 0.03]].map(([x, y, z]) => [e * x, y, z])))
-    add(f, 'metal', cyl(0.024, 0.1, e * 0.026, -L * 0.45, 0, 'z', 14))
-    add(f, 'black', ...[0, 1, 2, 3].map((n) => box(0.012, 0.012, 0.06, e * (-0.012 + n * 0.004), -L + 0.02 + n * 0.028, 0)))
-    return { f, i }
-  })
-  k.build()
-  let r = 45, z = 45, grip = 0.2
+  const x = makeArm(k.low), { base, upper, fore, wrist, fingerR, fingerL } = x.joints, S = ARM.scale
+  const A = ARM.link * S, TOOL = ARM.tool * S
+  mount(k, x, S)
+  let grip = 0.2
   return (s: Motion) => {
-    base.rotation.y = -root.rotation.y
-    r = s.reach
-    z = s.z
+    // The base is bolted down, so it stays put while everything above it turns
+    base.rotation.y = -k.root.rotation.y
     // Work back from where the gripper is to the angles of the shoulder and elbow
-    const out = r * U, up = z * U + TOOL - SHOULDER
-    const d = Math.min(A + B - 1e-3, Math.hypot(out, up))
-    const lift = Math.atan2(up, out), a1 = Math.acos((A * A + d * d - B * B) / (2 * A * d)), a2 = Math.acos((A * A + B * B - d * d) / (2 * A * B))
-    // Angles from straight up, leaning forward (-Z)
-    const first = PI / 2 - (lift + a1), second = PI - a2
-    upper.rotation.x = -first
-    fore.rotation.x = -second
-    wrist.rotation.x = first + second
-    grip = ease(grip, s.hold > 0 ? s.hold * U * 0.5 + 0.034 : 0.21, s.dt, 14)
-    for (const g of fingers) g.f.position.x = g.i * grip
+    const out = s.reach * U, up = s.z * U + TOOL - SHOULDER, d = Math.min(A * 2 - 1e-3, Math.hypot(out, up))
+    const first = PI / 2 - (Math.atan2(up, out) + Math.acos(d / (2 * A))), second = PI - Math.acos(1 - (d * d) / (2 * A * A))
+    upper.rotation.x = first
+    fore.rotation.x = second
+    wrist.rotation.x = -first - second
+    grip = ease(grip, s.hold > 0 ? s.hold * U * 0.5 + 0.02 : 0.19, s.dt, 14)
+    fingerR.position.x = grip / S
+    fingerL.position.x = -grip / S
   }
 }
 
@@ -360,10 +238,12 @@ function mower(k: Kit) {
 }
 
 /** The colour each unit was designed in, and the colour of its lamps. */
-const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#d9dcdf', '#e4f3ff'], dog: ['#f5a300', '#ffa200'], drone: ['#f59a00', '#ff9a00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
+const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#d9dcdf', '#e4f3ff'], dog: ['#ffb000', '#ff9d00'], drone: ['#ffb000', '#ff9d00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
+/** How big a scratch is, in the units each one is modelled in. */
+const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14 }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
-  const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, kind === 'worker' || kind === 'humanoid' ? 38 : undefined), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
+  const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
   return {
     root: k.root, parts: noParts(), wheels: [], tick,
     setFinish: (hex) => void k.m.accent.color.set(!hex || hex === ORIGINAL ? paint : hex),

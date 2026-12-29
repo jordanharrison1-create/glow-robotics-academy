@@ -65,7 +65,7 @@ export const twin = (...g: Geo[]) => g.flatMap((q) => [q, flip(q)])
 /** Height, half width, half depth, centre z, centre x. */
 type Hoop = [number, number, number, number?, number?]
 const around = ([y, w, d, z = 0, x = 0]: Hoop, a: number, out = 0): V => { const s = Math.sin(a), c = Math.cos(a), k = 1 / (Math.abs(s) ** 2.6 + Math.abs(c) ** 2.6) ** (1 / 2.6); return [x + s * k * (w + out), y, z + c * k * (d + out)] }
-const sheet = (rows: V[][], shut: boolean) => {
+export const sheet = (rows: V[][], shut: boolean) => {
   const out: number[] = [], tri = (...v: V[]) => v.forEach((q) => out.push(...q))
   for (let i = 1; i < rows.length; i++) for (let j = 1; j < rows[0].length; j++) { const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]; tri(a, c, b); tri(b, c, d) }
   if (shut) for (const [r, up] of [[rows[0], true], [rows[rows.length - 1], false]] as const) { const m = r.slice(1).reduce((s, v) => [s[0] + v[0] / (r.length - 1), s[1] + v[1] / (r.length - 1), s[2] + v[2] / (r.length - 1)] as V, [0, 0, 0] as V); for (let j = 1; j < r.length; j++) if (up) tri(m, r[j - 1], r[j]); else tri(m, r[j], r[j - 1]) }
@@ -97,6 +97,54 @@ export const shellOf = (hoops: [...Required<Hoop>, number, number][], thick = 3,
   const rows = [line(hoops[0], -1, 0), ...hoops.map((h, i) => line(h, thick, i === 0 ? -dir * thick * 0.8 : i === n - 1 ? dir * thick * 0.8 : 0)), line(hoops[n - 1], -1, 0)]
   return sheet(rows, false)
 }
+
+/** Turns a closed shape the right way out. */
+const outward = (g: Geo) => {
+  const a = plain(g).getAttribute('position').array as Float32Array
+  let v = 0
+  for (let i = 0; i < a.length; i += 9) v += a[i] * (a[i + 4] * a[i + 8] - a[i + 5] * a[i + 7]) - a[i + 1] * (a[i + 3] * a[i + 8] - a[i + 5] * a[i + 6]) + a[i + 2] * (a[i + 3] * a[i + 7] - a[i + 4] * a[i + 6])
+  if (v < 0) for (let i = 0; i < a.length; i += 9) for (let j = 0; j < 3; j++) { const t = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = t }
+  return g
+}
+/** A plate of any outline, notches included, seen from the side as [z, y] and lying between two values of x. `arc` rounds nothing: give the points. */
+export const cutX = (pts: P2[], x0: number, x1: number, bevel = 2, holes: P2[][] = []) => {
+  const sh = new T.Shape(pts.map(([u, v]) => new T.Vector2(u, v))), lo = Math.min(x0, x1), w = Math.abs(x1 - x0), b = Math.min(bevel, w * 0.45)
+  sh.holes.push(...holes.map((h) => new T.Path(h.map(([u, v]) => new T.Vector2(u, v)))))
+  const g = plain(new T.ExtrudeGeometry(sh, { depth: w - b * 2, bevelEnabled: b > 0, bevelSize: b, bevelOffset: -b, bevelThickness: b, bevelSegments: 1, curveSegments: 1 })), a = g.getAttribute('position').array as Float32Array
+  for (let i = 0; i < a.length; i += 3) { const u = a[i]; a[i] = lo + b + a[i + 2]; a[i + 2] = u }
+  return outward(g)
+}
+/** Part of a flat ring about an axle, as an outline [z, y]. Angles in degrees from the top, going forwards. */
+export const bow = (z: number, y: number, r: number, a: number, b: number, n = 16): P2[] => Array.from({ length: n + 1 }, (_, i) => { const t = ((a + ((b - a) * i) / n) * PI) / 180; return [z + Math.sin(t) * r, y + Math.cos(t) * r] })
+/** A flat panel lying on any facet: corners in order, how far it stands proud, and how much its rim is cut back. */
+export const panel = (pts: V[], up: number, cut: number, away: V = [0, 0, 0], sink = 4) => {
+  const p = pts.map((v) => new T.Vector3(...v)), c = p.reduce((s, v) => s.add(v), new T.Vector3()).divideScalar(p.length), n = new T.Vector3()
+  p.forEach((v, i) => n.add(v.clone().sub(c).cross(p[(i + 1) % p.length].clone().sub(c))))
+  n.normalize()
+  if (n.dot(c.clone().sub(new T.Vector3(...away))) < 0) n.negate()
+  return hull(p.flatMap((v) => { const d = c.clone().sub(v), inn = v.clone().addScaledVector(d, Math.min(0.5, cut / d.length())); return [v.clone().addScaledVector(n, -sink), v.clone().addScaledVector(n, Math.max(0, up - cut * 0.7)), inn.addScaledVector(n, up)].map((q) => [q.x, q.y, q.z]) }))
+}
+/** Leaves out triangles with no area, which a turned part has where it closes on its axle. */
+const whole = (g: Geo) => {
+  const a = g.getAttribute('position').array, out: number[] = [], p = [new T.Vector3(), new T.Vector3(), new T.Vector3()], near = (v: number) => (Math.abs(v) < 1e-6 ? 0 : v)
+  for (let i = 0; i < a.length; i += 9) {
+    p.forEach((v, j) => v.set(near(a[i + j * 3]), near(a[i + j * 3 + 1]), near(a[i + j * 3 + 2])))
+    if (p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).length() > 1e-5) p.forEach((v) => out.push(v.x, v.y, v.z))
+  }
+  return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(out, 3)) as Geo
+}
+/** A turned part: outline as [radius, distance along the axle]. */
+export const spin = (line: P2[], x: number, y: number, z: number, axis: 'x' | 'y' | 'z' = 'y', seg = 28) => {
+  const g = new T.LatheGeometry(line.map(([r, h]) => new T.Vector2(r, h)), seg)
+  if (axis === 'x') g.rotateZ(-PI / 2)
+  if (axis === 'z') g.rotateX(PI / 2)
+  return outward(whole(plain(g))).translate(x, y, z)
+}
+/** A blade with a twist in it: distance out, chord in front, chord behind, thickness, twist in radians. */
+export const wing = (st: [number, number, number, number, number][]) => outward(sheet(st.map(([r, f, b, t, w]) => {
+  const c = Math.cos(w), s = Math.sin(w), sec: P2[] = [[f, 0], [f * 0.5, t], [-b * 0.4, t * 0.8], [-b, 0], [-b * 0.4, -t * 0.3], [f * 0.5, -t * 0.5], [f, 0]]
+  return sec.map(([u, v]): V => [r, u * s + v * c, u * c - v * s])
+}), true))
 
 /** Collects parts. `own` names the colour a student may repaint, which is kept as shapes of its own. */
 export function figure(hues: Hues, low = false, own = '', crease = 24) {
