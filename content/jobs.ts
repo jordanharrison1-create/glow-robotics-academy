@@ -133,7 +133,7 @@ export const JOBS: Level[] = [
   job({
     id: 'j-wh-counter', grade: 3, title: 'How many steps?', client: 'Data team', skill: 'Variables', sites: [S.whStop(30), S.whStop(62)],
     brief: 'Drive in 10 cm steps until the crate is less than 20 cm away. Count the steps in a variable and show the count on the robot.',
-    checks: [{ k: 'uses', what: 'var' }, { k: 'uses', what: 'show' }, { k: 'gap', min: 5, max: 20 }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 5 }],
+    checks: [{ k: 'uses', what: 'var' }, { k: 'gap', min: 5, max: 20 }, { k: 'tally', cm: 10 }], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 5 }],
     hints: ['The count starts at 0. When should it go up?', 'Inside the loop, do two things: drive 10, then add 1 to the count.', 'Set steps to 0. Repeat until distance is less than 20: drive 10, change steps by 1. Then show steps.'],
     model: 'steps = 0\nwhile robot.distance() >= 20:\n    robot.drive(10)\n    steps += 1\nrobot.show(steps)', wrong: ['robot.drive(80)\nrobot.show(8)', 'steps = 0\nwhile robot.distance() >= 60:\n    robot.drive(10)\n    steps += 1\nrobot.show(steps)', 'steps = 0\nwhile robot.distance() >= 20:\n    robot.drive(10)\n    steps += 1'],
   }),

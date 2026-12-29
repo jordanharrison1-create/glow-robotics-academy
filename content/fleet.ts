@@ -70,7 +70,7 @@ export const FLEET_JOBS: Level[] = [
   job({
     id: 'f-drone-tower', grade: 2, title: 'Inspect the turbine', client: 'Wind farm engineer', skill: 'Loops in the air', sites: [F.windTower], blocks: [...FLY, 'beep', 'repeat'],
     brief: 'Check all four sides of the tower without anyone climbing it. Fly up to between 90 and 110 cm, take a photo (beep) at each corner of a square, then land where you started.',
-    checks: [{ k: 'did', what: 'beep', n: 4, high: [90, 110] }, { k: 'did', what: 'land', zone: 'landing pad' }, { k: 'uses', what: 'repeat' }], stars: [nobump, { k: 'maxBlocks', n: 6 }],
+    checks: [{ k: 'did', what: 'beep', n: 4, high: [90, 110], apart: 40 }, { k: 'did', what: 'land', zone: 'landing pad' }, { k: 'uses', what: 'repeat' }], stars: [nobump, { k: 'maxBlocks', n: 6 }],
     hints: ['A square is one side and one turn, four times. What goes before the loop, and what goes after it?', 'Up 100, then repeat 4: beep, fly along one side, turn right. Then come down.', 'Each side is 60 cm. That leaves the drone back over the pad, ready to go down 100.'],
     model: 'robot.up(100)\nfor i in range(4):\n    robot.beep()\n    robot.drive(60)\n    robot.turn(90)\nrobot.down(100)', wrong: ['robot.up(50)\nfor i in range(4):\n    robot.beep()\n    robot.drive(60)\n    robot.turn(90)\nrobot.down(50)', 'for i in range(4):\n    robot.up(100)\n    robot.beep()\n    robot.drive(60)\n    robot.turn(90)\nrobot.down(100)', 'robot.up(100)\nfor i in range(4):\n    robot.beep()\n    robot.drive(60)\n    robot.turn(90)'],
   }),

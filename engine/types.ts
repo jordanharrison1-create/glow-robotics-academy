@@ -108,6 +108,8 @@ export type Check =
   | { k: 'uses'; what: StmtKind | `sensor:${SensorName}` | 'var' | 'def'; n?: number }
   | { k: 'maxBlocks'; n: number }
   | { k: 'maxTime'; s: number }
-  | { k: 'did'; what: 'light' | 'beep' | 'touch' | 'grab' | 'land'; zone?: string; colour?: string; n?: number; high?: [number, number] }
+  | { k: 'did'; what: 'light' | 'beep' | 'touch' | 'grab' | 'land'; zone?: string; colour?: string; n?: number; high?: [number, number]; /** Each one this far from the others, in cm. */ apart?: number }
+  /** The number on the screen has to be how many steps of this many cm the robot took. */
+  | { k: 'tally'; cm: number }
   | { k: 'gap'; min: number; max: number }
   | { k: 'real' }
