@@ -14,14 +14,14 @@ export const MAX_RULES = 3
 type SenseInfo = { name: string; unit: string; min: number; max: number; step: number; py: string }
 export const SENSES: Record<Sense, SenseInfo> = {
   distance: { name: 'distance ahead', unit: 'cm', min: 10, max: 120, step: 5, py: 'robot.distance()' },
-  speed: { name: 'speed', unit: 'cm/s', min: 10, max: 90, step: 5, py: 'robot.speed_now()' },
+  speed: { name: 'speed', unit: 'cm/s', min: 10, max: 90, step: 5, py: 'speed' },
   ahead: { name: 'height ahead', unit: 'cm', min: 0, max: 40, step: 5, py: 'robot.height_ahead()' },
-  ring: { name: 'ring above me', unit: 'cm', min: -60, max: 60, step: 5, py: 'ring - robot.height()' },
-  charge: { name: 'battery', unit: '%', min: 10, max: 100, step: 10, py: 'robot.battery()' },
-  turning: { name: 'turning speed', unit: '°/s', min: 10, max: 160, step: 10, py: 'robot.turning()' },
+  ring: { name: 'ring above me', unit: 'cm', min: -60, max: 60, step: 5, py: 'ring_height - robot.height()' },
+  charge: { name: 'battery', unit: '%', min: 10, max: 100, step: 10, py: 'battery' },
+  turning: { name: 'turning speed', unit: '°/s', min: 10, max: 160, step: 10, py: 'turning' },
 }
 export const ACTS: Record<Act, { name: string; py: string }> = {
-  stop: { name: 'stop', py: 'robot.stop()' }, slow: { name: 'slow down', py: 'robot.speed(20)' }, boost: { name: 'use the battery', py: 'robot.speed(50)' }, slide: { name: 'pull the handbrake', py: 'robot.slide()' },
+  stop: { name: 'stop', py: 'robot.stop()' }, slow: { name: 'slow down', py: 'robot.speed(20)' }, boost: { name: 'use the battery', py: 'robot.speed(50)' }, slide: { name: 'pull the handbrake', py: 'handbrake()' },
   climb: { name: 'climb', py: 'robot.stance("climb")' }, crouch: { name: 'crouch', py: 'robot.stance("crouch")' }, up: { name: 'fly up', py: 'robot.up(2)' }, down: { name: 'come down', py: 'robot.down(2)' }, bell: { name: 'ring the bell', py: 'robot.beep()' },
 }
 /** What each robot can sense and do by rule. The arm has nothing useful to react to, so it has none. */

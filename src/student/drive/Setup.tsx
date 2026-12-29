@@ -12,8 +12,8 @@ export const sec = (t: number) => `${t.toFixed(1)} s`
 export const Medalet = ({ n, size = 26 }: { n: number; size?: number }) => <span className={cx('medalet', n ? `m${n}` : 'none')} style={{ width: size, height: size }} role="img" aria-label={n ? `${MEDALS[3 - n]} medal` : 'No medal yet'}><Icon id="star" size={size * 0.56} fill={n > 0} /></span>
 export const MODE_ICON = { mirror: 'mirror', night: 'moon', rain: 'rain', wind: 'wind' } as const
 
-export type RivalId = 'you' | 'gold' | 'silver' | 'bronze' | 'none'
-export const RIVALS: Record<Exclude<RivalId, 'you' | 'none'>, { name: string; line: string }> = { bronze: { name: 'Trainee', line: 'Finishes, just' }, silver: { name: 'Engineer', line: 'Silver pace' }, gold: { name: 'Test pilot', line: 'Gold pace' } }
+export type RivalId = 'you' | 'gold' | 'silver' | 'bronze' | 'none' | 'code'
+export const RIVALS: Record<Exclude<RivalId, 'you' | 'none' | 'code'>, { name: string; line: string }> = { bronze: { name: 'Trainee', line: 'Finishes, just' }, silver: { name: 'Engineer', line: 'Silver pace' }, gold: { name: 'Test pilot', line: 'Gold pace' } }
 
 /** The conditions, with the medal won in each. */
 export function Conditions({ c }: { c: Course }) {
@@ -28,8 +28,8 @@ export function Conditions({ c }: { c: Course }) {
   )
 }
 
-export function RivalPick({ c, value, onChange, best }: { c: Course; value: RivalId; onChange: (r: RivalId) => void; best?: number }) {
-  const list: [RivalId, string, string][] = [...(best ? [['you', 'You', sec(best)] as [RivalId, string, string]] : []), ['bronze', RIVALS.bronze.name, sec(c.times[2] * 0.85)], ['silver', RIVALS.silver.name, sec(c.times[1])], ['gold', RIVALS.gold.name, sec(c.times[0])], ['none', 'Nobody', 'Alone']]
+export function RivalPick({ c, value, onChange, best, code }: { /** The program to beat, when this is a mission. */ code?: { name: string; run: { time: number } }; c: Course; value: RivalId; onChange: (r: RivalId) => void; best?: number }) {
+  const list: [RivalId, string, string][] = [...(best ? [['you', 'You', sec(best)] as [RivalId, string, string]] : []), ...(code ? [['code', code.name, sec(code.run.time)]] as [RivalId, string, string][] : [['bronze', RIVALS.bronze.name, sec(c.times[2] * 0.85)], ['silver', RIVALS.silver.name, sec(c.times[1])], ['gold', RIVALS.gold.name, sec(c.times[0])]] as [RivalId, string, string][]), ['none', 'Nobody', 'Alone']]
   return <div className="rivals" role="group" aria-label="Who to race">{list.map(([id, n, t]) => <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}><b>{n}</b><small className="mono">{t}</small></button>)}</div>
 }
 
@@ -66,7 +66,7 @@ export function CoPilot({ c, rules, onChange, onClose }: { c: Course; rules: Rul
         {rules.length < MAX_RULES && <button className="btn" onClick={() => onChange([...rules, can.try[rules.length] ?? { when: 'distance', op: '<', n: 30, then: 'slow' }])}><Icon id="plus" size={18} />{rules.length ? 'Add a rule' : 'Add your first rule'}</button>}
         {rules.length > 0 && <button className="btn ghost" onClick={() => onChange([])}>Clear</button>}
       </div>
-      {rules.length > 0 && <div className="as-code"><h3>The same thing as code</h3><pre>{asPython(rules)}</pre><p className="note">A loop that never ends, and an if for each rule. If two rules disagree, the lower one wins.</p></div>}
+      {rules.length > 0 && <div className="as-code"><h3>The same thing as code</h3><pre>{asPython(rules)}</pre><p className="note">A loop that never ends, and an if for each rule. If two rules disagree, the lower one wins.{/if (speed|battery|turning|ring_height)|handbrake/.test(asPython(rules)) && ' Names without robot. in front only work here, not in mission programs.'}</p></div>}
       <button className="btn main wide" onClick={onClose}>Done</button>
     </Sheet>
   )

@@ -315,7 +315,7 @@ export class World {
     this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.25 : 1)
     r.setPixelRatio(this.ratio)
     const dark = !!site.dark
-    const base = (this.lookAt = { ...LOOK[site.kind], ...(dark && site.kind !== 'garden' ? DARK : {}), ...(site.rail && site.kind === 'garden' ? { ground: '#788a56', haze: '#dfe7e4' } : {}) })
+    const base = (this.lookAt = { ...LOOK[site.kind], ...(dark && site.kind !== 'garden' ? DARK : {}), ...(!dark && site.kind === 'garden' ? { ground: '#788a56', haze: '#dfe7e4' } : {}) })
     // Outdoors, night and rain are weather over the same place
     const look = (this.lookAt = base.out && dark && site.kind !== 'garden' ? nightOf(LOOK[site.kind]) : dark && site.rail ? nightOf(base) : site.wet ? wetOf(base) : base)
     if (ROOMS[site.kind] && site.walled && !look.out) look.tall = ROOMS[site.kind]!
@@ -475,11 +475,22 @@ export class World {
         foliage(b, R, 0, 0.2, -H / 2 - 0.45, W / 2 + 0.6, 0.2, 0.17, low ? 160 : 420, 0.075, true)
         foliage(b, R, -W / 2 - 0.45, 0.18, -H / 2 + 1.1, 0.16, 0.18, 1.4, low ? 80 : 220, 0.075, true)
         // Seen from low down, a garden needs edges on every side
-        if (s.rail) for (const e of [-1, 1]) foliage(b, R, e * (W / 2 + 0.75), 0.3, 0.2, 0.26, 0.32, H / 2 + 0.4, low ? 120 : 380, 0.085, true)
-        if (s.rail) foliage(b, R, 0, 0.2, H / 2 + 0.75, W / 2 + 0.6, 0.22, 0.22, low ? 100 : 320, 0.08, true)
+        if (s.rail || !dark) for (const e of s.rail ? [-1, 1] : [1]) foliage(b, R, e * (W / 2 + 0.75), 0.3, 0.2, 0.26, 0.32, H / 2 + 0.4, low ? 120 : 380, 0.085, true)
+        if (s.rail || !dark) foliage(b, R, 0, 0.2, H / 2 + 0.75, W / 2 + 0.6, 0.22, 0.22, low ? 100 : 320, 0.08, true)
       }
     }
     surround(set)
+    if (s.kind === 'track') {
+      // The test floor stands in a lab. The walls face inwards, so the view from above still looks straight in
+      const g = 1.5, h = 2.3
+      for (const [w, x, z, r, side] of [[W + g * 2, 0, -H / 2 - g, 0, 'back'], [W + g * 2, 0, H / 2 + g, Math.PI, 'front'], [H + g * 2, -W / 2 - g, 0, Math.PI / 2, 'left'], [H + g * 2, W / 2 + g, 0, -Math.PI / 2, 'right']] as [number, number, number, number, Side][]) {
+        const art = wallPicture('track', side, w, h, low)
+        const m = new T.Mesh(new T.PlaneGeometry(w, h), this.mat(low, '#ffffff', 0.9, 0, { map: art, emissive: '#ffffff', emissiveMap: art, emissiveIntensity: 0.28 }))
+        m.position.set(x, h / 2 - 0.14, z)
+        m.rotation.y = r
+        this.scene.add(m)
+      }
+    }
     if (s.walled) {
       // Outer walls face inwards only, so the camera can always see in
       const h = look.tall || 0.6
@@ -986,7 +997,7 @@ export class World {
   private shot = { k: -1, until: 0, x: 0, y: 0, z: 0 }
   /** Cameras by the side of the course: one that waits ahead, one low beside the wheels, one high up. */
   private filming(dt: number) {
-    const p = this.pose, x = this.px(p.x), z = this.pz(p.y), hd = (-p.h * Math.PI) / 180, tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'arm' || this.kind === 'dog' ? (p.z ?? 0) * U : 0, s = this.shot, big = (1 + tall * 0.45) * (this.camera.aspect < 0.8 ? 1.75 : 1)
+    const p = this.pose, x = this.px(p.x), z = this.pz(p.y), hd = (-p.h * Math.PI) / 180, tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'arm' || this.kind === 'dog' ? (p.z ?? 0) * U : 0, s = this.shot, big = (1 + tall * 0.45) * (this.camera.aspect < 0.8 ? 1.75 : this.camera.aspect < 1.25 ? 1.35 : 1)
     const gone = s.k === 0 && Math.hypot(s.x - x, s.z - z) > 3.4 * big
     s.until -= dt
     if (s.until <= 0 || gone) {
@@ -1000,6 +1011,13 @@ export class World {
       this.started = false // cut, not glide
     }
     const e = this.since * 0.35
+    if (this.kind === 'arm') {
+      // The arm works on the spot, so one slow arc round it shows everything
+      const ax = this.px(this.site.start.x), az = this.pz(this.site.start.y), w = Math.sin(this.since * 0.3) * 0.9 + 0.3
+      this.eyeTo.set(ax + Math.sin(w) * 3.1 * big, 1.45 * big, az + Math.cos(w) * 3.1 * big)
+      this.lookTo.set(ax, 0.5 - this.inset * 1.35 * big, az)
+      return
+    }
     const at = s.k === 0 ? [s.x, s.y, s.z] : s.k === 1 ? [x + Math.cos(hd) * 1.25 * big - Math.sin(hd) * 0.35, 0.3 + air + tall * 0.35, z - Math.sin(hd) * 1.25 * big - Math.cos(hd) * 0.35]
       : s.k === 2 ? [x + Math.sin(e) * 2.5 * big, 2.1 + air + tall * 0.4, z + Math.cos(e) * 2.5 * big] : [x + Math.sin(hd - 0.5) * 1.7 * big, 0.5 + air + tall * 0.5, z + Math.cos(hd - 0.5) * 1.7 * big]
     this.eyeTo.set(at[0], at[1], at[2])
@@ -1050,7 +1068,8 @@ export class World {
     const s = this.site, arm = this.kind === 'arm', box = this.mode === 'site' && asp < 1.45 ? this.work() : null
     const W = (box ? box.w : arm ? Math.min(s.w, 158) : s.w) * U, H = (box ? box.h : arm ? Math.min(s.h, 150) : s.h) * U
     const t = Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
-    const tilt = this.mode === 'top' ? 89.5 : this.mode === 'follow' ? (s.walled ? 52 : 42) : s.walled ? 60 : 50
+    const tall = arm && this.driving && asp < 0.8
+    const tilt = this.mode === 'top' ? 89.5 : tall ? 40 : this.mode === 'follow' ? (s.walled ? 52 : 42) : s.walled ? 60 : 50
     const a = (tilt * Math.PI) / 180
     const pad = this.mode === 'top' ? 1.06 : 1.1
     const free = 1 - this.inset

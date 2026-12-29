@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { courseFor, COURSES, courseOf, DRIVE_LEVELS, goalKey, goalsFor, MEDALS, MODES, modesFor, starsFor, todaysRun, type Course as CourseT } from '../../content/drive.ts'
+import { LEVELS } from '../../content/levels.ts'
+import { raceOf, type Race } from '../../content/race.ts'
 import { dayKey, XP } from '../../content/game.ts'
 import { JOBS } from '../../content/jobs.ts'
 import { ROBOTS } from '../../content/robots.ts'
@@ -52,11 +54,25 @@ export function DriveHome() {
           )
         })}
       </ol>
+      <OwnRaces />
       <section className="sec two even">
         <div className="card"><h2>Why drive first?</h2><p>To program a robot you have to picture how it moves. A few minutes with the controls shows you how far it slides, how wide it is and where it gets stuck. Then you can write that down.</p></div>
         <div className="card"><h2>Hands or code?</h2><p>Your hands can react to anything, but never do the same thing twice. A program does exactly the same thing every time, for better or worse. The co-pilot is the bit in between, and it is how most real robots are driven.</p></div>
       </section>
     </div>
+  )
+}
+
+/** Missions this student has already solved, ready to be raced. */
+function OwnRaces() {
+  const best = useProgress((p) => p.best), done = useProgress((p) => p.done)
+  const list = useMemo(() => Object.entries(best).sort((a, b) => b[1].t - a[1].t).flatMap(([id, b]) => { const l = [...LEVELS, ...JOBS].find((x) => x.id === id); return l ? [[l, b.py] as const] : [] }).slice(0, 14).flatMap(([l, py]) => { const r = raceOf(l, py, { key: `race:${l.id}`, name: '', back: '' }); return r ? [r] : [] }).slice(0, 6), [best])
+  return (
+    <section className="sec own-races">
+      <h2>Race your own programs</h2>
+      <p className="mute">{list.length ? 'You solved these in code. Can your hands do the same job quicker?' : 'Solve a mission in code and it turns up here, ready to be raced by hand.'}</p>
+      {list.length > 0 && <ul>{list.map((r) => { const id = r.key.slice(5), mine = loadBest(r.key)?.time; return <li key={id}><a href={`#race-${id}`}><img src={asset(`art/unit/${r.kind}-s.webp`)} alt="" loading="lazy" /><span><b>{r.name}</b><small className="mono">Program {sec(r.against.run.time)}{mine !== undefined && `, you ${sec(mine)}`}</small></span><Icon id={done[`goal:${r.key}`] ? 'check' : 'arrow'} size={20} /></a></li> })}</ul>}
+    </section>
   )
 }
 
@@ -70,20 +86,26 @@ type End = { over: DriveRun['over']; time: number; raw: number; bumps: number; s
 const CAMS: [CameraMode, string][] = [['chase', 'Behind the robot'], ['eye', 'What the robot sees'], ['site', 'Whole site']]
 const RKEY = 'glow-rival', PKEY = (k: string) => `glow-copilot:${k}`
 
-function Course1({ c }: { c: CourseT }) {
+/** A mission somebody has solved in code, driven by hand against that program. */
+export function HandRace({ race }: { race: Race }) { return <Course1 key={race.key} c={race} race={race} /> }
+
+function Course1({ c, race }: { c: CourseT; race?: Race }) {
   const [end, setEnd] = useState<End | null>(null)
   const [cam, setCam] = useState(c.kind === 'arm' ? 2 : 0)
   const [sheet, setSheet] = useState<'copilot' | 'controls' | null>(null)
-  const kept = useProgress((p) => p.drives[c.key]), stars0 = useProgress((p) => p.done[`drive:${c.key}`]?.stars ?? 0)
+  const own = useMemo(() => (race ? loadBest(c.key)?.time : undefined), [race, c, end]) // eslint-disable-line react-hooks/exhaustive-deps
+  const kept0 = useProgress((p) => p.drives[c.key]), stars1 = useProgress((p) => p.done[`drive:${c.key}`]?.stars ?? 0), kept = race ? own : kept0, stars0 = race ? (own ? starsFor(c, own) : 0) : stars1
   const [rules, setRules] = useState<Rule[]>(() => { try { return cleanRules(JSON.parse(ls.get(PKEY(c.kind)) ?? '[]'), c.kind) } catch { return [] } })
   const saveRules = (r: Rule[]) => { setRules(r); ls.set(PKEY(c.kind), JSON.stringify(r)) }
 
   // Who to race. Left alone, it is whoever is one step ahead of you.
-  const [against, setAgainst] = useState<RivalId>(() => (ls.get(RKEY) === 'none' ? 'none' : stars0 === 3 && loadBest(c.key) ? 'you' : stars0 >= 2 ? 'gold' : stars0 === 1 ? 'silver' : 'bronze'))
-  const rival = useMemo(() => (against === 'none' ? null : against === 'you' ? loadBest(c.key) : makeRival(c, against === 'gold' ? c.times[0] - 0.1 : against === 'silver' ? c.times[1] - 0.1 : c.times[2] * 0.85)), [c, against, end]) // eslint-disable-line react-hooks/exhaustive-deps
-  const who = against === 'you' ? 'You before' : against === 'none' ? '' : RIVALS[against].name
+  const [against, setAgainst] = useState<RivalId>(() => (race ? 'code' : ls.get(RKEY) === 'none' ? 'none' : stars0 === 3 && loadBest(c.key) ? 'you' : stars0 >= 2 ? 'gold' : stars0 === 1 ? 'silver' : 'bronze'))
+  const rival = useMemo(() => (against === 'none' ? null : against === 'you' ? loadBest(c.key) : race || against === 'code' ? race!.against.run : makeRival(c, against === 'gold' ? c.times[0] - 0.1 : against === 'silver' ? c.times[1] - 0.1 : c.times[2] * 0.85)), [c, against, end]) // eslint-disable-line react-hooks/exhaustive-deps
+  const who = against === 'you' ? 'You before' : against === 'none' ? '' : against === 'code' ? race!.against.name : RIVALS[against].name
   const raced = useRef({ rival, who })
 
+  const ownRef = useRef(own)
+  ownRef.current = own
   const keepRef = useRef<(d: DriveRun) => void>(() => {}), ruled = useRef<() => boolean>(() => false)
   const onOver = useCallback((d: DriveRun) => {
     const time = Math.round(d.time * 10) / 10, ok = d.over === 'done', stars = ok ? starsFor(c, time) : 0
@@ -91,9 +113,12 @@ function Course1({ c }: { c: CourseT }) {
     let old: number | undefined, fresh: string[] = []
     if (ok) {
       keepRef.current(d)
+      if (race) { old = ownRef.current; if (time < race.against.run.time) recordGoals([`goal:${c.key}`]) }
+      else {
       old = recordDrive(c.key, time, stars)
       const did = { clean: !d.bumps, cells: d.got.size === c.cells?.length, rule: ruled.current() }
       fresh = recordGoals(goalsFor(c.kind).filter((g) => did[g.id]).map((g) => goalKey(c.kind, g.id))).map((k) => k.split(':')[2])
+      }
       win()
     } else miss()
     // A moment to see the finish before the panel comes up
@@ -179,9 +204,10 @@ function Course1({ c }: { c: CourseT }) {
   const phaseRef = useRef(phase)
   phaseRef.current = phase
   const begin = () => { wakeSound(); raced.current = { rival, who }; setEnd(null); setSheet(null); (document.activeElement as HTMLElement | null)?.blur?.(); start() }
+  const home = race ? race.back : '#drive', homeName = race ? 'Back to the mission' : 'All courses'
   const at = COURSES.indexOf(courseOf(c.kind)!), next = COURSES[(at + 1) % COURSES.length]
   const lab = DRIVE_LEVELS.find((l) => l.id === c.level) ?? JOBS.find((j) => robotOf(j.sites[0]) === c.kind)
-  const pick = (id: RivalId) => { setAgainst(id); ls.set(RKEY, id === 'none' ? 'none' : '') }
+  const pick = (id: RivalId) => { setAgainst(id); if (!race) ls.set(RKEY, id === 'none' ? 'none' : '') }
 
   return (
     <div className={cx('drive', `ph-${phase}`, used === 'touch' && 'touch', film && 'film-on', c.mode && `c-${c.mode}`)} ref={root}>
@@ -205,9 +231,9 @@ function Course1({ c }: { c: CourseT }) {
         <div className="drive-card setup">
           <div className="setup-top"><div><p className="kick mono"><b>{r.unit}</b><i>/</i>{r.name}</p><h1>{c.name}</h1></div>{kept && <span className="you"><Medalet n={stars0} size={30} /><b className="mono">{sec(kept)}</b></span>}</div>
           <p>{c.mode ? MODES[c.mode].line : c.how}</p>
-          <Conditions c={c} />
-          <RivalPick c={c} value={against} onChange={pick} best={loadBest(c.key)?.time} />
-          <Goals kind={c.kind} />
+          {!race && <Conditions c={c} />}
+          <RivalPick c={c} value={against} onChange={pick} best={loadBest(c.key)?.time} code={race?.against} />
+          {!race && <Goals kind={c.kind} />}
           <button className="btn main wide" onClick={begin} autoFocus><Icon id="play" size={18} />Start</button>
           <div className="row two-up">
             {COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}><Icon id="branch" size={18} />Co-pilot{rules.length ? <b className="mono">{rules.length}</b> : null}</button>}
@@ -215,8 +241,8 @@ function Course1({ c }: { c: CourseT }) {
           </div>
         </div>
       )}
-      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={resume}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={begin}>Start again</button><div className="row two-up">{COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}>Co-pilot</button>}<button className="btn quiet grow" onClick={() => setSheet('controls')}>Controls</button></div><a className="btn ghost wide" href="#drive">All courses</a></div>}
-      {phase === 'over' && end && <Finish c={c} end={end} raced={raced.current} again={begin} next={next} lab={lab?.id} copilot={COPILOT[c.kind] && !rules.length ? () => setSheet('copilot') : undefined} />}
+      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={resume}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={begin}>Start again</button><div className="row two-up">{COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}>Co-pilot</button>}<button className="btn quiet grow" onClick={() => setSheet('controls')}>Controls</button></div><a className="btn ghost wide" href={home}>{homeName}</a></div>}
+      {phase === 'over' && end && <Finish race={race} home={home} homeName={homeName} c={c} end={end} raced={raced.current} again={begin} next={next} lab={lab?.id} copilot={COPILOT[c.kind] && !rules.length ? () => setSheet('copilot') : undefined} />}
       {sheet === 'copilot' && <CoPilot c={c} rules={rules} onChange={saveRules} onClose={() => setSheet(null)} />}
       {sheet === 'controls' && <ControlSheet c={c} used={used} onClose={() => setSheet(null)} />}
     </div>
@@ -232,7 +258,7 @@ function tipFor(c: CourseT, e: End): string {
   return c.mode || !m ? 'Nothing left to win here by hand. Can a program beat you?' : `Gold by day. Now try it in ${m === 'mirror' ? 'the mirror' : MODES[m].name.toLowerCase()}.`
 }
 
-function Finish({ c, end, raced, again, next, lab, copilot }: { c: CourseT; end: End; raced: { rival: ReturnType<typeof makeRival>; who: string }; again: () => void; next: CourseT; lab?: string; copilot?: () => void }) {
+function Finish({ race, home, homeName, c, end, raced, again, next, lab, copilot }: { race?: Race; home: string; homeName: string; c: CourseT; end: End; raced: { rival: ReturnType<typeof makeRival>; who: string }; again: () => void; next: CourseT; lab?: string; copilot?: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   const k = end.code, key = `glow-draft:${c.level}`, had = c.level ? ls.get(key) : null
@@ -249,16 +275,16 @@ function Finish({ c, end, raced, again, next, lab, copilot }: { c: CourseT; end:
       <p>{end.over === 'wet' ? 'The mower needs a wide berth near the pool. Slow down before you turn.' : 'The course is still there. Look for the yellow gate and take it one at a time.'}</p>
       <button className="btn main wide" onClick={again} autoFocus>Try again</button>
       {copilot && <button className="btn quiet wide" onClick={copilot}><Icon id="branch" size={18} />Write a rule to help you</button>}
-      <a className="btn ghost wide" href="#drive">All courses</a>
+      <a className="btn ghost wide" href={home}>{homeName}</a>
     </div>
   )
   const gap = raced.rival ? end.time - raced.rival.time : null, them = raced.who === 'You before' ? 'your old best' : `the ${raced.who.toLowerCase()}`
   return (
     <div className="drive-card over" ref={ref} tabIndex={-1} role="group" aria-label="Result">
       <div className="result-top"><Medalet n={end.stars} size={64} /><div><h2 className="mono">{sec(end.time)}</h2><p>{MEDALS[3 - end.stars]}. {gap !== null ? (Math.abs(gap) < 0.05 ? `Level with ${them}.` : `${Math.abs(gap).toFixed(1)} s ${gap < 0 ? 'ahead of' : 'behind'} ${them}.`) : end.old === undefined ? 'First time round.' : end.time < end.old ? `${(end.old - end.time).toFixed(1)} s faster than before.` : `Your best is ${sec(end.old)}.`}</p></div></div>
-      <Goals kind={c.kind} now={Object.fromEntries(end.fresh.map((f) => [f, true]))} />
-      <p className="note">{end.bumps ? `${end.bumps} bump${end.bumps === 1 ? '' : 's'} cost you ${end.bumps * 2} s. ` : ''}{tipFor(c, end)}</p>
-      <div className="row two-up"><button className="btn main grow" onClick={again}><Icon id="undo" size={18} />Go again</button><a className="btn quiet grow" href={`#drive-${next.kind}`}>{name(next.kind).name}<Icon id="arrow" size={18} /></a></div>
+      {!race && <Goals kind={c.kind} now={Object.fromEntries(end.fresh.map((f) => [f, true]))} />}
+      <p className="note">{end.bumps ? `${end.bumps} bump${end.bumps === 1 ? '' : 's'} cost you ${end.bumps * 2} s. ` : ''}{race && gap !== null && raced.who === race.against.name ? (gap < 0 ? 'Hands win this one. Now make the program quicker than you.' : 'The program holds its line and never hesitates. You can take the corners faster than it can.') : tipFor(c, end)}</p>
+      <div className="row two-up"><button className="btn main grow" onClick={again}><Icon id="undo" size={18} />Go again</button>{race ? <a className="btn quiet grow" href={home}><Icon id="code" size={18} />The program</a> : <a className="btn quiet grow" href={`#drive-${next.kind}`}>{name(next.kind).name}<Icon id="arrow" size={18} /></a>}</div>
       {copilot && end.stars < 3 && <button className="btn quiet wide" onClick={copilot}><Icon id="branch" size={18} />Write a rule to help you</button>}
       {c.kind !== 'arm' && <Debrief c={c} d={end.d} rival={raced.rival} who={raced.who} />}
       {k && c.level ? (
@@ -269,8 +295,8 @@ function Finish({ c, end, raced, again, next, lab, copilot }: { c: CourseT; end:
           {sure && <p className="note" role="status">You already have a program saved for this course. Opening this one replaces it.</p>}
           <button className="btn main wide" onClick={open}><Icon id="code" size={18} />{sure ? 'Replace it and open' : 'Turn it into code'}</button>
         </section>
-      ) : lab && <section className="as-code"><h3>Now write it down</h3><p>{c.kind === 'arm' ? 'You did four parts by hand. A real arm does thousands a day from one short program.' : c.gates.length ? 'You know this course now. A program can drive it the same way every time.' : 'Following a pattern by hand is tiring. A program with a sensor and a loop never gets bored.'}</p><a className="btn main wide" href={`#level-${lab}`}><Icon id="code" size={18} />Program the {name(c.kind).name.toLowerCase()}</a></section>}
-      <a className="btn ghost wide" href="#drive">All courses</a>
+      ) : !race && lab && <section className="as-code"><h3>Now write it down</h3><p>{c.kind === 'arm' ? 'You did four parts by hand. A real arm does thousands a day from one short program.' : c.gates.length ? 'You know this course now. A program can drive it the same way every time.' : 'Following a pattern by hand is tiring. A program with a sensor and a loop never gets bored.'}</p><a className="btn main wide" href={`#level-${lab}`}><Icon id="code" size={18} />Program the {name(c.kind).name.toLowerCase()}</a></section>}
+      <a className="btn ghost wide" href={race ? '#drive' : home}>All courses</a>
     </div>
   )
 }

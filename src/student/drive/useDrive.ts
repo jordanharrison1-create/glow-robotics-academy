@@ -34,7 +34,7 @@ class Echo {
 }
 export type Moment = { k: 'gate'; n: number; gap: number | null; clean: number } | { k: 'cell'; n: number } | { k: 'bump' } | { k: 'bell' }
 
-export function useDrive(c: Course, opt: { rules: Rule[]; rival: Rival | null; onOver: (d: Drive) => void; onMoment?: (m: Moment) => void }) {
+export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: boolean; rules: Rule[]; rival: Rival | null; onOver: (d: Drive) => void; onMoment?: (m: Moment) => void }) {
   const [phase, setPhase] = useState<Phase>('ready')
   const [n, setN] = useState(3)
   const [film, setFilm] = useState(false)
@@ -66,6 +66,7 @@ export function useDrive(c: Course, opt: { rules: Rule[]; rival: Rival | null; o
   const start = useCallback(() => {
     fresh()
     controls.clear()
+    if (o.current.quick) { setN(-1); return go('drive') }
     go('count')
     const down = (k: number) => {
       setN(k)
@@ -123,7 +124,7 @@ export function useDrive(c: Course, opt: { rules: Rule[]; rival: Rival | null; o
       const { stick, on } = assist(o.current.rules, d, hands?.(d) ?? mine)
       ruling.current.on = on
       if (on.some(Boolean)) ruling.current.ever = true
-      reel.current.sticks.push(stick)
+      if (!c.free) reel.current.sticks.push(stick)
       if (d.step(stick) >= 0) {
         const i = d.next - 1, theirs = o.current.rival?.splits[i]
         if (!d.over) gatePass(d.clean)
@@ -138,7 +139,7 @@ export function useDrive(c: Course, opt: { rules: Rule[]; rival: Rival | null; o
     if (d.got.size > l.cells) { l.cells = d.got.size; cellUp(); controls.buzz([12, 30, 12]); o.current.onMoment?.({ k: 'cell', n: l.cells }) }
     if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); controls.buzz(45); o.current.onMoment?.({ k: 'bump' }) }
     if (d.over) { go('over'); o.current.onOver(d) }
-  }, [controls, replay])
+  }, [controls, replay, c])
   /** Keeps a drive that beat the last one, thinned out, so it can be raced. */
   const keep = (d: Drive) => {
     const old = loadBest(c.key)

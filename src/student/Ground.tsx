@@ -50,7 +50,7 @@ export function GroundLab({ id }: { id: string }) {
     extra={<p className="note">Three sites today, different ones tomorrow.{best !== undefined && <> Best so far: <b className="mono">{best} of {GROUND_SITES}</b>.</>}</p>} />
 }
 
-type Shot = { ok: boolean; seed: number; why: string }
+type Shot = { ok: boolean; seed: number; why: string; x: number; y: number }
 const mine = (id: string): Program | null => {
   for (const src of [ls.get(`glow-draft:g-${id}`), progress.get().best[`g-${id}`]?.py]) if (src?.trim()) try { return parsePython(src) } catch { /* try the next one */ }
   return null
@@ -80,7 +80,7 @@ function Test({ t }: { t: Trial }) {
       const until = performance.now() + 11
       do {
         const seed = first + out.length, r = attempt(t, siteFor(t, seed), prog, seed)
-        out.push({ ok: r.ok, seed, why: r.ok ? '' : judgeRun(r.sim, goal).headline })
+        out.push({ ok: r.ok, seed, why: r.ok ? '' : judgeRun(r.sim, goal).headline, x: r.sim.x / r.sim.site.w, y: r.sim.y / r.sim.site.h })
       } while (out.length < GROUND_SITES && performance.now() < until)
       setShots([...out])
       if (out.length < GROUND_SITES) raf = requestAnimationFrame(go)
@@ -112,6 +112,7 @@ function Test({ t }: { t: Trial }) {
           <div className="row"><a className={cx('btn', stars < 3 && 'main')} href={`#ground-${t.id}`}><Icon id="edit" size={18} />Change the program</a><button className="btn quiet" disabled={!over} onClick={() => setRound(round + 1)}><Icon id="undo" size={18} />{GROUND_SITES} new sites</button><a className="btn ghost" href="#ground">All trials</a></div>
         </section>
         <section className="gt-side">
+          {over && t.robot !== 'arm' && <Ends shots={shots} see={see} onSee={setSee} t={t} />}
           {see !== null && shots[see] ? <Watch key={`${round}-${see}`} t={t} prog={prog} shot={shots[see]} at={see} /> : (
             <div className="card">
               <h2>What went wrong</h2>
@@ -120,6 +121,26 @@ function Test({ t }: { t: Trial }) {
           )}
         </section>
       </div>
+    </div>
+  )
+}
+/** Every finishing place on one plan. Failures that pile up in one spot are one fault, not many. */
+function Ends({ shots, see, onSee, t }: { shots: Shot[]; see: number | null; onSee: (i: number) => void; t: Trial }) {
+  const s = siteFor(t, shots[0].seed), w = 200, h = Math.round(Math.min(1.1, s.h / s.w) * w), bad = shots.map((x, i) => ({ ...x, i })).filter((x) => !x.ok)
+  // The fullest corner of the plan, if there is one
+  const near = bad.map((a) => bad.filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 0.14).length), top = Math.max(0, ...near), hot = top >= 4 && top >= bad.length * 0.3 ? bad[near.indexOf(top)] : null
+  return (
+    <div className="card ends">
+      <h2>Where the robot ended up</h2>
+      <svg viewBox={`-4 -4 ${w + 8} ${h + 8}`} role="group" aria-label={`Finishing places of ${shots.length} runs. ${bad.length} failed.`}>
+        <rect width={w} height={h} className="plan" />
+        {Array.from({ length: 9 }, (_, i) => <path key={i} className="grid" d={`M${((i + 1) * w) / 10} 0V${h}M0 ${((i + 1) * h) / 10}H${w}`} />)}
+        {hot && <circle className="hot" cx={hot.x * w} cy={hot.y * h} r={0.14 * w} />}
+        {shots.map((x, i) => x.ok && <circle key={i} className="fine" cx={x.x * w} cy={x.y * h} r={2.1} />)}
+        {bad.map((x) => <rect key={x.i} className={cx('miss', see === x.i && 'on')} x={x.x * w - 2.6} y={x.y * h - 2.6} width={5.2} height={5.2} transform={`rotate(45 ${x.x * w} ${x.y * h})`} onClick={() => onSee(x.i)} />)}
+      </svg>
+      <p className="key"><span><i className="fine" />Passed</span><span><i className="miss" />Failed, tap to watch</span></p>
+      {bad.length > 0 && <p className="note">{hot ? `${top} of the ${bad.length} failures ended in the same place. That is probably one fault, so fix it first.` : bad.length > 3 ? 'The failures are spread out, so look for something that changes from site to site.' : 'Only a few failures. Watch each one.'}</p>}
     </div>
   )
 }

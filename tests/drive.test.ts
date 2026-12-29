@@ -1,9 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { courseFor, COURSES, DRIVE_LEVELS, modesFor, starsFor, todaysRun } from '../content/drive.ts'
+import { JOBS } from '../content/jobs.ts'
+import { LEVELS } from '../content/levels.ts'
+import { raceOf } from '../content/race.ts'
+import { missionLevel, SAMPLES } from '../content/studio.ts'
 import { ROBOTS } from '../content/robots.ts'
 import { cleanRules, COPILOT, assist } from '../engine/copilot.ts'
-import { Drive, EMPTY, near, toCode } from '../engine/drive.ts'
+import { Drive, EMPTY, markAt, near, tape, toCode } from '../engine/drive.ts'
 import { cleanProgress, emptyProgress, mergeProgress } from '../engine/progress.ts'
 import { FEEL, HANDS_OFF, POWER, Sim, BODY, type Stick } from '../engine/sim.ts'
 import { hands, pilot, rival } from '../engine/pilot.ts'
@@ -111,3 +115,27 @@ test('a rival finishes exactly when it says', () => {
   for (const c of COURSES) { const r = rival(c, c.times[0])!; assert.ok(Math.abs(r.trace[r.trace.length - 1][0] - c.times[0]) < 0.3); if (c.gates.length) assert.equal(r.splits.length, c.gates.length) }
 })
 test('there is a run for every day, and the next day is different', () => { assert.notEqual(todaysRun('2027-01-11').key, todaysRun('2027-01-12').key); assert.ok(near({ x: 1, y: 1 }, { x: 2, y: 2, z: 0 })) })
+
+test('missions with one site can be raced by hand against their program', () => {
+  const all = [...LEVELS, ...JOBS, ...SAMPLES.map((m) => missionLevel(m))], got = all.flatMap((l) => { const r = raceOf(l, l.model, { key: `race:${l.id}`, name: 'Program', back: '' }); return r ? [r] : [] })
+  assert.ok(got.length >= 45, `${got.length} races`)
+  for (const r of got) {
+    assert.ok(r.against.run.time > 1 && r.times[0] < r.times[1] && r.times[1] < r.times[2], r.name)
+    assert.equal(r.against.run.splits.length, r.gates.length, r.name)
+    assert.equal(new Drive(r).over, null, r.name)
+  }
+  // Open ground, so the careful driver can show that gold is within reach
+  for (const id of ['m0-first', 'm3-long', 'm4-block', 'm8-stack', 'f-dog-stairs', 'f-home-tidy']) { const r = got.find((x) => x.key === `race:${id}`)!, d = pilot(r); assert.equal(d.over, 'done', id); assert.ok(d.time <= r.times[1], `${id}: ${d.time} against ${r.times[1]}`) }
+})
+
+test('scouting never ends by itself, and its tape measures the way a program is written', () => {
+  const site = LEVELS.find((l) => l.id === 'm0-bay4')!.sites[0], d = new Drive({ site, gates: [], max: 3600, free: true })
+  for (let i = 0; i < 100; i++) d.step(HANDS_OFF)
+  assert.equal(d.over, null)
+  const at = { x: 50, y: 90, z: 0, h: 0, reach: 0 }
+  assert.deepEqual(tape('rover', at, { ...at, y: 40, h: 0 }), { turn: 0, cm: 50, up: 0 })
+  assert.deepEqual(tape('rover', at, { ...at, h: 90 }), { turn: 90, cm: 0, up: 0 })
+  const mark = markAt('rover', at, { ...at, x: 90, h: 92 })
+  assert.deepEqual([mark.x, mark.h], [90, 90])
+  assert.deepEqual(tape('arm', at, { ...at, h: 45, reach: 20, z: 12 }), { turn: 45, cm: 20, up: 12 })
+})

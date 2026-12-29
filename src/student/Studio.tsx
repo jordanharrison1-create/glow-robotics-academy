@@ -37,7 +37,7 @@ function Home() {
   useEffect(fetchList, [path]) // eslint-disable-line react-hooks/exhaustive-deps
   const card = (m: Mission, i: number, by: string, extra?: React.ReactNode) => {
     const d = done[`l:${missionId(m)}`]
-    return <div key={missionId(m) + i} className={`ticket c-${toneOf(PLACES.indexOf(m.place))}`}><SiteMap site={missionSite(m)} className="thumb" label="" /><div><p className="eyebrow">{by}</p><h2><a href={`#play-${encodeMission(m)}`}>{m.title}</a></h2><p>{m.brief}</p><div className="row">{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+15 XP</span>}{extra}</div></div></div>
+    return <div key={missionId(m) + i} className={`ticket c-${toneOf(PLACES.indexOf(m.place))}`}><SiteMap site={missionSite(m)} className="thumb" label="" /><div><p className="eyebrow">{by}</p><h2><a href={`#play-${encodeMission(m)}`}>{m.title}</a></h2><p>{m.brief}</p><div className="row">{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+15 XP</span>}<a className="btn sm" href={`#race-m-${encodeMission(m)}`}><Icon id="wheel" size={16} />Drive it</a>{extra}</div></div></div>
   }
   return (
     <div className="wrap jobs">
@@ -156,7 +156,7 @@ function Share({ m, set }: { m: Mission; set: (p: Partial<Mission>) => void }) {
         <p className="note">Leave out real names and anything private.</p>
         {(me || (t && cls)) && <button className="btn main" disabled={!named || sent} onClick={() => void post()}><Icon id="users" size={18} />{sent ? 'Your class can see it' : t ? 'Set it for your class' : 'Post it to your class'}</button>}
         {err && <p className="note warn" role="alert">{err}</p>}
-        <div className="row">{named ? <><CopyButton text={preview ? code : `${location.origin}/#play-${code}`}>{preview ? 'Copy the mission code' : 'Copy the link'}</CopyButton><a className="btn sm" href={`#play-${code}`}>Play it</a></> : <p className="note">Give it a name first.</p>}</div>
+        <div className="row">{named ? <><CopyButton text={preview ? code : `${location.origin}/#play-${code}`}>{preview ? 'Copy the mission code' : 'Copy the link'}</CopyButton><a className="btn sm" href={`#play-${code}`}>Play it</a><a className="btn sm" href={`#race-m-${code}`}><Icon id="wheel" size={16} />Race it</a></> : <p className="note">Give it a name first.</p>}</div>
         {!me && !t && <p className="note">{preview ? 'On the live site this is a link. Here, a friend can paste the code in Mission Studio.' : 'Anyone with the link can play. Nothing about you is in it.'}</p>}
       </div>
       <div className="share-map"><SiteMap site={missionSite(m)} /></div>
@@ -169,5 +169,5 @@ export function PlayMission({ code }: { code: string }) {
   const m = useMemo(() => decodeMission(code), [code])
   const l = useMemo(() => (m && !problem(m) && solved(m) ? missionLevel(m) : null), [m])
   if (!l) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>That mission will not open</h1><p>Part of the link may be missing. Ask for it again, or build one of your own.</p><a className="btn main" href="#studio">Open Mission Studio</a></div>
-  return <Lab key={l.id} level={l} base={15} onNext={() => go('studio')} nextLabel="More missions" />
+  return <Lab key={l.id} level={l} race={`#race-m-${code}`} base={15} onNext={() => go('studio')} nextLabel="More missions" />
 }

@@ -28,6 +28,7 @@ const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ defa
 const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
 const Drive = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.Drive })))
 const DriveCode = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveCode })))
+const RacePage = lazy(() => import('./student/RacePage.tsx').then((m) => ({ default: m.RacePage })))
 const Ground = lazy(() => import('./student/Ground.tsx').then((m) => ({ default: m.Ground })))
 const GroundLab = lazy(() => import('./student/Ground.tsx').then((m) => ({ default: m.GroundLab })))
 const GroundTest = lazy(() => import('./student/Ground.tsx').then((m) => ({ default: m.GroundTest })))
@@ -75,6 +76,7 @@ function route(h: string): Page {
   if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots key={h} at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
   if (h === 'drive') return { el: <DriveHome />, title: 'Test Drive', tab: 'jobs', area: 'student' }
   if (h.startsWith('drive-')) return { el: <Drive key={h} kind={h.slice(6)} />, title: 'Test Drive', tab: 'jobs', area: 'student', lab: true }
+  if (h.startsWith('race-')) return { el: <RacePage key={h} id={h.slice(5)} />, title: 'Race the program', tab: 'jobs', area: 'student', lab: true }
   if (h === 'ground') return { el: <Ground />, title: 'Proving Ground', tab: 'jobs', area: 'student' }
   if (h.startsWith('ground-test-')) return { el: <GroundTest key={h} id={h.slice(12)} />, title: 'Proving Ground', tab: 'jobs', area: 'student' }
   if (h.startsWith('ground-') || h.startsWith('level-g-')) return { el: <GroundLab key={h} id={h.replace(/^(ground|level-g)-/, '')} />, title: 'Proving Ground', tab: 'jobs', area: 'student', lab: true }

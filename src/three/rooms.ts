@@ -131,6 +131,30 @@ const WALL: Partial<Record<SiteKind, (g: G, w: number, h: number, side: Side) =>
     fade(g, w, h, 0.2)
   },
 }
+WALL.track = (g, w, h, side) => {
+  box(g, '#e3e6e8', 0, 0, w, h)
+  for (let x = 0; x < w; x += 1.1) { box(g, 'rgba(40,48,56,.2)', x, 0, 0.014, h); box(g, 'rgba(255,255,255,.7)', x + 0.014, 0, 0.012, h) }
+  box(g, 'rgba(40,48,56,.16)', 0, 1.5, w, 0.012)
+  box(g, '#2c3138', 0, 0, w, 0.3)
+  box(g, '#fcbf1a', 0, 0.3, w, 0.04)
+  box(g, '#ffffff', 0, h - 0.16, w, 0.07)
+  if (side === 'back' || side === 'front') {
+    // A long observation window, with the control room behind it
+    const x = w * 0.5 - 1.3
+    box(g, '#2c3138', x - 0.06, 0.74, 2.72, 0.84)
+    const q = g.createLinearGradient(0, 0.8, 0, 1.52); q.addColorStop(0, '#31404b'); q.addColorStop(1, '#5d7686'); g.fillStyle = q; g.fillRect(x, 0.8, 2.6, 0.72)
+    for (let i = 0; i < 5; i++) { box(g, '#141a20', x + 0.14 + i * 0.5, 0.8, 0.34, 0.26); box(g, i % 2 ? '#7fd0ea' : '#fcbf1a', x + 0.17 + i * 0.5, 0.94, 0.28, 0.1) }
+    box(g, 'rgba(255,255,255,.12)', x + 0.3, 0.8, 0.5, 0.72)
+    for (const e of [1, 2, 3]) box(g, '#2c3138', x + e * 0.65 - 0.012, 0.8, 0.024, 0.72)
+    big(g, 'TEST FLOOR 01', w / 2, 1.78, 0.17, '#22262d')
+  } else {
+    big(g, side === 'left' ? 'T-01' : 'T-02', w * 0.3, 1.15, 0.6, 'rgba(34,38,45,.85)')
+    chevrons(g, w * 0.3 - 0.75, 0.72, 1.5, 0.08)
+    door(g, w * 0.62, 0.8, 1.45, '#8d959b', '#2c3138')
+    box(g, '#c3392e', w * 0.86, 0.85, 0.16, 0.34)
+  }
+  fade(g, w, h, 0.22)
+}
 const has = (k: SiteKind) => !!WALL[k]
 /** The picture for one wall, or null where the plain colour is right. */
 export const wallPicture = (k: SiteKind, side: Side, w: number, h: number, low: boolean) => (has(k) ? paper(w, h, low ? 110 : 220, (g, a, b) => WALL[k]!(g, a, b, side)) : null)

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Level } from '../../content/levels.ts'
 import { programOf } from '../../content/levels.ts'
+import { raceOf } from '../../content/race.ts'
 import { XP } from '../../content/game.ts'
 import { checkLabel, gapOf, judgeRun, runCheck, type Gap, type Verdict } from '../../engine/judge.ts'
 import { countBlocks, emptyProgram, fitsBlocks } from '../../engine/program.ts'
@@ -20,6 +21,8 @@ import { PairBar } from './Pair.tsx'
 import { Jump, Rewind } from './Rewind.tsx'
 import { useRun, type Run } from './useRun.ts'
 
+const Scout = lazy(() => import('./Scout.tsx').then((m) => ({ default: m.Scout })))
+
 // One challenge from brief to stars. The robot stays in view while the code runs, on every size of screen.
 
 export type LabProps = {
@@ -34,6 +37,8 @@ export type LabProps = {
   startWith?: string
   ghosts?: Program[]
   extra?: React.ReactNode
+  /** Where to drive this mission by hand against the program. Left out, it is worked out for ordinary missions. */
+  race?: string
   oneChange?: string
   /** Lines to put in order in place of typing. */
   bank?: string[]
@@ -44,9 +49,9 @@ export type LabProps = {
 /** The path has no blocks, so the shared wording about blocks is put in Python's own words. */
 const inPython = (t: string) => t.replace('a repeat until block', 'a while loop').replace('a repeat block', 'a for loop').replace('an if block', 'an if').replace('your own block', 'a function').replace('Tap a block to add it', 'Add a line').replace(/\bblock(s?)\b/g, 'command$1')
 
-type RunResult = { v: Verdict; stars: number; time: number; blocks: number; better?: boolean; site: number; gap?: Gap | null; stars3: { label: string; ok: boolean }[] }
+type RunResult = { was?: number; v: Verdict; stars: number; time: number; blocks: number; better?: boolean; site: number; gap?: Gap | null; stars3: { label: string; ok: boolean }[] }
 
-export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank, step: where }: LabProps) {
+export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level, quiet, startWith, ghosts, extra, oneChange, bank, step: where, race }: LabProps) {
   const key = `glow-draft:${level.id}`
   const first = useMemo(() => {
     const saved = startWith ?? ls.get(key)
@@ -57,10 +62,16 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const [lang, setLang] = useState<'blocks' | 'python'>(level.python ? 'python' : 'blocks')
   const [err, setErr] = useState<{ line: number; message: string } | null>(null)
   const [past, setPast] = useState<{ p: Program; t: string }[]>([])
+  // Notes taken by driving round the site before writing anything. Only where the site is known: finding the way is the task on the others.
+  const canScout = !quiet && !level.id.startsWith('p-') && level.sites.length === 1 && level.module < 11
+  const [scout, setScout] = useState(false)
+  const [notes, setNotes] = useState<string[]>([])
   const [sheet, setSheet] = useState<'hints' | 'more' | null>(null)
   const [result, setResult] = useState<RunResult | null>(null)
   const [real, setReal] = useState(false)
-  const [ghostOn, setGhostOn] = useState(false)
+  const [ghostOn, setGhostOn] = useState(true)
+  /** Watching a passing run again, from cameras by the side of the site. */
+  const [film, setFilm] = useState(false)
   const pure = level.id.startsWith('p-')
   const word = (t: string) => (pure ? inPython(t) : t)
   const st = settings.use((s) => s)
@@ -73,6 +84,9 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const progRef = useRef(program)
   progRef.current = program
   const say = useRef<HTMLDivElement>(null)
+  const filmRef = useRef(film), bestRef = useRef(best?.time)
+  filmRef.current = film
+  bestRef.current = best?.time
 
   const onEnd = useCallback((s: Sim, i: number): 'next' | 'stop' => {
     const v = judgeRun(s, level)
@@ -81,13 +95,14 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
       passed.current.push(s)
       if (i + 1 < level.sites.length) return 'next'
       const all = passed.current
-      const extraStars = level.stars.map((c) => ({ label: word(checkLabel(c)), ok: all.every((x) => runCheck(c, x, level).ok) }))
+      const extraStars = level.stars.map((c) => ({ label: word(checkLabel(c)) + (c.k === 'maxTime' && all.length > 1 ? ' on each site' : ''), ok: all.every((x) => runCheck(c, x, level).ok) }))
       if (pure) { v.headline = word(v.headline); v.detail = word(v.detail) }
       const stars = 1 + extraStars.filter((x) => x.ok).length
       const time = Math.round(all.reduce((a, x) => a + x.t, 0) * 100) / 100
       const py = toPython(progRef.current).text
+      const was = filmRef.current ? undefined : bestRef.current
       const r = quiet ? { better: false } : recordPass(level.id, progRef.current, py, time, stars, base)
-      setResult({ v, stars, time, blocks: countBlocks(progRef.current), better: r.better, site: i, stars3: extraStars })
+      setResult({ was, v, stars, time, blocks: countBlocks(progRef.current), better: r.better, site: i, stars3: extraStars })
       win()
       setTimeout(() => { const b = document.querySelector('.result .stars')?.getBoundingClientRect(); if (b) burst(b.left + b.width / 2, b.top, 14 + stars * 14, 0.7 + stars * 0.13) }, 380)
       onPass?.(progRef.current, py, s, stars)
@@ -150,12 +165,13 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
     if (ghosts?.length) return ghosts
     try { return ghostOn && best?.py ? [parsePython(best.py)] : [] } catch { return [] }
   }, [ghosts, ghostOn, best?.py])
-  const go = () => {
+  const go = (watch = false) => {
     if (!ready()) return
+    setFilm(watch)
     wakeSound()
     passed.current = []
     setResult(null)
-    run.start(progRef.current, { real, seed: 5, ghosts: ghostList })
+    run.start(progRef.current, { real, seed: 5, ghosts: watch ? [] : ghostList })
     if (level.checks.length === 0 && !quiet) countRun()
   }
   const step = () => {
@@ -189,19 +205,20 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
     return () => removeEventListener('keydown', k)
   }, [])
   const goRef = useRef(go)
-  goRef.current = go
+  goRef.current = () => go()
 
   const coach = quiet || best || live || result ? null : COACH[level.id]?.({ tries, edited }) ?? null
 
   return (
     <div className={cx('lab', (live || back) && 'live', back && 'rw', edited && !result && 'editing', coach && `coach-${coach[0]}`)}>
       <div className="lab-view">
-        <Stage run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} gap={result && run.state === 'done' ? result.gap : null} />
-        {result && run.state === 'done' && <Result run={run} r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} onReplay={go} onHint={() => setSheet('hints')} />}
+        {!scout && <Stage camera={film && live ? 'film' : 'auto'} run={run} title={level.sites.length > 1 ? `Site ${run.index + 1} of ${level.sites.length}` : run.site.name} won={result?.v.pass ? result.stars : 0} gap={result && run.state === 'done' ? result.gap : null} />}
+        {result && run.state === 'done' && <Result run={run} r={result} level={level} onNext={onNext} nextLabel={nextLabel} onAgain={() => { run.reset(); setResult(null) }} race={race ?? (quiet || level.id.startsWith('p-') ? undefined : `#race-${level.id}`)} program={toPython(program).text} onReplay={() => go(true)} onHint={() => setSheet('hints')} />}
       </div>
       <div className="lab-code">
         <div className={cx('brief', slim && 'slim')}>
           <div>{where && <p className="eyebrow where">{where}</p>}<h2>{level.title}{edited && <button className="brief-tog" aria-expanded={!slim} onClick={() => setSlim(!slim)}>{slim ? 'Show task' : 'Hide task'}</button>}</h2><p className="task">{level.brief}</p></div>
+          {notes.length > 0 && <div className="scouted"><Icon id="flag" size={16} /><ol>{notes.map((t, i) => <li key={i}>{t}</li>)}</ol><button className="ib" onClick={() => setNotes([])} aria-label="Clear your notes"><Icon id="x" size={16} /></button></div>}
           {st.pair && <PairBar />}
           {extra}
           {oneChange && <p className="note">Lines changed: <b className="mono">{changed}</b>. {changed > 1 ? 'Engineers change one thing at a time, so they know what fixed it.' : 'Change one thing, then test.'}</p>}
@@ -209,6 +226,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
         <div className="code-bar">
           {showPy && !pure ? <Seg label="Language" value={lang} options={[['blocks', 'Blocks'], ['python', 'Python']]} onChange={(l) => { if (l === 'blocks' && !canBlocks) return; if (l === 'python') setText(toPython(program).text); setLang(l) }} /> : <b className="code-name">Your program</b>}
           <span className="grow" />
+          {canScout && !live && !back && <button className="ib scout-b" onClick={() => { run.reset(); setResult(null); setScout(true) }} aria-label="Scout the site by hand" title="Drive round and measure first"><Icon id="wheel" /><span>Scout</span></button>}
           <button className="ib" onClick={undo} disabled={!past.length || lang === 'python'} aria-label="Undo"><Icon id="undo" /></button>
           <button className={cx('ib', nudge && 'pulse')} onClick={() => setSheet('hints')} aria-label="Hints"><Icon id="hint" /></button>
           <button className="ib" onClick={() => setSheet('more')} aria-label="Options"><Icon id="gear" /></button>
@@ -229,10 +247,11 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
         ) : (
           <>
             <button className="btn quiet" onClick={step}><Icon id="step" size={18} />Step</button>
-            <button className="btn main" onClick={go}><Icon id="play" size={18} />Run</button>
+            <button className="btn main" onClick={() => go()}><Icon id="play" size={18} />Run</button>
           </>
         )}
       </div>
+      {scout && <Suspense fallback={null}><Scout site={level.sites[0]} title={level.title} task={level.brief} notes={notes} onNotes={setNotes} onClose={() => setScout(false)} /></Suspense>}
       <div className="sr" aria-live="polite" ref={say} />
       {sheet === 'hints' && <Hints level={level} quiet={quiet} nudge={nudge} onEasier={level.easier ? () => { change(programOf(level.easier!)); setText(level.easier!); setSheet(null) } : undefined} onClose={() => setSheet(null)} />}
       {sheet === 'more' && (
@@ -262,17 +281,19 @@ export function diff(a: string, b: string) {
   return d[x.length][y.length]
 }
 
-function Result({ run, r, level, onNext, nextLabel, onAgain, onReplay, onHint }: { run: Run; r: RunResult; level: Level; onNext?: () => void; nextLabel: string; onAgain: () => void; onReplay: () => void; onHint: () => void }) {
+function Result({ run, r, level, onNext, nextLabel, onAgain, onReplay, onHint, race, program }: { race?: string; program: string; run: Run; r: RunResult; level: Level; onNext?: () => void; nextLabel: string; onAgain: () => void; onReplay: () => void; onHint: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const back = run.at !== null
+  const canRace = useMemo(() => !!race && r.v.pass && !!raceOf(level, program, { key: 'x', name: '', back: '' }), [race, r, level, program])
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   return (
     <div className={cx('result', r.v.pass ? 'ok' : 'no', back && 'rw')} ref={ref} tabIndex={-1} role="group" aria-label="Result">
       {r.v.pass ? (
         <>
-          <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} {level.id.startsWith('p-') ? 'command' : 'block'}{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p></div></div>
+          <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} {level.id.startsWith('p-') ? 'command' : 'block'}{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p>{r.was !== undefined && Math.abs(r.was - r.time) > 0.04 && <p className="mono">{Math.abs(r.was - r.time).toFixed(1)} s {r.time < r.was ? 'quicker' : 'slower'} than your best</p>}</div></div>
           <ul className="checks">{r.stars3.map((c) => <li key={c.label} className={c.ok ? 'ok' : ''}><Icon id={c.ok ? 'check' : 'star'} size={16} />{c.label}</li>)}</ul>
-          <div className="res-btns"><button className="btn quiet" onClick={onAgain}>{r.stars < 3 ? 'Improve it' : 'Close'}</button><button className="btn quiet" onClick={onReplay} aria-label="Watch again"><Icon id="undo" size={18} /></button>{onNext && <button className="btn main" onClick={onNext}>{nextLabel}<Icon id="next" size={18} /></button>}</div>
+          <div className="res-btns"><button className="btn quiet" onClick={onAgain}>{r.stars < 3 ? 'Improve it' : 'Close'}</button><button className="btn quiet" onClick={onReplay} aria-label="Watch the film of this run" title="Watch the film"><Icon id="video" size={18} /></button>{onNext && <button className="btn main" onClick={onNext}>{nextLabel}<Icon id="next" size={18} /></button>}</div>
+          {canRace && <a className="race-it" href={race}><Icon id="wheel" size={20} /><span>Now race your program by hand</span><Icon id="arrow" size={18} /></a>}
         </>
       ) : (
         <>

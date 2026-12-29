@@ -2,7 +2,7 @@ import { cosDeg, sinDeg, wrap } from './maths.ts'
 import { runCheck, type Goal } from './judge.ts'
 import { parsePython } from './python.ts'
 import { FEEL, HANDS_OFF, Sim, type Ev, type Sample, type Stick } from './sim.ts'
-import type { Program, Site } from './types.ts'
+import type { Program, RobotKind, Site } from './types.ts'
 import { robotOf } from './types.ts'
 
 // Driving a robot by hand: a course with gates or a job, a clock, and a way to turn what the person did
@@ -12,7 +12,7 @@ import { robotOf } from './types.ts'
 export type Gate = { x: number; y: number; r: number; z?: number }
 /** A battery cell lying on the course. It charges the robot's ability, and picking up all of them is a goal. */
 export type Cell = { x: number; y: number; z?: number }
-export type Track = { site: Site; gates: Gate[]; job?: Goal; max: number; cells?: Cell[]; grip?: number; wind?: number }
+export type Track = { site: Site; gates: Gate[]; job?: Goal; max: number; cells?: Cell[]; grip?: number; wind?: number; /** No gates, no job and no end: just looking round. */ free?: boolean }
 /** How much of the battery one cell fills. */
 export const CELL = 0.4
 export const EMPTY: Program = { main: [], defs: [] }
@@ -44,6 +44,7 @@ export class Drive {
   /** How much of the job is done, 0 to 1. */
   get part() {
     const g = this.track.gates
+    if (this.track.free) return 0
     if (g.length) return this.next / g.length
     const c = this.track.job!.checks, k = c.map((x) => (x.k === 'cover' ? Math.min(1, this.sim.coverage / x.min) : x.k === 'placed' ? Math.min(1, this.there(x.zone, x.colour) / (x.n ?? 1)) : 0))
     return k.reduce((a, b) => a + b, 0) / Math.max(1, k.length)
@@ -67,6 +68,7 @@ export class Drive {
       this.clean++
       this.splits.push(s.t)
     }
+    if (this.track.free) { if (s.status !== 'running') this.over = s.status === 'water' ? 'wet' : 'late'; return hit }
     if (s.status === 'water') this.over = 'wet'
     else if (s.status !== 'running') this.over = 'late'
     else if (this.track.gates.length ? this.next >= this.track.gates.length : this.track.job!.checks.every((c) => runCheck(c, s, this.track.job!).ok)) this.over = 'done'
@@ -74,6 +76,18 @@ export class Drive {
   }
 }
 export const passes = (g: Gate, s: { x: number; y: number; z: number }) => (s.x - g.x) ** 2 + (s.y - g.y) ** 2 < g.r ** 2 && (g.z === undefined || Math.abs(s.z + 5 - g.z) < g.r)
+
+/** What a measuring tape says about getting from one place to another, in the words a program would use. */
+export type Leg = { turn: number; cm: number; up: number }
+export type Spot = { x: number; y: number; z: number; h: number; reach: number }
+export function tape(kind: RobotKind, a: Spot, b: Spot): Leg {
+  const up = Math.round(b.z - a.z)
+  if (kind === 'arm') return { turn: Math.round(wrap(b.h - a.h)), cm: Math.round(b.reach - a.reach), up }
+  const dx = b.x - a.x, dy = b.y - a.y, cm = Math.round(Math.hypot(dx, dy))
+  return { turn: cm < 3 ? Math.round(wrap(b.h - a.h)) : Math.round(wrap(bearing(dx, dy) - a.h)), cm: cm < 3 ? 0 : cm, up: kind === 'drone' ? up : 0 }
+}
+/** Where a note leaves the next one starting from: facing along the line just measured. */
+export const markAt = (kind: RobotKind, a: Spot, b: Spot): Spot => { const l = tape(kind, a, b); return { ...b, h: kind === 'arm' ? b.h : a.h + l.turn } }
 
 export const near = (c: Cell, s: { x: number; y: number; z: number }) => (s.x - c.x) ** 2 + (s.y - c.y) ** 2 < 12 ** 2 && (c.z === undefined || Math.abs(s.z - c.z) < 15)
 
