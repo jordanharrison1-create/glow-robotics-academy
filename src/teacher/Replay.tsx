@@ -9,7 +9,7 @@ import { DT, Sim } from '../../engine/sim.ts'
 import type { Program } from '../../engine/types.ts'
 import { Blocks } from '../editor/Blocks.tsx'
 import { PyView } from '../editor/Python.tsx'
-import { SiteMap } from '../lab/SiteMap.tsx'
+import { Bot, SiteMap } from '../lab/SiteMap.tsx'
 import { Stage } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { settings } from '../store.ts'
@@ -94,7 +94,7 @@ function Theatre({ l, list, options }: { l: Level; list: Pupil[]; options: { l: 
       <div className="view tapmap">
         <SiteMap site={s} robot={false} label={`${all.length} answers to ${l.title}, all on one site`}>
           {all.map((e, i) => <polyline key={`l${i}`} ref={(x) => { lines.current[i] = x }} fill="none" stroke={e.hue} strokeWidth={pick === i ? 2.6 : 1.5} strokeOpacity={pick === null || pick === i ? 0.9 : 0.18} strokeLinejoin="round" strokeDasharray={e.ok ? undefined : '3 2'} />)}
-          {all.map((e, i) => <g key={`b${i}`} ref={(x) => { bots.current[i] = x }} opacity={pick === null || pick === i ? 1 : 0.25}><rect x={-6.5} y={-3.4} width={13} height={6.8} rx={1.4} fill="#0b0e14" /><rect x={-4.6} y={-7} width={9.2} height={13.4} rx={2.2} fill={e.hue} /><path d="M0-4.6 2.6.8H-2.6Z" fill="#10204a" /></g>)}
+          {all.map((e, i) => <g key={`b${i}`} ref={(x) => { bots.current[i] = x }} opacity={pick === null || pick === i ? 1 : 0.25}>{s.robot && s.robot !== 'rover' ? <><circle r={10} fill={e.hue} /><Bot kind={s.robot} finish={e.hue} /></> : <><rect x={-6.5} y={-3.4} width={13} height={6.8} rx={1.4} fill="#0b0e14" /><rect x={-4.6} y={-7} width={9.2} height={13.4} rx={2.2} fill={e.hue} /><path d="M0-4.6 2.6.8H-2.6Z" fill="#10204a" /></>}</g>)}
         </SiteMap>
       </div>
       <div className="side">

@@ -430,7 +430,11 @@ export function toPython(prog: Program): { text: string; lines: Record<string, n
       case 'stance': return one(`robot.stance(${exprPy(s.v)})`)
       case 'show': return one(`robot.show(${exprPy(s.v)})`)
       case 'set': return one(`${s.name} = ${exprPy(s.v)}`)
-      case 'change': return one(`${s.name} += ${exprPy(s.v)}`)
+      case 'change': {
+        // Taking away reads better as -= 8 than as += -8
+        const less = s.v.t === 'num' && s.v.v < 0 ? { ...s.v, v: -s.v.v } : s.v.t === 'op' && s.v.op === '-' && s.v.a.t === 'num' && !s.v.a.v ? s.v.b : null
+        return one(less ? `${s.name} -= ${exprPy(less)}` : `${s.name} += ${exprPy(s.v)}`)
+      }
       case 'call': return one(`${s.name}(${(s.args ?? []).map((a) => exprPy(a)).join(', ')})`)
       case 'break':
       case 'continue': return one(s.t)
