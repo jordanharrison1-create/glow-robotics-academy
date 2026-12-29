@@ -876,7 +876,7 @@ export class World {
         g.root.rotation.y = (-list[i].h * Math.PI) / 180
         // A rival on top of you would only be in the way
         const near = Math.hypot(list[i].x - this.pose.x, list[i].y - this.pose.y, (list[i].z ?? 0) - (this.pose.z ?? 0))
-        if (this.driving && this.kind !== 'arm') { g.mat.opacity = 0.36 * Math.min(1, Math.max(0, (near - 9) / 26)); g.root.visible = g.mat.opacity > 0.02 }
+        if (this.driving && this.kind !== 'arm') { g.mat.opacity = 0.36 * Math.min(1, Math.max(0, (near - 9) / 26)) * Math.min(1, Math.max(0, this.camera.position.distanceTo(g.root.position) - 0.9)); g.root.visible = g.mat.opacity > 0.02 }
       }
     })
   }
@@ -994,10 +994,11 @@ export class World {
     this.eyeTo.set(this.lookTo.x + Math.sin(a) * Math.cos(t) * r, Math.max(0.14, this.lookTo.y + Math.sin(t) * r), this.lookTo.z + Math.cos(a) * Math.cos(t) * r)
   }
   /** Where the film camera stands now, and until when. */
+  private lifted = 0
   private shot = { k: -1, until: 0, x: 0, y: 0, z: 0 }
   /** Cameras by the side of the course: one that waits ahead, one low beside the wheels, one high up. */
   private filming(dt: number) {
-    const p = this.pose, x = this.px(p.x), z = this.pz(p.y), hd = (-p.h * Math.PI) / 180, tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'arm' || this.kind === 'dog' ? (p.z ?? 0) * U : 0, s = this.shot, big = (1 + tall * 0.45) * (this.camera.aspect < 0.8 ? 1.75 : this.camera.aspect < 1.25 ? 1.35 : 1)
+    const p = this.pose, x = this.px(p.x), z = this.pz(p.y), hd = (-p.h * Math.PI) / 180, tall = STAND[this.kind], air = this.kind === 'drone' || this.kind === 'arm' || this.kind === 'dog' ? (p.z ?? 0) * U : 0, s = this.shot, big = (1 + tall * 0.75) * (this.camera.aspect < 0.8 ? 1.75 : this.camera.aspect < 1.25 ? 1.35 : 1)
     const gone = s.k === 0 && Math.hypot(s.x - x, s.z - z) > 3.4 * big
     s.until -= dt
     if (s.until <= 0 || gone) {
@@ -1015,13 +1016,13 @@ export class World {
       // The arm works on the spot, so one slow arc round it shows everything
       const ax = this.px(this.site.start.x), az = this.pz(this.site.start.y), w = Math.sin(this.since * 0.3) * 0.9 + 0.3
       this.eyeTo.set(ax + Math.sin(w) * 3.1 * big, 1.45 * big, az + Math.cos(w) * 3.1 * big)
-      this.lookTo.set(ax, 0.5 - this.inset * 1.35 * big, az)
+      this.lookTo.set(ax, 0.55, az)
       return
     }
     const at = s.k === 0 ? [s.x, s.y, s.z] : s.k === 1 ? [x + Math.cos(hd) * 1.25 * big - Math.sin(hd) * 0.35, 0.3 + air + tall * 0.35, z - Math.sin(hd) * 1.25 * big - Math.cos(hd) * 0.35]
       : s.k === 2 ? [x + Math.sin(e) * 2.5 * big, 2.1 + air + tall * 0.4, z + Math.cos(e) * 2.5 * big] : [x + Math.sin(hd - 0.5) * 1.7 * big, 0.5 + air + tall * 0.5, z + Math.cos(hd - 0.5) * 1.7 * big]
     this.eyeTo.set(at[0], at[1], at[2])
-    this.lookTo.set(x, 0.14 + air + tall * 0.45 - this.inset * 1.35 * big, z)
+    this.lookTo.set(x, 0.14 + air + tall * 0.45, z)
   }
   /** How much stands round a point, for finding a clear place to film from. */
   private crowd(x: number, z: number) {
@@ -1058,7 +1059,7 @@ export class World {
         else { up += (1 - free) * 1.5; r *= Math.max(0.3, free) }
         if (this.driving && this.site.walled && !this.lookAt.out) r *= 0.94
       }
-      const ahead = show ? 0 : 1.1
+      const ahead = show ? 0 : 1.1 * Math.max(0, 1 - Math.abs(this.view.yaw) * 1.5) // looking round turns about the robot itself
       this.lookTo.set(x - Math.sin(hd) * ahead, 0.12 + tall * (show ? 0.4 : 0.5) + air - this.inset * 0.9, z - Math.cos(hd) * ahead)
       this.eyeTo.set(x + Math.sin(a) * r * far, up + tall * 0.55 + air, z + Math.cos(a) * r * far)
       return
@@ -1110,6 +1111,9 @@ export class World {
       this.camera.updateProjectionMatrix()
       this.fx.view(this.renderer.domElement.height, this.fov)
     }
+    // The result card covers the bottom of a phone, so the film is framed in what is left above it
+    const lift = this.mode === 'film' && this.party <= 0 ? this.inset * 0.85 : 0
+    if (lift !== this.lifted) { this.lifted = lift; if (lift) this.camera.setViewOffset(100, 100, 0, lift * 100, 100, 100); else this.camera.clearViewOffset() }
     if (!this.started && this.intro) {
       const [x, , z] = this.near(0), a = (-this.pose.h * Math.PI) / 180 + 0.7
       this.eye.set(x + Math.sin(a) * 1.7, 0.7, z + Math.cos(a) * 1.7)

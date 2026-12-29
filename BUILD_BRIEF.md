@@ -35,7 +35,7 @@ Set by the owner on 29 December 2026, from their own robot artwork, working draw
 Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch and code steps (`content/modules.ts`), Real world (`content/world.ts`), Reflect. Warm-up, Explore and Real world save under a name, not a number (`m3:idea`), so adding a step never moves anyone's progress.
 
 ## Beyond the course
-- **Test Drive** (`content/drive.ts`, `engine/drive.ts`, `src/student/Drive.tsx`, `src/student/drive/`): nine courses driven by hand, one for each robot. `byHand()` in `engine/sim.ts` holds the feel of each robot (`FEEL`): pull, grip, drift. Same physics as programs. `toCode()` turns a finished drive into a program that the student then improves. `tests/pilot.ts` is an autopilot that proves every course and medal time.
+- **Test Drive** (`content/drive.ts`, `engine/drive.ts`, `src/student/Drive.tsx`, `src/student/drive/`): nine courses driven by hand, one for each robot. `byHand()` in `engine/sim.ts` holds the feel of each robot (`FEEL`): pull, grip, drift. Same physics as programs. `toCode()` turns a finished drive into a program that the student then improves. `engine/pilot.ts` is an autopilot that proves every course and medal time.
 - **Proving Ground** (`content/ground.ts`, `src/student/Ground.tsx`): eight missions built fresh from a seed, three sites a day. The finished program then runs on 100 unseen sites with real-world wobble on. Our own answers score 67 to 100; lucky ones stay under 60 (`tests/ground.test.ts`).
 - **TY folder** (`content/folder.ts`, `src/student/Folder.tsx`, `FolderPaper.tsx`): goals and reviews, evidence under the four official student dimensions, key moments, looking back, interview practice, skill log, present, print. Evidence is worked out from saved results and never invented. Everything the student writes is one map, `progress.folder`, newest wins, empty text means deleted. Based on the TY Programme Statement (Department of Education, 2024). Never say it earns a State award, or that Gaisce accepts it.
 - **For parents** (`content/family.ts`, `src/pages/Family.tsx`, `#family`): general page, plus a page a student makes that lives wholly inside its link.
@@ -49,6 +49,19 @@ Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch 
 - **Class replay** (`src/teacher/Replay.tsx`): every student's best program at once, grouped by answer.
 - **TY module descriptor** (`content/descriptor.ts`): our wording, under the usual headings. Not an NCCA document.
 - **Real world pages** quote course and industry facts checked in December 2026. Check them each summer.
+
+## Driving and playing (the games overhaul)
+- **Abilities.** `POWER` in `engine/sim.ts`: each robot has one, spent from a battery that braking and sliding refill. Cells (`CELLS`) lie off the quickest line and refill it too. The rover and mower have a handbrake, the delivery robot has a bell.
+- **Conditions.** `courseFor('rover:rain')` in `content/drive.ts`. Mirror, night, rain (half the grip), gale. Medals kept under the same key. The family view leaves out keys with a colon.
+- **Rivals.** `rival()` plays the autopilot's run back at any pace, or the student's own best run, which stays on the device.
+- **Co-pilot.** `engine/copilot.ts`: up to three when/then rules, checked every step on top of the driver's own hands, shown as Python. Names without `robot.` in front only exist there.
+- **Controls.** `src/student/drive/controls.ts` and `Pad.tsx`: sticks appear under the thumb and follow it, one or two sticks, either thumb, game controllers, vibration.
+- **After a run.** `Debrief.tsx` compares speed along the course with the rival. The film re-runs the recorded stick pushes, so nothing is stored as video.
+- **Scouting.** `src/lab/Scout.tsx`: any mission with one site can be driven by hand with a measuring tape before coding. It writes notes in words, never blocks. Missions with several sites have no scouting, because finding the way is the task.
+- **Hands against code.** `content/race.ts`, `#race-<level>` and `#race-m-<mission code>`: a solved mission becomes a race against its own program, Mission Studio missions too.
+- **Proving Ground** shows where all 100 runs ended, and points out failures that pile up in one place.
+- **Picture.** `src/three/rooms.ts` paints indoor walls and ceilings, `sky.ts` the skies, `race.ts` cells, arrows, tyre marks and rain. `cutaway` in `surface.ts` thins out whatever stands between the camera and the robot. The `film` camera uses a view offset so the robot sits above the result card.
+- Class names in `src/styles.css` are global. Search for a name before using it: a new `.say` once pushed the lesson player off the screen, and the layout check caught it.
 
 ## Signing in and classes
 - `#join` is one page with three doors (`src/pages/SignIn.tsx`): student, teacher, parent. Students use a class code and first name, a printed card (`#join-CLASS-CARD`), or a school Google or Microsoft account. Only a keyed hash of the account is kept.

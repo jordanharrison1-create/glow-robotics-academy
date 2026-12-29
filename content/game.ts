@@ -75,6 +75,7 @@ export const BADGES: Badge[] = [
   { id: 'weather', name: 'All Conditions', line: 'Finished eight runs in the dark, the rain, the wind or a mirror', have: (p) => Object.keys(p.drives).filter((k) => k.includes(':')).length >= 8 },
   { id: 'copilot', name: 'Co-pilot', line: 'Drove four robots with rules you wrote', have: (p) => Object.keys(p.done).filter((k) => /^goal:\w+:rule$/.test(k)).length >= 4 },
   { id: 'steady', name: 'Steady Hands', line: 'Finished six courses without touching anything', have: (p) => Object.keys(p.done).filter((k) => /^goal:\w+:clean$/.test(k)).length >= 6 },
+  { id: 'duel', name: 'Hands Against Code', line: 'Beat six of your own programs by hand', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('goal:race:')).length >= 6 },
   { id: 'proven', name: 'Proven', line: 'A program that passed on 98 of 100 unseen sites', have: (p) => Object.values(p.proof).some((n) => n >= 98) },
   { id: 'blackout', name: 'Lights On', line: 'Beat Blackout', have: (p) => !!p.done['l:boss'] },
 ]

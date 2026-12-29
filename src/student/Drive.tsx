@@ -133,7 +133,7 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
     const [text, tone] = m.k === 'gate' ? (m.gap !== null ? [`${m.gap <= 0 ? '−' : '+'}${Math.abs(m.gap).toFixed(1)}`, m.gap <= 0 ? 'good' : 'bad'] : m.clean > 2 ? [`${m.clean} clean`, 'good'] : ['', '']) : m.k === 'cell' ? [`Cell ${m.n} of ${c.cells?.length}`, 'good'] : m.k === 'bump' ? ['+2 s', 'bad'] : ['They are waiting', 'good']
     if (!text) return
     e.textContent = text
-    e.className = `say mono ${tone}`
+    e.className = `moment mono ${tone}`
     void e.offsetWidth
     e.classList.add('on')
     clearTimeout(gone.current)
@@ -193,7 +193,7 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
         const q = c.gates.length && !d.over && s.t > 0 && phaseRef.current === 'drive' ? w.whereNext() : null
         a.hidden = !q || q.seen
         if (q && !q.seen) {
-          const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), x = Math.max(-0.86, Math.min(0.86, q.x * k)), y = Math.max(controls.used === 'touch' ? 0.05 : -0.5, Math.min(0.5, q.y * k))
+          const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), x0 = Math.max(-0.86, Math.min(0.86, q.x * k)), x = q.y < 0 && Math.abs(x0) < 0.45 ? (x0 < 0 ? -0.45 : 0.45) : x0, y = Math.max(controls.used === 'touch' ? 0.05 : -0.5, Math.min(0.5, q.y * k))
           a.style.left = `${50 + x * 50}%`
           a.style.top = `${50 - y * 50}%`
           a.style.rotate = `${Math.atan2(q.x, q.y)}rad`
@@ -219,7 +219,7 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
         <div className="h-speed"><span className="cells-bar"><i /></span><b className="mono" data-k={c.kind === 'drone' ? 'height' : 'speed'}>0</b><small>{c.kind === 'arm' || c.kind === 'drone' ? 'cm high' : 'cm/s'}</small></div>
         {rules.length > 0 && <ul className="h-rules">{rules.map((q, i) => <li key={i}><i />{ACTS[q.then].name}<small>{SENSES[q.when].name} {q.op} {q.n}</small></li>)}</ul>}
       </div>
-      <div className="say mono" ref={say} aria-hidden="true" />
+      <div className="moment mono" ref={say} aria-hidden="true" />
       <div className="next-arrow" ref={arrow} hidden aria-hidden="true"><Icon id="up" size={30} /></div>
       <div className="stage-tools">
         {!film && <button onClick={() => setCam((cam + 1) % CAMS.length)} aria-label={`Camera: ${CAMS[cam][1].toLowerCase()}. Tap to change.`} title="Change camera"><Icon id={CAMS[cam][0] === 'eye' ? 'eye' : 'camera'} /></button>}
