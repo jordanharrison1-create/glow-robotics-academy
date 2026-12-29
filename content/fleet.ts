@@ -16,7 +16,7 @@ const nobump: Check = { k: 'nobump' }
 // ---------- In the modules ----------
 const FALL = 'for i in range(3):\n    robot.down(37)\n    robot.grab()\n    robot.up(37)\n    robot.turn(180)\n    robot.down(37)\n    robot.release()\n    robot.up(37)\n    robot.turn(-180)'
 const DOG_GO = 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()'
-const dogLane = (n: number, a: string, b: string, test = 'robot.height_ahead() < 20') => `for i in range(${n}):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    if ${test}:\n        robot.stance("${a}")\n    else:\n        robot.stance("${b}")\n    robot.drive(34)\n    robot.stance("walk")\nrobot.drive(14)`
+export const dogLane = (n: number, a: string, b: string, test = 'robot.height_ahead() < 20') => `for i in range(${n}):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    if ${test}:\n        robot.stance("${a}")\n    else:\n        robot.stance("${b}")\n    robot.drive(34)\n    robot.stance("walk")\nrobot.drive(14)`
 const KERB = 'robot.forward()\nwhile robot.colour() != "yellow":\n    pass\nrobot.stop()'
 
 export const flyFirst: Level = {
@@ -63,7 +63,7 @@ export const homeMeds: Level = {
 // ---------- On the job board ----------
 type J = Omit<Level, 'module' | 'job'> & { client: string; skill: string; grade: 1 | 2 | 3 }
 const job = ({ client, skill, grade, ...j }: J): Level => ({ module: grade === 1 ? 2 : grade === 2 ? 5 : 8, ...j, job: { grade, client, skill } })
-const CLEAN = 'from random import randint\n\nwhile True:\n    robot.forward()\n    while not robot.touching():\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(95, 160))'
+export const CLEAN = 'from random import randint\n\nwhile True:\n    robot.forward()\n    while not robot.touching():\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(95, 160))'
 
 export const FLEET_JOBS: Level[] = [
   // Quadcopter

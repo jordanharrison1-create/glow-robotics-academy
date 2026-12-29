@@ -2,6 +2,8 @@ import { hashText, rng } from '../engine/maths.ts'
 import { runAll } from '../engine/sim.ts'
 import type { Site } from '../engine/types.ts'
 import type { Goal } from '../engine/judge.ts'
+import { ARM, CLEAN, DATA, FLY, GO, WALK, dogLane } from './fleet.ts'
+import * as F from './fleet-sites.ts'
 import { programOf, type BlockId } from './levels.ts'
 import * as S from './sites.ts'
 
@@ -46,11 +48,13 @@ export function weekOf(d = new Date()) {
 }
 export const validWeek = (w: unknown): w is string => typeof w === 'string' && /^\d{4}-\d\d-\d\d$/.test(w) && !Number.isNaN(Date.parse(w)) && new Date(w).getUTCDay() === 1
 
+/** Every other week the rover has the job. In between it is somebody else's turn. */
+const TURNS = ['cleaner', 'corners', 'courier', 'drone', 'exit', 'dog', 'mow', 'arm', 'rush'] as const
 export function leagueMission(week: string): LeagueMission {
   const R = rng(hashText(`league:${week}`))
-  const type = Math.floor(Date.parse(week) / 604_800_000) % 4
+  const type = TURNS[Math.floor(Date.parse(week) / 604_800_000) % TURNS.length]
   const r5 = (a: number, b: number) => a + Math.floor(R() * ((b - a) / 5 + 1)) * 5
-  if (type === 0) {
+  if (type === 'exit') {
     const kind = (['rescue', 'warehouse', 'garden'] as const)[Math.floor(R() * 3)]
     return {
       week, title: 'Find the exit', brief: 'A site nobody has mapped. Reach the exit.', blocks: BLOCKS, maxTime: 120, early: true, checks: [{ k: 'end', zone: 'exit' }],
@@ -58,7 +62,7 @@ export function leagueMission(week: string): LeagueMission {
       model: 'while not robot.at("exit"):\n    robot.forward()\n    while not (robot.distance() < 10 or robot.at("exit")):\n        pass\n    robot.stop()\n    if not robot.at("exit"):\n        robot.turn(90)\n        if robot.distance() < 20:\n            robot.turn(180)',
     }
   }
-  if (type === 1) {
+  if (type === 'mow') {
     const min = r5(65, 75)
     return {
       week, title: `Mow ${min}%`, brief: `Mow ${min}% of the grass and stay out of the pool. The clock stops when you get there.`, blocks: BLOCKS, maxTime: 180, early: true, checks: [{ k: 'cover', min }],
@@ -66,12 +70,52 @@ export function leagueMission(week: string): LeagueMission {
       model: 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(110)',
     }
   }
-  if (type === 2) {
+  if (type === 'rush') {
     const n = 1 + Math.floor(R() * 2) * 2
     return {
       week, title: 'Rush order', brief: 'Visit bay 4, then finish in bay 2. A crate has been left somewhere awkward.', blocks: BLOCKS, maxTime: 60, checks: [{ k: 'visit', zones: ['bay 4', 'bay 2'] }, { k: 'end', zone: 'bay 2' }],
       site: { ...S.whTwoBays, id: `league-${week}`, start: { x: 100, y: 144, h: n * 90 }, obstacles: [...S.whTwoBays.obstacles, S.ob('crate', 30 + r5(0, 20), 146, 12, 10)] },
       model: `robot.turn(${n === 1 ? -90 : 90})\nrobot.drive(48)\nrobot.turn(90)\nrobot.drive(84)\nrobot.drive(-168)`,
+    }
+  }
+  const own = (s: Site): Site => ({ ...s, id: `league-${week}` })
+  if (type === 'drone') {
+    const pick = r5(35, 50), roof = r5(85, 105)
+    return {
+      week, title: 'Air drop', brief: 'Collect the medicine and set it down on the clinic roof, 40 cm up. The drone carries it underneath, so leave room.', blocks: [...FLY, 'grab', 'drop', ...GO, ...DATA], maxTime: 60, checks: [{ k: 'placed', zone: 'roof', high: 40 }],
+      site: own(F.windDrop(pick, roof)),
+      model: `robot.up(30)\nrobot.drive(${pick})\nrobot.down(15)\nrobot.grab()\nrobot.up(45)\nrobot.drive(${80 - pick})\nrobot.turn(90)\nrobot.drive(${roof - 8})\nrobot.release()`,
+    }
+  }
+  if (type === 'dog') {
+    const order = Array.from({ length: 3 }, () => (R() < 0.5 ? 'step' : 'pipe') as 'step' | 'pipe')
+    if (new Set(order).size === 1) order[1] = order[0] === 'step' ? 'pipe' : 'step'
+    return {
+      week, title: 'Obstacle run', brief: 'Three obstacles between the robot dog and the control room. Climb the steps, crouch under the pipes, and do not lose time.', blocks: [...WALK, ...GO, ...DATA], maxTime: 60, checks: [{ k: 'end', zone: 'control room' }],
+      site: own(F.plantLane(order)), model: dogLane(3, 'climb', 'crouch'),
+    }
+  }
+  if (type === 'arm') {
+    const order = Array.from({ length: 4 }, () => (R() < 0.5 ? 'red' : 'blue') as 'red' | 'blue')
+    if (new Set(order).size === 1) order[2] = order[0] === 'red' ? 'blue' : 'red'
+    const red = order.filter((c) => c === 'red').length
+    return {
+      week, title: 'Sorting shift', brief: 'Four parts, two trays. Red goes left and blue goes right. The arm that finishes first is not always the one with the shortest program.', blocks: [...ARM, ...DATA], maxTime: 120, checks: [{ k: 'placed', zone: 'red tray', colour: 'red', n: red }, { k: 'placed', zone: 'blue tray', colour: 'blue', n: 4 - red }],
+      site: own(F.armSort(order)), model: 'for i in range(4):\n    robot.down(robot.distance())\n    robot.grab()\n    robot.up(60)\n    side = 90\n    if robot.colour() == "red":\n        side = -90\n    robot.turn(side)\n    robot.down(robot.distance())\n    robot.release()\n    robot.up(60)\n    robot.turn(0 - side)',
+    }
+  }
+  if (type === 'cleaner') {
+    const min = r5(50, 60), x = r5(45, 70), y = r5(50, 60)
+    return {
+      week, title: `Clean ${min}%`, brief: `Clean ${min}% of a lived-in room. The furniture has moved again. The clock stops when you get there.`, blocks: ['drive', 'back', 'right', 'left', ...GO, ...DATA], maxTime: 180, early: true, checks: [{ k: 'cover', min, verb: 'Clean' }],
+      site: own({ ...F.homeRoom, obstacles: F.homeRoom.obstacles.map((o) => (o.name === 'table' ? { ...o, x, y } : o)) }), model: CLEAN,
+    }
+  }
+  if (type === 'courier') {
+    const a = 3 + Math.floor(R() * 3), b = 3 + Math.floor(R() * 5)
+    return {
+      week, title: 'Rush hour', brief: 'Two crossings and two people in a hurry. Reach the door without making anybody jump.', blocks: ['drive', 'back', 'right', 'left', ...GO, ...DATA], maxTime: 60, checks: [{ k: 'end', zone: 'front door' }, { k: 'nobump' }],
+      site: own(F.streetBusy(a, b)), model: 'robot.drive(22)\nfor i in range(2):\n    while robot.distance() <= 40:\n        pass\n    robot.drive(52)',
     }
   }
   const s = r5(25, 40)

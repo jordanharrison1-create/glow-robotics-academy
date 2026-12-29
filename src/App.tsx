@@ -61,8 +61,8 @@ function route(h: string): Page {
     if (j) return { el: <Lab key={j.id} level={j} base={XP.job + (j.job!.grade - 1) * 10} onNext={() => { location.hash = `jobs-${j.sites[0].kind}` }} nextLabel="Back to the job board" />, title: j.title, tab: 'jobs', area: 'student', lab: true }
     if (l) return { el: <Lab key={l.id} level={l} base={XP.stretch} onNext={() => { location.hash = 'home' }} nextLabel="Back to missions" />, title: l.title, tab: 'home', area: 'student', lab: true }
   }
-  if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
-  if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
+  if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs key={h} at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
+  if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots key={h} at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
   if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'jobs', area: 'student', lab: true }
   if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'jobs', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }

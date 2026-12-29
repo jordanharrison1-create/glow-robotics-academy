@@ -47,7 +47,7 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
         boom.current?.setAttribute('y2', String(p.y))
         const spots = s?.items ?? site.items ?? []
         if (things.current) [...things.current.children].forEach((c, i) => spots[i] && c.setAttribute('transform', `translate(${spots[i].x} ${spots[i].y})`))
-        if (solid.current) [...solid.current.children].forEach((c, i) => { const o = site.obstacles[i], n = s?.solids[i] ?? o; if (o.move) c.setAttribute('transform', `translate(${n.x - o.x} ${n.y - o.y})`) })
+        if (solid.current) [...solid.current.children].forEach((c, i) => { const o = site.obstacles[i], n = s?.solids?.[i] ?? o; if (o.move) c.setAttribute('transform', `translate(${n.x - o.x} ${n.y - o.y})`) })
         const d = s && !arm ? Math.min(70, s.distance) : 0
         beam.current?.setAttribute('d', d ? `M0-8 L${-d * 0.17} ${-8 - d} L${d * 0.17} ${-8 - d}Z` : '')
         lamp.current?.setAttribute('fill', LIGHT[p.light] ?? 'transparent')

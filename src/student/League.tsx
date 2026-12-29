@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { leagueMission, weekOf } from '../../content/daily.ts'
 import type { Level } from '../../content/levels.ts'
 import { parsePython } from '../../engine/python.ts'
-import type { Program } from '../../engine/types.ts'
+import { ROBOTS } from '../../content/robots.ts'
+import { SITE_KINDS } from '../../content/sites.ts'
+import type { Program, RobotKind, Site } from '../../engine/types.ts'
 import { api, student, useBackend, type LeagueRow } from '../api/client.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
@@ -13,6 +15,9 @@ import { XP } from '../../content/game.ts'
 import { go } from '../nav.ts'
 
 const REACTS: [string, string][] = [['clever', 'Clever'], ['fast', 'Quick'], ['clean', 'Tidy code']]
+const kindOf = (s: Site) => s.robot ?? 'rover'
+const robotOf = (s: Site) => ROBOTS.find((r) => r.kind === kindOf(s))!
+const TONE: Record<RobotKind, string> = { rover: 'blue', drone: 'teal', dog: 'amber', arm: 'blue', humanoid: 'coral', courier: 'teal', cleaner: 'coral' }
 type Board = 'time' | 'blocks' | 'clean'
 
 export function leagueLevel(week: string): Level {
@@ -23,6 +28,7 @@ export function leagueLevel(week: string): Level {
 export function League({ playing }: { playing?: boolean }) {
   const week = weekOf()
   const mission = useMemo(() => leagueMission(week), [week])
+  const after = useMemo(() => leagueMission(weekOf(new Date(Date.parse(`${week}T12:00:00Z`) + 7 * 864e5))), [week])
   const level = useMemo(() => leagueLevel(week), [week])
   const me = useBackend(student)
   const on = !me || me.class.settings.league
@@ -47,14 +53,18 @@ export function League({ playing }: { playing?: boolean }) {
   end.setUTCDate(end.getUTCDate() + 6)
   return (
     <div className="wrap">
-      <div className="row spread" style={{ marginBottom: 14 }}><h1>Robot League</h1><img className="cup" src={asset('art/trophy.webp')} alt="" /><span className="pill">Ends {end.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
-      <div className="two">
-        <div className="card lg"><div style={{ maxHeight: 420, display: 'grid', placeItems: 'center' }}><SiteMap site={mission.site} className="league-map" /></div><h2>{mission.title}</h2><p className="mute">{mission.brief}</p><a className="btn main" href="#league-play" onClick={() => setGhost(null)}><Icon id="play" size={18} />{mine ? 'Improve my run' : 'Enter this week'}</a></div>
-        <div className="card c-amber lg-you">
-          <h3>Your best</h3>
-          {mine ? <div className="row mono"><span className="pill">{mine.time.toFixed(1)} s</span><span className="pill">{mine.blocks} blocks</span></div> : <p className="mute">No run yet this week.</p>}
-          <h3>Three ways to win</h3><p className="mute">Fastest, shortest program and cleanest run. Few people hold all three, because short code is rarely the fastest.</p>
+      <div className="row spread" style={{ marginBottom: 14 }}><h1>Robot League</h1><span className="pill">Ends {end.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+      <div className={`lg-hero c-${TONE[kindOf(mission.site)]}`}>
+        <div className="lg-say">
+          <p className="eyebrow">This week: {robotOf(mission.site).name}</p><h2>{mission.title}</h2><p>{mission.brief}</p>
+          {mine && <div className="row mono"><span className="pill">{mine.time.toFixed(1)} s</span><span className="pill">{mine.blocks} blocks</span></div>}
+          <a className="btn dark" href="#league-play" onClick={() => setGhost(null)}><Icon id="play" size={18} />{mine ? 'Improve my run' : 'Enter this week'}</a>
         </div>
+        <div className="lg-show"><SiteMap site={mission.site} className="league-map" /><img src={asset(`art/bot-${kindOf(mission.site)}.webp`)} alt="" /></div>
+      </div>
+      <div className="two even">
+        <div className="card c-amber"><h3>Three ways to win</h3><p>Fastest, shortest program and cleanest run. Few people hold all three, because short code is rarely the fastest.</p></div>
+        <div className="card lg-next"><div><h3>Next Monday</h3><p>{robotOf(after.site).name}, in a {SITE_KINDS[after.site.kind].name.toLowerCase()}. The mission opens with the new week.</p></div><img src={asset(`art/bot-${kindOf(after.site)}.webp`)} alt="" loading="lazy" /></div>
       </div>
       <section className="sec card">
         <div className="row spread"><h2>Class board</h2><Seg label="Board" value={board} onChange={setBoard} options={[['time', 'Fastest'], ['blocks', 'Shortest'], ['clean', 'No bumps']]} /></div>

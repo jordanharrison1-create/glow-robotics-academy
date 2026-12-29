@@ -87,7 +87,7 @@ export function Schools() {
       <section className="band"><div className="wrap">
         <div className="head"><h2>Common questions</h2></div>
         <div className="faq">{([
-          ['Do we need robots?', 'No. Every lesson works with the virtual robot. If you own kits, each lesson has an optional card.'],
+          ['Do we need robots?', 'No. Every lesson works with virtual robots on the screen. If you own kits, each lesson has an optional card.'],
           ['How does it fit with the Glow Group workshop?', 'The workshop puts real robots in students\' hands. The Academy carries that on for twelve weeks. Each works without the other.'],
           ['What devices do we need?', 'A phone, tablet, Chromebook or laptop with a current browser. One between two students is enough.'],
           ['What if the Wi-Fi fails?', 'Lessons that are already open keep working. Every lesson also has a printed activity that needs no screens.'],

@@ -20,7 +20,7 @@ function Hub() {
   return (
     <div className="wrap">
       <h1 style={{ marginBottom: 18 }}>Print</h1>
-      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l], i) => <a key={k} className={`card tone c-${toneOf(i)}`} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p></a>)}</div>
+      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l], i) => <a key={k} className={`card tone print-tile c-${toneOf(i)}`} href={`#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p><span className="sheet-pic" aria-hidden="true"><img src={asset('logo.png')} alt="" />{k === 'poster' ? <b>GLOW-4K7</b> : <i />}{k === 'rubric' || k === 'map' ? <s /> : <u />}</span></a>)}</div>
       <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
     </div>
   )
@@ -77,7 +77,7 @@ function Letter() {
     <Paper>
       <p>Date: ______________</p><h1>Coding and robotics in Transition Year</h1><hr />
       <p>Dear parent or guardian,</p>
-      <p>This year your son or daughter will take a coding and robotics course with the Glow Group Coding and Robotics Academy. Students program a virtual robot in a web browser. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
+      <p>This year your son or daughter will take a coding and robotics course with the Glow Group Coding and Robotics Academy. Students program seven virtual robots in a web browser, from a small rover to a drone, a robot dog and a humanoid. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
       <p>The course runs for up to twelve classes of 40 minutes. Nothing needs to be bought or installed. It works on a phone, tablet or laptop.</p>
       <h2>What we store</h2>
       <p>A first name or nickname, the class, the student's progress and short written reflections. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Only the student and their teacher can read reflections. Classmates can see a student's chosen name and their runs in the weekly league, which the teacher can turn off.</p>
@@ -92,7 +92,7 @@ function Principal() {
   return (
     <Paper>
       <h1>A one-page guide for principals</h1><hr />
-      <h2>What it is</h2><p>Twelve 40-minute classes in coding and robotics for Transition Year. Students program a virtual robot in the browser, so the school buys no kits and installs no software.</p>
+      <h2>What it is</h2><p>Twelve 40-minute classes in coding and robotics for Transition Year. Students program seven virtual robots in the browser, from a small rover to a drone, a factory arm and a humanoid, so the school buys no kits and installs no software.</p>
       <h2>Who can teach it</h2><p>Any teacher, including cover. Each class has a full script, a timer, common problems with fixes and a tested answer to run on the board. There is also a no Wi-Fi activity for every class.</p>
       <h2>What students gain</h2><p>Coding in blocks and Python, fault finding, teamwork, and a design project for a real need. Work collects in a printable portfolio. {LC_NOTE}</p>
       <h2>What it costs</h2><p>€12 per student for the school year. The least a school pays is €300 and the most is €1,250. Schools that book the Glow Group workshop get 25% off.</p>

@@ -13,10 +13,12 @@ const line = (name: string, x: number, y: number, w: number, h: number, colour: 
 const wind = (id: string, o: Partial<Site>): Site => ({ id, name: 'Wind farm', kind: 'wind', robot: 'drone', w: 160, h: 140, floor: 'green', start: { x: 40, y: 116, h: 0 }, walled: false, zones: [], obstacles: [], ...o })
 export const windFirst = wind('wind-first', { zones: [goal('landing pad', 98, 28, 28, 28, 'H', 'yellow')], obstacles: [tall(ob('hedge', 0, 70, 160, 9), 22)] })
 export const windTower = wind('wind-tower', { start: { x: 50, y: 100, h: 0 }, zones: [goal('landing pad', 37, 87, 26, 26, 'H', 'yellow')], obstacles: [ob('turbine', 71, 61, 18, 18, 'tower')] })
-export const windRoof = wind('wind-roof', {
-  start: { x: 30, y: 118, h: 0 }, zones: [mark('pharmacy', 17, 65, 26, 26, 'Pick up', 'blue'), goal('roof', 100, 20, 44, 36, 'Roof')],
-  obstacles: [ob('house', 100, 20, 44, 36, 'house'), ob('tree', 62, 74, 14, 14, 'tree')], items: [{ name: 'medicine', x: 30, y: 78, size: 8, colour: 'red', look: 'medicine' }],
+/** pick: how far ahead the parcel is. roof: the left edge of the clinic. */
+export const windDrop = (pick: number, roof: number) => wind(`wind-roof-${pick}-${roof}`, {
+  start: { x: 30, y: 118, h: 0 }, zones: [mark('pharmacy', 17, 105 - pick, 26, 26, 'Pick up', 'blue'), goal('roof', roof, 20, 44, 36, 'Roof')],
+  obstacles: [ob('house', roof, 20, 44, 36, 'house'), ob('tree', 62, 74, 14, 14, 'tree')], items: [{ name: 'medicine', x: 30, y: 118 - pick, size: 8, colour: 'red', look: 'medicine' }],
 })
+export const windRoof = { ...windDrop(40, 100), id: 'wind-roof' }
 export const windWall = (h: number) => wind(`wind-wall-${h}`, { start: { x: 80, y: 116, h: 0 }, zones: [goal('landing pad', 66, 10, 28, 28, 'H', 'yellow')], obstacles: [tall(ob('wall', 20, 58, 120, 8, 'wall'), h)] })
 export const windPads = (order: Colour[]) => wind(`wind-pads-${order.join('-')}`, {
   start: { x: 24, y: 108, h: 90 }, zones: order.map((c, i) => goal(c === 'red' ? 'red pad' : `pad ${i + 1}`, 47 + i * 34, 95, 26, 26, String(i + 1), c)), obstacles: [ob('house', 20, 24, 44, 36, 'farmhouse'), ob('tree', 100, 40, 14, 14, 'tree'), ob('tree', 128, 30, 14, 14, 'tree')],

@@ -1,16 +1,19 @@
 // Runs the built site against the real server in a real browser. Build first: npm run build.
 //   npm run test:browser              everything
-//   npm run test:browser -- flows     one part: flows, layout or access
+//   npm run test:browser -- flows     one part: flows, layout, access or crawl
 // Uses Playwright from this machine. Set PLAYWRIGHT_DIR if it is installed somewhere else.
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CASES } from '../content/cases.ts'
+import { JOBS } from '../content/jobs.ts'
+import { MODULES } from '../content/modules.ts'
 import { encodeMission, SAMPLES } from '../content/studio.ts'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/node-tools/')('playwright')
-const PARTS = ['flows', 'layout-dark', 'layout-light', 'access']
+const PARTS = ['flows', 'layout-dark', 'layout-light', 'access', 'crawl']
 const part = process.argv[2]
 if (!part || part === 'layout') {
   const run = PARTS.filter((p) => !part || p.startsWith(part))
@@ -248,7 +251,22 @@ async function access() {
     say(!v.length, `${name} ${w}px ${theme}`, v.join(' ;; '))
   })))
 }
-try { await (part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
+/** Opens every step of every module, every job and every case, and moves every slider. Nothing may break. */
+async function crawl() {
+  const all = [...MODULES.flatMap((m) => m.stages.map((_, i) => `${m.id}-${i + 1}`)), ...JOBS.map((j) => `level-${j.id}`), ...CASES.map((c) => `case-${c.id}`)]
+  await Promise.all([0, 1, 2, 3].map(async (n) => {
+    const p = await open({ viewport: { width: 390, height: 844 } }, { motion: true })
+    for (const h of all.filter((_, i) => i % 4 === n)) {
+      await go(p, h, 60)
+      const sliders = p.locator('main input[type=range]')
+      for (let i = 0; i < (await sliders.count()); i++) for (const k of ['Home', 'End', 'ArrowLeft']) { await sliders.nth(i).focus(); await p.keyboard.press(k) }
+      await p.waitForTimeout(60)
+      say((await p.locator('main').innerText().catch(() => '')).length > 20, `#${h} shows something`)
+    }
+  }))
+  say(all.length > 100, 'enough pages to be worth it', String(all.length))
+}
+try { await (part === 'crawl' ? crawl() : part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
 say(!missing.size, 'every picture exists', [...missing].slice(0, 5).join(', '))
 console.log(`${part}: ${bad ? `${bad} problems` : 'all clear'}`)
 await browser.close()
