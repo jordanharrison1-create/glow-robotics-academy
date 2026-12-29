@@ -5,9 +5,10 @@ import type { Progress } from '../../engine/progress.ts'
 import { parsePython } from '../../engine/python.ts'
 import { runAll } from '../../engine/sim.ts'
 import { stopEarly } from '../../engine/judge.ts'
+import { robotOf } from '../../engine/types.ts'
 import type { Program, RobotKind } from '../../engine/types.ts'
 
-const CREW: Record<RobotKind, string> = { rover: 'a rover', drone: 'a drone', dog: 'a robot dog', arm: 'a factory arm', humanoid: 'a humanoid', courier: 'a delivery robot', cleaner: 'a home cleaner' }
+const CREW: Record<RobotKind, string> = { rover: 'a rover', drone: 'a drone', dog: 'a robot dog', arm: 'a factory arm', mower: 'a mower', worker: 'a factory humanoid', humanoid: 'a humanoid', courier: 'a delivery robot', cleaner: 'a home cleaner' }
 export type Slide = { big: string; small: string; run?: { l: Level; prog: Program }; tone: 'teal' | 'coral' | 'amber' | 'blue' }
 /** The student's course as a short film. Every number comes from their own saved work. */
 export function recapOf(p: Progress, name: string): Slide[] {
@@ -18,7 +19,7 @@ export function recapOf(p: Progress, name: string): Slide[] {
   const pick = (r: (typeof runs)[0]) => ({ l: r.l, prog: r.prog })
   const hard = [...runs].sort((a, b) => (p.tries[b.id] ?? 0) - (p.tries[a.id] ?? 0))[0], big = [...runs].sort((a, b) => b.b.blocks - a.b.blocks)[0], last = runs[runs.length - 1]
   // Each robot the student has worked with gets a turn on screen
-  const kind = (r: (typeof runs)[0]) => r.l.sites[0].robot ?? 'rover'
+  const kind = (r: (typeof runs)[0]) => robotOf(r.l.sites[0])
   const kinds = [...new Set(runs.map(kind))], shown = new Set([kind(runs[0]), kind(hard), kind(big), kind(last)])
   const fresh = () => { const r = runs.find((x) => !shown.has(kind(x))) ?? runs[Math.floor(runs.length / 2)]; shown.add(kind(r)); return r }
   const far = fresh(), crew = fresh()

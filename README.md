@@ -1,4 +1,4 @@
-# Glow Group Coding and Robotics Academy
+# Robotics & Coding Academy
 
 A browser course in coding and robotics for Transition Year. Students program a virtual robot in blocks and Python.
 

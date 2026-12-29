@@ -44,7 +44,7 @@ export function PlanForm({ onDone }: { onDone: () => void }) {
           <label className="field">How will you test that it works?<textarea value={f.test} onChange={(e) => set({ test: e.target.value })} maxLength={600} placeholder="It works if..." /></label>
         </div>
       </div>
-      <div className="field" role="group" aria-labelledby="which-robot"><span id="which-robot">Which robot suits the job?</span><div className="bots">{Object.entries(PROJECT_SITES).map(([k, x]) => <button key={k} type="button" aria-pressed={f.site === k} onClick={() => set({ site: k, zone: x.zones[0] })}><img src={asset(`art/bot-${x.robot}.webp`)} alt="" loading="lazy" /><b>{robotInfo(x.robot).name}</b><small>{x.label}</small></button>)}</div></div>
+      <div className="field" role="group" aria-labelledby="which-robot"><span id="which-robot">Which robot suits the job?</span><div className="bots">{Object.entries(PROJECT_SITES).map(([k, x]) => <button key={k} type="button" aria-pressed={f.site === k} onClick={() => set({ site: k, zone: x.zones[0] })}><img src={asset(`art/unit/${x.robot}.webp`)} alt="" loading="lazy" /><b>{robotInfo(x.robot).name}</b><small>{x.label}</small></button>)}</div></div>
       {s.zones.length > 1 && <div className="field">Where should it finish?<div className="picks">{s.zones.map((z) => <button key={z} type="button" aria-pressed={f.zone === z} onClick={() => set({ zone: z })}>{z[0].toUpperCase() + z.slice(1)}</button>)}</div></div>}
       <button className="btn main" disabled={!ok} onClick={() => { patchProgress({ plan: { ...f, t: Date.now() } }); onDone() }}>{ok ? 'Build and test it' : 'Fill in who, the need and the test first'}</button>
     </div></div>
@@ -70,7 +70,7 @@ export function PlanCard({ plan, name }: { plan: Plan; name?: string }) {
   return (
     <div className="card">
       <SiteMap site={s.site} trail={sim?.trace} end={sim ? sim.trace[sim.trace.length - 1] : undefined} className="plan-map" />
-      <div className="row spread"><h2>{plan.team || name || 'Our robot'}</h2><img src={asset(`art/bot-${s.robot}.webp`)} alt={robotInfo(s.robot).name} style={{ height: 76, width: 90, objectFit: 'contain' }} /></div>
+      <div className="row spread"><h2>{plan.team || name || 'Our robot'}</h2><img src={asset(`art/unit/${s.robot}.webp`)} alt={robotInfo(s.robot).name} style={{ height: 76, width: 90, objectFit: 'contain' }} /></div>
       <p><b>For:</b> {plan.user}</p><p><b>The need:</b> {plan.need}</p>{plan.steps && <p><b>What it does:</b> {plan.steps}</p>}{plan.sensors.length > 0 && <p><b>Sensors:</b> {plan.sensors.join(', ')}</p>}<p><b>Our test:</b> {plan.test}</p>
     </div>
   )

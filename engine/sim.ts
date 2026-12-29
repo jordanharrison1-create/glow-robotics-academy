@@ -1,5 +1,6 @@
 import { cosDeg, rng, round1, sinDeg, wrap } from './maths.ts'
 import { COLOUR_WORDS, nearest } from './python.ts'
+import { robotOf, twoLegs } from './types.ts'
 import type { Colour, Def, Expr, Item, Obstacle, Program, Rect, RobotKind, Site, Stmt } from './types.ts'
 
 // The virtual robot. No screen, no clock, no browser: give it a site and a program, call step(),
@@ -10,7 +11,7 @@ export const DT = 1 / 50
 export const ROBOT = { r: 8, nose: 8, eye: 7, wheel: 7, cut: 7 }
 /** r: body radius. tall: how high it stands. feel: where the colour sensor looks, ahead of the middle. */
 export const BODY: Record<RobotKind, { r: number; tall: number; feel: number }> = {
-  rover: { r: 8, tall: 16, feel: 7 }, courier: { r: 8, tall: 24, feel: 7 }, cleaner: { r: 8, tall: 7, feel: 7 },
+  rover: { r: 8, tall: 16, feel: 7 }, mower: { r: 8, tall: 13, feel: 7 }, worker: { r: 8, tall: 56, feel: 13 }, courier: { r: 8, tall: 24, feel: 7 }, cleaner: { r: 8, tall: 7, feel: 7 },
   drone: { r: 10, tall: 7, feel: 0 }, dog: { r: 8, tall: 26, feel: 7 }, humanoid: { r: 8, tall: 52, feel: 13 }, arm: { r: 4, tall: 6, feel: 0 },
 }
 export const STANCES = ['walk', 'climb', 'crouch'] as const
@@ -133,7 +134,7 @@ export class Sim {
     this.x = site.start.x
     this.y = site.start.y
     this.h = site.start.h
-    this.kind = site.robot ?? 'rover'
+    this.kind = robotOf(site)
     this.items = (site.items ?? []).map((i) => ({ ...i, z: i.z ?? 0 }))
     this.solids = site.obstacles
     this.moving = site.obstacles.some((o) => o.move)
@@ -167,7 +168,7 @@ export class Sim {
   get colour(): Colour {
     if (this.held) return this.held.colour
     if (this.items.length && this.kind !== 'rover') {
-      const i = this.itemNear(this.kind === 'humanoid' ? 12 : 6)
+      const i = this.itemNear(twoLegs(this.kind) ? 12 : 6)
       if (i) return i.colour
     }
     if (BODY[this.kind].feel !== ROBOT.eye) return this.colourAt(this.x + sinDeg(this.h) * BODY[this.kind].feel, this.y - cosDeg(this.h) * BODY[this.kind].feel)
@@ -193,7 +194,7 @@ export class Sim {
     return d <= 40 && this.seen ? (this.seen as Obstacle).tall : 0
   }
   /** The lowest point of the robot and whatever it carries. */
-  private get base() { return this.held && this.kind !== 'humanoid' ? this.z - this.held.size : this.z }
+  private get base() { return this.held && !twoLegs(this.kind) ? this.z - this.held.size : this.z }
   /** True when the robot goes over or under this without touching it. */
   private clears(o: Obstacle) {
     if (this.kind === 'drone' || this.kind === 'arm') return this.base >= o.tall - 0.01 || (o.under !== undefined && this.z + BODY[this.kind].tall < o.under)
@@ -213,7 +214,7 @@ export class Sim {
   }
   /** The nearest thing within reach of the gripper, the hands or the winch. */
   private itemNear(far: number): Thing | null {
-    const k = this.kind === 'humanoid' ? HANDS : 0, x = this.x + sinDeg(this.h) * k, y = this.y - cosDeg(this.h) * k
+    const k = twoLegs(this.kind) ? HANDS : 0, x = this.x + sinDeg(this.h) * k, y = this.y - cosDeg(this.h) * k
     let best: Thing | null = null, near = far * far
     for (const i of this.items) {
       if (i === this.held) continue
@@ -457,9 +458,9 @@ export class Sim {
         return
       }
       case 'grab': {
-        if (this.kind !== 'arm' && this.kind !== 'humanoid' && this.kind !== 'drone') throw new RobotError("This robot has nothing to pick things up with.", s.id)
+        if (this.kind !== 'arm' && !twoLegs(this.kind) && this.kind !== 'drone') throw new RobotError("This robot has nothing to pick things up with.", s.id)
         this.hands = this.itemNear(11)?.z ?? 0
-        this.cmd = { k: 'wait', rem: this.kind === 'humanoid' ? 0.8 : 0.5 }
+        this.cmd = { k: 'wait', rem: twoLegs(this.kind) ? 0.8 : 0.5 }
         yield
         this.hands = null
         if (this.held) { this.say(`Already holding the ${this.held.name}.`); return }
@@ -480,19 +481,19 @@ export class Sim {
         return
       }
       case 'drop': {
-        this.hands = this.below(this.x + sinDeg(this.h) * (this.kind === 'humanoid' ? HANDS : 0), this.y - cosDeg(this.h) * (this.kind === 'humanoid' ? HANDS : 0), this.held)
-        this.cmd = { k: 'wait', rem: this.kind === 'humanoid' ? 0.7 : 0.4 }
+        this.hands = this.below(this.x + sinDeg(this.h) * (twoLegs(this.kind) ? HANDS : 0), this.y - cosDeg(this.h) * (twoLegs(this.kind) ? HANDS : 0), this.held)
+        this.cmd = { k: 'wait', rem: twoLegs(this.kind) ? 0.7 : 0.4 }
         yield
         this.hands = null
         const i = this.held
         if (!i) { this.say('Let go, but nothing was in the gripper.'); return }
         this.held = null
-        const k = this.kind === 'humanoid' ? HANDS : 0
+        const k = twoLegs(this.kind) ? HANDS : 0
         i.x = this.x + sinDeg(this.h) * k
         i.y = this.y - cosDeg(this.h) * k
         const from = i.z
         i.z = this.below(i.x, i.y, i)
-        this.event('drop', `${i.name}${this.kind !== 'humanoid' && from - i.z > 12 ? ', from too high' : ''}`)
+        this.event('drop', `${i.name}${!twoLegs(this.kind) && from - i.z > 12 ? ', from too high' : ''}`)
         this.say(`Put down the ${i.name}${i.z > 1 ? `, ${Math.round(i.z)} cm up` : ''}.`)
         return
       }
@@ -522,10 +523,10 @@ export class Sim {
   private carry() {
     const i = this.held
     if (!i) return
-    const k = this.kind === 'humanoid' ? 11 : 0
+    const k = twoLegs(this.kind) ? 11 : 0
     i.x = this.x + sinDeg(this.h) * k
     i.y = this.y - cosDeg(this.h) * k
-    i.z = this.kind === 'humanoid' ? 27 : this.z - i.size
+    i.z = twoLegs(this.kind) ? 27 : this.z - i.size
   }
 
   private *callDef(name: string, args: Expr[], s: Stmt, locals: Map<string, Val> | null): Generator<void, Val> {

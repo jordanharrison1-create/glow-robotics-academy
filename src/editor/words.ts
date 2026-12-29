@@ -5,7 +5,7 @@ import type { Expr, RobotKind, Stmt } from '../../engine/types.ts'
 export type Tone = 'move' | 'sense' | 'flow' | 'out' | 'data'
 const SENSOR = { distance: 'distance', colour: 'colour', touch: 'bumper pressed', heading: 'heading', timer: 'timer', height: 'height', ahead: 'height ahead' } as const
 /** Drive is the same command on every robot. The word on the block says what this robot does with it. */
-const GO: Record<RobotKind, string> = { rover: 'drive', courier: 'drive', cleaner: 'drive', drone: 'fly', dog: 'walk', humanoid: 'walk', arm: 'drive' }
+const GO: Record<RobotKind, string> = { rover: 'drive', mower: 'drive', worker: 'walk', courier: 'drive', cleaner: 'drive', drone: 'fly', dog: 'walk', humanoid: 'walk', arm: 'drive' }
 export function exprWords(e: Expr): string {
   switch (e.t) {
     case 'num': return String(e.v)

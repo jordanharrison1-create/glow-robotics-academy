@@ -37,11 +37,12 @@ export function PyView({ code, active, picked, onPick, bad }: { code: string; ac
   )
 }
 
+const HANDS = ['robot.drive()', 'robot.turn()', 'robot.grab()', 'robot.release()', 'robot.colour()', 'robot.distance()']
 const MOVES: Partial<Record<RobotKind, string[]>> = {
   drone: ['robot.up()', 'robot.drive()', 'robot.turn()', 'robot.down()', 'robot.height()', 'robot.distance()', 'robot.colour()'],
   dog: ['robot.drive()', 'robot.turn()', 'robot.stance("")', 'robot.forward()', 'robot.stop()', 'robot.distance()', 'robot.height_ahead()'],
   arm: ['robot.down()', 'robot.grab()', 'robot.up()', 'robot.turn()', 'robot.release()', 'robot.reach()', 'robot.colour()', 'robot.height()'],
-  humanoid: ['robot.drive()', 'robot.turn()', 'robot.grab()', 'robot.release()', 'robot.colour()', 'robot.distance()'],
+  worker: HANDS, humanoid: HANDS,
 }
 const BASIC = ['robot.drive()', 'robot.turn()', 'robot.forward()', 'robot.stop()', 'robot.distance()', 'robot.colour()']
 const KEYS = [ 'for i in range():', 'while True:', 'if ', 'else:', 'pass', '    ', '<', '>', '==', '"', ':', '=']

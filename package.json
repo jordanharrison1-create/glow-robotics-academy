@@ -20,9 +20,9 @@
     "node": ">=22.18"
   },
   "dependencies": {
-    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
-    "@fontsource-variable/unbounded": "^6.0.1",
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/goldman": "^6.0.1",
     "@fontsource/lexend": "^6.0.1",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",

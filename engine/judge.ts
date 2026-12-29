@@ -1,6 +1,7 @@
 import { allExprs, allStmts, countBlocks } from './program.ts'
 import { runAll, type Sim } from './sim.ts'
 import type { Check, StmtKind } from './types.ts'
+import { twoLegs } from './types.ts'
 
 // Marks a finished run in plain English. "You touched the pool after the second turn" is good. "Wrong" is not.
 
@@ -172,7 +173,7 @@ export function judgeRun(s: Sim, goal: Goal): Verdict {
   const out = (headline: string, detail: string): Verdict => ({ pass: false, headline, detail, checks: list.map((c) => ({ ...c, ok: c.ok && s.status !== 'water' && s.status !== 'edge' && s.status !== 'error' })) })
   if (s.status === 'error') return out('The program stopped', s.error)
   if (s.status === 'water') return out(`It touched ${the(last.what!)}`, `The robot touched ${the(last.what!)} ${after(last, s)}. Press Rewind and watch from just before that point.`)
-  if (s.status === 'edge') return out(s.kind === 'drone' ? 'It flew out of the area' : s.kind === 'dog' || s.kind === 'humanoid' ? 'It walked off the edge' : 'It drove off the edge', `The robot left the area ${after(last, s)}. ${overEdge(s, goal)}`)
+  if (s.status === 'edge') return out(s.kind === 'drone' ? 'It flew out of the area' : s.kind === 'dog' || twoLegs(s.kind) ? 'It walked off the edge' : 'It drove off the edge', `The robot left the area ${after(last, s)}. ${overEdge(s, goal)}`)
   const bad = checks.find((c) => !c.ok)
   if (!bad) return { pass: true, headline: '', detail: '', checks: list }
   if (!allStmts(s.program).length) return out('Nothing to run yet', 'Tap a block to add it, then press Run.')

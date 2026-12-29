@@ -16,14 +16,14 @@ let worldModule: Promise<typeof import('../three/world.ts')> | null = null
 export const loadWorld = () => (worldModule ??= import('../three/world.ts'))
 const CELLS: Partial<Record<RobotKind, [string, string][]>> = {
   drone: [['height', 'Height'], ['distance', 'Distance'], ['colour', 'Below'], ['speed', 'Speed']], dog: [['distance', 'Distance'], ['ahead', 'Height ahead'], ['legs', 'Legs'], ['colour', 'Colour']],
-  arm: [['height', 'Height'], ['distance', 'Gap below'], ['holding', 'Holding'], ['colour', 'Colour']], humanoid: [['distance', 'Distance'], ['holding', 'Holding'], ['colour', 'Colour'], ['heading', 'Heading']], cleaner: [['mowed', 'Cleaned'], ['distance', 'Distance'], ['speed', 'Speed'], ['heading', 'Heading']],
+  arm: [['height', 'Height'], ['distance', 'Gap below'], ['holding', 'Holding'], ['colour', 'Colour']], humanoid: [['distance', 'Distance'], ['holding', 'Holding'], ['colour', 'Colour'], ['heading', 'Heading']], worker: [['distance', 'Distance'], ['holding', 'Holding'], ['colour', 'Colour'], ['heading', 'Heading']], cleaner: [['mowed', 'Cleaned'], ['distance', 'Distance'], ['speed', 'Speed'], ['heading', 'Heading']],
 }
 const QKEY = 'glow-quality'
 
 export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto', gap = null }: { run: Run; gap?: Gap | null; title: string; compact?: boolean; dim?: boolean; bare?: boolean; won?: number; camera?: CameraMode | 'auto' }) {
   const st = settings.use((s) => s)
   const look = useProgress((p) => p.look)
-  const finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#f0806f'
+  const finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#d8382c'
   const [fail, setFail] = useState(false)
   const [ready, setReady] = useState(false)
   const [mode, setMode] = useState<CameraMode | 'auto'>(camera)

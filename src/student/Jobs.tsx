@@ -32,7 +32,7 @@ export function Jobs({ at }: { at: string }) {
             const d = done[`l:${j.id}`], g = j.job!.grade
             return (
               <a key={j.id} data-rise className="ticket" href={`#level-${j.id}`}>
-                <SiteMap site={j.sites[0]} className="thumb" label="" />{j.sites[0].robot && <span className="by"><img src={asset(`art/s/bot-${j.sites[0].robot}.webp`)} alt="" loading="lazy" /></span>}
+                <SiteMap site={j.sites[0]} className="thumb" label="" />{j.sites[0].robot && <span className="by"><img src={asset(`art/unit/${j.sites[0].robot}-s.webp`)} alt="" loading="lazy" /></span>}
                 <div><p className="eyebrow">{j.job!.client}</p><h2>{j.title}</h2><p>{j.brief}</p>
                   <div className="row"><span className="grade" title={`Level ${g} of 3`}>{[1, 2, 3].map((x) => <i key={x} className={cx(x <= g && 'on')} />)}<span className="sr">Level {g} of 3. </span>{GRADE[g]}</span>{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+{XP.job + (g - 1) * 10} XP</span>}</div>
                 </div>

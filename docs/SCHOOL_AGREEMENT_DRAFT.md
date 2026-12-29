@@ -4,7 +4,7 @@
 
 **Between** [School name and address] ("the School", controller) **and** [Glow Group's registered name, number and address] ("Glow Group", processor).
 
-1. **Purpose.** Glow Group provides the Glow Group Coding and Robotics Academy to the School's Transition Year students and staff, from [start date] to [end date], for up to [number] students.
+1. **Purpose.** Glow Group provides the Robotics & Coding Academy to the School's Transition Year students and staff, from [start date] to [end date], for up to [number] students.
 2. **Data.** Student first name or nickname, class, progress, programs, reflections, project plans, posted missions, warm-up answers and league runs. No special category data is asked for.
 3. **Instructions.** Glow Group uses the data only to provide the Academy, on the School's written instructions, which include this agreement.
 4. **People.** Everyone at Glow Group with access is bound to keep it confidential.

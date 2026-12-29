@@ -12,6 +12,7 @@ import { runAll } from '../engine/sim.ts'
 import { toPython, parsePython } from '../engine/python.ts'
 import { allStmts, countBlocks, fitsBlocks, validProgram } from '../engine/program.ts'
 import type { Site } from '../engine/types.ts'
+import { robotOf } from '../engine/types.ts'
 
 const go = (site: Site, g: Goal, src: string) => {
   const s = runAll(site, programOf(src), { maxTime: g.maxTime }, stopEarly(g))
@@ -90,7 +91,7 @@ test('every level belongs to a module and every stage has its own key', () => {
 
 test('the robots page and the job count match the missions that exist', () => {
   const all = [...LEVELS, ...JOBS]
-  for (const r of ROBOTS) assert.ok(all.some((l) => (l.sites[0].robot ?? 'rover') === r.kind), `${r.kind} has no mission`)
+  for (const r of ROBOTS) assert.ok(all.some((l) => robotOf(l.sites[0]) === r.kind), `${r.kind} has no mission`)
   const page = readFileSync(new URL('../src/student/Missions.tsx', import.meta.url), 'utf8')
   assert.equal(Number(page.match(/JOB_COUNT = (\d+)/)![1]), JOBS.length)
   assert.equal(Number(page.match(/CASE_COUNT = (\d+)/)![1]), CASES.length)

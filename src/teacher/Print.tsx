@@ -77,7 +77,7 @@ function Letter() {
     <Paper>
       <p>Date: ______________</p><h1>Coding and robotics in Transition Year</h1><hr />
       <p>Dear parent or guardian,</p>
-      <p>This year your son or daughter will take a coding and robotics course with the Glow Group Coding and Robotics Academy. Students program seven virtual robots in a web browser, from a small rover to a drone, a robot dog and a humanoid. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
+      <p>This year your son or daughter will take a coding and robotics course with the Robotics & Coding Academy. Students program seven virtual robots in a web browser, from a small rover to a drone, a robot dog and a humanoid. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
       <p>The course runs for up to twelve classes of 40 minutes. Nothing needs to be bought or installed. It works on a phone, tablet or laptop.</p>
       <h2>What we store</h2>
       <p>A first name or nickname, the class, the student's progress and short written reflections. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Only the student and their teacher can read reflections. Classmates can see a student's chosen name and their runs in the weekly league, which the teacher can turn off.</p>

@@ -39,15 +39,15 @@ export function startMotion() {
   scan(document)
   new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n instanceof HTMLElement) { if (n.matches('[data-rise]:not(.in)')) seen.observe(n); scan(n) } }).observe(document.getElementById('root')!, { childList: true, subtree: true })
   let hot: HTMLElement | null = null, raf = 0, x = 0, y = 0
-  const LIT = '.ticket,.weeks a,.six a,.shot,.quick a,.places button,.places a'
+  const LIT = '.ucard,.shot'
   const paint = () => {
     raf = 0
     if (!hot?.isConnected) return
     const r = hot.getBoundingClientRect(), px = (x - r.left) / r.width, py = (y - r.top) / r.height
     hot.style.setProperty('--mx', `${px * 100}%`)
     hot.style.setProperty('--my', `${py * 100}%`)
-    hot.style.setProperty('--ry', `${(px - 0.5) * 7}deg`)
-    hot.style.setProperty('--rx', `${(0.5 - py) * 7}deg`)
+    hot.style.setProperty('--ry', `${(px - 0.5) * 4}deg`)
+    hot.style.setProperty('--rx', `${(0.5 - py) * 4}deg`)
   }
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !moving()) return
@@ -59,9 +59,9 @@ export function startMotion() {
 }
 
 // ---------- celebrations ----------
-const SHAPES = ['M0-7 7 6H-7Z', 'M0-6V6M-6 0H6', 'M-5-5 5 5M5-5-5 5', 'M-9 0q2.200-6 4.500 0t4.500 0 4.500 0 4.500 0', 'M0-6 6 0 0 6-6 0Z', 'M-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0']
-const COLOURS = ['#54c3c5', '#f59688', '#f3b541', '#8ea6ff']
-/** The logo's shapes, thrown from a point on the screen. */
+const SHAPES = ['M-3 6 3-6', 'M-6 6 0-6M0 6 6-6', 'M-4-4H4V4H-4Z', 'M-5 0H5', 'M-3 6 3-6', 'M0-5V5M-5 0H5']
+const COLOURS = ['#fcbf1a', '#22262d', '#8b9197', '#fcbf1a']
+/** Sparks: bars and squares from the logo, thrown from a point on the screen. */
 export function burst(x: number, y: number, n = 34, power = 1) {
   if (!moving()) return
   const c = document.createElement('canvas'), s = Math.min(2, devicePixelRatio)

@@ -56,7 +56,11 @@ export type Program = { main: Stmt[]; defs: Def[] }
 export type Colour = 'red' | 'green' | 'blue' | 'yellow' | 'white' | 'black' | 'grey'
 export type Rect = { x: number; y: number; w: number; h: number }
 /** Every robot the simulator knows. Each one moves in its own way. */
-export type RobotKind = 'rover' | 'drone' | 'dog' | 'arm' | 'humanoid' | 'courier' | 'cleaner'
+export type RobotKind = 'rover' | 'mower' | 'cleaner' | 'courier' | 'dog' | 'drone' | 'worker' | 'humanoid' | 'arm'
+/** The robot on a site. Gardens belong to the mower, and everything else is the rover's unless it says so. */
+export const robotOf = (s: { robot?: RobotKind; kind: SiteKind }): RobotKind => s.robot ?? (s.kind === 'garden' ? 'mower' : 'rover')
+/** The two that walk on two legs and carry things in their hands. */
+export const twoLegs = (k: RobotKind) => k === 'humanoid' || k === 'worker'
 export type SiteKind = 'track' | 'warehouse' | 'rescue' | 'garden' | 'farm' | 'hospital' | 'port' | 'wind' | 'plant' | 'factory' | 'home' | 'street'
 export type ObstacleKind = 'rack' | 'crate' | 'wall' | 'rubble' | 'plant' | 'lounger' | 'hedge' | 'dock' | 'crop' | 'bale' | 'trough' | 'bed' | 'cabinet' | 'container' | 'barrier' | 'turbine' | 'house' | 'step' | 'pipe' | 'tank' | 'table' | 'belt' | 'sofa' | 'kitchen' | 'person' | 'car' | 'bench' | 'tree'
 

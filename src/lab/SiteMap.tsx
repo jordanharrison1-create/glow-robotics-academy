@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react'
 import type { Sim } from '../../engine/sim.ts'
+import { robotOf } from '../../engine/types.ts'
 import type { Colour, Obstacle, RobotKind, Site, Zone } from '../../engine/types.ts'
 
 // The flat view of a site, in SVG. Used for the 2D option, Where Will It Stop?, replays and printing.
@@ -11,25 +12,21 @@ const LIGHT: Record<string, string> = { red: '#ff5a4d', green: '#6fe08a', blue: 
 export type MapHandle = { update(s: Sim | null, ghosts?: Sim[]): void }
 type Pt = { x: number; y: number }
 
-export function Bot({ finish = '#f0806f', ghost = false, kind = 'rover' }: { finish?: string; ghost?: boolean; kind?: RobotKind }) {
-  const k = { opacity: ghost ? 0.45 : 1 }, nose = <path d="M0-4.6 2.2 0 0-1.2-2.2 0Z" fill="#12757a" />
-  if (kind === 'drone') return <g {...k}><path d="M-6-6 6 6M6-6-6 6" stroke="#1b222e" strokeWidth="1.8" />{[-6, 6].map((x) => [-6, 6].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="4.2" fill="#dff4ff" fillOpacity=".75" stroke={finish} strokeWidth=".9" />))}<rect x="-3" y="-4" width="6" height="8" rx="2" fill="#f3f5f8" />{nose}</g>
-  if (kind === 'dog') return <g {...k}>{[-5.2, 5.2].map((x) => [-6, 5].map((y) => <rect key={`${x}${y}`} x={x - 1.3} y={y - 1.8} width="2.6" height="3.6" rx="1.2" fill="#0b0e14" />))}<rect x="-4" y="-8" width="8" height="16" rx="3" fill="#f3f5f8" /><rect x="-4" y="3" width="8" height="1.3" fill={finish} />{nose}</g>
-  if (kind === 'humanoid') return <g {...k}><rect x="-7" y="-2.4" width="14" height="5" rx="2.5" fill="#f3f5f8" />{[-6.4, 6.4].map((x) => <rect key={x} x={x - 1.1} y="-9" width="2.2" height="8" rx="1.1" fill={finish} />)}<circle r="3.4" fill="#1b222e" /><path d="M-2.4-2A3.2 3.2 0 0 1 2.4-2" fill="none" stroke="#54e0e2" strokeWidth="1" /></g>
-  if (kind === 'cleaner') return <g {...k}><circle r="8" fill="#f3f5f8" stroke="#1b222e" strokeWidth=".8" /><circle r="5.4" fill="none" stroke={finish} strokeWidth="1" />{nose}</g>
-  if (kind === 'courier') return <g {...k}>{[-6.6, 6.6].map((x) => [-5.5, 0, 5.5].map((y) => <rect key={`${x}${y}`} x={x - 1.1} y={y - 2} width="2.2" height="4" rx=".9" fill="#0b0e14" />))}<rect x="-5.4" y="-8" width="10.8" height="16" rx="2.6" fill="#f3f5f8" /><rect x="-5.4" y="4" width="10.8" height="1.4" fill={finish} />{nose}</g>
-  if (kind === 'arm') return <g {...k}><circle r="4.4" fill="none" stroke={finish} strokeWidth="1.4" /><path d="M-3.4 0h6.8M0-3.4v6.8" stroke="#fff" strokeWidth=".9" /></g>
-  return (
-    <g opacity={ghost ? 0.45 : 1}>
-      <rect x={-7.4} y={-3.6} width={2.6} height={7.2} rx={1} fill="#0b0e14" />
-      <rect x={4.8} y={-3.6} width={2.6} height={7.2} rx={1} fill="#0b0e14" />
-      <rect x={-4.8} y={-7} width={9.6} height={14} rx={2} fill="#1b222e" />
-      <rect x={-4.2} y={-5.4} width={8.4} height={11.4} rx={1.6} fill={ghost ? '#9fe9ea' : '#e9edf2'} />
-      <rect x={-4.2} y={3.6} width={8.4} height={1.1} fill={finish} />
-      <path d="M0-3.6 2.4 1.6 0 .4-2.4 1.6Z" fill="#12757a" />
-      <rect x={-4.6} y={-8} width={9.2} height={1} rx={0.5} fill={finish} />
-    </g>
-  )
+/** Each unit's own colour, used when no other finish is chosen. */
+const HUE: Record<RobotKind, string> = { rover: '#d8382c', mower: '#d8382c', cleaner: '#ff6b58', courier: '#fcbf1a', dog: '#f7ab0f', drone: '#f7a30c', humanoid: '#d9c3a0', worker: '#fcc51d', arm: '#fcc51d' }
+const INK = '#2a2f35', PALE = '#eceae5', EDGE = '#111417'
+/** The robot from above, for the flat map. */
+export function Bot({ finish, ghost = false, kind = 'rover' }: { finish?: string; ghost?: boolean; kind?: RobotKind }) {
+  const hue = !finish || finish === '#d8382c' ? HUE[kind] : finish, k = { opacity: ghost ? 0.45 : 1, stroke: PALE, strokeWidth: 0.35 }, nose = <path d="M0-4.4 2 0 0-1.1-2 0Z" fill={PALE} stroke="none" />
+  const pairs = (x: number, ys: number[], w: number, h: number, c = EDGE) => [-x, x].flatMap((a) => ys.map((y) => <rect key={`${a}${y}`} x={a - w / 2} y={y - h / 2} width={w} height={h} fill={c} />))
+  if (kind === 'drone') return <g {...k}><path d="M-6-6 6 6M6-6-6 6" stroke={INK} strokeWidth="1.9" />{[-6, 6].map((x) => [-6, 6].map((y) => <g key={`${x}${y}`}><circle cx={x} cy={y} r="4.2" fill={PALE} fillOpacity=".55" stroke={INK} strokeWidth=".5" /><circle cx={x} cy={y} r="1.3" fill={hue} stroke="none" /></g>))}<path d="M-1.6-6h3.2L3-3v5L1.8 5h-3.6L-3 2v-5Z" fill={INK} />{nose}</g>
+  if (kind === 'dog') return <g {...k}>{pairs(4.9, [-5.6, 5], 2.3, 4)}<path d="M-2.2-10h4.4l1 2.6L4-4v10L2.6 8h-5.2L-4 6V-4l.8-3.4Z" fill={INK} /><path d="M-4 3.4h8v1.5h-8ZM-2-9.4l-.7 2.2M2-9.4l.7 2.2" fill={hue} stroke={hue} strokeWidth=".6" />{nose}</g>
+  if (kind === 'humanoid' || kind === 'worker') return <g {...k}>{pairs(6.6, [-4.6], 2.1, 8, INK)}<path d="M-8.4-2.4-6.6-3.6h13.2l1.8 1.2v3.6L6 2.8H-6l-2.4-1.6Z" fill={kind === 'worker' ? INK : PALE} stroke={INK} /><path d="M-8.4-1.4h2.6v2.6h-2.6ZM5.8-1.4h2.6v2.6H5.8Z" fill={hue} stroke="none" /><path d="M-2-3.4 0-4.2l2 .8L2.8 0 2 2.8h-4L-2.8 0Z" fill={kind === 'worker' ? INK : EDGE} /><path d="M-1.8-2.6h3.6" stroke={kind === 'worker' ? hue : '#fff'} strokeWidth=".8" /></g>
+  if (kind === 'cleaner') return <g {...k}><circle r="8" fill={PALE} stroke={INK} strokeWidth=".7" /><path d="M-7-3.6A7.9 7.9 0 0 1 7-3.6L5.8-3A6.6 6.6 0 0 0-5.8-3Z" fill={EDGE} stroke="none" /><circle cy="2.4" r="2.6" fill={EDGE} stroke={hue} strokeWidth=".7" />{nose}</g>
+  if (kind === 'courier') return <g {...k}>{pairs(6.4, [-5.6, 0, 5.6], 2.5, 4.2)}<path d="M-3.6-8.2h7.2L5.4-6v13L4 8.2h-8L-5.4 7V-6Z" fill={PALE} stroke={INK} /><path d="M-3.4-7h6.8" stroke={EDGE} strokeWidth="1.1" /><path d="M-3 4.6h6v1.4h-6Z" fill={hue} stroke="none" /><path d="M0-4.4 2 0 0-1.1-2 0Z" fill={INK} stroke="none" /></g>
+  if (kind === 'arm') return <g {...k}><path d="M-4.6-2 -2-4.6H2L4.6-2V2L2 4.6H-2L-4.6 2Z" fill={INK} stroke={hue} strokeWidth="1.2" /><path d="M-3 0h6M0-3v6" stroke="#fff" strokeWidth=".8" /></g>
+  if (kind === 'mower') return <g {...k}>{pairs(6.6, [4.4], 2.8, 6.4)}<path d="M-3.6-8.4h7.2L6.2-6v7.4L4.8 7.6h-9.6L-6.2 1.4V-6Z" fill={INK} /><path d="M-3-7h6l2 2v7l-1.4 4.4h-7.2L-5 2v-7Z" fill="#8b9197" stroke="none" /><path d="M-5.4-2.6-3.6-.8v3.4l-1.8 1ZM5.4-2.6 3.6-.8v3.4l1.8 1Z" fill={hue} stroke="none" /><circle cy="2.4" r="2" fill={EDGE} />{nose}</g>
+  return <g {...k}>{pairs(6.2, [-5, 5], 2.8, 5.4)}<path d="M-3.4-8h6.8l1.8 2V6L3.6 8h-7.2L-5.2 6V-6Z" fill={INK} /><path d="M-3.2-5.4h6.4v9.6h-6.4Z" fill="#8b9197" stroke="none" /><path d="M-5.2-3.4h1.4v6.8h-1.4ZM3.8-3.4h1.4v6.8H3.8ZM-3-7.6h6v1h-6Z" fill={hue} stroke="none" />{nose}</g>
 }
 
 export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robot?: boolean; print?: boolean; children?: ReactNode; label?: string; className?: string; trail?: Pt[]; end?: Pt & { h: number } }>(
@@ -80,13 +77,13 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
         ))}</g>
         {site.zones.map((z, i) => <ZoneLabel key={i} z={z} dark={print || (z.colour ? z.colour === 'yellow' || z.colour === 'white' : site.floor === 'white' || site.floor === 'yellow')} under={site.items?.find((t) => Math.abs(t.x - z.x - z.w / 2) < t.size && Math.abs(t.y - z.y - z.h / 2) < t.size)?.size} />)}
         <g ref={things}>{(site.items ?? []).map((t) => <g key={t.name} transform={`translate(${t.x} ${t.y})`}><rect x={-t.size / 2} y={-t.size / 2} width={t.size} height={t.size} rx="1.2" fill={FILL[t.colour]} stroke={print ? '#223e7b' : '#fff'} strokeWidth=".9" /></g>)}</g>
-        {arm && <><line ref={boom} x1={s.x} y1={s.y} x2={at.x} y2={at.y} stroke={finish ?? '#f0806f'} strokeWidth="5" strokeLinecap="round" /><circle cx={s.x} cy={s.y} r="10" fill="#1b222e" /></>}
+        {arm && <><line ref={boom} x1={s.x} y1={s.y} x2={at.x} y2={at.y} stroke={finish ?? '#fcc51d'} strokeWidth="5" strokeLinecap="round" /><circle cx={s.x} cy={s.y} r="10" fill="#1b222e" /></>}
         <polyline ref={line} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={finish ?? '#f59688'} strokeWidth="1.6" strokeLinejoin="round" />
-        <g ref={gh}>{[0, 1, 2].map((i) => <g key={i} transform="translate(-99 -99)"><Bot ghost kind={site.robot} /></g>)}</g>
+        <g ref={gh}>{[0, 1, 2].map((i) => <g key={i} transform="translate(-99 -99)"><Bot ghost kind={robotOf(site)} /></g>)}</g>
         {robot && (
           <g ref={bot} transform={`translate(${at.x} ${at.y}) rotate(${at.h})`}>
             <path ref={beam} fill="#54e0e2" fillOpacity=".25" />
-            <Bot finish={finish} kind={site.robot} />
+            <Bot finish={finish} kind={robotOf(site)} />
             <circle ref={lamp} r="2.2" cy="4.2" fill="transparent" />
           </g>
         )}
@@ -122,6 +119,6 @@ export function describeSite(s: Site) {
   const places = s.zones.filter((z) => (z.role === 'goal' || z.role === 'mark' || z.role === 'water') && !z.name.includes('line')).map((z) => `${z.name} is ${from(z.x + z.w / 2, z.y + z.h / 2)}`)
   const crates = s.obstacles.filter((o) => o.kind === 'crate' || o.kind === 'rubble').map((o) => `${o.name} ${from(o.x + o.w / 2, o.y + o.h / 2)}`)
   const things = (s.items ?? []).map((i) => `${i.name}, ${i.colour}, is ${from(i.x, i.y)}`)
-  const who = { rover: 'robot', drone: 'drone', dog: 'robot dog', arm: 'arm', humanoid: 'humanoid', courier: 'delivery robot', cleaner: 'cleaning robot' }[s.robot ?? 'rover']
+  const who = { rover: 'robot', drone: 'drone', dog: 'robot dog', arm: 'arm', mower: 'mower', worker: 'factory humanoid', humanoid: 'home humanoid', courier: 'delivery robot', cleaner: 'cleaning robot' }[robotOf(s)]
   return `${s.name}, ${s.w} by ${s.h} centimetres. The ${who} faces ${dir}. Measured from the robot: ${[...places, ...crates, ...things].join('; ') || 'open floor'}.`
 }

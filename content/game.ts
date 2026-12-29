@@ -76,8 +76,8 @@ export const BADGES: Badge[] = [
 
 export type Finish = { id: string; name: string; hex: string; rank: number }
 export const FINISHES: Finish[] = [
-  { id: 'coral', name: 'Coral', hex: '#f0806f', rank: 1 }, { id: 'teal', name: 'Teal', hex: '#3fb9bb', rank: 2 }, { id: 'amber', name: 'Amber', hex: '#f3b541', rank: 3 },
-  { id: 'cobalt', name: 'Cobalt', hex: '#3d6ad6', rank: 5 }, { id: 'lime', name: 'Signal green', hex: '#8fcf5a', rank: 7 }, { id: 'graphite', name: 'Graphite', hex: '#39465c', rank: 9 },
+  { id: 'coral', name: 'Original', hex: '#d8382c', rank: 1 }, { id: 'teal', name: 'Ice blue', hex: '#4fb6d9', rank: 2 }, { id: 'amber', name: 'Academy yellow', hex: '#fcbf1a', rank: 3 },
+  { id: 'cobalt', name: 'Cobalt', hex: '#2f5fc4', rank: 5 }, { id: 'lime', name: 'Signal green', hex: '#5fb84c', rank: 7 }, { id: 'graphite', name: 'Silver', hex: '#c3c8cd', rank: 9 },
 ]
 export const ROBOT_PARTS = [
   { id: 'none', name: 'Standard', rank: 1 }, { id: 'beacon', name: 'Warning beacon', rank: 4 }, { id: 'bars', name: 'Roll bars', rank: 6 }, { id: 'mast', name: 'Sensor mast', rank: 8 },

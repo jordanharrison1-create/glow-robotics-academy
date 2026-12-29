@@ -75,8 +75,8 @@ export function Certificate() {
     <div className="wrap" style={{ maxWidth: 860 }}>
       <div className="row no-print" style={{ marginBottom: 16, alignItems: 'end' }}><label className="field grow">Name on the certificate<input value={name} maxLength={40} onChange={(e) => { setName(e.target.value); ls.set('glow-cert-name', e.target.value) }} /></label><PrintButton /></div>
       <div className="paper cert">
-        <div className="cert-top"><img className="cert-bot" src={asset('art/robot.webp')} alt="" />
-        <p>Glow Group Coding and Robotics Academy</p>
+        <div className="cert-top"><img className="cert-bot" src={asset('art/unit/rover.webp')} alt="" />
+        <p>Robotics & Coding Academy</p>
         <h1>{n === 12 ? 'Certificate of Completion' : 'Record of Progress'}</h1>
         <p className="cert-name">{name || ' '}</p></div>
         <p>{n === 12 ? 'has completed all twelve modules in coding and robotics, programming a robot in blocks and Python.' : `has completed ${n} of 12 modules in coding and robotics.`}</p>

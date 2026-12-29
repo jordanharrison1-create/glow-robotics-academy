@@ -4,11 +4,11 @@ import { IDEAS } from '../../content/ideas.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import type { SiteKind } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
-import { Crew } from '../ui/Crew.tsx'
+import { BADGES, RANKS } from '../../content/game.ts'
 import { Route } from '../ui/Route.tsx'
-import { Spin } from './Spin.tsx'
-import { asset } from '../ui/ui.tsx'
+import { asset, Medal } from '../ui/ui.tsx'
+import { FilmSlot, Head, Unit, UnitCards } from '../ui/unit.tsx'
+import { Anatomy, Hero } from './Hero.tsx'
 
 const IdeaBench = lazy(() => import('../student/Explore.tsx').then((m) => ({ default: m.IdeaBench })))
 const PLACES: [SiteKind, string][] = [['wind', 'Inspect a turbine from the air'], ['plant', 'Climb, crouch and patrol'], ['factory', 'Sort and stack without a mistake'], ['home', 'Fetch the right box for someone'], ['street', 'Cross when nobody is in the way'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['farm', 'Walk the rows, find the dry patch'], ['warehouse', 'Deliver a crate and stop in time'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter']]
@@ -26,61 +26,69 @@ function Near({ children, height }: { children: ReactNode; height: number }) {
   return <div ref={ref} style={{ minHeight: on ? undefined : height }}>{on && <Suspense fallback={<div style={{ height }} />}>{children}</Suspense>}</div>
 }
 
-const TICKER = ['Drive', 'Sense', 'Decide', 'Debug', 'Loop', 'Build', 'Test', 'Explain']
+const STEPS: [string, string, string][] = [['5 min', 'Hook', 'Two warm-up questions, then a robot run to open'], ['7 min', 'Predict', 'Play with the idea, then guess before anything moves'], ['17 min', 'Main task', 'Change a program, then write one'], ['6 min', 'Share', 'Compare answers and talk about the real world'], ['5 min', 'Reflect', 'A few sentences for the portfolio']]
+const SHOW = ['first-run', 'loop', 'sensor', 'detective', 'python', 'autonomy', 'streak5', 'closer', 'perfect', 'blackout']
 
 export function Landing() {
   return (
     <div className="home">
-      <Spin>
-        <h1><i>Code a</i><i>robot.</i><i>No kit</i><i>needed.</i></h1>
-        <p>Twelve weeks of coding and robotics for Transition Year, in the browser, on any phone or laptop.</p>
-        <div className="row"><a className="btn main" href="#m0-1"><Icon id="play" size={18} />Drive it now</a><a className="btn line" href="#teacher">For teachers</a></div>
-      </Spin>
-      <div className="strip" aria-hidden="true"><div>{[0, 1].flatMap((k) => [...TICKER, ...TICKER].map((t, i) => <span key={`${k}${i}`}>{t}</span>))}</div></div>
+      <Hero />
+      <Anatomy />
 
       <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>Go on. Close the shape.</h2><p className="lead">A real activity from week four. Move the sliders until the robot ends where it started.</p></div>
-        <div className="try" data-rise="pop"><Near height={520}><IdeaBench d={IDEAS.m3} /></Near></div>
+        <Head n="03" kicker="The units" title="Nine robots. Same code.">Learn to drive one and you can fly another. Each robot moves in its own way and brings one new idea.</Head>
+        <UnitCards />
+      </div></section>
+
+      <section className="band alt"><div className="wrap">
+        <Head n="04" kicker="Try it" title="Close the shape">A real activity from week four. Move the sliders until the robot ends where it started.</Head>
+        <div className="try" data-rise><Near height={520}><IdeaBench d={IDEAS.m3} /></Near></div>
       </div></section>
 
       <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>Seven robots. Same code.</h2><p className="lead">Learn to drive one and you can fly another. Each new robot moves in its own way and brings one new idea.</p></div>
-        <Crew />
+        <Head n="05" kicker="Missions" title="Twelve places to work">Every mission is a 3D site with a job to do, and every job comes from somebody who needs it done.</Head>
+        <div className="reel">{PLACES.map(([k, t]) => <a key={k} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span className="u-txt"><b>{SITE_KINDS[k].name}</b><span>{t}</span><Icon id="arrow" size={22} /></span></a>)}</div>
+      </div></section>
+
+      <section className="band alt"><div className="wrap">
+        <Head n="06" kicker="Debugging" title="Went wrong? Wind it back.">Any run that fails can be dragged back to the second it went wrong. The robot, the readings and the block that was running all go back with it.</Head>
+        <a className="shot-wide" data-rise href="#case-c9"><img src={asset('art/ui-rewind.webp')} alt="The robotic quadruped stopped in front of a low pipe, with a slider for moving through the run" loading="lazy" /><span className="btn main slant">Solve a case<Icon id="arrow" size={22} /></span></a>
       </div></section>
 
       <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>Twelve places to work</h2><p className="lead">Each one asks for a different way of thinking, and every job comes from somebody who needs it done.</p></div>
-        <div className="reel">{PLACES.map(([k, t], i) => <a key={k} href={`#jobs-${k}`} className={`c-${toneOf(i)}`}><b>{SITE_KINDS[k].name}</b><span>{t}</span><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /></a>)}</div>
+        <Head n="07" kicker="The course" title="Twelve weeks, first drive to final project">Tap blocks together at first. In week nine the same program appears as Python, and they carry on in the real language.</Head>
+        <Route><ol className="weeks">{MODULES.map((m) => <li key={m.id}><a href={`#${m.id}-1`}><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i className="mono">{String(m.n + 1).padStart(2, '0')}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span></a></li>)}</ol></Route>
+      </div></section>
+
+      <section className="band dark"><div className="wrap">
+        <Head n="08" kicker="Achievements" title="Ten ranks. Nineteen badges.">Students earn XP for finishing, fixing and explaining. Daily quests, a weekly league and new parts for their robots keep them coming back.</Head>
+        <ol className="ladder" data-rise>{RANKS.map((r, i) => <li key={r}><b className="mono">{String(i + 1).padStart(2, '0')}</b><span>{r}</span></li>)}</ol>
+        <div className="medal-row">{SHOW.map((id) => { const b = BADGES.find((x) => x.id === id)!; return <figure key={id} data-rise><Medal id={id} size={104} /><figcaption><b>{b.name}</b><small>{b.line}</small></figcaption></figure> })}</div>
+        <img className="ghost-draw" src={asset('art/draw/worker-rear.webp')} alt="" loading="lazy" />
       </div></section>
 
       <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>Went wrong? Wind it back.</h2><p className="lead">Any run that fails can be dragged back to the second it went wrong. The robot, the readings and the block that was running all go back with it.</p></div>
-        <a className="shot-wide" data-rise="pop" href="#case-c9"><img src={asset('art/ui-rewind.webp')} alt="A robot dog stopped in front of a low pipe, with a slider for moving through the run" loading="lazy" /><span className="btn dark">Solve a case<Icon id="next" size={18} /></span></a>
+        <Head n="09" kicker="On camera" title="Hear it from Jordan and Chris">Short videos open every module, so there is always a person explaining what comes next.</Head>
+        <div className="films"><FilmSlot id="welcome" wide /><FilmSlot id="robots" /><FilmSlot id="debugging" /></div>
       </div></section>
 
-      <section className="band"><div className="wrap">
-        <div className="head" data-rise><h2>Twelve weeks, first drive to final project</h2><p className="lead">Tap blocks together at first. In week nine the same program appears as Python, and they carry on in the real language.</p></div>
-        <Route><ol className="weeks">{MODULES.map((m) => <li key={m.id} className={`c-${toneOf(m.n)}`}><a href={`#${m.id}-1`}><b className="wk"><img src={asset(`art/${m.id}.webp`)} alt="" loading="lazy" /><i>{m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span></a></li>)}</ol></Route>
-      </div></section>
-
-      <section className="band teach tread"><div className="wrap">
-        <Marks at={SET_A} />
-        <div className="head" data-rise><h2>Never coded? You can teach this.</h2><p className="lead">Press start. The lesson player says what to say, what screens should show and what usually goes wrong.</p></div>
+      <section className="band alt"><div className="wrap">
+        <Head n="10" kicker="For teachers" title="Never coded? You can teach this.">Press start. The lesson player says what to say, what screens should show and what usually goes wrong.</Head>
         <div className="shots">
           {([['live', 'Student screens follow the lesson, and the class can vote', '#teacher-play-m5'], ['player', 'Every class planned to the minute', '#teacher-lessons'], ['replay', 'Watch the whole class run at once', '#teacher-class'], ['student', 'See any student\'s code and where they got stuck', '#teacher-class']] as const).map(([f, t, h]) => <a key={f} data-rise href={h}><img src={asset(`art/ui-${f}.webp`)} alt="" loading="lazy" /><span>{t}</span></a>)}
         </div>
-        <div className="two even" style={{ marginTop: 48 }}>
-          <div><h3 className="display big">A 40-minute class</h3><ul className="plan-line">{[['5 min', 'Hook', 'Two warm-up questions, then a robot run to open'], ['7 min', 'Predict', 'Play with the idea, then guess before anything moves'], ['17 min', 'Main task', 'Change a program, then write one'], ['6 min', 'Share', 'Compare answers and talk about the real world'], ['5 min', 'Reflect', 'A few sentences for the portfolio']].map(([t, n, l]) => <li key={n} data-rise><b className="mono">{t}</b><span><b>{n}</b><br /><span className="soft">{l}</span></span></li>)}</ul></div>
-          <div><h3 className="display big">Made for the TY Programme</h3><dl className="ty">{TY.map(([n, l], i) => <div key={n} data-rise className={`c-${toneOf(i)}`}><dt>{n}</dt><dd>{l}</dd></div>)}</dl><a className="btn white" href="#teacher-print-module">See the module descriptor</a></div>
+        <div className="two even" style={{ marginTop: 56 }}>
+          <div><h3 className="display big">A 40-minute class</h3><ol className="plan-line">{STEPS.map(([t, n, l]) => <li key={n} data-rise><b className="mono">{t}</b><span><b>{n}</b><br /><span className="soft">{l}</span></span></li>)}</ol></div>
+          <div><h3 className="display big">Made for the TY Programme</h3><dl className="ty">{TY.map(([n, l]) => <div key={n} data-rise><dt>{n}</dt><dd>{l}</dd></div>)}</dl><a className="btn frame" href="#teacher-print-module">See the module descriptor</a></div>
         </div>
       </div></section>
 
       <section className="band"><div className="wrap two even">
-        <div className="price" data-rise="pop"><Marks at={SET_A} /><h2>€12</h2><p><b>a student, for the school year.</b> The least a school pays is €300, and the most is €1,250. Schools that book our workshop get 25% off.</p><a className="btn dark" href="#schools">Work out a price</a></div>
-        <div className="stack" style={{ alignContent: 'center' }}><h2>A first name. That is all we ask.</h2><p className="lead">Students join with a class code. No email, no photo, no date of birth and no adverts. Everything is deleted at the end of the school year.</p><div><a className="btn" href="#privacy">Read the privacy notice</a></div></div>
+        <div className="price plate" data-rise><p className="kick mono"><b>11</b><i>/</i>Price</p><h2>€12</h2><p><b>a student, for the school year.</b> The least a school pays is €300, and the most is €1,250. Schools that book our workshop get 25% off.</p><a className="btn main slant" href="#schools">Work out a price<Icon id="arrow" size={22} /></a></div>
+        <div className="stack" style={{ alignContent: 'center' }}><h2>A first name. That is all we ask.</h2><p className="lead">Students join with a class code. No email, no photo, no date of birth and no adverts. Everything is deleted at the end of the school year.</p><div><a className="btn frame" href="#privacy"><Icon id="shield" size={18} />Read the privacy notice</a></div></div>
       </div></section>
 
-      <section className="last tread"><div className="wrap"><h2 className="loud" data-rise>Your first program takes one minute</h2><a className="btn dark" href="#m0-1"><Icon id="play" size={18} />Drive it now</a></div><img src={asset('art/robot.webp')} alt="" loading="lazy" /></section>
+      <section className="last"><div className="wrap"><div><p className="kick mono"><b>12</b><i>/</i>Your turn</p><h2 className="loud" data-rise>Your first program takes one minute</h2><a className="btn main slant" href="#m0-1">Start driving<Icon id="arrow" size={22} /></a></div><Unit k="worker" draw /></div></section>
     </div>
   )
 }

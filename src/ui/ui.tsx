@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon } from './icons.tsx'
+import { Icon, iconPath } from './icons.tsx'
+import { BARS, BOX, WORD } from './wordmark.ts'
 import { toasts } from '../store.ts'
 import { burst } from './motion.ts'
 import { BADGES } from '../../content/game.ts'
@@ -47,18 +48,34 @@ export function Sheet({ title, onClose, children, wide, peek }: { title: string;
 export function Stars({ n, of = 3, size = 18 }: { n: number; of?: number; size?: number }) {
   return <span className="stars" role="img" aria-label={`${n} of ${of} stars`}>{Array.from({ length: of }, (_, i) => <span key={i} className={i < n ? 'on' : ''}><Icon id="star" size={size} fill={i < n} /></span>)}</span>
 }
-/** The hexagon from the workshop materials, used for ranks and badges. */
+/** The cut-corner badge from the asset sheet, used for ranks and small marks. */
 export function Hex({ children, tone = 'teal', size = 56, off }: { children: ReactNode; tone?: 'teal' | 'coral' | 'amber' | 'navy'; size?: number; off?: boolean }) {
   return (
-    <span className={cx('hex', `t-${tone}`, off && 'off')} style={{ width: size, height: size * 1.1 }}>
-      <svg viewBox="0 0 100 110" aria-hidden="true"><path d="M50 4 94 29v52L50 106 6 81V29z" /></svg>
-      <span style={{ fontSize: size * 0.34 }}>{children}</span>
+    <span className={cx('hex', `t-${tone}`, off && 'off')} style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 3h46l24 24v46L73 97H27L3 73V27z" /></svg>
+      <span style={{ fontSize: size * 0.4 }}>{children}</span>
     </span>
   )
 }
-/** One medal per badge, modelled and rendered in scripts/art3d/medals.py. Locked ones show what there is to earn. */
+const EMBLEM: Record<string, string> = { 'first-run': 'play', engineer: 'wrench', planner: 'route', loop: 'loop', 'on-the-mark': 'target', sensor: 'signal', decider: 'branch', detective: 'bug', python: 'code', autonomy: 'chip', designer: 'users', showcase: 'flag', comeback: 'undo', perfect: 'star', stretch: 'layers', streak5: 'flame', closer: 'check', fluent: 'book', blackout: 'bolt' }
+const RARE = ['comeback', 'perfect', 'closer', 'fluent', 'blackout', 'showcase']
+/** One badge: a machined plate with four screws, an emblem cut into it and the academy's bars. Locked ones are still only a drawing. */
 export function Medal({ id, size = 84, off }: { id: string; size?: number; off?: boolean }) {
-  return <span className={cx('medal', off && 'off')} style={{ width: size, height: size }}><img src={asset(`art/medal-${id}.webp`)} alt="" width={size} height={size} loading="lazy" /></span>
+  const u = useId().replace(/\W/g, ''), rare = RARE.includes(id), ticks = Array.from({ length: 24 }, (_, i) => i * 15)
+  return (
+    <span className={cx('medal', off && 'off', rare && 'rare')} style={{ width: size, height: size }}>
+      <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden="true">
+        {!off && <defs><linearGradient id={`a${u}`} x2=".7" y2="1"><stop stopColor={rare ? '#3a4048' : '#f7f7f5'} /><stop offset=".5" stopColor={rare ? '#22262d' : '#d9dadb'} /><stop offset="1" stopColor={rare ? '#15181c' : '#b9bcc0'} /></linearGradient></defs>}
+        <path className="m-rim" d="M34 4h52l30 30v52l-30 30H34L4 86V34z" fill={off ? 'none' : `url(#a${u})`} />
+        <path className="m-in" d="M37.500 12h45L108 37.500v45L82.500 108h-45L12 82.500v-45z" />
+        {([[25, 25], [95, 25], [25, 95], [95, 95]] as const).map(([x, y]) => <g key={`${x}${y}`} className="m-bolt"><circle cx={x} cy={y} r="3.6" /><path d={`M${x - 2} ${y + 2}l4-4`} /></g>)}
+        <circle className="m-ring" cx="60" cy="56" r="31" />
+        {ticks.map((a) => <path key={a} className="m-tick" d="M60 21v3.500" transform={`rotate(${a} 60 56)`} />)}
+        <g transform="translate(37.200 33.200) scale(1.900)" className="m-sign"><path d={iconPath(EMBLEM[id] ?? 'star')} /></g>
+        <path className="m-bars" d="M47 101l6-8h6l-6 8zM57 101l6-8h6l-6 8zM67 101l6-8h6l-6 8z" />
+      </svg>
+    </span>
+  )
 }
 /** A medal held up to the light. It leans towards a finger or the pointer. */
 export function MedalSheet({ b, have, onClose }: { b: { id: string; name: string; line: string }; have: boolean; onClose: () => void }) {
@@ -105,15 +122,23 @@ export function Toasts() {
 function RankUp({ title, line }: { title: string; line: string }) {
   const [, n, name] = /^Rank (\d+): (.*)$/.exec(title) ?? [null, '', title]
   useEffect(() => { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.42, 70, 1.15), 500); return () => clearTimeout(t) }, [])
-  return <div className="rankup" onClick={() => toasts.set(toasts.get().filter((t) => t.kind !== 'rank'))}><div><svg viewBox="-100 -100 200 200" className="rays" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <path key={i} d="M0-66V-92" transform={`rotate(${i * 22.5})`} />)}</svg><Hex tone="coral" size={120}>{n}</Hex><p>New rank</p><h2>{name}</h2><small>{line}</small></div><img src={asset('art/robot.webp')} alt="" /></div>
+  return <div className="rankup" onClick={() => toasts.set(toasts.get().filter((t) => t.kind !== 'rank'))}><div><svg viewBox="-100 -100 200 200" className="rays" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <path key={i} d="M0-66V-92" transform={`rotate(${i * 22.5})`} />)}</svg><Hex tone="coral" size={120}>{n}</Hex><p>New rank</p><h2>{name}</h2><small>{line}</small></div><img src={asset('art/unit/exo.webp')} alt="" /></div>
 }
 /** Shows a short "copied" message. Works inside the click that asked for it. */
 export function CopyButton({ text, children = 'Copy' }: { text: string; children?: ReactNode }) {
   const [ok, setOk] = useState(false)
   return <button className="btn ghost sm" onClick={() => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1800) }, () => null)}><Icon id={ok ? 'check' : 'copy'} size={16} />{ok ? 'Copied' : children}</button>
 }
-export function Logo({ size = 28 }: { size?: number }) {
-  return <span className="logo"><img src={LOGO} height={size} alt="Glow Group" /><span>Coding and<br />Robotics Academy</span></span>
+/** The academy's own logo, with the Glow Group logo small beside it. `full` is the stacked version for footers and print. */
+export function Logo({ full }: { full?: boolean }) {
+  return (
+    <span className={cx('logo', full && 'full')}>
+      <img className="l-bot" src={asset(full ? 'art/bust.webp' : 'art/bust-s.webp')} width={full ? 148 : 57} height={full ? 120 : 46} alt="" />
+      <svg className="l-word" viewBox={BOX} role="img" aria-label="Robotics & Coding Academy"><path fill="currentColor" fillRule="evenodd" d={WORD} /><path fill="#fcbf1a" d={BARS} /></svg>
+      <i className="l-rule" />
+      <img className="l-glow" src={LOGO} width={full ? 82 : 47} height={full ? 56 : 32} alt="Glow Group" />
+    </span>
+  )
 }
 export const asset = (p: string) => `${import.meta.env.BASE_URL}${p}`
 const LOGO = asset('logo.png')

@@ -19,7 +19,7 @@ const CHIP: Record<BlockId, [Tone, string]> = {
   up: ['move', 'Up'], down: ['move', 'Down'], reach: ['move', 'Reach out'], pull: ['move', 'Pull in'], grab: ['out', 'Pick up'], drop: ['out', 'Let go'], stance: ['move', 'Legs'],
 }
 const chipWord = (b: BlockId, k?: RobotKind) => {
-  const go = k === 'drone' ? 'Fly' : k === 'dog' || k === 'humanoid' ? 'Walk' : ''
+  const go = k === 'drone' ? 'Fly' : k === 'dog' || k === 'humanoid' || k === 'worker' ? 'Walk' : ''
   return go && b === 'drive' ? go : go && b === 'back' ? `${go} back` : go && b === 'go' ? (go === 'Fly' ? 'Start flying' : 'Start walking') : CHIP[b][1]
 }
 type Props = {

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Site } from '../../engine/types.ts'
+import { robotOf, twoLegs } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
 import { Batch, PAINT } from './batch.ts'
@@ -11,7 +12,7 @@ import { item, moving } from './places.ts'
 import { obstacle, surround, type Set as Dress } from './dress.ts'
 import { Particles, type Burst } from './fx.ts'
 import { markersFor, plants, water as ripple, type Marker, type Mover } from './life.ts'
-import { makeRobot, type RobotModel } from './robot.ts'
+import { makeRobot, ORIGINAL, WHEEL, type RobotModel } from './robot.ts'
 import { DARK, FLOOR, LOOK, U, type Look } from './units.ts'
 
 // Draws a site and the robot in 3D. The simulator knows nothing about this file, and this file
@@ -297,7 +298,7 @@ export class World {
     this.build(low)
     this.robot = this.spawn(low)
     this.robot.root.traverse((o) => (o.castShadow = false))
-    this.robot.setFinish(opt.finish ?? '#f0806f')
+    this.robot.setFinish(opt.finish ?? ORIGINAL)
     this.robot.setExtra(opt.part ?? 'none')
     this.robot.root.rotation.order = 'YXZ'
     this.scene.add(this.robot.root)
@@ -322,7 +323,7 @@ export class World {
     r.shadowMap.needsUpdate = true
   }
 
-  private get kind() { return this.site.robot ?? 'rover' }
+  private get kind() { return robotOf(this.site) }
   private spawn(low: boolean) { return this.kind === 'rover' ? makeRobot(low) : makeFamily(this.kind, low) }
   /** How things stand before the program runs. */
   private rest(): Pose {
@@ -590,7 +591,7 @@ export class World {
   setPose(p: Pose) {
     const m = ((p.x - this.pose.x) * Math.sin((p.h * Math.PI) / 180) - (p.y - this.pose.y) * Math.cos((p.h * Math.PI) / 180)) * U
     const turn = ((p.h - this.pose.h) * Math.PI) / 180
-    if (Math.abs(m) < 1) this.robot.wheels.forEach((w, i) => (w.rotation.x -= (m + (i ? -1 : 1) * turn * 0.225) / 0.131))
+    if (Math.abs(m) < 1) this.robot.wheels.forEach((w, i) => (w.rotation.x -= (m + (i % 2 ? -1 : 1) * turn * 0.206) / WHEEL))
     this.pose = p
     const x = this.px(p.x), z = this.pz(p.y), a = (-p.h * Math.PI) / 180, up = (p.z ?? 0) * U, kind = this.kind
     if (kind === 'arm') this.robot.root.position.set(this.px(this.site.start.x), 0, this.pz(this.site.start.y))
@@ -618,7 +619,7 @@ export class World {
     this.beam.position.set(x - Math.sin(a) * 0.29, 0.03 + (kind === 'drone' ? up + 0.08 : kind === 'dog' ? up + 0.4 : 0), z - Math.cos(a) * 0.29)
     this.beam.rotation.y = a
     this.beam.scale.set(len, 1, len)
-    this.beam.visible = kind !== 'arm' && kind !== 'humanoid' && len > 0.05 && this.robot.parts.distance.visible
+    this.beam.visible = kind !== 'arm' && !twoLegs(kind) && len > 0.05 && this.robot.parts.distance.visible
     this.beamMat.color.set(p.d < 15 ? '#f59688' : '#54e0e2')
     if (this.head) {
       this.head.position.set(x + Math.sin(a) * 0.1, 0.42, z + Math.cos(a) * 0.1)
@@ -837,7 +838,7 @@ export class World {
     fog.near = Math.max(this.lookAt.fogAt, dist + 3)
     fog.far = fog.near + 15
     // Leave room above for anything tall, or for a drone in the air
-    const head = this.mode === 'top' ? 0 : this.kind === 'arm' ? 0.5 : this.kind === 'humanoid' ? 0.35 : this.kind === 'drone' ? (this.mode === 'follow' ? 0.35 + (this.pose.z ?? 0) * U * 0.72 : 0.6) : 0
+    const head = this.mode === 'top' ? 0 : this.kind === 'arm' ? 0.5 : twoLegs(this.kind) ? 0.35 : this.kind === 'drone' ? (this.mode === 'follow' ? 0.35 + (this.pose.z ?? 0) * U * 0.72 : 0.6) : 0
     this.lookTo.set(x, head, z + this.inset * dist * t * (this.mode === 'top' ? 1 : 1 / Math.sin(a)))
     this.eyeTo.set(this.lookTo.x + (this.mode === 'top' ? 0 : dist * Math.cos(a) * 0.17), head + dist * Math.sin(a), this.lookTo.z + dist * Math.cos(a))
   }

@@ -72,7 +72,7 @@ export function Missions() {
         </ol>
       </section>
       <a className="py-cta sec" href="#python"><img src={asset('art/python.webp')} alt="" loading="lazy" /><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
-      <a className="meet sec c-blue" href="#robots"><h2>Seven robots</h2><p>One flies, one climbs, one has hands. See how each moves and pick one to program.</p><div className="row3">{['dog', 'humanoid', 'drone'].map((k) => <img key={k} src={asset(`art/s/bot-${k}.webp`)} alt="" loading="lazy" />)}</div></a>
+      <a className="meet sec c-blue" href="#robots"><h2>Seven robots</h2><p>One flies, one climbs, one has hands. See how each moves and pick one to program.</p><div className="row3">{['dog', 'humanoid', 'drone'].map((k) => <img key={k} src={asset(`art/unit/${k}-s.webp`)} alt="" loading="lazy" />)}</div></a>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
         <div className="places">{(['wind', 'plant', 'factory', 'home', 'street', 'hospital', 'port', 'farm'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/s/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>

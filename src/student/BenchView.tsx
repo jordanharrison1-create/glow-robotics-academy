@@ -11,7 +11,7 @@ export function BenchView({ parts, added, test = null }: { parts?: PartId[]; add
   const [fail, setFail] = useState(false)
   const [ready, setReady] = useState(false)
   const look = useProgress((p) => p.look)
-  const hex = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#f0806f'
+  const hex = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#d8382c'
   useEffect(() => {
     let dead = false
     const c = document.createElement('canvas')

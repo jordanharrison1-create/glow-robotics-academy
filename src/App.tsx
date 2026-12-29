@@ -47,7 +47,7 @@ const INFO = ['schools', 'privacy', 'privacy-students', 'credits', 'about']
 
 type Page = { el: ReactNode; title: string; tab?: string; area: 'student' | 'teacher' | 'site'; lab?: boolean }
 function route(h: string): Page {
-  if (h === '') return { el: <Landing />, title: 'Glow Group Coding and Robotics Academy', area: 'site' }
+  if (h === '') return { el: <Landing />, title: 'Robotics & Coding Academy', area: 'site' }
   const m = /^(m\d+)-(\d+)$/.exec(h)
   const mod = m && moduleById(m[1])
   if (mod) return { el: <ModulePage m={mod} at={+m[2] - 1} />, title: mod.title, tab: 'home', area: 'student', lab: true }
@@ -103,11 +103,11 @@ export function App() {
     d.dataset.motion = st.motion ? 'on' : 'off'
     d.dataset.font = st.font
     d.style.setProperty('--zoom', String(st.size / 100))
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#0a1231' : '#f0f8fe')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', d.dataset.theme === 'dark' ? '#15171a' : '#f8f7f4')
     if (st.font === 'lexend') void import('./lexend.ts')
   }, [st, page.area])
   useEffect(() => {
-    document.title = page.title === 'Glow Group Coding and Robotics Academy' ? page.title : `${page.title} | Glow Group Robotics Academy`
+    document.title = page.title === 'Robotics & Coding Academy' ? page.title : `${page.title} | Robotics & Coding Academy`
     if (first.current) { first.current = false; return }
     scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
@@ -122,12 +122,12 @@ export function App() {
       {offline && <p className="demo no-print" role="status">You are offline. Everything you do is saved on this device.</p>}
       <header className="top no-print">
         {page.lab && <a className="ib back" href={page.area === 'teacher' ? '#teacher' : `#${page.tab}`} aria-label={page.area === 'teacher' ? 'Back to today' : 'Back to missions'}><Icon id="back" /></a>}
-        <a className="logo" href={page.area === 'teacher' ? '#teacher' : isStudent ? '#home' : '#'} aria-label="Glow Group Coding and Robotics Academy, home"><Logo /></a>
+        <a className="brand" href={page.area === 'teacher' ? '#teacher' : isStudent ? '#home' : '#'} aria-label="Robotics & Coding Academy, home"><Logo /></a>
         {tabs && <nav className="tabs" aria-label="Main">{tabs.map(([id, n, i]) => <a key={id} href={`#${id}`} aria-current={page.tab === id ? 'page' : undefined}><Icon id={i} />{n}</a>)}</nav>}
         <span className="grow" />
         {page.area === 'student' && <Level />}
         {page.area === 'student' && status === 'online' && !isStudent && !isTeacher && <a className="btn sm" href="#join">Join class</a>}
-        {page.area === 'site' && <><a className="lv wide" href="#schools">For schools</a><a className="lv" href="#home">Students</a><a className="lv" href="#teacher">Teachers</a></>}
+        {page.area === 'site' && <><a className="lv wide" href="#schools">For schools</a><a className="lv" href="#home">Students</a><a className="lv to" href="#teacher">Teachers</a></>}
         <button className="ib" onClick={() => setOpen(true)} aria-label="Settings"><Icon id="gear" /></button>
       </header>
       {live && page.area === 'student' && <Suspense fallback={null}><LiveBar /></Suspense>}
@@ -152,8 +152,8 @@ function Level() {
 function Foot() {
   return (
     <footer className="foot no-print"><div className="wrap">
-      <nav aria-label="More"><a href="#schools">For schools</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
-      <p>Glow Group Coding and Robotics Academy. Where Creativity Meets Coding.</p>
+      <nav aria-label="More"><a href="#home">Students</a><a href="#teacher">Teachers</a><a href="#schools">For schools</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
+      <div className="foot-by"><Logo full /><p>The Robotics &amp; Coding Academy is made by Glow Group. Where Creativity Meets Coding.</p></div>
     </div></footer>
   )
 }

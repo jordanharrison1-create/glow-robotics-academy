@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RobotKind } from '../../engine/types.ts'
 import { makeFamily } from './family.ts'
-import { makeRobot, type Motion, type RobotModel } from './robot.ts'
+import { makeRobot, WHEEL, type Motion, type RobotModel } from './robot.ts'
 import { U } from './units.ts'
 
 // One robot at a time on a turntable, running through everything it can do. Drag to turn it round.
@@ -20,10 +20,12 @@ const SHOW: Record<RobotKind, [number, (t: number) => Partial<Act>]> = {
   humanoid: [13, (t) => ({ v: 22 * hump(t, 0.4, 1, 4.6, 5.2) + 18 * hump(t, 7.6, 8.2, 11, 11.6), held: 0.7 * hump(t, 5.6, 6.2, 6.6, 7.2) + 0.7 * hump(t, 11.8, 12.2, 12.4, 12.9), hold: t > 6.4 && t < 12.3 ? 7 : 0 })],
   arm: [11, (t) => ({ reach: 45 + 34 * hump(t, 1, 2.4, 5.6, 7) - 14 * hump(t, 7.4, 8.2, 9.6, 10.6), z: 45 - 33 * hump(t, 2.4, 3.4, 4, 5) - 20 * hump(t, 8, 8.8, 9.2, 10), hold: t > 3.6 && t < 9 ? 8 : 0, w: 0 })],
   courier: [7, (t) => ({ v: 24 * hump(t, 0.3, 1.2, 5, 5.8) })],
+  mower: [9, (t) => ({ v: 22 * hump(t, 0.5, 1.2, 4, 4.6) - 12 * hump(t, 5.4, 5.9, 7, 7.5) })],
+  worker: [13, (t) => ({ v: 20 * hump(t, 0.4, 1, 4.6, 5.2) + 16 * hump(t, 7.6, 8.2, 11, 11.6), held: 0.7 * hump(t, 5.6, 6.2, 6.6, 7.2) + 0.7 * hump(t, 11.8, 12.2, 12.4, 12.9), hold: t > 6.4 && t < 12.3 ? 9 : 0 })],
   cleaner: [6, (t) => ({ v: 20, w: 30 * Math.sin(t) })],
 }
 /** Size on screen: how far back the camera stands and where it looks. */
-const VIEW: Record<RobotKind, [number, number, number]> = { rover: [2, 0.17, 1], drone: [2.5, 0.36, 1], dog: [3, 0.36, 1], humanoid: [5.6, 0.92, 1.15], arm: [9.6, 1.4, 2.2], courier: [3, 0.42, 1], cleaner: [2, 0.1, 1] }
+const VIEW: Record<RobotKind, [number, number, number]> = { rover: [2, 0.17, 1], drone: [2.5, 0.36, 1], dog: [3, 0.36, 1], humanoid: [5.6, 0.92, 1.15], arm: [9.6, 1.4, 2.2], courier: [3, 0.42, 1], cleaner: [2, 0.1, 1], mower: [2.1, 0.17, 1], worker: [6.1, 1.0, 1.15] }
 
 export class Hangar {
   private renderer: T.WebGLRenderer
@@ -92,7 +94,7 @@ export class Hangar {
     r.root.traverse((o) => { if (o instanceof T.Mesh) o.castShadow = !this.low && !(o.material as T.Material).transparent })
     this.stand.add(r.root)
     ;(this.plate.material as T.MeshStandardMaterial).color.set(colour)
-    const s = kind === 'arm' ? 1.5 : kind === 'dog' ? 0.62 : kind === 'humanoid' ? 0.6 : 0.5
+    const s = kind === 'arm' ? 1.5 : kind === 'dog' ? 0.62 : kind === 'humanoid' || kind === 'worker' ? 0.62 : 0.5
     this.plate.scale.set(s, kind === 'arm' ? 1.5 : 1, s)
     this.t = 0
     this.enter = this.still ? 1 : 0
@@ -124,7 +126,7 @@ export class Hangar {
     const [len, act] = SHOW[this.kind], t = this.still ? len * 0.3 : this.t % len
     const m: Act = { ...idle, ...act(t) }
     if (this.still) { m.v = 0; m.busy = false }
-    r.wheels.forEach((w) => (w.rotation.x -= (m.v * U * dt) / 0.131))
+    r.wheels.forEach((w) => (w.rotation.x -= (m.v * U * dt) / WHEEL))
     r.root.position.y = this.kind === 'drone' ? m.z * U : 0
     r.tick?.({ ...m, dt: Math.max(dt, this.still ? 1 : 0.0001), t: this.still ? 0 : this.t, ground: () => 0 })
     // Whatever it is holding

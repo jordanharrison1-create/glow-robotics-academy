@@ -4,6 +4,7 @@ import type { Level } from '../../content/levels.ts'
 import { parsePython } from '../../engine/python.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
+import { robotOf } from '../../engine/types.ts'
 import type { Program, RobotKind, Site } from '../../engine/types.ts'
 import { api, student, useBackend, type LeagueRow } from '../api/client.ts'
 import { Lab } from '../lab/Lab.tsx'
@@ -15,9 +16,9 @@ import { XP } from '../../content/game.ts'
 import { go } from '../nav.ts'
 
 const REACTS: [string, string][] = [['clever', 'Clever'], ['fast', 'Quick'], ['clean', 'Tidy code']]
-const kindOf = (s: Site) => s.robot ?? 'rover'
-const robotOf = (s: Site) => ROBOTS.find((r) => r.kind === kindOf(s))!
-const TONE: Record<RobotKind, string> = { rover: 'blue', drone: 'teal', dog: 'amber', arm: 'blue', humanoid: 'coral', courier: 'teal', cleaner: 'coral' }
+const kindOf = robotOf
+const unitOf = (s: Site) => ROBOTS.find((r) => r.kind === kindOf(s))!
+const TONE: Record<RobotKind, string> = { rover: 'blue', drone: 'teal', dog: 'amber', arm: 'blue', mower: 'coral', worker: 'amber', humanoid: 'coral', courier: 'teal', cleaner: 'coral' }
 type Board = 'time' | 'blocks' | 'clean'
 
 export function leagueLevel(week: string): Level {
@@ -56,15 +57,15 @@ export function League({ playing }: { playing?: boolean }) {
       <div className="row spread" style={{ marginBottom: 14 }}><h1>Robot League</h1><span className="pill">Ends {end.toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
       <div className={`lg-hero c-${TONE[kindOf(mission.site)]}`}>
         <div className="lg-say">
-          <p className="eyebrow">This week: {robotOf(mission.site).name}</p><h2>{mission.title}</h2><p>{mission.brief}</p>
+          <p className="eyebrow">This week: {unitOf(mission.site).name}</p><h2>{mission.title}</h2><p>{mission.brief}</p>
           {mine && <div className="row mono"><span className="pill">{mine.time.toFixed(1)} s</span><span className="pill">{mine.blocks} blocks</span></div>}
           <a className="btn dark" href="#league-play" onClick={() => setGhost(null)}><Icon id="play" size={18} />{mine ? 'Improve my run' : 'Enter this week'}</a>
         </div>
-        <div className="lg-show"><SiteMap site={mission.site} className="league-map" /><img src={asset(`art/bot-${kindOf(mission.site)}.webp`)} alt="" /></div>
+        <div className="lg-show"><SiteMap site={mission.site} className="league-map" /><img src={asset(`art/unit/${kindOf(mission.site)}.webp`)} alt="" /></div>
       </div>
       <div className="two even">
         <div className="card c-amber"><h3>Three ways to win</h3><p>Fastest, shortest program and cleanest run. Few people hold all three, because short code is rarely the fastest.</p></div>
-        <div className="card lg-next"><div><h3>Next Monday</h3><p>{robotOf(after.site).name}, in a {SITE_KINDS[after.site.kind].name.toLowerCase()}. The mission opens with the new week.</p></div><img src={asset(`art/s/bot-${kindOf(after.site)}.webp`)} alt="" loading="lazy" /></div>
+        <div className="card lg-next"><div><h3>Next Monday</h3><p>{unitOf(after.site).name}, in a {SITE_KINDS[after.site.kind].name.toLowerCase()}. The mission opens with the new week.</p></div><img src={asset(`art/unit/${kindOf(after.site)}-s.webp`)} alt="" loading="lazy" /></div>
       </div>
       <section className="sec card">
         <div className="row spread"><h2>Class board</h2><Seg label="Board" value={board} onChange={setBoard} options={[['time', 'Fastest'], ['blocks', 'Shortest'], ['clean', 'No bumps']]} /></div>

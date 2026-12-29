@@ -4,6 +4,7 @@ import { JOBS } from '../../content/jobs.ts'
 import { LEVELS } from '../../content/levels.ts'
 import { moduleById } from '../../content/modules.ts'
 import { ROBOTS } from '../../content/robots.ts'
+import { robotOf } from '../../engine/types.ts'
 import type { RobotKind } from '../../engine/types.ts'
 import { patchProgress, settings, useProgress } from '../store.ts'
 import type { Hangar } from '../three/hangar.ts'
@@ -32,7 +33,7 @@ function Turntable({ kind, finish }: { kind: RobotKind; finish: string }) {
   }, [])
   useEffect(() => h.current?.paint(finish), [finish])
   useEffect(() => h.current?.show(kind), [kind])
-  return <div className="turntable" ref={box}>{fail && <img src={asset(`art/bot-${kind}.webp`)} alt="" />}</div>
+  return <div className="turntable" ref={box}>{fail && <img src={asset(`art/unit/${kind}.webp`)} alt="" />}</div>
 }
 
 /** The same colour on every robot. A colour that is not open yet can be tried on here, but not kept. */
@@ -52,7 +53,7 @@ export function Robots({ at }: { at: string }) {
   const [n, setN] = useState(first)
   useEffect(() => setN(first), [first])
   const r = ROBOTS[n], tone = toneOf(n), done = useProgress((p) => p.done)
-  const missions = [...LEVELS, ...JOBS].filter((l) => (l.sites[0].robot ?? 'rover') === r.kind)
+  const missions = [...LEVELS, ...JOBS].filter((l) => robotOf(l.sites[0]) === r.kind)
   const show = r.kind === 'rover' ? missions.filter((l) => l.job).slice(0, 4) : missions
   const go = (i: number) => { const k = (i + ROBOTS.length) % ROBOTS.length; setN(k); history.replaceState(null, '', `#robots-${ROBOTS[k].kind}`) }
   const mod = moduleById(r.module)!
@@ -76,7 +77,7 @@ export function Robots({ at }: { at: string }) {
       </section>
       <div className="wrap">
         <div className="lineup" ref={row} role="group" aria-label="Choose a robot">
-          {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/s/bot-${x.kind}.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
+          {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/unit/${x.kind}-s.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
         </div>
         <div className="two">
           <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="ask"><b>Think about it.</b> {r.think}</p></section>

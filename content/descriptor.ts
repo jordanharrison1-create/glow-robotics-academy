@@ -3,7 +3,7 @@
 
 export const DESCRIPTOR = {
   title: 'Coding and Robotics',
-  provider: 'Glow Group Coding and Robotics Academy',
+  provider: 'Robotics & Coding Academy',
   time: 'About 10 hours: twelve classes of 40 minutes, plus optional work in the student\'s own time. A ten-week version teaches lessons 1 and 2 together, and 11 and 12 together.',
   rationale: 'Robots already work in Irish warehouses, farms and hospitals, and drones deliver to homes in Dublin. This module lets students find out how those machines are told what to do, and gives them time to be wrong, find out why and put it right. It needs no earlier experience and no robot. It suits students who already like technology and students who are sure they don\'t.',
   aim: 'Students learn to plan, write, test and improve programs for seven kinds of robot, from a small rover to a drone, a robot dog, a factory arm and a humanoid, and to judge when a machine should be trusted with a job.',
