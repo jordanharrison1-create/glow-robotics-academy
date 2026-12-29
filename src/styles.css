@@ -482,7 +482,7 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 30p
 
 /* ---------- Robot League ---------- */
 .lg-hero { background: var(--c); color: #22262d; border-radius: 4px; padding: clamp(20px, 4vw, 44px); display: grid; gap: 22px; margin-bottom: 18px; overflow: hidden } .lg-say { display: grid; gap: 14px; justify-items: start; align-content: center } .lg-say h2 { font: 800 clamp(2.2rem, 6.4vw, 4.4rem)/.98 var(--loud); letter-spacing: 0 } .lg-say p { font-size: 1.1rem; max-width: 34ch } .lg-say .eyebrow { color: #22262d }
-.lg-show { position: relative } .lg-show .league-map { width: 100%; max-height: min(420px, 52dvh); border-radius: 4px; background: #22262d; padding: 10px; display: block } .lg-show > img { position: absolute; right: -6px; bottom: -22px; width: min(44%, 210px); filter: drop-shadow(0 14px 16px #22262d55) }
+.lg-show { position: relative } .lg-show .league-map { width: 100%; max-height: min(420px, 52dvh); border-radius: 4px; background: #22262d; padding: 10px; display: block } .lg-show > img { position: absolute; right: 0; bottom: -8px; width: min(44%, 210px); filter: drop-shadow(0 14px 16px #22262d55) }
 .lg-next { display: grid; grid-template-columns: 1fr 110px; gap: 12px; align-items: center } .lg-next img { width: 110px }
 @media (min-width: 860px) { .lg-hero { grid-template-columns: 1fr 1.1fr; align-items: center } }
 @media (min-width: 860px) { .recall { padding-bottom: 60px } .recall > img { bottom: -24px } }
