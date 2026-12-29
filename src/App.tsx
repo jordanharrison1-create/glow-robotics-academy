@@ -15,7 +15,7 @@ import { Icon } from './ui/icons.tsx'
 import { listenLive, liveNow } from './api/live.ts'
 import { CountUp } from './ui/CountUp.tsx'
 import { flyXp } from './ui/motion.ts'
-import { Logo, Toasts } from './ui/ui.tsx'
+import { By, Logo, Toasts } from './ui/ui.tsx'
 
 // The first download holds only the home pages. The editor, the 3D robot and the teacher side each
 // load when someone opens them.
@@ -173,7 +173,7 @@ function Foot() {
   return (
     <footer className="foot no-print"><div className="wrap">
       <nav aria-label="More"><a href="#join">Sign in</a><a href="#home">Students</a><a href="#teacher">Teachers</a><a href="#schools">For schools</a><a href="#family">For parents</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
-      <div className="foot-by"><Logo full /><p>The Robotics &amp; Coding Academy is made by Glow Group. Where Creativity Meets Coding.</p></div>
+      <div className="foot-by"><Logo full /><By>Where Creativity Meets Coding</By></div>
     </div></footer>
   )
 }

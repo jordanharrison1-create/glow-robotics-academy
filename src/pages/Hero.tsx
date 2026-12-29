@@ -3,7 +3,7 @@ import { Icon } from '../ui/icons.tsx'
 import { moving } from '../ui/motion.ts'
 import { Unit } from '../ui/unit.tsx'
 import { settings } from '../store.ts'
-import { asset, cx } from '../ui/ui.tsx'
+import { asset, By, cx } from '../ui/ui.tsx'
 
 /** The opening screen, laid out like the top of the asset sheet. The robot is drawn, then filled in. */
 export function Hero() {
@@ -19,6 +19,7 @@ export function Hero() {
         </div>
         <div className="hero-pic"><div className="studio-wall" aria-hidden="true" /><Unit k="exo" draw eager alt="A grey armoured humanoid robot with bright eyes, from the waist up" /><i className="corners" aria-hidden="true" /></div>
       </div>
+      <div className="hero-by"><By>Where Creativity Meets Coding</By></div>
     </section>
   )
 }

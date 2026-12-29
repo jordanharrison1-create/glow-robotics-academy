@@ -5,7 +5,7 @@ import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { demoOn } from '../teacher/data.ts'
 import { Icon } from '../ui/icons.tsx'
-import { asset, cx } from '../ui/ui.tsx'
+import { asset, By, cx } from '../ui/ui.tsx'
 import { DOORS, type Door } from '../ui/Doors.tsx'
 
 // One page, three ways in. Students need a class code, teachers a school account, and parents the code on the
@@ -27,6 +27,7 @@ export function SignIn({ as, code = '' }: { as: Door; code?: string }) {
         {b.status === 'offline' && <p className="note warn">You are offline. Connect to the internet to sign in.</p>}
         {b.status === 'demo' && <p className="note">This is a preview with no accounts behind it. Try the page: nothing you type is saved or sent.</p>}
         {mine && !(mine === 'parent' && as === 'parent') ? <Already as={as} /> : as === 'student' ? <StudentDoor start={code} /> : as === 'teacher' ? <TeacherDoor /> : <ParentDoor start={code} again={mine === 'parent'} />}
+        <div className="si-by"><By /></div>
       </div>
     </div>
   )

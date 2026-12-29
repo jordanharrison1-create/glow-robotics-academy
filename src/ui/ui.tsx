@@ -136,16 +136,18 @@ export function CopyButton({ text, children = 'Copy' }: { text: string; children
   const [ok, setOk] = useState(false)
   return <button className="btn ghost sm" onClick={() => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1800) }, () => null)}><Icon id={ok ? 'check' : 'copy'} size={16} />{ok ? 'Copied' : children}</button>
 }
-/** The academy's own logo, with the Glow Group logo small beside it. `full` is the stacked version for footers and print. */
+/** The academy's own logo, always on its own. Glow Group is credited by `By`. `full` is the stacked version for footers and print. */
 export function Logo({ full }: { full?: boolean }) {
   return (
     <span className={cx('logo', full && 'full')}>
       <img className="l-bot" src={asset(full ? 'art/bust.webp' : 'art/bust-s.webp')} width={full ? 148 : 57} height={full ? 120 : 46} alt="" />
       <svg className="l-word" viewBox={BOX} role="img" aria-label="Robotics & Coding Academy"><path fill="currentColor" fillRule="evenodd" d={WORD} /><path fill="#fcbf1a" d={BARS} /></svg>
-      <i className="l-rule" />
-      <img className="l-glow" src={LOGO} width={full ? 82 : 47} height={full ? 56 : 32} alt="Glow Group" />
     </span>
   )
+}
+/** Who makes the academy: the Glow Group logo in full colour, at a size where the word "Group" can be read. */
+export function By({ children }: { children?: ReactNode }) {
+  return <p className="by"><img src={LOGO} width={357} height={243} alt="" /><span><b>A Glow Group programme</b>{children && <small>{children}</small>}</span></p>
 }
 export const asset = (p: string) => `${import.meta.env.BASE_URL}${p}`
 const LOGO = asset('logo.png')

@@ -19,7 +19,7 @@ Set by the owner on 29 December 2026, from their own robot artwork, working draw
 - **Page:** warm off-white with a faint drawing grid, charcoal ink, one safety yellow. Red, light blue and yellow each belong to a family of robots. Everything else is steel and concrete.
 - **Type:** Goldman for headings and names, Barlow for text, JetBrains Mono for codes and readings.
 - **Panels:** cut corners, thin outlines and slanted bars, all drawn as SVG borders in `src/styles.css` (`--frame`, `--plate`, `--cut`, `--slant`). Robots stand in a light studio (`--wall`), also in dark mode.
-- **Logo:** `Logo` in `src/ui/ui.tsx`. The name is Robotics & Coding Academy, with the Glow Group logo small beside it. Paper has the stacked version.
+- **Logo:** `Logo` in `src/ui/ui.tsx`. The name is Robotics & Coding Academy, and its logo always stands alone. Glow Group is credited separately by `By`, in full colour and at a readable size: under the main picture, in the footer, on sign-in and on the certificate (the owner's choice, 29 December 2026). Never put it back in the top bar.
 - **Movement** is held back, then spent on a few moments: the rover drawing that fills in on the front page, robots scanned from line to colour, the mission win, a new rank.
 
 ### Artwork
@@ -92,7 +92,7 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 ## Movement
 `src/ui/motion.ts` is the one place it starts; the styles are at the end of `src/styles.css`. No animation library.
 - `data-rise` on any element makes it arrive on scroll, staggered (`data-rise="mint"` spins a badge in). Pages change with the View Transitions API: forward and back inside a module, a lift elsewhere.
-- `Route.tsx` drives a small robot along the twelve weeks as the page scrolls. `burst` throws the logo's shapes, `flyXp` sends XP to the counter, `RankUp` in `ui.tsx` is the new-rank moment.
+- `Journey.tsx` and `three/journey.ts` fly a camera through the twelve weeks as the page scrolls. Every `@keyframes` name must be unique (tested). `burst` throws the logo's shapes, `flyXp` sends XP to the counter, `RankUp` in `ui.tsx` is the new-rank moment.
 - `Spin.tsx` is the front page's scroll film: 48 frames drawn on a canvas, driven by scroll position. Lesson steps wipe across like a page (`data-go`), answers nudge or shake, and artwork drifts a little as its tile passes (CSS `view()` timeline, so it costs no script).
 - `Recap.tsx` (`#story`) cuts the student's own saved programs into a short film. Numbers come only from their saved work.
 - "Less movement" in Settings, or the device's own reduced-motion setting, stops all of it. Nothing may depend on movement to be understood.
