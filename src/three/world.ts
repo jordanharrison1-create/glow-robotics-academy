@@ -67,7 +67,7 @@ function floorCanvas(site: Site, low: boolean) {
     speckle(x, y, w, h, (w * h) / (low ? 2 : 0.8), 0.16, 3)
     g.restore()
   }
-  const base = site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : site.kind === 'home' ? '#d9b98f' : site.kind === 'plant' ? '#8b96ae' : site.kind === 'factory' ? '#aebbd0' : site.kind === 'street' ? '#b9c0cd' : (site.kind === 'farm' && site.floor === 'grey') ? '#c9b184' : site.kind === 'hospital' && site.floor === 'white' ? '#cfe6ea' : site.kind === 'port' && site.floor === 'grey' ? '#9ba8bd' : site.kind === 'warehouse' && site.floor === 'grey' ? '#a9b5c8' : site.kind === 'rescue' && site.floor === 'grey' ? '#59637a' : FLOOR[site.floor]
+  const base = site.kind === 'garden' && site.floor === 'white' ? '#dfd8ca' : site.kind === 'home' ? '#d9b98f' : site.kind === 'plant' ? '#8b96ae' : site.kind === 'factory' ? '#7587b4' : site.kind === 'street' ? '#b9c0cd' : (site.kind === 'farm' && site.floor === 'grey') ? '#c9b184' : site.kind === 'hospital' && site.floor === 'white' ? '#cfe6ea' : site.kind === 'port' && site.floor === 'grey' ? '#9ba8bd' : site.kind === 'warehouse' && site.floor === 'grey' ? '#a9b5c8' : site.kind === 'rescue' && site.floor === 'grey' ? '#59637a' : FLOOR[site.floor]
   g.fillStyle = base
   g.fillRect(0, 0, c.width, c.height)
   if (site.floor === 'green') grass(0, 0, site.w, site.h)
@@ -786,7 +786,8 @@ export class World {
       this.eyeTo.set(x + Math.sin(a) * r * far, up + tall * 0.55 + air, z + Math.cos(a) * r * far)
       return
     }
-    const s = this.site, W = s.w * U, H = s.h * U
+    // The arm never leaves its spot, so its reach is what has to fit
+    const s = this.site, arm = this.kind === 'arm', W = (arm ? Math.min(s.w, 158) : s.w) * U, H = (arm ? Math.min(s.h, 150) : s.h) * U
     const asp = this.camera.aspect
     const t = Math.tan(((this.camera.fov / 2) * Math.PI) / 180)
     const tilt = this.mode === 'top' ? 89.5 : s.walled ? 60 : 50
@@ -795,17 +796,21 @@ export class World {
     const free = 1 - this.inset
     // Far enough back to fit the site's width and its foreshortened depth
     let dist = Math.max((W * pad) / (2 * t * asp) + (H / 2) * Math.cos(a), (H * Math.sin(a) * pad) / (2 * t * free) + (H / 2) * Math.cos(a) * 0.5)
-    const rx = this.px(this.pose.x), rz = this.pz(this.pose.y)
-    let x = 0, z = 0
-    if (this.mode === 'follow') {
+    const rx = this.px(arm ? s.start.x : this.pose.x), rz = this.pz(arm ? s.start.y : this.pose.y)
+    let x = arm ? rx : 0, z = arm ? rz : 0
+    if (this.mode === 'follow' && !arm) {
       const f = s.w > 120 ? 0.52 : 0.68
       dist = Math.max(dist * f, 3.6)
       const k = s.w > 120 ? 0.75 : 0.5
       x = rx * k
       z = rz * k
     }
+    // Haze belongs behind the site, however far back a narrow screen puts the camera
+    const fog = this.scene.fog as T.Fog
+    fog.near = Math.max(this.lookAt.fogAt, dist + 3)
+    fog.far = fog.near + 15
     // Leave room above for anything tall, or for a drone in the air
-    const head = this.mode === 'top' ? 0 : this.kind === 'arm' ? 0.5 : this.kind === 'humanoid' ? 0.35 : this.kind === 'drone' ? (this.mode === 'follow' ? 0.3 + (this.pose.z ?? 0) * U * 0.55 : 0.6) : 0
+    const head = this.mode === 'top' ? 0 : this.kind === 'arm' ? 0.5 : this.kind === 'humanoid' ? 0.35 : this.kind === 'drone' ? (this.mode === 'follow' ? 0.35 + (this.pose.z ?? 0) * U * 0.72 : 0.6) : 0
     this.lookTo.set(x, head, z + this.inset * dist * t * (this.mode === 'top' ? 1 : 1 / Math.sin(a)))
     this.eyeTo.set(this.lookTo.x + (this.mode === 'top' ? 0 : dist * Math.cos(a) * 0.17), head + dist * Math.sin(a), this.lookTo.z + dist * Math.cos(a))
   }

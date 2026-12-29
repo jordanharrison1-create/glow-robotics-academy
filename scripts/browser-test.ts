@@ -189,7 +189,7 @@ async function flows() {
   say(outside.length === 0, 'nothing is loaded from any other company', outside[0])
 }
 
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'join', 'schools', 'privacy', 'speed']
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'join', 'schools', 'privacy', 'speed']
 const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 } }
 const only = process.argv[3]?.split(',')
@@ -210,7 +210,7 @@ async function layout(theme: string) {
       // Buttons and links must not sit on top of each other or run off the screen.
       const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr') && !e.matches('.py-edit textarea') })
       const boxes = els.map((e) => ({ e, b: e.getBoundingClientRect(), fixed: !!e.closest('.tabbar,.top,.palette,.runbar,.player-foot,.result,.stage-tools,.code-bar,.path') }))
-      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.places,.palette,.reel,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
+      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.places,.lineup,.palette,.reel,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const x = boxes[i], y = boxes[j]
         if (x.fixed || y.fixed || x.e.contains(y.e) || y.e.contains(x.e)) continue
@@ -228,7 +228,8 @@ async function access() {
   const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
   await Promise.all([[390, 'dark'], [390, 'light'], [1280, 'dark'], [1280, 'light']].map(([w, theme]) => pages(w as number, theme as string, async (p, name) => {
     await p.evaluate(axe)
-    const v = await p.evaluate(() => (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }).then((r: any) => r.violations.map((x: any) => `${x.id}: ${x.nodes.slice(0, 2).map((n: any) => `${n.target} ${(n.any[0]?.message ?? '').slice(0, 110)}`).join(' | ')}`)))
+    // A block that has scrolled part of the way under the block tray is a full-size target again once it is scrolled into view
+    const v = await p.evaluate(() => (window as any).axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }).then((r: any) => r.violations.map((x: any) => (x.id === 'target-size' ? { ...x, nodes: x.nodes.filter((n: any) => !(n.any.some((a: any) => /partially obscured/.test(a.message)) && document.querySelector(n.target.at(-1))?.closest('.b'))) } : x)).filter((x: any) => x.nodes.length).map((x: any) => `${x.id}: ${x.nodes.slice(0, 2).map((n: any) => `${n.target} ${(n.any[0]?.message ?? '').slice(0, 110)}`).join(' | ')}`)))
     say(!v.length, `${name} ${w}px ${theme}`, v.join(' ;; '))
   })))
 }

@@ -16,7 +16,7 @@ export const LOOK: Record<SiteKind, Look> = {
   port: L({ sky: '#a9dcf6', haze: '#dcebf3', ground: '#8c9cb4', walls: '#8c9cb4', tall: 0, sun: '#ffdfb8', power: 2.9, from: [-7, 5, 1.5], env: 0.36, fill: 1.8, fogAt: 15, out: true }),
   wind: L({ sky: '#8fd0f7', haze: '#def1f8', ground: '#7fb457', walls: '#7fb457', tall: 0, sun: '#fff0d6', power: 3, from: [-6, 8, 3], env: 0.5, fill: 2, fogAt: 16, out: true }),
   plant: L({ sky: '#ffcf9a', haze: '#ffd9ae', ground: '#8791aa', walls: '#a9b6cf', tall: 1.2, sun: '#ffdcb0', power: 2.4, from: [-5, 7, 3], env: 0.42, fill: 2.1 }),
-  factory: L({ sky: '#e4edf8', haze: '#cbd8ea', ground: '#93a3bf', walls: '#e6edf6', tall: 1.7, sun: '#fff6e8', power: 2.2, env: 0.48 }),
+  factory: L({ sky: '#e4edf8', haze: '#cbd8ea', ground: '#93a3bf', walls: '#cfdaf0', tall: 1.7, sun: '#fff1dc', power: 2.1, env: 0.36 }),
   home: L({ sky: '#ffe6cf', haze: '#ffefdf', ground: '#c9b79f', walls: '#fff3e4', tall: 1.35, sun: '#fff0d8', power: 2.2, from: [-5, 7, 4], env: 0.4, fill: 2.1 }),
   street: L({ sky: '#a5d9f6', haze: '#dff0f7', ground: '#98a4b8', walls: '#98a4b8', tall: 0, sun: '#ffeccb', power: 2.9, from: [-6, 7, 3], env: 0.42, fill: 2, fogAt: 15, out: true }),
 }

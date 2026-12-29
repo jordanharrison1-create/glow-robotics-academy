@@ -28,7 +28,7 @@ The live 3D robot in `src/three/robot.ts` is built to match. The lettering font 
 Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch and code steps (`content/modules.ts`), Real world (`content/world.ts`), Reflect. Warm-up, Explore and Real world save under a name, not a number (`m3:idea`), so adding a step never moves anyone's progress.
 
 ## Beyond the course
-- **Job board** (`content/jobs.ts`): 23 extra missions in seven places, tested like the course.
+- **Job board** (`content/jobs.ts`): 44 extra missions in twelve places, tested like the course.
 - **Mission Studio** (`content/studio.ts`, `src/student/Studio.tsx`): students and teachers build missions. A mission travels inside its link. Nobody can share one they haven't solved, and the server runs the answer again before it accepts it.
 - **Live lessons** (`server/`, `src/teacher/Player.tsx`): student screens follow the teacher's, Eyes up pauses them, and the class can vote. No names are kept with votes.
 - **Before and after** (`content/check.ts`, `src/student/Check.tsx`, Growth in `ClassPage.tsx`): ten skills checked in week one and again after ten modules, with different questions. Only the first answer counts, and class growth uses only students who did both.
@@ -88,3 +88,14 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - Every badge has its own medal, rendered by `scripts/art3d/medals.py`. A new badge needs a new medal (a test checks).
 - Teacher, Class: a lesson number opens a grid of every step (`StepGrid`), and a star count or number of tries opens that student's code.
 - Round eleven: every robot part has a picture (`scripts/art3d/parts.py`), used in Build the Robot and the Workshop Passport. Parts fly to the bench when chosen; the bench top is a cutting mat drawn in `src/three/bench.ts`.
+
+## The robot family
+
+Seven robots, all our own designs: rover, quadcopter, robot dog, factory arm, humanoid, delivery robot, home cleaner. `Site.robot` picks one (absent means rover). No brand names, no copies.
+
+- **Simulator** (`engine/sim.ts`): `BODY`, `STANCES`, `DOG`, `ARM` hold the sizes and limits. Height, stance, reach, items carried and moving people are part of the state, so tests, server and screen agree.
+- **Code**: `robot.up/down/height`, `robot.stance/height_ahead`, `robot.reach/grab/release`. Everything else is shared.
+- **3D**: robots and their joints in `src/three/family.ts`, places in `src/three/places.ts`, turntable for the Robots page in `src/three/hangar.ts`.
+- **Content**: sites `content/fleet-sites.ts`, missions `content/fleet.ts`, facts with sources `content/robots.ts`.
+- **In the course**: week 3 drone, week 6 delivery robot, week 7 dog, week 9 arm, week 11 humanoid (stretch). The rover missions they replaced moved to the job board, so old progress still counts.
+- **Artwork**: `node scripts/art3d/family.mjs DIR`, then `scripts/art3d/family.py`, then `scripts/art3d/towebp.py`.
