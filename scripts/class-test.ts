@@ -59,7 +59,7 @@ try {
 
   // Everyone types the code in the same few seconds, from one school address
   const people: (Person & { back?: string; id?: string })[] = Array.from({ length: N }, () => ({ cookie: '' }))
-  const joined = await Promise.all(people.map((p, i) => call(p, '/api/join', { code: cls.code, name: ['Aoife', 'Ben', 'Ciara', 'Sam'][i % 4] })))
+  const joined = await Promise.all(people.map((p, i) => call(p, '/api/join', { code: cls.code, name: `${['Aoife', 'Ben', 'Ciara', 'Sam'][i % 4]} ${'ABCDEFGHIJ'[Math.floor(i / 4)]}` })))
   say(joined.every((r) => r.status === 200), `${N} students join at once`)
   const me = await Promise.all(people.map((p) => call(p, '/api/me')))
   me.forEach((r, i) => { people[i].back = r.x.comeback; people[i].id = r.x.user.id })

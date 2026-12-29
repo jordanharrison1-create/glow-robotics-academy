@@ -5,13 +5,15 @@ import { SITE_KINDS } from '../../content/sites.ts'
 import type { SiteKind } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
 import { BADGES, RANKS } from '../../content/game.ts'
+import { Doors } from '../ui/Doors.tsx'
 import { Route } from '../ui/Route.tsx'
 import { asset, Medal } from '../ui/ui.tsx'
 import { FilmSlot, Head, Unit, UnitCards } from '../ui/unit.tsx'
 import { Anatomy, Hero } from './Hero.tsx'
 
 const IdeaBench = lazy(() => import('../student/Explore.tsx').then((m) => ({ default: m.IdeaBench })))
-const PLACES: [SiteKind, string][] = [['wind', 'Inspect a turbine from the air'], ['plant', 'Climb, crouch and patrol'], ['factory', 'Sort and stack without a mistake'], ['home', 'Fetch the right box for someone'], ['street', 'Cross when nobody is in the way'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['farm', 'Walk the rows, find the dry patch'], ['warehouse', 'Deliver a crate and stop in time'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter']]
+const Reel = lazy(() => import('./Reel.tsx').then((m) => ({ default: m.Reel })))
+const PLACES: [SiteKind, string][] = [['wind', 'Inspect a turbine from the air'], ['plant', 'Climb, crouch and patrol'], ['factory', 'Sort and stack without a mistake'], ['home', 'Fetch the right box for someone'], ['street', 'Cross when nobody is in the way'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['farm', 'Walk the rows, find the dry patch'], ['warehouse', 'Deliver a crate and stop in time'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter'], ['track', 'Prove it before it goes out']]
 const TY = [['Personal growth', 'Students fail safely, fix it and see their own progress.'], ['Being a learner', 'They set goals, look back at them and build a folder for the end of the year.'], ['Civic and community engagement', 'The final project starts with somebody else\'s problem.'], ['Career exploration', 'Every module shows who does this work and how they got there.']]
 
 /** Loads its content only when it is about to be seen. */
@@ -27,12 +29,13 @@ function Near({ children, height }: { children: ReactNode; height: number }) {
 }
 
 const STEPS: [string, string, string][] = [['5 min', 'Hook', 'Two warm-up questions, then a robot run to open'], ['7 min', 'Predict', 'Play with the idea, then guess before anything moves'], ['17 min', 'Main task', 'Change a program, then write one'], ['6 min', 'Share', 'Compare answers and talk about the real world'], ['5 min', 'Reflect', 'A few sentences for the portfolio']]
-const SHOW = ['first-run', 'loop', 'sensor', 'detective', 'python', 'autonomy', 'streak5', 'closer', 'perfect', 'blackout']
+const SHOW = ['first-run', 'loop', 'sensor', 'detective', 'python', 'autonomy', 'streak5', 'closer', 'perfect', 'blackout', 'comeback', 'pilot']
 
 export function Landing() {
   return (
     <div className="home">
       <Hero />
+      <section className="ways" aria-label="Sign in"><div className="wrap"><Doors /></div></section>
       <Anatomy />
 
       <section className="band"><div className="wrap">
@@ -47,6 +50,7 @@ export function Landing() {
 
       <section className="band"><div className="wrap">
         <Head n="05" kicker="Missions" title="Twelve places to work">Every mission is a 3D site with a job to do, and every job comes from somebody who needs it done.</Head>
+        <div className="reel-top"><Near height={560}><Reel /></Near></div>
         <div className="reel">{PLACES.map(([k, t]) => <a key={k} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span className="u-txt"><b>{SITE_KINDS[k].name}</b><span>{t}</span><Icon id="arrow" size={22} /></span></a>)}</div>
       </div></section>
 
@@ -67,7 +71,7 @@ export function Landing() {
       </div></section>
 
       <section className="band dark"><div className="wrap">
-        <Head n="09" kicker="Achievements" title="Ten ranks. Twenty-one badges.">Students earn XP for finishing, fixing and explaining. Daily quests, a weekly league and new parts for their robots keep them coming back.</Head>
+        <Head n="09" kicker="Achievements" title={`Ten ranks. ${BADGES.length} badges.`}>Students earn XP for finishing, fixing and explaining. Daily quests, a weekly league and new parts for their robots keep them coming back.</Head>
         <ol className="ladder" data-rise>{RANKS.map((r, i) => <li key={r}><b className="mono">{String(i + 1).padStart(2, '0')}</b><span>{r}</span></li>)}</ol>
         <div className="medal-row">{SHOW.map((id) => { const b = BADGES.find((x) => x.id === id)!; return <figure key={id} data-rise><Medal id={id} size={104} /><figcaption><b>{b.name}</b><small>{b.line}</small></figcaption></figure> })}</div>
         <img className="ghost-draw" src={asset('art/draw/worker-rear.webp')} alt="" loading="lazy" />

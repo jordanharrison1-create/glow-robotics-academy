@@ -1,3 +1,4 @@
+import { iso } from '../../content/calendar.ts'
 import { CHECK, checkKey } from '../../content/check.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { CASES } from '../../content/cases.ts'
@@ -19,14 +20,14 @@ import { sample, sampleFail } from './samples.ts'
 // banner that says so. The two never mix, because the made-up class is built only when nobody is
 // signed in.
 
-export type Pupil = { id: string; name: string; comeback: string; lastSeen: number | null; p: Progress }
+export type Pupil = { id: string; name: string; comeback: string; family: string | null; account: boolean; lastSeen: number | null; p: Progress }
 export const demoOn = makeStore(false)
 export function useDemo() {
   const t = useBackend(teacher), s = useBackend((b) => b.status), on = demoOn.use((x) => x)
   return !t && (s === 'demo' || on)
 }
 
-const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5 }, retainUntil: '' }
+const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4] }, retainUntil: '' }
 export const demoClass = makeStore(DEMO_CLASS)
 function demoPupils(): Pupil[] {
   const names = ['Aoife', 'Ben', 'Ciara', 'Daniel', 'Ella', 'Fionn', 'Grace', 'Hugo', 'Isla', 'Jack', 'Kamila', 'Liam', 'Maya', 'Noah']
@@ -54,7 +55,7 @@ function demoPupils(): Pupil[] {
       p.folder = { 'goal:1': { text: 'Try five times before I ask for help', a: 'growth', t }, ...(i % 2 ? { 'review:1': { text: 'Sample review of the goal by the student.', a: 'met', t } } : {}), ...(i % 3 ? { 'dim:growth': { text: say, t }, 'dim:learner': { text: say, t } } : {}), ...(i % 4 === 1 ? { overall: { text: say, t }, 'pick:first': { text: 'Sample reason for choosing this one.', a: '1', t } } : {}) }
     }
     CHECK.forEach((s, k) => { p.quiz[checkKey('start', s.id)] = { ok: r() * 100 < [64, 55, 50, 22, 14, 66, 26, 34, 10, 24][k], t: now - 45 * 864e5 } })
-    return { id: `demo-${i}`, name, comeback: 'SAMPLE', lastSeen: now - (i === 9 ? 9 * 864e5 : (i * 37 % 50) * 6e4), p }
+    return { id: `demo-${i}`, name, comeback: 'SAMPLE', family: 'HOME-SAMP-LE00', account: false, lastSeen: now - (i === 9 ? 9 * 864e5 : (i * 37 % 50) * 6e4), p }
   })
 }
 let demoCache: Pupil[] | null = null
@@ -70,7 +71,7 @@ export function useClass() {
   const load = useCallback(() => {
     if (demo) return setPupils((demoCache ??= demoPupils()))
     if (!id) return setPupils([])
-    getRoster(id).then((l) => { setPupils(l.map((s) => ({ id: s.id, name: s.name, comeback: s.comeback, lastSeen: s.lastSeen, p: s.state as Progress }))); setErr('') }, (e: Error) => setErr(e.message))
+    getRoster(id).then((l) => { setPupils(l.map((s) => ({ id: s.id, name: s.name, comeback: s.comeback, family: s.family, account: s.account, lastSeen: s.lastSeen, p: s.state as Progress }))); setErr('') }, (e: Error) => setErr(e.message))
   }, [demo, id])
   useEffect(() => {
     if (!demo) setPupils(null)

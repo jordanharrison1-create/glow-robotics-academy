@@ -258,6 +258,33 @@ async function flows() {
   await t.waitForSelector('.year-table')
   say((await t.getByLabel('Roisin, Interview').inputValue()) === '21', 'draft credits are kept on the teacher\'s device')
 
+  // Making a class by hand, then its printed card and family slip
+  await go(t, 'teacher-setup-new')
+  await t.getByLabel('Class name').fill('TY Wednesday')
+  await t.getByLabel(/First names, one on each line/).fill('Aoife K\nAoife M\nBen')
+  await t.getByRole('switch', { name: /Let parents follow along/ }).or(t.getByLabel(/Let parents follow along/)).first().click()
+  await t.getByRole('button', { name: 'Make the class' }).click()
+  await t.waitForSelector('.big-code')
+  await t.waitForTimeout(600)
+  const made = (await api(t, '/api/classes')).body.classes.find((x: any) => x.name === 'TY Wednesday')
+  const kids = (await api(t, `/api/classes/${made.id}/students`)).body.students
+  say(kids.length === 3 && made.settings.families, 'a teacher makes a class with a student list and parents switched on', String(kids.length))
+  await go(t, 'teacher-print-cards', 700)
+  say(['Aoife K', 'Aoife M', 'Ben'].every((n) => kids.some((k: any) => k.name === n)) && /Aoife K[\s\S]*Ben/.test(await text()), 'login cards print for everyone')
+  const kid = kids.find((x: any) => x.name === 'Aoife K')
+  const card = await open({ viewport: { width: 390, height: 844 } })
+  await go(card, `join-${made.code}-${kid.comeback}`)
+  await card.getByRole('button', { name: 'Join', exact: true }).click()
+  await card.waitForURL(/#home/, { timeout: 8000 }).catch(() => null)
+  say((await api(card, '/api/me')).body.user?.name === 'Aoife K', 'a printed card signs the right student in')
+  const mum = await open({ viewport: { width: 390, height: 844 } })
+  await go(mum, 'parent')
+  await mum.getByLabel('Family code').fill(kid.family)
+  await mum.getByRole('button', { name: 'Open', exact: true }).click()
+  await mum.waitForSelector('.fam-road')
+  say(/Aoife K/.test(await mum.locator('main').innerText()) && !/Aoife M/.test(await mum.locator('main').innerText()), 'a parent signs in with a family code and sees one student')
+  say([401, 403].includes((await api(mum, `/api/classes/${made.id}/students`)).status), 'a parent cannot reach the class list')
+
   // Test Drive by keyboard and by thumb
   const d1 = await open({ viewport: { width: 1000, height: 700 } }, { view: '3d' })
   await go(d1, 'drive-rover', 800)
@@ -281,8 +308,8 @@ async function flows() {
 }
 
 const SNAP = { name: 'Aoife', done: ['m0', 'm1', 'm5'], rank: 'Technician', when: '2027-01-11', moments: [{ title: 'Kept going on The square, the short way', line: 'Passed it on try 7.', why: 'I nearly gave up on this one.' }], goals: [{ text: 'Try five times before I ask for help', how: 'met' as const }], drives: [{ kind: 'rover', time: 31.4 }] }
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'join', 'schools', 'privacy', 'speed']
-const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
+const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 }, drives: { rover: 31.4 }, proof: { lane: 88 }, folder: { 'goal:1790000000000': { text: 'Try five times before I ask for help', a: 'growth', t: 1 }, 'review:1790000000000': { text: 'I counted, and it took seven.', a: 'part', t: 1 }, 'pick:first': { text: 'It was the first time anything I wrote moved.', a: '1', t: 1 }, 'dim:growth': { text: 'I used to delete everything when it went wrong. Now I change one number at a time and write down what happened, and that works better for me.', t: 1 }, 'log:2027-01-11.1': { text: 'Mower square', a: '60', t: 1 } } }
 const only = process.argv[3]?.split(',')
 async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {

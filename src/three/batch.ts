@@ -14,6 +14,8 @@ export class Batch {
     if (l) l.push(n)
     else this.geos.set(m, [n])
   }
+  /** How thick the leaves are: thinner, and a little bigger, on middling devices. */
+  lush = 1
   box(m: string, w: number, h: number, d: number, x: number, y: number, z: number, rot = 0, r = 0) {
     const g: T.BufferGeometry = r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d)
     if (rot) g.rotateY(rot)
@@ -32,7 +34,7 @@ export function foliage(b: Batch, R: () => number, x: number, y: number, z: numb
   else b.box('core', rx * 1.86, ry * 1.8, rz * 1.86, x, y, z)
   // Enough sprays to cover it, however big it is. `n` only caps it on weaker devices.
   const area = clipped ? 4 * rx * rz + 8 * ry * (rx + rz) : 12.6 * ((rx * ry + ry * rz + rx * rz) / 3)
-  n = Math.min(n * 5, Math.round((area / (size * size)) * (clipped ? 0.5 : 0.45)))
+  n = Math.min(n * 5, Math.round((area / (size * size)) * (clipped ? 0.5 : 0.45) * b.lush))
   for (let i = 0; i < n; i++) {
     let px, py, pz, nx, ny, nz
     if (clipped) {
@@ -44,7 +46,7 @@ export function foliage(b: Batch, R: () => number, x: number, y: number, z: numb
       else if (f < top + front) pz = nz = pz > 0 ? 1 : -1
       else px = nx = px > 0 ? 1 : -1
     } else { const a = R() * 6.283, c = R() * 2 - 1, s = Math.sqrt(1 - c * c), k = 0.72 + R() * 0.32; nx = Math.cos(a) * s; ny = c; nz = Math.sin(a) * s; px = nx * k; py = c * k; pz = nz * k }
-    b.leaves.push({ x: x + px * rx, y: y + py * ry, z: z + pz * rz, r: size * (1.15 + R() * 0.75), nx, ny, nz, c: GREENS[Math.min(4, Math.floor((py * 0.5 + 0.5) * 2.4 + R() * 2.6))], sway: clipped ? 0.004 : 0.012 })
+    b.leaves.push({ x: x + px * rx, y: y + py * ry, z: z + pz * rz, r: size * (b.lush < 1 ? 1.22 : 1) * (1.15 + R() * 0.75), nx, ny, nz, c: GREENS[Math.min(4, Math.floor((py * 0.5 + 0.5) * 2.4 + R() * 2.6))], sway: clipped ? 0.004 : 0.012 })
   }
 }
 const GREENS = ['#51643f', '#5f7547', '#6f8650', '#82985c', '#94a768']

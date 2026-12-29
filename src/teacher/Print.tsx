@@ -12,7 +12,7 @@ import { useClass } from './data.ts'
 
 export function Print({ what }: { what: string }) {
   const [, k, id] = /^([a-z]+)(?:-(m\d+))?$/.exec(what) ?? []
-  const page = k === 'poster' ? <Poster /> : k === 'rubric' ? <Rubric /> : k === 'letter' ? <Letter /> : k === 'principal' ? <Principal /> : k === 'map' ? <Map /> : k === 'module' ? <ModuleDoc /> : id && lessonById(id) ? <LessonDoc k={k} id={id} /> : null
+  const page = k === 'poster' ? <Poster /> : k === 'cards' ? <Slips /> : k === 'families' ? <Slips home /> : k === 'rubric' ? <Rubric /> : k === 'letter' ? <Letter /> : k === 'principal' ? <Principal /> : k === 'map' ? <Map /> : k === 'module' ? <ModuleDoc /> : id && lessonById(id) ? <LessonDoc k={k} id={id} /> : null
   if (!page) return <Hub />
   return <div className="wrap" style={{ maxWidth: 860 }}><div className="row spread no-print" style={{ marginBottom: 16 }}><a className="btn ghost sm" href={id ? `#teacher-lesson-${id}` : '#teacher-print'}>Back</a><PrintButton /></div>{page}</div>
 }
@@ -20,7 +20,7 @@ function Hub() {
   return (
     <div className="wrap">
       <h1 style={{ marginBottom: 18 }}>Print</h1>
-      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['year', 'End of the year', 'Interview sheets, reports and folders for the class'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l], i) => <a key={k} className={`card tone print-tile c-${toneOf(i)}`} href={k === 'year' ? '#teacher-year' : `#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p><span className="sheet-pic" aria-hidden="true"><img src={asset('logo.png')} alt="" />{k === 'poster' ? <b>GLOW-4K7</b> : <i />}{k === 'rubric' || k === 'map' ? <s /> : <u />}</span></a>)}</div>
+      <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['cards', 'Login cards', 'One for each student, to cut out. Works on any device'], ['families', 'Family slips', 'A code for each home, so a parent can follow along'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['year', 'End of the year', 'Interview sheets, reports and folders for the class'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l], i) => <a key={k} className={`card tone print-tile c-${toneOf(i)}`} href={k === 'year' ? '#teacher-year' : `#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p><span className="sheet-pic" aria-hidden="true"><img src={asset('logo.png')} alt="" />{k === 'poster' ? <b>GLOW-4K7</b> : <i />}{k === 'rubric' || k === 'map' ? <s /> : <u />}</span></a>)}</div>
       <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
     </div>
   )
@@ -40,6 +40,27 @@ function Poster() {
       <ol><li>Scan the code, or go to <b>{location.host}</b></li><li>Type the class code and your first name</li><li>Write down your comeback code</li></ol>
       <p style={{ color: '#22262d', fontWeight: 650 }}>Where Creativity Meets Coding</p>
     </Paper>
+  )
+}
+const qr = (text: string) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }
+/** A slip for each student, to cut out: their own login card, or the code that goes home. */
+function Slips({ home }: { home?: boolean }) {
+  const { cls, pupils, demo } = useClass()
+  if (!cls) return <p>Make a class first. <a href="#teacher-setup-new">Make a class</a></p>
+  if (!pupils) return <p className="mute">Loading</p>
+  if (home && !cls.settings.families) return <div className="card"><h1>Family sign-in is off</h1><p>Switch it on in class set-up, then print the slips.</p><a className="btn main" style={{ justifySelf: 'start' }} href="#teacher-setup">Class set-up</a></div>
+  if (!pupils.length) return <div className="card"><h1>No students yet</h1><p>Add first names in class set-up, then print a card for each one.</p><a className="btn main" style={{ justifySelf: 'start' }} href="#teacher-setup">Class set-up</a></div>
+  return (
+    <>
+      <p className="no-print mute" style={{ marginBottom: 14 }}>{demo ? 'Sample cards. The codes on them do not work.' : home ? 'Give each student their own slip to bring home. Anyone holding it can see that student\'s progress, so hand them out one at a time.' : 'Cut these out and give each student their own. A card signs its owner in, so keep spares in a drawer and not on the wall.'}</p>
+      <article className="slips" tabIndex={0} aria-label="Cards to print">
+        {pupils.map((s) => <section key={s.id} className="slip"><div><div className="p-logo"><Logo full /></div><h2>{s.name}</h2><small>{cls.name}</small>
+          {home ? <p>See {s.name}'s progress in coding and robotics. Scan the square, or go to <b>{location.host}</b>, choose Sign in, then Parent.</p> : <p>Scan the square. Or go to <b>{location.host}</b>, choose Sign in and type <b className="mono">{cls.code}</b>, then your comeback code.</p>}
+          <b className="slip-code mono">{home ? s.family : s.comeback}</b></div>
+          {demo ? <i className="qr-no" aria-hidden="true" /> : <div className="qr" role="img" aria-label={`QR code for ${s.name}`} dangerouslySetInnerHTML={{ __html: qr(`${location.origin}/#${home ? `parent-${s.family}` : `join-${cls.code}-${s.comeback}`}`) }} />}
+        </section>)}
+      </article>
+    </>
   )
 }
 const Lines = ({ n }: { n: number }) => (n ? <div className="lines">{Array.from({ length: n }, (_, i) => <i key={i} />)}</div> : <div style={{ height: 210, border: '1px solid #9aa8c0', borderRadius: 6, backgroundImage: 'linear-gradient(#e3e9f2 1px, transparent 1px), linear-gradient(90deg, #e3e9f2 1px, transparent 1px)', backgroundSize: '21px 21px' }} />)
@@ -73,6 +94,7 @@ function Rubric() {
   return <Paper><h1>Transition Year rubric</h1><p>Student: ______________________ Date: ______________</p><hr /><table style={{ minWidth: 560 }}><thead><tr><th>Strand</th><th>1. Starting</th><th>2. Developing</th><th>3. Confident</th><th>4. Going further</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table><h2>Where to find evidence</h2><p>Lab results show thinking in steps. Closed cases show fault finding. The project page and presentation show teamwork and design. Reflections in the portfolio support all four.</p><h2>Comment</h2><Lines n={4} /></Paper>
 }
 function Letter() {
+  const { cls } = useClass(), families = cls?.settings.families
   return (
     <Paper>
       <p>Date: ______________</p><h1>Coding and robotics in Transition Year</h1><hr />
@@ -82,7 +104,7 @@ function Letter() {
       <h2>What they will have at the end</h2>
       <p>Students build a folder through the year: goals they set, programs they are proud of, a design for a real person and their own reflections. It is there to support the portfolio and interview many schools use to finish Transition Year. The school decides how it counts. There are no State marks for this course.</p>
       <h2>How to help</h2>
-      <p>Ask to see something work, then ask what went wrong first. There is a question for every module at {location.host}/#family, and a robot you can drive yourself. Your teenager can also send you a page about their own work.</p>
+      <p>Ask to see something work, then ask what went wrong first. There is a question for every module at {location.host}/#family, and a robot you can drive yourself. Your teenager can also send you a page about their own work.{families && ' You will also get a slip with a family code. Choose Sign in, then Parent, to see the modules finished, rank and badges. You will not see reflections or programs.'}</p>
       <h2>What we store</h2>
       <p>A first name or nickname, the class, the student's progress, short written reflections and what they write in their TY folder. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Only the student and their teacher can read reflections and the folder. Classmates can see a student's chosen name and their runs in the weekly league, which the teacher can turn off.</p>
       <p>All class data is deleted by 30 September after the school year. You can ask the school for a copy, or ask for it to be deleted, at any time.</p>

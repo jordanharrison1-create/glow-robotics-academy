@@ -5,7 +5,7 @@ import { LEVELS } from '../content/levels.ts'
 import { PY_LEVELS } from '../content/pypath.ts'
 import { moduleById } from '../content/modules.ts'
 import { rankOf, streak, totalXp, XP } from '../content/game.ts'
-import { student, teacher, useBackend } from './api/client.ts'
+import { family, student, teacher, useBackend } from './api/client.ts'
 import { useHash } from './nav.ts'
 import { Settings } from './Settings.tsx'
 import { settings, useProgress } from './store.ts'
@@ -40,12 +40,12 @@ const League = lazy(() => import('./student/League.tsx').then((m) => ({ default:
 const Portfolio = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Portfolio })))
 const Folder = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Folder })))
 const Present = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Present })))
+const SignIn = lazy(() => import('./pages/SignIn.tsx').then((m) => ({ default: m.SignIn })))
 const Family = lazy(() => import('./pages/Family.tsx').then((m) => ({ default: m.Family })))
 const Certificate = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Certificate })))
 const Recap = lazy(() => import('./student/Recap.tsx').then((m) => ({ default: m.Recap })))
 const Schools = lazy(() => import('./pages/Schools.tsx').then((m) => ({ default: m.Schools })))
 const LiveBar = lazy(() => import('./student/LiveBar.tsx'))
-const Join = lazy(() => import('./pages/Join.tsx').then((m) => ({ default: m.Join })))
 const Speed = lazy(() => import('./pages/Speed.tsx').then((m) => ({ default: m.Speed })))
 const Info = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Info })))
 const Teacher = lazy(() => import('./teacher/Teacher.tsx').then((m) => ({ default: m.Teacher })))
@@ -90,11 +90,13 @@ function route(h: string): Page {
   if (h === 'family' || h.startsWith('family-')) return { el: <Family key={h} code={h.slice(7)} />, title: 'For parents', area: 'site' }
   if (h === 'story') return { el: <Recap />, title: 'Your story', tab: 'portfolio', area: 'student', lab: true }
   if (h === 'certificate') return { el: <Certificate />, title: 'Certificate', tab: 'portfolio', area: 'student' }
-  if (h === 'join' || h.startsWith('join-')) return { el: <Join code={h.slice(5)} />, title: 'Join your class', area: 'site' }
+  if (h === 'join' || h.startsWith('join-')) return { el: <SignIn as="student" code={h.slice(5)} />, title: 'Join your class', area: 'site' }
+  if (h === 'parent' || h.startsWith('parent-')) return { el: <SignIn as="parent" code={h.slice(7)} />, title: 'Parent sign-in', area: 'site' }
+  if (h === 'teacher-signin') return { el: <SignIn as="teacher" />, title: 'Teacher sign-in', area: 'site' }
   if (h === 'speed') return { el: <Speed />, title: 'Speed test', area: 'site' }
   if (h === 'schools') return { el: <Schools />, title: 'For schools', area: 'site' }
   if (INFO.includes(h)) return { el: <Info key={h} page={h} />, title: 'About', area: 'site' }
-  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h === 'teacher-setup' ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
+  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h.startsWith('teacher-setup') ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
   return { el: <Missions />, title: 'Missions', tab: 'home', area: 'student' }
 }
 
@@ -107,7 +109,7 @@ export function App() {
   useEffect(() => { const shut = () => setOpen(false); addEventListener('hashchange', shut); return () => removeEventListener('hashchange', shut) }, [])
   const first = useRef(true)
   const status = useBackend((b) => b.status)
-  const isStudent = useBackend((b) => !!student(b)), isTeacher = useBackend((b) => !!teacher(b))
+  const isStudent = useBackend((b) => !!student(b)), isTeacher = useBackend((b) => !!teacher(b)), isFamily = useBackend(family)
   const offline = status === 'offline'
   const live = liveNow.use((x) => !!x.live)
   const meId = useBackend((b) => student(b)?.user?.id)
@@ -144,8 +146,8 @@ export function App() {
         {tabs && <nav className="tabs" aria-label="Main">{tabs.map(([id, n, i]) => <a key={id} href={`#${id}`} aria-current={page.tab === id ? 'page' : undefined}><Icon id={i} />{n}</a>)}</nav>}
         <span className="grow" />
         {page.area === 'student' && <Level />}
-        {page.area === 'student' && status === 'online' && !isStudent && !isTeacher && <a className="btn sm" href="#join">Join class</a>}
-        {page.area === 'site' && <><a className="lv wide" href="#schools">For schools</a><a className="lv" href="#home">Students</a><a className="lv to" href="#teacher">Teachers</a></>}
+        {page.area === 'student' && status === 'online' && !isStudent && !isTeacher && <a className="btn sm" href="#join">Sign in</a>}
+        {page.area === 'site' && <><a className="lv wide" href="#schools">For schools</a><a className="lv wide" href="#home">Course</a>{isStudent ? <a className="btn sm main" href="#home">My course</a> : isTeacher ? <a className="btn sm main" href="#teacher">My classes</a> : isFamily ? <a className="btn sm main" href="#family">Progress</a> : <a className="btn sm main" href="#join">Sign in</a>}</>}
         <button className="ib" onClick={() => setOpen(true)} aria-label="Settings"><Icon id="gear" /></button>
       </header>
       {live && page.area === 'student' && <Suspense fallback={null}><LiveBar /></Suspense>}
@@ -170,7 +172,7 @@ function Level() {
 function Foot() {
   return (
     <footer className="foot no-print"><div className="wrap">
-      <nav aria-label="More"><a href="#home">Students</a><a href="#teacher">Teachers</a><a href="#schools">For schools</a><a href="#family">For parents</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
+      <nav aria-label="More"><a href="#join">Sign in</a><a href="#home">Students</a><a href="#teacher">Teachers</a><a href="#schools">For schools</a><a href="#family">For parents</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
       <div className="foot-by"><Logo full /><p>The Robotics &amp; Coding Academy is made by Glow Group. Where Creativity Meets Coding.</p></div>
     </div></footer>
   )

@@ -1,18 +1,21 @@
-import { lazy, useEffect, useState, type ReactNode } from 'react'
+import { lazy, useState, type ReactNode } from 'react'
 import { moduleDone } from '../../content/game.ts'
+import { sayDate } from '../../content/calendar.ts'
 import { LESSONS, lessonById, TIMES } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { JC_CODING, LC_NOTE } from '../../content/curriculum.ts'
 import { api, teacher, useBackend } from '../api/client.ts'
-import { devTeacher, refreshMe, updateClass } from '../api/sync.ts'
+import { refreshMe, updateClass } from '../api/sync.ts'
 import { go } from '../nav.ts'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { asset, Bar } from '../ui/ui.tsx'
 import { FilmSlot } from '../ui/unit.tsx'
 import { Answer, Player } from './Player.tsx'
-import { ClassPage, Setup, StudentPage } from './ClassPage.tsx'
+import { SignIn } from '../pages/SignIn.tsx'
+import { ClassPage, StudentPage } from './ClassPage.tsx'
+import { NewClass, planFor, Setup } from './Setup.tsx'
 import { currentModule, demoOn, isLive, part, stuckOn, suggest, useClass, useDemo } from './data.ts'
 const Print = lazy(() => import('./Print.tsx').then((m) => ({ default: m.Print })))
 const Replay = lazy(() => import('./Replay.tsx').then((m) => ({ default: m.Replay })))
@@ -30,7 +33,7 @@ export function Teacher({ at }: { at: string }) {
   const demo = useDemo()
   if (b.status === 'checking') return <div className="wrap mute" style={{ minHeight: '60dvh' }}>Loading</div>
   if (b.me?.user?.kind === 'student') return <Box title="This page is for teachers"><p>You are signed in as a student on this device. A teacher needs to use another device, or sign you out in Settings first.</p><a className="btn main" href="#home">Back to missions</a></Box>
-  if (!t && !demo) return <SignIn />
+  if (!t && !demo) return <SignIn as="teacher" />
   if (t && t.status !== 'approved') return <Pending status={t.status} />
   const view = at.replace(/^teacher-?/, '')
   const [, kind, id = ''] = /^([a-z]+)-?(.*)$/.exec(view) ?? []
@@ -50,7 +53,7 @@ export function Teacher({ at }: { at: string }) {
     if (kind === 'pack') return <Pack what={id} />
     if (kind === 'year') return <Year />
     if (kind === 'training') return <Training />
-    if (kind === 'setup') return <Setup />
+    if (kind === 'setup') return id === 'new' ? <NewClass /> : <Setup />
     if (kind === 'print') return <Print what={id} />
     if (kind === 'admin' && t?.admin) return <Admin />
     return <Today />
@@ -58,26 +61,6 @@ export function Teacher({ at }: { at: string }) {
 }
 export function Box({ title, children }: { title: string; children: ReactNode }) {
   return <div className="wrap narrow intro" style={{ minHeight: '64dvh' }}><h1>{title}</h1>{children}</div>
-}
-function SignIn() {
-  const c = useBackend((b) => b.config)
-  const offline = useBackend((b) => b.status === 'offline')
-  const [bad] = useState(() => new URLSearchParams(location.search).get('signin_error'))
-  useEffect(() => { if (bad) history.replaceState(null, '', `/${location.hash}`) }, [bad])
-  return (
-    <Box title="Teacher sign-in">
-      <p>Use your school Google or Microsoft account. The first time, we check that you work at a school before opening your account.</p>
-      {bad && <p className="why" role="alert">{bad}</p>}
-      {offline && <p className="note warn">You are offline. Connect to sign in.</p>}
-      <div className="stack">
-        {c?.google && <a className="btn main" href="/auth/google/start">Continue with Google</a>}
-        {c?.microsoft && <a className={c.google ? 'btn' : 'btn main'} href="/auth/microsoft/start">Continue with Microsoft</a>}
-        {c?.devLogin && <button className="btn" onClick={() => void devTeacher()}>Test sign-in (this computer only)</button>}
-        {!offline && c && !c.google && !c.microsoft && !c.devLogin && <p className="note warn">Sign-in has not been set up on this server yet.</p>}
-        <button className="btn ghost" onClick={() => demoOn.set(true)}>Look around with a sample class</button>
-      </div>
-    </Box>
-  )
 }
 function Pending({ status }: { status: string }) {
   const me = useBackend(teacher)!
@@ -102,7 +85,7 @@ function Today() {
   const admin = useBackend(teacher)?.admin
   const list = pupils ?? []
   const m = currentModule(list, cls)
-  const l = LESSONS[m.n]
+  const l = LESSONS[m.n], due = cls && planFor(cls.settings)[m.n]?.date
   const stuck = list.map((s) => ({ s, on: stuckOn(s.p)[0] })).filter((x) => x.on)
   const done = list.filter((s) => moduleDone(s.p, m.id))
   const tips = suggest(list, m)
@@ -117,10 +100,10 @@ function Today() {
       <div className="two">
         <div className={`shot big wide c-${toneOf(m.n)}`}>
           <img src={asset(`art/${m.id}.webp`)} alt="" />
-          <i className="corners" aria-hidden="true" /><div className="in"><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>Lesson {m.n + 1} of 12</p><h2>{m.title}</h2><p>{l.goal}</p><div className="row" style={{ marginTop: 12 }}><button className="btn main" onClick={() => void start()}><Icon id="play" size={18} />Start lesson</button><a className="btn" href={`#teacher-lesson-${m.id}`}>Read the plan</a></div></div>
+          <i className="corners" aria-hidden="true" /><div className="in"><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>{due ? `Lesson ${m.n + 1}, ${sayDate(due, true)}` : `Lesson ${m.n + 1} of 12`}</p><h2>{m.title}</h2><p>{l.goal}</p><div className="row" style={{ marginTop: 12 }}><button className="btn main" onClick={() => void start()}><Icon id="play" size={18} />Start lesson</button><a className="btn" href={`#teacher-lesson-${m.id}`}>Read the plan</a></div></div>
         </div>
         <div className="card">
-          {!cls ? <><h2>Start with a class</h2><p className="mute">Give it a name and you get a code. Students type the code and their first name. That's all they need.</p><a className="btn main" href="#teacher-setup">Make a class</a></>
+          {!cls ? <><h2>Start with a class</h2><p className="mute">Give it a name and you get a code. Students type the code and their first name. That's all they need.</p><a className="btn main" href="#teacher-setup-new">Make a class</a></>
             : !pupils ? <p className="mute">Loading</p>
             : !list.length ? <><h2>No students yet</h2><p className="mute">Put the join poster on the board. Names appear here as students join.</p><p className="mono" style={{ fontSize: '1.7rem', fontWeight: 700 }}>{cls.code}</p><a className="btn main" href="#teacher-print-poster">Open the join poster</a></>
             : <><div className="row spread"><h2>Right now</h2><span className="mono mute">{list.filter(isLive).length} of {list.length} online</span></div>

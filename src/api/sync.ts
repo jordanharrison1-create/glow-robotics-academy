@@ -47,6 +47,11 @@ export async function refreshMe(first: boolean) {
     setBackend({ me })
     return
   }
+  if (me.user.kind === 'family') {
+    if (ls.get(OWNER) || holds) clearDevice()
+    setBackend({ me })
+    return
+  }
   if (me.user.kind === 'teacher') {
     setBackend({ me })
     if (first && me.user.status === 'approved') await loadClasses()
@@ -118,17 +123,22 @@ export async function joinClass(code: string, name: string, comeback?: string) {
   await api('/api/join', { body: { code, name, comeback: comeback || undefined } })
   await refreshMe(true)
 }
+/** A parent or guardian. A second code adds a second child. */
+export async function familySignIn(code: string) {
+  await api('/api/family', { body: { code } })
+  await refreshMe(true)
+}
 export async function devTeacher(email = 'teacher@example.ie') {
   await api('/api/dev/teacher', { body: { name: 'Test Teacher', email } })
   await refreshMe(true)
 }
-export async function signOut() {
+export async function signOut(to = '') {
   await flush()
   if (student(backend.get()) && ls.get(DIRTY) === '1') throw new ApiError(0, 'Your latest work is not saved yet. Get back online, then sign out.')
   await api('/api/logout', { body: {} })
   clearDevice()
   setBackend({ me: { user: null }, classes: [], activeClass: null })
-  location.hash = ''
+  location.hash = to
 }
 export const seenNudge = () => api('/api/nudge/seen', { body: {} }).then(() => refreshMe(false), () => null)
 
@@ -152,8 +162,8 @@ export function setActiveClass(id: string) {
   ls.set(ACTIVE, id)
   setBackend({ activeClass: id })
 }
-export async function createClass(name: string) {
-  const r = await api<{ class: ClassInfo }>('/api/classes', { body: { name } })
+export async function createClass(name: string, settings?: Partial<ClassSettings>) {
+  const r = await api<{ class: ClassInfo }>('/api/classes', { body: { name, settings } })
   ls.set(ACTIVE, r.class.id)
   await loadClasses()
   return r.class
@@ -164,6 +174,8 @@ export async function updateClass(id: string, p: { name?: string; settings?: Par
 }
 export const deleteClass = (id: string) => api(`/api/classes/${id}`, { method: 'DELETE' }).then(loadClasses)
 export const getRoster = (id: string) => api<{ students: RosterEntry[] }>(`/api/classes/${id}/students`).then((r) => r.students.map((s) => ({ ...s, state: cleanProgress(s.state) as Progress })))
+export const addStudents = (c: string, names: string[]) => api<{ added: string[]; skipped: { name: string; why: string }[] }>(`/api/classes/${c}/students`, { body: { names } })
+export const newFamilyCode = (c: string, s: string) => api<{ family: string }>(`/api/classes/${c}/students/${s}/family`, { body: {} })
 export const nudgeStudent = (c: string, s: string, text: string) => api(`/api/classes/${c}/students/${s}/nudge`, { body: { text } })
 export const removeStudent = (c: string, s: string) => api(`/api/classes/${c}/students/${s}`, { method: 'DELETE' })
 export const renameStudent = (c: string, s: string, name: string) => api(`/api/classes/${c}/students/${s}`, { method: 'PATCH', body: { name } })

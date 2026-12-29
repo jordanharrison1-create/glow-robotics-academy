@@ -93,7 +93,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
 }
 export function Switch({ on, onChange, label, line }: { on: boolean; onChange: (v: boolean) => void; label: string; line?: string }) {
   return (
-    <button className="switch-row" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
+    <button type="button" className="switch-row" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
       <span><b>{label}</b>{line && <small>{line}</small>}</span>
       <i className="switch" />
     </button>

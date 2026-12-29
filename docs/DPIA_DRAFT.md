@@ -9,6 +9,8 @@ The Academy handles data about people aged about 15 to 17, who are children in d
 | Data | Whose | Why | Kept until |
 | --- | --- | --- | --- |
 | First name or nickname, class, comeback code | Student | So work can be saved and returned to them | 30 September after the school year, or sooner if deleted |
+| School account marker: a keyed hash of the Google or Microsoft account number, never the number, name or email | Student, only if they sign in with a school account | So they can come back without a code | Same |
+| Family code | Student | So a parent or guardian can follow progress, only if the teacher switches it on | Same |
 | Programs, results, stars, hints, dates used | Student | Marking, progress and teaching | Same |
 | Reflections and project plan | Student | Portfolio | Same |
 | TY folder: goals, reviews, key moments, interview notes, practice log | Student | End-of-year portfolio and interview | Same |
@@ -16,13 +18,14 @@ The Academy handles data about people aged about 15 to 17, who are children in d
 | First answers to warm-up questions | Student | Shows the teacher what to go over again | Same |
 | League runs and fixed reactions | Student | Weekly class mission | Same |
 | Name, email, sign-in number, school, role | Teacher | Approve and open an account | While the account is open |
+| Email address of a teacher the school expects | Teacher | Let them in without waiting for approval | Until they first sign in, one year at most |
 | School, contact name, email, note | School contact | Answer an invoice request | One year at most |
 
-Flow: browser, to one server in the EU, to one database file on that server. Work is also saved on the student's own device. No analytics, advertising, AI service or other company receives student data. Teachers sign in through Google or Microsoft.
+Flow: browser, to one server in the EU, to one database file on that server. Work is also saved on the student's own device. No analytics, advertising, AI service or other company receives student data. Teachers sign in through Google or Microsoft, and students may use their school account. Students and parents can also sign in with a code, and parents give no details of their own. A parent sees one student's first name, class, lesson dates, finished modules, rank, badges and Test Drive times, never written work or marks.
 
 ## 3. Is it necessary and proportionate?
 - Email, surname, age, photo and location are not asked for.
-- Names are cut to the first word and anything that is not a letter is removed.
+- Names are cut to the first word, with one initial at most, and anything that is not a letter is removed. Teachers adding a class list are told to use first names.
 - Deletion is automatic.
 - To confirm: the school's legal basis, the controller and processor roles, and how the school tells families.
 
@@ -32,6 +35,9 @@ Flow: browser, to one server in the EU, to one database file on that server. Wor
 | A student writes private details in a reflection | Medium | Medium | Reminder beside the box. Only the teacher can read it. The teacher can delete it | Low to medium |
 | Someone outside guesses a class code | Low | Medium | About 33 million codes, limits on wrong tries, and new names show on the teacher's list | Low |
 | A student uses another's comeback code | Medium | Low | Codes work only inside the class. The teacher can see and remove | Low |
+| A family code is lost or passed on | Medium | Low | It shows progress only and nothing can be changed with it. The teacher can make a new one, which ends the old one at once, or switch family sign-in off for the class. Off until switched on | Low |
+| A parent who should not have access is given a code | Low | High | Codes are handed out by the school, not sent by the software. The school decides who gets one | Low if the school checks |
+| A personal Google or Microsoft account is used by a student | Low | Low | Refused. Only school accounts are accepted for students | Low |
 | Hurtful nickname | Medium | Medium | Word filter. The teacher can rename | Low to medium |
 | A posted mission has unkind or private words | Medium | Medium | Web links, emails and a list of words are refused. Class only. The student or the teacher can take it down at once | Low to medium |
 | A student's answer is shown to the class in class replay | Medium | Low | Names are off by default. Answers are grouped. Runs that failed are left out unless the teacher adds them | Low |

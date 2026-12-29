@@ -4,15 +4,15 @@ import { findLevel } from '../../content/find.ts'
 import { CHECK, checkKey, growth } from '../../content/check.ts'
 import { MODULES, stageKey, STAGE_NAME } from '../../content/modules.ts'
 import { modulesDone, rankOf } from '../../content/game.ts'
-import { teacher, useBackend } from '../api/client.ts'
-import { createClass, deleteClass, exportUrl, nudgeStudent, removeStudent, renameStudent, setActiveClass, updateClass } from '../api/sync.ts'
+import { useBackend } from '../api/client.ts'
+import { exportUrl, newFamilyCode, nudgeStudent, removeStudent, renameStudent, setActiveClass } from '../api/sync.ts'
 import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
-import { asset, CopyButton, cx, Seg, Sheet, Stars, Switch } from '../ui/ui.tsx'
+import { asset, cx, Sheet, Stars } from '../ui/ui.tsx'
 import { CodeSheet } from './Replay.tsx'
-import { ago, caseCount, demoClass, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
+import { ago, caseCount, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
 
 /** One lesson opened up: a column for every step, so you can see where each student is. */
 function StepGrid({ list, at, set }: { list: Pupil[]; at: number; set: (n: number | null) => void }) {
@@ -66,7 +66,7 @@ export function ClassPage() {
           <Gaps list={list} />
           <div className="two even sec">
             <div className="card"><h2>Common slips</h2>{common.length ? <ul className="plain">{common.map((c) => <li key={c.level + c.what}><span>{c.what}<small style={{ display: 'block' }}>{c.title}</small></span><span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><b className="mono">{c.n}</b><a className="btn sm" href={`#teacher-answer-${c.level}`}>Answer</a></span></li>)}</ul> : <p className="mute">No failed runs so far. That is unusual, and fine.</p>}</div>
-            <div className="card"><div className="row spread"><h2>Everyone</h2><button className="btn sm" onClick={() => csv(cls.name, list)}>Download as a spreadsheet</button></div><div className="scroll"><table><thead><tr><th>Name</th><th className="num">XP</th><th className="num">Stars</th><th className="num">Tries</th><th className="num">Hints</th><th>Last seen</th></tr></thead><tbody>{list.map((s) => <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td><td className="num mono">{xpOf(s.p)}</td><td className="num mono">{starCount(s.p)}</td><td className="num mono">{Object.values(s.p.tries).reduce((a, b) => a + b, 0)}</td><td className="num mono">{Object.values(s.p.hints).reduce((a, b) => a + b, 0)}</td><td className="mute">{ago(s.lastSeen)}</td></tr>)}</tbody></table></div></div>
+            <div className="card"><div className="row spread"><h2>Everyone</h2><button className="btn sm" onClick={() => csv(cls.name, list)}>Download as a spreadsheet</button></div><div className="scroll"><table><thead><tr><th>Name</th><th className="num">XP</th><th className="num">Stars</th><th className="num">Tries</th><th className="num">Hints</th><th>Last seen</th></tr></thead><tbody>{list.map((s) => <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td><td className="num mono">{xpOf(s.p)}</td><td className="num mono">{starCount(s.p)}</td><td className="num mono">{Object.values(s.p.tries).reduce((a, b) => a + b, 0)}</td><td className="num mono">{Object.values(s.p.hints).reduce((a, b) => a + b, 0)}</td><td className="mute nowrap">{ago(s.lastSeen)}</td></tr>)}</tbody></table></div></div>
           </div>
         </>
       )}
@@ -128,7 +128,9 @@ export function StudentPage({ id }: { id: string }) {
           <div className="card"><h2>TY folder</h2><p>{partsDone(s.p)} of {parts(s.p).length} parts ready.{moments(s.p).length > 0 && ` Key moments: ${moments(s.p).map((m) => m.e.title).join(', ')}.`}</p><div className="row"><a className="btn sm" href={`#teacher-folder-${s.id}`}>Read the folder</a><a className="btn sm" href={`#teacher-interview-${s.id}`}>Interview sheet</a></div></div>
           <div className="card"><h2>Reflections</h2>{MODULES.filter((m) => s.p.reflect[m.id]).map((m) => <div key={m.id}><h3>{m.title}</h3><p style={{ whiteSpace: 'pre-wrap' }}>{s.p.reflect[m.id].text}</p></div>)}{!Object.keys(s.p.reflect).length && <p className="mute">None yet.</p>}</div>
           {s.p.plan && <div className="card"><h2>Project</h2><p><b>For:</b> {s.p.plan.user}</p><p><b>Need:</b> {s.p.plan.need}</p><p><b>Test:</b> {s.p.plan.test}</p></div>}
-          <div className="card"><h2>Account</h2><p>Comeback code: <b className="mono">{s.comeback}</b></p><small>Give this to {s.name} if they change device.</small><div className="row">{demo ? <p className="mute">Export and delete work with a real class.</p> : <><a className="btn sm" href={exportUrl(cls.id, s.id)}>Download all data</a><button className="btn sm warn" onClick={() => setAsk('delete')}>Delete student</button></>}</div></div>
+          <div className="card"><h2>Signing in</h2>
+            <dl className="codes"><div><dt>Comeback code</dt><dd><b className="mono">{s.comeback}</b><small>For {s.name}, on a new device.{s.account && ' They also use their school account.'}</small></dd></div>{cls.settings.families && s.family && <div><dt>Family code</dt><dd><b className="mono">{s.family}</b><small>For a parent or guardian.{!demo && <> <button className="link" onClick={() => void newFamilyCode(cls.id, s.id).then(() => { toast('New family code', 'The old one has stopped working'); reload() }, (e: Error) => toast('Not changed', e.message))}>Change it</button></>}</small></dd></div>}</dl>
+            <div className="row">{demo ? <p className="mute">Export and delete work with a real class.</p> : <><a className="btn sm" href={exportUrl(cls.id, s.id)}>Download all data</a><button className="btn sm warn" onClick={() => setAsk('delete')}>Delete student</button></>}</div></div>
         </div>
       </div>
       {ask && <Ask kind={ask} s={s} demo={demo} onClose={(ch) => { setAsk(null); if (ch) reload() }} classId={cls.id} />}
@@ -160,46 +162,5 @@ function Ask({ kind, s, classId, demo, onClose }: { kind: 'delete' | 'rename' | 
         <button className="btn main">{kind === 'rename' ? 'Save' : 'Send'}</button>
       </form>
     </Sheet>
-  )
-}
-
-export function Setup() {
-  const { cls, demo } = useClass()
-  const classes = useBackend((b) => b.classes)
-  const t = useBackend(teacher)
-  const [name, setName] = useState(''), [err, setErr] = useState(''), [del, setDel] = useState(false)
-  const set = (p: Partial<NonNullable<typeof cls>['settings']>) => { if (!cls) return; if (demo) return demoClass.set({ ...cls, settings: { ...cls.settings, ...p } }); void updateClass(cls.id, { settings: p }).catch((e: Error) => setErr(e.message)) }
-  const link = cls ? `${location.origin}/#join-${cls.code}` : ''
-  return (
-    <div className="wrap">
-      <h1 style={{ marginBottom: 18 }}>Class set-up</h1>
-      {err && <p className="note warn" role="alert">{err}</p>}
-      <div className="two even">
-        {cls && (
-          <div className="stack">
-            <div className="card join-card">
-              <div className="row spread"><h2>{cls.name}</h2>{!demo && classes.length > 1 && <select aria-label="Class" value={cls.id} onChange={(e) => setActiveClass(e.target.value)} style={{ width: 'auto' }}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</div>
-              <p className="big-code">{cls.code}</p>
-              <p className="mute">Students type this and their first name. Send them the link, or put the poster on the board.</p>
-              <div className="row"><a className="btn main" href="#teacher-print-poster">Join poster</a>{!demo && <CopyButton text={link}>Copy the link</CopyButton>}</div>
-            </div>
-            <div className="card">
-              <h2>How the class works</h2>
-              <Seg label="Pace" value={cls.settings.pace} onChange={(pace) => set({ pace })} options={[['together', 'Together'], ['own', 'At their own pace']]} />
-              <p className="mute">{cls.settings.pace === 'together' ? 'Everyone works up to the lesson you have opened. Starting a lesson opens it.' : 'Every module is open. Students use hints and read-aloud to work by themselves, inside your class.'}</p>
-              {cls.settings.pace === 'together' && <label className="field">Open up to<select value={cls.settings.open} onChange={(e) => set({ open: +e.target.value })}>{MODULES.map((m) => <option key={m.id} value={m.n}>{m.n + 1}. {m.title}</option>)}</select></label>}
-              <Switch on={cls.settings.league} onChange={(league) => set({ league })} label="Robot League" line="A weekly mission with a class-only board" />
-            </div>
-          </div>
-        )}
-        <div className="stack">
-          {demo ? <div className="card"><h2>This is the demo</h2><p className="mute">With a teacher account you can make as many classes as your licence covers.</p></div> : (
-            <form className="card" onSubmit={(e) => { e.preventDefault(); createClass(name).then(() => { setName(''); setErr('') }, (x: Error) => setErr(x.message)) }}><h2>{cls ? 'Another class' : 'Make a class'}</h2><label className="field">Name<input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="TY Tuesday" /></label><button className={cx('btn', !cls && 'main')}>Make the class</button></form>
-          )}
-          {cls && !demo && <div className="card"><h2>Data</h2><p className="mute">Everything in this class is deleted on {new Date(cls.retainUntil).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}. You can delete it sooner.</p>{del ? <div className="row"><button className="btn warn" onClick={() => void deleteClass(cls.id).then(() => setDel(false), (e: Error) => setErr(e.message))}>Delete {cls.name} and all its work</button><button className="btn" onClick={() => setDel(false)}>Keep it</button></div> : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDel(true)}>Delete this class</button>}</div>}
-          {t?.school && <p className="note">School: {t.school}</p>}
-        </div>
-      </div>
-    </div>
   )
 }

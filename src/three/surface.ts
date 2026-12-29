@@ -10,7 +10,7 @@ const KIND: Record<Exclude<Skin, 'none'>, number> = { grain: 0, card: 1, brick: 
 export function skinOf(k: string): Skin {
   if (/^(card|tape)/.test(k)) return 'card'
   if (/^brick/.test(k)) return 'brick'
-  if (/^(wood|fence|trunk|barn|unitW)/.test(k)) return 'wood'
+  if (/^(wood|fence|trunk|barn)/.test(k)) return 'wood'
   if (/^(steel|deck|rail$|pipe|tank|beam)/.test(k)) return 'steel'
   if (/^(c\d$|hull|crane|warn|edge|stripe|tub)/.test(k)) return 'paint'
   if (/^(wall|cap|rub|slab|coping|tar|slab2|render|roof|pot|soil)/.test(k)) return 'stone'
@@ -83,7 +83,7 @@ const SHADE = [
   'float g=texture2D(grit,vec2(sU.x*.5,sU.y*3.2)).b; sT=.88+sB.r*.16+(g-.5)*.1; sH=.5;',
   // Painted steel: rain marks that run down, and chips low on the side
   `float g=texture2D(grit,vec2(sU.x*1.9,sU.y*.16)).b, chip=smoothstep(.7,.76,sF.r+(.16-min(sP.y,.32))*.3)*step(sA.y,.6);
-   sT=(.86+sB.r*.14+(g-.5)*(sA.y<.6?.26:.04))*(1.-chip*.42); sH=1.-chip;`,
+   sT=(.86+sB.r*.14+(g-.5)*(sA.y<.6?.26:.04))*(1.-chip*mix(.42,.13,smoothstep(.25,.6,diffuseColor.g))); sH=1.-chip;`,
   // Concrete, plaster and rock
   'sT=.8+sB.r*.3+(sF.r-.5)*.22+(sF.g-.5)*.09; sH=sF.r*.7+sF.g*.3;',
   'sT=.86+sB.r*.18+(sF.g-.5)*.12; sH=sF.g;',

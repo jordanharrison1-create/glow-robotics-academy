@@ -301,7 +301,7 @@ export class World {
     r.shadowMap.autoUpdate = false
     r.toneMapping = T.NeutralToneMapping
     r.toneMappingExposure = 1.05
-    this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.4 : 1)
+    this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.25 : 1)
     r.setPixelRatio(this.ratio)
     const dark = !!site.dark
     const look = (this.lookAt = { ...LOOK[site.kind], ...(dark && site.kind !== 'garden' ? DARK : {}), ...(site.rail && site.kind === 'garden' ? { ground: '#788a56', haze: '#dfe7e4' } : {}) })
@@ -375,6 +375,7 @@ export class World {
     const dark = !!s.dark
     const R = rng(hashText(s.kind))
     const b = new Batch()
+    b.lush = this.level === 'mid' ? 0.6 : 1
     const mats: typeof PAINT = {
       ...PAINT,
       steel: ['#4a5058', 0.45, 0.4], beam: ['#e0a526', 0.5, 0.2], deck: ['#7b8086', 0.5, 0.4], card0: ['#a48c70', 0.95], card1: ['#b0987c', 0.95], card2: ['#967e64', 0.95], tub: ['#3a3f46', 0.5],

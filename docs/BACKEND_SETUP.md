@@ -38,12 +38,15 @@ Never set `DEV_LOGIN` on a public server. The server refuses to start if you do.
 3. Redirect address (type **Web**): `PUBLIC_URL` followed by `/auth/microsoft/callback`.
 4. Make a client secret and note when it runs out.
 
+Students can use the same two buttons with their class code. They need no extra set-up or redirect address. Only school accounts are accepted for them, and only a keyed hash of the account is kept. Some schools block new apps for students: the school's IT person allows it once in Google Admin or Microsoft Entra. The class code and printed cards work without any of this.
+
 ## 5. First day
 1. Sign in with an `ADMIN_EMAILS` account and open **Teacher**, then **Admin**.
 2. Add a school with its places and dates.
-3. When a teacher asks for access, check who they are, choose their school and approve them.
+3. Under the school, paste the email addresses of the teachers you expect. They are let in the first time they sign in.
+4. When any other teacher asks for access, check who they are, choose their school and approve them.
 
-4. On the same Admin page, compare the address at the bottom with what an address-checking website shows you. They should match. If they don't, the limits on wrong class codes count everybody as one visitor. Fix the two address settings before a school joins.
+5. On the same Admin page, compare the address at the bottom with what an address-checking website shows you. They should match. If they don't, the limits on wrong class codes count everybody as one visitor. Fix the two address settings before a school joins.
 
 To delete a teacher and everything in their classes, use **Delete account** beside their name.
 

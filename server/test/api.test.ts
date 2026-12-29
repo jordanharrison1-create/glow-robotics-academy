@@ -87,6 +87,8 @@ test('class codes, comeback codes and names', async () => {
 test('names are kept short, first name only, and filtered', () => {
   assert.equal(cleanName('  seán o brien 12 a@b.ie'), 'Seán')
   assert.equal(cleanName('mary-kate'), 'Mary-kate')
+  assert.equal(cleanName('aoife m.'), 'Aoife M')
+  assert.ok(!nameAllowed('Dick B'))
   for (const n of ['Cassidy', 'Saoirse', 'Dickon', 'Pat', 'Assumpta', 'Titus', 'Hancock']) assert.ok(nameAllowed(n), n)
   for (const n of ['Shithead', 'fuuuuck', 'Dick', 'F-u-c-k', 'Nazi', 'Admin']) assert.ok(!nameAllowed(n), n)
 })
@@ -297,4 +299,99 @@ test('live lesson: screens follow the teacher, votes are counted without names, 
     await until(() => mine.at(-1)?.live === null)
     assert.ok(theirs.every((x) => x.live === null))
   } finally { stop.abort() }
+})
+
+test('a teacher can add the class list, and each student claims their own place', async () => {
+  const t = await approved('list@school.example'), c = await klass(t)
+  const r = (await call(`/api/classes/${c.id}/students`, { as: t, body: { names: ['aoife', 'Aoife m', 'Ben Murphy', 'ben', '123', ''] } })).body
+  assert.deepEqual(r.added, ['Aoife', 'Aoife M', 'Ben'])
+  assert.equal(r.skipped.length, 2)
+  const s = await pupil(c.code, 'AOIFE M')
+  const list = async () => (await call(`/api/classes/${c.id}/students`, { as: t })).body.students as { id: string; name: string; comeback: string; family: string }[]
+  assert.equal((await list()).length, 3, 'signing in does not make a second record')
+  assert.equal((await call('/api/me', { as: s })).body.user.name, 'Aoife M')
+  assert.equal((await call('/api/join', { body: { code: c.code, name: 'Aoife M' } })).status, 409, 'a name in use cannot be taken again')
+  const ben = (await list()).find((x) => x.name === 'Ben')!
+  assert.equal((await call('/api/join', { body: { code: c.code, comeback: ben.comeback } })).status, 200, 'a printed card works the first time')
+  assert.equal((await call('/api/join', { body: { code: c.code, name: 'Ben' } })).status, 409)
+  assert.equal((await call(`/api/classes/${c.id}/students/${ben.id}`, { as: t, method: 'PATCH', body: { name: 'aoife' } })).status, 409)
+  const o = await approved('list2@school.example', 2), k = await klass(o)
+  const full = (await call(`/api/classes/${k.id}/students`, { as: o, body: { names: ['Ann', 'Bob', 'Cat'] } })).body
+  assert.deepEqual([full.added.length, full.skipped[0].name], [2, 'Cat'], 'the licence still counts')
+  assert.equal((await call(`/api/classes/${c.id}/students`, { as: o, body: { names: ['X'] } })).status, 404)
+  assert.equal((await call(`/api/classes/${c.id}/students`, { as: s, body: { names: ['Zed'] } })).status, 401)
+  assert.equal((await call('/api/class', { body: { code: c.code } })).body.name, 'TY')
+  assert.equal((await call('/api/class', { body: { code: 'GLOW-ZZZZZ' } })).status, 404)
+})
+
+test('parents see progress only, only when it is switched on, and lose access at once', async () => {
+  const t = await approved('fam@school.example'), c = await klass(t), set = (families: boolean) => call(`/api/classes/${c.id}`, { as: t, method: 'PATCH', body: { settings: { families } } })
+  const a = await pupil(c.code, 'Niamh'), b = await pupil(c.code, 'Oran')
+  await call('/api/progress', { as: a, method: 'PUT', body: { state: { ...emptyProgress(), reflect: { m0: { text: 'private words', t: 1 } }, tries: { 'm0-first': 9 }, drives: { rover: 40 } } } })
+  const list = (await call(`/api/classes/${c.id}/students`, { as: t })).body.students as { id: string; name: string; family: string }[]
+  const code = list.find((x) => x.name === 'Niamh')!.family, other = list.find((x) => x.name === 'Oran')!.family
+  assert.match(code, /^HOME-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/)
+  assert.equal((await call('/api/family', { body: { code } })).status, 404, 'off until the teacher switches it on')
+  assert.equal((await call('/api/me', { as: a })).body.family, null)
+  await set(true)
+  assert.equal((await call('/api/me', { as: a })).body.family, code)
+  const f = await call('/api/family', { body: { code: code.toLowerCase().replaceAll('-', ' ') } })
+  const seen = await call('/api/family', { as: f.cookie })
+  assert.deepEqual(seen.body.kids.map((k: { name: string }) => k.name), ['Niamh'])
+  assert.ok(!/private words|tries|comeback|Oran/.test(JSON.stringify(seen.body)), 'nothing written, no tries, nobody else')
+  assert.equal((await call('/api/me', { as: f.cookie })).body.user.kind, 'family')
+  for (const p of ['/api/progress', '/api/classes', '/api/admin', `/api/classes/${c.id}/students`, '/api/studio', '/api/class/projects', '/api/live']) assert.ok([401, 403].includes((await call(p, { as: f.cookie })).status), p)
+  const two = await call('/api/family', { as: f.cookie, body: { code: other } })
+  assert.equal((await call('/api/family', { as: two.cookie })).body.kids.length, 2, 'a second child on the same sign-in')
+  const id = list.find((x) => x.name === 'Niamh')!.id
+  const fresh = (await call(`/api/classes/${c.id}/students/${id}/family`, { as: t, body: {} })).body.family
+  assert.notEqual(fresh, code)
+  assert.deepEqual((await call('/api/family', { as: two.cookie })).body.kids.map((k: { name: string }) => k.name), ['Oran'], 'the old code stops at once')
+  assert.equal((await call(`/api/classes/${c.id}/students/${id}/family`, { as: a, body: {} })).status, 401)
+  await set(false)
+  assert.equal((await call('/api/family', { as: two.cookie })).body.kids.length, 0)
+  assert.equal((await call('/api/family', { body: { code: 'HOME-AAAA-AAAA' } })).status, 404)
+})
+
+test('a student can use a school account, a personal one is refused, and no email is kept', async () => {
+  const t = await approved('sso@school.example'), c = await klass(t)
+  await call(`/api/classes/${c.id}/students`, { as: t, body: { names: ['Fionn'] } })
+  const enter = async (x: Record<string, unknown>) => {
+    const r = await fetch(`${base}/auth/google/start?as=student&code=${c.code}`, { redirect: 'manual' })
+    const st = new URL(r.headers.get('location')!).searchParams.get('state')!
+    claims = { aud: 'gid', exp: Date.now() / 1000 + 60, email_verified: true, ...x }
+    const back = await fetch(`${base}/auth/google/callback?code=x&state=${st}`, { redirect: 'manual', headers: { cookie: `glow_oauth=${st}` } })
+    return { to: back.headers.get('location')!, cookie: (back.headers.getSetCookie().find((k) => k.startsWith('glow_sid')) ?? '').split(';')[0] }
+  }
+  const one = await enter({ sub: 'f1', email: 'fionn.kelly@school.example', given_name: 'Fionn', family_name: 'Kelly', hd: 'school.example' })
+  assert.equal(one.to, '/#home')
+  const me = (await call('/api/me', { as: one.cookie })).body
+  assert.equal(me.user.name, 'Fionn')
+  assert.equal((await call(`/api/classes/${c.id}/students`, { as: t })).body.students.length, 1, 'takes the place on the list')
+  const again = await enter({ sub: 'f1', given_name: 'Fionn', hd: 'school.example' })
+  assert.equal((await call('/api/me', { as: again.cookie })).body.user.id, me.user.id)
+  const two = await enter({ sub: 'f2', given_name: 'Fionn', family_name: 'Walsh', hd: 'school.example' })
+  assert.equal((await call('/api/me', { as: two.cookie })).body.user.name, 'Fionn W')
+  const own = await enter({ sub: 'f3', given_name: 'Fionn' })
+  assert.match(decodeURIComponent(own.to), /school account.*#join/)
+  assert.equal(own.cookie, '')
+  assert.ok(!/fionn\.kelly|Kelly|Walsh/.test(JSON.stringify(db.prepare('SELECT * FROM students').all())))
+  const wrong = await fetch(`${base}/auth/google/start?as=student&code=GLOW-ZZZZZ`, { redirect: 'manual' })
+  assert.match(wrong.headers.get('location')!, /signin_error.*#join/)
+})
+
+test('a teacher Glow Group is expecting goes straight in', async () => {
+  boss ||= await teacher('boss@glow.example')
+  await call('/api/admin/schools', { as: boss, body: { name: 'Expected', seats: 30, start: '2020-01-01', end: '2090-01-01' } })
+  const id = (await call('/api/admin', { as: boss })).body.schools.find((s: { name: string }) => s.name === 'Expected').id
+  const put = (emails: string, as = boss) => call(`/api/admin/invites/${id}`, { as, method: 'PUT', body: { emails } })
+  assert.equal((await put('nope')).status, 400)
+  const early = await teacher('early@expected.example')
+  assert.equal((await put('Late@Expected.example, early@expected.example')).status, 200)
+  assert.equal((await call('/api/me', { as: early })).body.user.status, 'approved', 'someone already waiting is let in')
+  assert.equal((await put('x@y.example', early)).status, 403)
+  const late = await teacher('late@expected.example')
+  assert.equal((await call('/api/me', { as: late })).body.user.school, 'Expected')
+  assert.equal((await call('/api/classes', { as: late, body: { name: 'TY', settings: { start: '2027-01-11', days: [4, 1, 9], families: true, open: 99 } } })).body.class.settings.days.join(), '1,4')
+  assert.deepEqual((await call('/api/admin', { as: boss })).body.schools.find((s: { name: string }) => s.name === 'Expected').invited, [])
 })

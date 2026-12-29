@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -50,9 +51,19 @@ export function openDb(path: string): Db {
     );
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, verifier TEXT NOT NULL, provider TEXT NOT NULL, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS invites (email TEXT PRIMARY KEY, school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
   `)
+  // Columns added since the first version. Nothing is dropped, so an older database opens as it is.
+  const add = (table: string, col: string, type: string) => { if (!(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`) }
+  add('students', 'family', 'TEXT') // the code a parent or guardian signs in with
+  add('students', 'account', 'TEXT') // a school Google or Microsoft account, as a keyed hash only
+  add('oauth_states', 'intent', 'TEXT')
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS students_family ON students (family); CREATE UNIQUE INDEX IF NOT EXISTS students_account ON students (class_id, account)')
+  db.prepare('INSERT OR IGNORE INTO meta (k, v) VALUES (?, ?)').run('salt', randomBytes(32).toString('hex'))
   return db
 }
+export const salt = (db: Db) => (db.prepare("SELECT v FROM meta WHERE k = 'salt'").get() as { v: string }).v
 
 /** Deletes each class on 30 September after its school year, and anything else that has run out. */
 export function purgeExpired(db: Db, now = new Date()) {
@@ -63,6 +74,7 @@ export function purgeExpired(db: Db, now = new Date()) {
   db.prepare("DELETE FROM sessions WHERE kind = 'teacher' AND user_id NOT IN (SELECT id FROM teachers)").run()
   db.prepare('DELETE FROM live_lessons WHERE until < ?').run(now.getTime())
   db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(now.getTime() - 15 * 60_000)
+  db.prepare('DELETE FROM invites WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)
   // Invoice requests are only needed until they are answered.
   db.prepare('DELETE FROM quotes WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)
   return Number(r.changes)

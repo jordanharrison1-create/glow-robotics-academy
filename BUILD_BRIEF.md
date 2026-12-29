@@ -50,6 +50,16 @@ Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch 
 - **TY module descriptor** (`content/descriptor.ts`): our wording, under the usual headings. Not an NCCA document.
 - **Real world pages** quote course and industry facts checked in December 2026. Check them each summer.
 
+## Signing in and classes
+- `#join` is one page with three doors (`src/pages/SignIn.tsx`): student, teacher, parent. Students use a class code and first name, a printed card (`#join-CLASS-CARD`), or a school Google or Microsoft account. Only a keyed hash of the account is kept.
+- AI Unleashed has no parent sign-in. Here the teacher switches it on for a class. Each student then has a family code (`#parent-HOME-...`) that shows progress only (`src/pages/Family.tsx`, `familyView` in `server/app.ts`).
+- `src/teacher/Setup.tsx` makes a class: name, first lesson, days, class list. `content/calendar.ts` holds the Irish post-primary holidays (circular 0018/2026, up to 2028/29) and works out a date for each lesson. **Add new years when the Department publishes them.**
+- Printing: `#teacher-print-cards` and `#teacher-print-families`.
+- Teachers whose address is on the school's expected list (Admin) are let in at once.
+
+## The robots on the front page
+`src/pages/Reel.tsx` runs real missions with their real programs. It runs only on screen, and waits for a press on phones, small devices and with motion off.
+
 ## Where things are
 | Folder | What |
 | --- | --- |

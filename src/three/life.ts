@@ -24,8 +24,9 @@ export class Marker {
     const w = zone.w * U - 0.03, d = zone.h * U - 0.03, h = main ? 0.62 : 0.24
     const m = new T.ShaderMaterial({
       transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: this.u,
-      vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec2 v; uniform float t,k; uniform vec3 c; void main(){ float a=pow(1.-v.y,2.2)*.5; float s=smoothstep(.06,.0,abs(fract(v.y-t*.35)-.5))*.35*(1.-v.y); gl_FragColor=vec4(c,(a+s)*k); }',
+      // Seen from low down, the four sides line up and add together, so each one gives less light
+      vertexShader: 'varying vec2 v; varying float e; void main(){ v=uv; vec4 q=modelMatrix*vec4(position,1.); e=mix(.3,1.,smoothstep(.18,.62,normalize(cameraPosition-q.xyz).y)); gl_Position=projectionMatrix*viewMatrix*q; }',
+      fragmentShader: 'varying vec2 v; varying float e; uniform float t,k; uniform vec3 c; void main(){ float a=pow(1.-v.y,2.2)*.5; float s=smoothstep(.06,.0,abs(fract(v.y-t*.35)-.5))*.35*(1.-v.y); gl_FragColor=vec4(c,(a+s)*k*e); }',
     })
     for (const [len, x, z, r] of [[w, 0, d / 2, 0], [w, 0, -d / 2, 0], [d, w / 2, 0, Math.PI / 2], [d, -w / 2, 0, Math.PI / 2]] as const) {
       const f = new T.Mesh(new T.PlaneGeometry(len, h).translate(0, h / 2, 0), m)

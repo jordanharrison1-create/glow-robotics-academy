@@ -85,7 +85,7 @@ export function Robots({ at }: { at: string }) {
         </div>
         <a className="drive-cta" href={`#drive-${r.kind}`}><Icon id="wheel" size={30} /><span><b>Drive it yourself</b><small>{courseOf(r.kind)!.name}. {courseOf(r.kind)!.line}{hand ? ` Your best is ${hand.toFixed(1)} s.` : ''}</small></span><Icon id="arrow" /></a>
         <div className="two">
-          <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="ask"><b>Think about it.</b> {r.think}</p></section>
+          <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="think"><b>Think about it.</b> {r.think}</p></section>
           <section className="card dark-card"><h2>{r.kind === 'rover' ? 'The basics' : 'What it adds'}</h2>
             <dl className="adds">{r.code.map(([c, w]) => <div key={c}><dt className="mono">{c}</dt><dd>{w}</dd></div>)}</dl>
             {r.kind !== 'rover' && <p>Loops, sensors, decisions and variables work exactly as before.</p>}
