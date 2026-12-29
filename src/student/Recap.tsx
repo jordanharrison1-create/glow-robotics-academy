@@ -39,7 +39,7 @@ export function Recap() {
     </div>
   )
 }
-function Clip({ run: r, paused }: { run: NonNullable<Slide['run']>; paused: boolean }) {
+export function Clip({ run: r, paused }: { run: NonNullable<Slide['run']>; paused: boolean }) {
   const sites = useMemo(() => [r.l.sites[0]], [r])
   const run = useRun(sites, { goal: r.l, onEnd: () => 'stop' })
   useEffect(() => { const t = setTimeout(() => { run.setSpeed(1.5); run.start(r.prog) }, 700); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps

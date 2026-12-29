@@ -11,6 +11,7 @@ The Academy handles data about people aged about 15 to 17, who are children in d
 | First name or nickname, class, comeback code | Student | So work can be saved and returned to them | 30 September after the school year, or sooner if deleted |
 | Programs, results, stars, hints, dates used | Student | Marking, progress and teaching | Same |
 | Reflections and project plan | Student | Portfolio | Same |
+| TY folder: goals, reviews, key moments, interview notes, practice log | Student | End-of-year portfolio and interview | Same |
 | Missions built in Mission Studio (a map, a name and up to 200 characters) | Student | Shared with the class if the student posts it | Same |
 | First answers to warm-up questions | Student | Shows the teacher what to go over again | Same |
 | League runs and fixed reactions | Student | Weekly class mission | Same |
@@ -35,6 +36,9 @@ Flow: browser, to one server in the EU, to one database file on that server. Wor
 | A posted mission has unkind or private words | Medium | Medium | Web links, emails and a list of words are refused. Class only. The student or the teacher can take it down at once | Low to medium |
 | A student's answer is shown to the class in class replay | Medium | Low | Names are off by default. Answers are grouped. Runs that failed are left out unless the teacher adds them | Low |
 | A mission link is passed outside the class | Medium | Low | The link holds only the map, the name of the mission, the brief and one answer. Nothing says who made it | Low |
+| A page for home is passed on to others | Medium | Low | The student chooses what is on it. First name at most. It is held in the link after the #, which browsers do not send to the server, and nothing is stored | Low |
+| A student records their voice in interview practice | Low | Low | The sound stays in the page's memory. It is never uploaded or saved, and goes when the question changes | Low |
+| Teacher's draft credits are seen by a student | Low | Medium | Kept in the teacher's own browser, never sent to the server | Low if devices are not shared |
 | Comparison in the league causes upset | Medium | Low | Class only, three ways to win, can be switched off, no comments | Low |
 | Stranger poses as a teacher | Low | High | Every teacher approved by hand into a school. Teachers see only their own classes | Low if checks are done properly |
 | Server or backup is breached | Low | Medium | Little data held, encrypted connections, sign-in tokens stored as hashes | Low |

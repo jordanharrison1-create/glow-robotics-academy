@@ -452,11 +452,11 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     res.end(req.method === 'HEAD' ? undefined : body)
   }
 
-  const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   const server = createServer(async (req, res) => {
     res.setHeader('x-content-type-options', 'nosniff')
     res.setHeader('referrer-policy', 'same-origin')
-    res.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()')
+    res.setHeader('permissions-policy', 'camera=(), microphone=(self), geolocation=()')
     res.setHeader('content-security-policy', csp)
     if (secure) res.setHeader('strict-transport-security', 'max-age=31536000')
     try {

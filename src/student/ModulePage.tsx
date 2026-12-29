@@ -9,6 +9,7 @@ import { Lab } from '../lab/Lab.tsx'
 import { Stage as View } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { completeStage, countRun, patchProgress, saveReflection, settings, useProgress } from '../store.ts'
+import { FolderBand } from './FolderBand.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Medal, Sheet } from '../ui/ui.tsx'
@@ -189,6 +190,7 @@ function Finish({ m }: { m: Module }) {
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
       {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
+      {full && <FolderBand />}
       <div className="row">{left.length > 0 && <a className="btn main" href={`#${m.id}-${left[0] + 1}`}>Carry on<Icon id="next" size={18} /></a>}{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}<a className="btn" href="#home">Missions</a></div>
     </div></div>
   )

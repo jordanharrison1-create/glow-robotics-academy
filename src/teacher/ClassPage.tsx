@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { moments, parts, partsDone } from '../../content/folder.ts'
 import { findLevel } from '../../content/find.ts'
 import { CHECK, checkKey, growth } from '../../content/check.ts'
 import { MODULES, stageKey, STAGE_NAME } from '../../content/modules.ts'
@@ -99,15 +100,15 @@ function Gaps({ list }: { list: Pupil[] }) {
 const None = () => <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Make a class first</h1><p>It takes about a minute. Give it a name and you get a code for your students.</p><a className="btn main" href="#teacher-setup">Make a class</a></div>
 
 /** A plain CSV for the school's own records. Built on this device. */
-function csv(name: string, list: Pupil[]) {
+export function saveCsv(name: string, rows: (string | number)[][]) {
   const safe = (v: string | number) => { const t = String(v); return `"${(/^[=+@-]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"` }
-  const rows = [['Name', 'Modules finished', 'XP', 'Stars', 'Cases closed', 'Reflections', ...MODULES.map((m) => `${m.n + 1}. ${m.title}`)], ...list.map((s) => [s.name, modulesDone(s.p), xpOf(s.p), starCount(s.p), caseCount(s.p), Object.keys(s.p.reflect).length, ...MODULES.map((m) => `${Math.round(part(s.p, m) * 100)}%`)])]
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob(['\ufeff', rows.map((r) => r.map(safe).join(',')).join('\r\n')], { type: 'text/csv' }))
   a.download = `${name.replace(/[^\w -]/g, '') || 'class'}.csv`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+const csv = (name: string, list: Pupil[]) => saveCsv(name, [['Name', 'Modules finished', 'XP', 'Stars', 'Cases closed', 'Reflections', ...MODULES.map((m) => `${m.n + 1}. ${m.title}`)], ...list.map((s) => [s.name, modulesDone(s.p), xpOf(s.p), starCount(s.p), caseCount(s.p), Object.keys(s.p.reflect).length, ...MODULES.map((m) => `${Math.round(part(s.p, m) * 100)}%`)])])
 
 export function StudentPage({ id }: { id: string }) {
   const { cls, pupils, demo, reload } = useClass()
@@ -124,6 +125,7 @@ export function StudentPage({ id }: { id: string }) {
         <div className="card"><h2>Challenges</h2>{st.length > 0 && <p className="why">Stuck on <b>{st[0].title}</b> after {st[0].n} tries and {st[0].hints} hint{st[0].hints === 1 ? '' : 's'}. <a href={`#teacher-answer-${st[0].id}`}>See the answer</a></p>}
           <Results s={s} /></div>
         <div className="stack">
+          <div className="card"><h2>TY folder</h2><p>{partsDone(s.p)} of {parts(s.p).length} parts ready.{moments(s.p).length > 0 && ` Key moments: ${moments(s.p).map((m) => m.e.title).join(', ')}.`}</p><div className="row"><a className="btn sm" href={`#teacher-folder-${s.id}`}>Read the folder</a><a className="btn sm" href={`#teacher-interview-${s.id}`}>Interview sheet</a></div></div>
           <div className="card"><h2>Reflections</h2>{MODULES.filter((m) => s.p.reflect[m.id]).map((m) => <div key={m.id}><h3>{m.title}</h3><p style={{ whiteSpace: 'pre-wrap' }}>{s.p.reflect[m.id].text}</p></div>)}{!Object.keys(s.p.reflect).length && <p className="mute">None yet.</p>}</div>
           {s.p.plan && <div className="card"><h2>Project</h2><p><b>For:</b> {s.p.plan.user}</p><p><b>Need:</b> {s.p.plan.need}</p><p><b>Test:</b> {s.p.plan.test}</p></div>}
           <div className="card"><h2>Account</h2><p>Comeback code: <b className="mono">{s.comeback}</b></p><small>Give this to {s.name} if they change device.</small><div className="row">{demo ? <p className="mute">Export and delete work with a real class.</p> : <><a className="btn sm" href={exportUrl(cls.id, s.id)}>Download all data</a><button className="btn sm warn" onClick={() => setAsk('delete')}>Delete student</button></>}</div></div>

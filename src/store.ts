@@ -147,6 +147,12 @@ export function recordProof(id: string, n: number, stars: number) {
   })
   return old
 }
+/** Writes one entry in the TY folder. An empty text deletes it, on every device. */
+export const saveNote = (k: string, text: string, a?: string) => change((p) => {
+  const old = p.folder[k], next = { text: text.slice(0, 1500), ...(a ? { a } : {}), t: Date.now() }
+  if (old ? old.text === next.text && old.a === next.a : !text && !a) return p
+  return active({ ...p, folder: { ...p.folder, [k]: next } })
+})
 export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
 export const answerQuiz = (id: string, ok: boolean) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now() } } }))
 export const saveDaily = (day: string, score: number) =>

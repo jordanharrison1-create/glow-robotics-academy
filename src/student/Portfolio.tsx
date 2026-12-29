@@ -15,6 +15,7 @@ import { FilmSlot } from '../ui/unit.tsx'
 import { asset, Bar, Hex, Logo, Medal, MedalSheet, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { BenchView } from './BenchView.tsx'
+import { FolderBand } from './FolderBand.tsx'
 import { PlanCard } from './Project.tsx'
 export function Portfolio() {
   const p = useProgress((x) => x)
@@ -27,7 +28,8 @@ export function Portfolio() {
   return (
     <div className="wrap">
       <div className="row spread no-print" style={{ marginBottom: 16 }}><h1>{me ? `${me.user!.name}'s portfolio` : 'Portfolio'}</h1><div className="row"><a className="btn sm main" href="#story"><Icon id="play" size={16} />Play your story</a><a className="btn sm" href="#certificate">Certificate</a><PrintButton small /></div></div>
-      <div className="two">
+      <FolderBand />
+      <div className="two" style={{ marginTop: 16 }}>
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">
           <div className="row"><Hex tone="coral" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono"><CountUp start={0} to={xp} /> XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />

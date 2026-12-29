@@ -49,6 +49,10 @@ function demoPupils(): Pupil[] {
       if (s.k === 'reflect') p.reflect[m.id] = { text: 'This is a sample reflection. In a real class you would read the student\'s own words here.', t }
     }))
     BANK.filter((q) => q.m < reach).forEach((q, k) => { if ((k + i) % 2 === 0) p.quiz[q.id] = { ok: r() > (q.id === 'd3' || q.id === 'e3' ? 0.65 : 0.2), t: now } })
+    if (i % 5 !== 2) {
+      const t = now - 40 * 864e5, say = 'Sample text. In a real class this is where the student writes, in their own words, what changed for them and what happened that shows it, with one example from the missions.'
+      p.folder = { 'goal:1': { text: 'Try five times before I ask for help', a: 'growth', t }, ...(i % 2 ? { 'review:1': { text: 'Sample review of the goal by the student.', a: 'met', t } } : {}), ...(i % 3 ? { 'dim:growth': { text: say, t }, 'dim:learner': { text: say, t } } : {}), ...(i % 4 === 1 ? { overall: { text: say, t }, 'pick:first': { text: 'Sample reason for choosing this one.', a: '1', t } } : {}) }
+    }
     CHECK.forEach((s, k) => { p.quiz[checkKey('start', s.id)] = { ok: r() * 100 < [64, 55, 50, 22, 14, 66, 26, 34, 10, 24][k], t: now - 45 * 864e5 } })
     return { id: `demo-${i}`, name, comeback: 'SAMPLE', lastSeen: now - (i === 9 ? 9 * 864e5 : (i * 37 % 50) * 6e4), p }
   })

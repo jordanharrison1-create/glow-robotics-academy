@@ -7,6 +7,7 @@ import type { Progress } from '../../engine/progress.ts'
 import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
 import { useProgress } from '../store.ts'
+import { FolderBand } from './FolderBand.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { asset, Bar, cx, Hex, Medal, Ring, Segments } from '../ui/ui.tsx'
@@ -79,6 +80,7 @@ export function Missions() {
           })}
         </ol>
       </section>
+      <div className="sec"><FolderBand /></div>
       <div className="duo sec">
         <a className="drive-band" href="#drive"><img src={asset('art/drive.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>{Object.keys(p.drives).filter((k) => !k.includes(':')).length} of 9</b><i>/</i>By hand</p><h2>Test Drive</h2><p>Take the controls of all nine robots. Then turn your drive into code and beat it.</p><span className="btn go"><Icon id="wheel" size={18} />Drive</span></div></a>
         <a className="ground-band" href="#ground"><span className="dots" aria-hidden="true">{Array.from({ length: 100 }, (_, i) => <i key={i} className={[13, 37, 38, 62, 91].includes(i) ? 'n' : ''} />)}</span><p className="kick mono"><b>{Object.keys(p.proof).length} of 8</b><i>/</i>Never the same twice</p><h2>Proving Ground</h2><p>Your program against 100 sites it has never seen. How many will it get through?</p><span className="btn dark">Put it to the test</span></a>

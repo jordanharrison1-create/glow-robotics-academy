@@ -16,7 +16,11 @@ import { ClassPage, Setup, StudentPage } from './ClassPage.tsx'
 import { currentModule, demoOn, isLive, part, stuckOn, suggest, useClass, useDemo } from './data.ts'
 const Print = lazy(() => import('./Print.tsx').then((m) => ({ default: m.Print })))
 const Replay = lazy(() => import('./Replay.tsx').then((m) => ({ default: m.Replay })))
+const InterviewSheet = lazy(() => import('./Report.tsx').then((m) => ({ default: m.InterviewSheet })))
+const Pack = lazy(() => import('./Report.tsx').then((m) => ({ default: m.Pack })))
 const Report = lazy(() => import('./Report.tsx').then((m) => ({ default: m.Report })))
+const StudentFolder = lazy(() => import('./Report.tsx').then((m) => ({ default: m.StudentFolder })))
+const Year = lazy(() => import('./Year.tsx').then((m) => ({ default: m.Year })))
 const Training = lazy(() => import('./Training.tsx').then((m) => ({ default: m.Training })))
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })))
 
@@ -41,6 +45,10 @@ export function Teacher({ at }: { at: string }) {
     if (kind === 'student') return <StudentPage id={id} />
     if (kind === 'replay') return <Replay id={id} />
     if (kind === 'report') return <Report id={id} />
+    if (kind === 'folder') return <StudentFolder id={id} />
+    if (kind === 'interview') return <InterviewSheet id={id} />
+    if (kind === 'pack') return <Pack what={id} />
+    if (kind === 'year') return <Year />
     if (kind === 'training') return <Training />
     if (kind === 'setup') return <Setup />
     if (kind === 'print') return <Print what={id} />
@@ -123,7 +131,7 @@ function Today() {
       </div>
       {tips.length > 0 && <section className="sec"><h2>Worth doing next</h2><div className="cards">{tips.map((t) => <div key={t.text} className="card"><p>{t.text}</p><a className="btn sm" style={{ justifySelf: 'start' }} href={t.href}>{t.link}</a></div>)}</div></section>}
       <section className="sec quick">
-        {([['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
+        {([['year', 'folder', 'End of the year', 'Folders, interview sheets, reports and a helper for your school\'s credits'], ['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
         <a data-rise href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
       </section>
       <section className="sec"><div className="sec-head"><h2>From us to you</h2></div><FilmSlot id="teachers" wide /></section>

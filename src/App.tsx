@@ -38,6 +38,9 @@ const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.C
 const DebugHome = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.DebugHome })))
 const League = lazy(() => import('./student/League.tsx').then((m) => ({ default: m.League })))
 const Portfolio = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Portfolio })))
+const Folder = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Folder })))
+const Present = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Present })))
+const Family = lazy(() => import('./pages/Family.tsx').then((m) => ({ default: m.Family })))
 const Certificate = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Certificate })))
 const Recap = lazy(() => import('./student/Recap.tsx').then((m) => ({ default: m.Recap })))
 const Schools = lazy(() => import('./pages/Schools.tsx').then((m) => ({ default: m.Schools })))
@@ -82,6 +85,9 @@ function route(h: string): Page {
   if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'home', area: 'student', lab: true }
   if (h === 'league' || h === 'league-play') return { el: <League playing={h === 'league-play'} />, title: 'Robot League', tab: 'league', area: 'student', lab: h === 'league-play' }
   if (h === 'portfolio') return { el: <Portfolio />, title: 'Portfolio', tab: 'portfolio', area: 'student' }
+  if (h === 'folder-show') return { el: <Present />, title: 'Present', tab: 'portfolio', area: 'student', lab: true }
+  if (h === 'folder' || h.startsWith('folder-')) return { el: <Folder key={h} at={h.slice(7)} />, title: 'TY folder', tab: 'portfolio', area: 'student' }
+  if (h === 'family' || h.startsWith('family-')) return { el: <Family key={h} code={h.slice(7)} />, title: 'For parents', area: 'site' }
   if (h === 'story') return { el: <Recap />, title: 'Your story', tab: 'portfolio', area: 'student', lab: true }
   if (h === 'certificate') return { el: <Certificate />, title: 'Certificate', tab: 'portfolio', area: 'student' }
   if (h === 'join' || h.startsWith('join-')) return { el: <Join code={h.slice(5)} />, title: 'Join your class', area: 'site' }
@@ -164,7 +170,7 @@ function Level() {
 function Foot() {
   return (
     <footer className="foot no-print"><div className="wrap">
-      <nav aria-label="More"><a href="#home">Students</a><a href="#teacher">Teachers</a><a href="#schools">For schools</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
+      <nav aria-label="More"><a href="#home">Students</a><a href="#teacher">Teachers</a><a href="#schools">For schools</a><a href="#family">For parents</a><a href="#privacy">Privacy</a><a href="#privacy-students">Privacy for students</a><a href="#speed">Speed test</a><a href="#credits">Credits</a></nav>
       <div className="foot-by"><Logo full /><p>The Robotics &amp; Coding Academy is made by Glow Group. Where Creativity Meets Coding.</p></div>
     </div></footer>
   )

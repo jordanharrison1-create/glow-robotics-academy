@@ -2,6 +2,7 @@
 // server, so a phone that was offline and a laptop that wasn't can both save without losing anything.
 
 export type Done = { t: number; stars?: number }
+export type Note = { text: string; /** A tag or a number that goes with it. */ a?: string; t: number }
 export type Best = { py: string; time: number; blocks: number; stars: number; t: number }
 export type Plan = { team: string; user: string; need: string; job: string; steps: string; sensors: string[]; test: string; site: string; zone: string; py?: string; t: number }
 export type Progress = {
@@ -28,10 +29,12 @@ export type Progress = {
   drives: Record<string, number>
   /** Proving Ground: the most sites out of 100 a program has got through. */
   proof: Record<string, number>
+  /** The TY folder: goals, reviews, own words and practice hours. See content/folder.ts for the keys. An empty text is a deleted one. */
+  folder: Record<string, Note>
 }
 
 export const emptyProgress = (): Progress => ({
-  v: 1, done: {}, xp: {}, reflect: {}, best: {}, tries: {}, hints: {}, slips: {}, days: [], daily: {}, counts: {}, plan: null, look: { finish: 'coral', part: 'none', t: 0 }, passport: [], quiz: {}, last: {}, drives: {}, proof: {},
+  v: 1, done: {}, xp: {}, reflect: {}, best: {}, tries: {}, hints: {}, slips: {}, days: [], daily: {}, counts: {}, plan: null, look: { finish: 'coral', part: 'none', t: 0 }, passport: [], quiz: {}, last: {}, drives: {}, proof: {}, folder: {},
 })
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
@@ -72,6 +75,7 @@ export function cleanProgress(raw: unknown): Progress {
     last: mapOf(r.last, (x) => ({ py: text(obj(x).py, 4000), t: numb(obj(x).t) }), 40),
     drives: mapOf(r.drives, (x) => numb(x, 9999), 60),
     proof: mapOf(r.proof, (x) => numb(x, 100), 60),
+    folder: mapOf(r.folder, (x) => ({ text: text(obj(x).text, 1500), ...(text(obj(x).a, 20) ? { a: text(obj(x).a, 20) } : {}), t: numb(obj(x).t) }), 260),
   }
 }
 
@@ -103,5 +107,6 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     last: Object.fromEntries(Object.entries(join(a.last, b.last, newer)).sort((x, y) => y[1].t - x[1].t).slice(0, 12)),
     drives: join(a.drives, b.drives, Math.min),
     proof: join(a.proof, b.proof, bigger),
+    folder: join(a.folder, b.folder, newer),
   }
 }
