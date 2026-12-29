@@ -8,7 +8,7 @@ const HUES: Hues = { mid: ['#64676a', 'cast'], dark: ['#424447', 'satin'], black
 const at = (x: number, y: number, z: number) => (g: Geo) => g.translate(x, y, z)
 
 /** A camera in a square housing with four small sensors round the lens, looking along +z. */
-const eye = (y: number, z: number, s: number, seg = 28): Row[] => {
+export const eye = (y: number, z: number, s: number, seg = 28): Row[] => {
   const o = (r: number, c: number): P2[] => [[-r, y + r - c], [-r + c, y + r], [r - c, y + r], [r, y + r - c], [r, y - r + c], [r - c, y - r], [-r + c, y - r], [-r, y - r + c]]
   return [
     ['dark', shield(o(s, s * 0.3), z - s * 1.5, z, s * 0.14)],

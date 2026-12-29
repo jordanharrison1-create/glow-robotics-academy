@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RobotKind } from '../../engine/types.ts'
 import { Batch, foliage } from './batch.ts'
 import { makeFamily, STAND } from './family.ts'
@@ -7,6 +6,7 @@ import { Particles } from './fx.ts'
 import { both, box, cyl, kit, plain, ring, rod, type Kit } from './kit.ts'
 import { water } from './life.ts'
 import { makeRobot, WHEEL, type Motion, type RobotModel } from './robot.ts'
+import { studio } from './skin.ts'
 import { crown, skin, type Skin } from './surface.ts'
 import { U } from './units.ts'
 import type { Level } from './world.ts'
@@ -212,10 +212,8 @@ export class Journey {
     r.shadowMap.enabled = !this.low
     r.shadowMap.type = T.PCFShadowMap
     if (!this.low) {
-      const pm = new T.PMREMGenerator(r)
-      this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture
+      this.env = studio(r)
       this.scene.environment = this.env
-      pm.dispose()
     } else this.scene.add((this.hemi = new T.HemisphereLight('#f2f5f7', '#5c5f63', 2.2)))
     this.scene.fog = this.fog
     this.scene.background = this.fog.color
@@ -535,7 +533,7 @@ export class Journey {
     this.sun.position.set(mix(a[5], b[5], k), mix(a[6], b[6], k), 3.2)
     if (u > 10.9) this.sun.position.z = 5
     const env = mix(a[4], b[4], k)
-    this.scene.environmentIntensity = env
+    this.scene.environmentIntensity = env * 1.3
     if (this.hemi) this.hemi.intensity = env * 4.4
     const tall = this.cam.aspect < 0.8 ? 1.15 : 1
     this.fog.near = 5.5 * tall; this.fog.far = 14.5 * tall

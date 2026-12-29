@@ -1,12 +1,13 @@
 import * as T from 'three'
 import type { RobotKind } from '../../engine/types.ts'
-import { both, box, cyl, hull, kit, mark, onX, onY, plain, ring, rod, slab, slabY, slabZ, wheel, type Kit } from './kit.ts'
+import { kit, type Kit } from './kit.ts'
 import { makeExo } from './exo.ts'
 import { mount, type Figure } from './figure.ts'
 import { DOG, makeDog, makeDrone } from './field.ts'
 import { makeHome } from './home.ts'
 import { ARM, makeArm } from './robotarm.ts'
-import { camera, lamps, LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
+import { LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
+import { makeDisc, makeMow, makeVan, MOW, VAN } from './rolling.ts'
 import { U } from './units.ts'
 
 // The other eight units, modelled from Jordan's spec sheets and working drawings. Every robot faces -Z. Their joints
@@ -153,94 +154,41 @@ function arm(k: Kit) {
   }
 }
 
-// ---------- D-02 delivery robot ----------
+// ---------- D-02 delivery robot, M-01 mower, H-03 cleaner ----------
+const MM = 0.001
+/** Turns the wheels as far as the robot moves. Its right is our left in here, and forwards is a positive turn. */
+const roll = (w: T.Group, side: number, s: Motion, track: number, r: number) => { w.rotation.x += (((s.v * U + (side * s.w * PI * track) / 180) * s.dt) / (r * MM)) }
 function courier(k: Kit) {
-  const { m, add, group, root } = k
-  const body = group(root)
-  add(body, 'black', slab([[-0.27, 0.2], [0.28, 0.2], [0.26, 0.13], [-0.22, 0.12]], -0.13, 0.13, 0.02), ...both((e) => [-0.225, 0, 0.225].map((z) => rod([e * 0.1, 0.18, z], [e * 0.17, 0.12, z], 0.016, 8))))
-  add(body, 'dark', slab([[-0.325, 0.325], [-0.3, 0.2], [-0.24, 0.15], [-0.2, 0.17], [-0.14, 0.235], [0.3, 0.235], [0.325, 0.29], [0.32, 0.365], [-0.2, 0.365]], -0.2, 0.2, 0.026))
-  add(body, 'pale', slab([[-0.33, 0.32], [-0.17, 0.398], [-0.02, 0.424], [0.25, 0.418], [0.325, 0.37], [0.325, 0.345], [-0.31, 0.3]], -0.204, 0.204, 0.045))
-  add(body, 'black', box(0.33, 0.004, 0.006, 0, 0.4245, -0.02), slab([[-0.27, 0.36], [-0.2, 0.392], [-0.19, 0.376], [-0.26, 0.342]], -0.08, 0.08, 0.006), slab([[0.03, 0.42], [0.05, 0.446], [0.17, 0.446], [0.19, 0.418]], -0.075, 0.075, 0.008))
-  add(body, 'mid', ...both((e) => slab([[-0.11, 0.33], [-0.09, 0.345], [0.25, 0.345], [0.27, 0.33], [0.27, 0.262], [0.25, 0.247], [-0.03, 0.247], [-0.06, 0.262]], e * 0.19, e * 0.208, 0.008)))
-  add(body, 'white', ...both((e) => mark(0.105, onX(e * 0.21, 0.296, 0.09))))
-  // The light runs right across the front, then turns the corners
-  add(body, 'glow', box(0.2, 0.016, 0.01, 0, 0.292, -0.327), ...both((e) => [box(0.09, 0.016, 0.01, e * 0.14, 0.302, -0.321, 0, e * -0.16, e * 0.26), box(0.008, 0.012, 0.055, e * 0.199, 0.25, -0.17), box(0.008, 0.012, 0.05, e * 0.2, 0.355, 0.28)]))
-  add(body, 'accent', box(0.2, 0.012, 0.008, 0, 0.335, 0.325))
-  add(body, 'black', slabZ([[-0.115, 0.272], [0.115, 0.272], [0.085, 0.175], [-0.085, 0.175]], -0.33, -0.28, 0.012), ...both((e) => cyl(0.012, 0.01, e * 0.075, 0.245, -0.331, 'z', 12)))
-  camera(k, body, 0.225, -0.345, 0.037)
-  add(body, 'dark', cyl(0.022, 0.03, 0.13, 0.42, 0.24, 'y', 8), cyl(0.0085, 0.5, 0.13, 0.67, 0.24, 'y', 10), slab([[0.25, 0.9], [0.37, 0.875], [0.37, 0.83], [0.25, 0.8]], 0.127, 0.133, 0.001))
-  add(body, 'white', ...both((e) => mark(0.045, onX(0.13 + e * 0.004, 0.85, 0.3))))
-  add(body, 'led', cyl(0.014, 0.036, 0.13, 0.94, 0.24, 'y', 12, 0.01))
-  const wheels = ([-1, 1] as const).flatMap((i) => [-1, 0, 1].map((j) => {
-    const g = group(root, i * 0.182, 0.108, j * 0.222)
-    wheel(k, g, 0.108, 0.094, i, 'white', 16)
-    return { g, i }
-  }))
-  k.build()
+  const x = makeVan(k.low), { body, ...w } = x.joints
+  mount(k, x, MM)
+  const wheels = Object.entries(w)
   return (s: Motion) => {
-    for (const w of wheels) w.g.rotation.x -= ((s.v * U + ((w.i < 0 ? 1 : -1) * s.w * PI * 0.18) / 180) * s.dt) / 0.108
-    body.rotation.x = ease(body.rotation.x, -s.v * 0.0004, s.dt)
-    m.led.emissiveIntensity = Math.sin(s.t * 4) > 0 ? 3 : 0.8
+    // The drawing's right is the robot's left, the faster side in a right turn
+    for (const [n, g] of wheels) roll(g, n.endsWith('R') ? 1 : -1, s, 0.18, VAN.y)
+    body.rotation.x = ease(body.rotation.x, s.v * 0.0004, s.dt)
+    k.m.led.emissiveIntensity = Math.sin(s.t * 4) > 0 ? 3 : 0.8
   }
 }
-
-// ---------- H-03 home cleaner ----------
 function cleaner(k: Kit) {
-  const { m, add, group, root } = k
-  const arc = (r: number, h: number, y: number, a: number, len: number) => plain(new T.CylinderGeometry(r, r, h, 40, 1, true, a, len).translate(0, y, 0))
-  add(root, 'black', cyl(0.262, 0.05, 0, 0.04, 0, 'y', 56, 0.288))
-  add(root, 'white', cyl(0.289, 0.082, 0, 0.106, 0, 'y', 56), cyl(0.289, 0.016, 0, 0.155, 0, 'y', 56, 0.272))
-  add(root, 'pale', ring(0.255, 0.0025, 0, 0.1632, 0, 'y', 56))
-  add(root, 'accent', arc(0.2902, 0.013, 0.098, PI * -0.38, PI * 0.76))
-  add(root, 'black', arc(0.2908, 0.048, 0.112, PI * 0.62, PI * 0.76))
-  add(root, 'glow', arc(0.2922, 0.008, 0.116, PI * 0.72, PI * 0.56))
-  add(root, 'black', cyl(0.088, 0.05, 0, 0.187, 0.09, 'y', 40), cyl(0.074, 0.006, 0, 0.214, 0.09, 'y', 36))
-  add(root, 'accent', ring(0.08, 0.0055, 0, 0.212, 0.09, 'y', 40))
-  add(root, 'led', cyl(0.026, 0.008, 0, 0.167, -0.09, 'y', 24))
-  const brush = [-1, 1].map((i) => {
-    const g = group(root, i * 0.19, 0.024, -0.19)
-    add(g, 'black', cyl(0.024, 0.03, 0, 0.008, 0, 'y', 12), ...[0, 1, 2].map((n) => hull([[0.015, 0.006, -0.006], [0.015, 0.006, 0.006], [0.125, -0.014, -0.011], [0.125, -0.014, 0.011], [0.015, 0.0, 0], [0.125, -0.019, 0]]).rotateY((n * PI * 2) / 3)))
-    return g
-  })
-  k.build()
-  m.led.color.set('#ffa51f'); m.led.emissive.set('#ff8a00'); m.led.emissiveIntensity = 0.4
-  return (s: Motion) => { if (s.busy) brush.forEach((b, i) => (b.rotation.y += s.dt * (i ? -13 : 13))) }
+  const x = makeDisc(k.low), { brushR, brushL } = x.joints
+  mount(k, x, MM)
+  k.m.led.color.set('#ffa51f'); k.m.led.emissive.set('#ff8a00'); k.m.led.emissiveIntensity = 0.4
+  return (s: Motion) => { if (s.busy) { brushR.rotation.y -= s.dt * 13; brushL.rotation.y += s.dt * 13 } }
 }
-
-// ---------- M-01 mower ----------
 function mower(k: Kit) {
-  const { m, add, group, root } = k
-  add(root, 'black', slabY([[-0.16, -0.345], [0.16, -0.345], [0.225, -0.27], [0.235, -0.02], [0.16, 0.08], [-0.16, 0.08], [-0.235, -0.02], [-0.225, -0.27]], 0.022, 0.088, 0.016))
-  add(root, 'dark', slab([[-0.325, 0.085], [-0.32, 0.125], [-0.1, 0.18], [0.3, 0.19], [0.32, 0.1], [0.28, 0.06], [-0.28, 0.06]], -0.16, 0.16, 0.02))
-  add(root, 'shell', slab([[-0.318, 0.13], [-0.12, 0.23], [0.05, 0.25], [0.23, 0.242], [0.325, 0.18], [0.32, 0.14], [0.05, 0.17], [-0.12, 0.15], [-0.29, 0.108]], -0.176, 0.176, 0.048), ...both((e) => slab([[-0.24, 0.135], [-0.13, 0.19], [-0.02, 0.2], [-0.07, 0.13], [-0.15, 0.085], [-0.22, 0.1]], e * 0.12, e * 0.205, 0.02)))
-  add(root, 'dark', slab([[-0.285, 0.155], [-0.125, 0.238], [0.09, 0.256], [0.12, 0.24], [-0.1, 0.2], [-0.27, 0.135]], -0.09, 0.09, 0.008))
-  add(root, 'white', ...mark(0.085, onY(0, 0.2145, -0.18, -0.47)))
-  add(root, 'black', ...both((e) => [slab([[-0.13, 0.226], [-0.11, 0.246], [0.0, 0.256], [0.03, 0.24]], e * 0.105, e * 0.128, 0.006), slab([[-0.2, 0.17], [-0.12, 0.215], [-0.1, 0.212], [-0.18, 0.16]], e * 0.17, e * 0.186, 0.004)]))
-  add(root, 'accent', ...both((e) => [slab([[-0.115, 0.1], [-0.05, 0.158], [-0.01, 0.148], [-0.07, 0.092]], e * 0.16, e * 0.212, 0.006), slab([[-0.05, 0.158], [0.07, 0.176], [0.065, 0.15], [-0.03, 0.138]], e * 0.16, e * 0.206, 0.005)]), slab([[0.2, 0.236], [0.22, 0.262], [0.265, 0.252], [0.27, 0.225]], -0.06, 0.06, 0.006))
-  add(root, 'dark', ...both((e) => slabY([[e * 0.06, -0.338], [e * 0.12, -0.33], [e * 0.192, -0.262], [e * 0.192, -0.2], [e * 0.06, -0.22]], 0.085, 0.142, 0.014)))
-  lamps(k, root, 0.142, 0.119, -0.309, 0.1, 0.76, 0.22)
-  camera(k, root, 0.106, -0.345, 0.03)
-  // Navigation sensor, status beacon and the blade underneath
-  add(root, 'black', cyl(0.074, 0.05, 0, 0.268, 0.035, 'y', 32, 0.068))
-  add(root, 'glow', cyl(0.0735, 0.009, 0, 0.274, 0.035, 'y', 32, 0.0732))
-  add(root, 'mid', cyl(0.06, 0.004, 0, 0.294, 0.035, 'y', 28))
-  add(root, 'dark', cyl(0.016, 0.03, 0.12, 0.248, 0.23, 'y', 8), cyl(0.0085, 0.1, 0.12, 0.31, 0.23, 'y', 10))
-  add(root, 'led', cyl(0.013, 0.034, 0.12, 0.375, 0.23, 'y', 12, 0.01))
-  const blade = group(root, 0, 0.018, -0.1)
-  add(blade, 'metal', box(0.32, 0.004, 0.03, 0, 0, 0), cyl(0.03, 0.01, 0, 0.004, 0, 'y', 14))
-  const wheels = ([-1, 1] as const).map((i) => { const g = group(root, i * 0.215, 0.112, 0.17); wheel(k, g, 0.112, 0.075, i, 'accent', 18); add(g, 'white', ...mark(0.05, onX(i * 0.046, 0, 0))); return { g, i } })
-  k.build()
+  const x = makeMow(k.low), { wheelR, wheelL, blade } = x.joints
+  mount(k, x, MM)
   return (s: Motion) => {
-    for (const w of wheels) w.g.rotation.x -= ((s.v * U + ((w.i < 0 ? 1 : -1) * s.w * PI * 0.215) / 180) * s.dt) / 0.112
+    roll(wheelR, 1, s, 0.19, MOW.y); roll(wheelL, -1, s, 0.19, MOW.y)
     if (s.busy) blade.rotation.y += s.dt * 34
-    m.led.emissiveIntensity = Math.sin(s.t * 4) > 0 ? 3 : 0.8
+    k.m.led.emissiveIntensity = Math.sin(s.t * 4) > 0 ? 3 : 0.8
   }
 }
 
 /** The colour each unit was designed in, and the colour of its lamps. */
-const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#d9dcdf', '#e4f3ff'], dog: ['#ffb000', '#ff9d00'], drone: ['#ffb000', '#ff9d00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
+const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#f2f3f2', '#e4f3ff'], dog: ['#ffb000', '#ff9d00'], drone: ['#ffb000', '#ff9d00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
 /** How big a scratch is, in the units each one is modelled in. */
-const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14 }
+const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
   const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp

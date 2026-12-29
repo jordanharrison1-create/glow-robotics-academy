@@ -114,8 +114,10 @@ export function dress(g: Geo, finish: Finish, sharp = 0.9, digits = 4): Geo {
 }
 
 /** The painted metal itself. `unit` is how many scene units make 10 cm, so scratches are the same size on every robot. */
-export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...more })
+export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}, plain = false): T.MeshStandardMaterial | T.MeshLambertMaterial {
+  const all = { vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...more } as const
+  // Slow devices get the same worn paint, without the reflections
+  const m = plain ? new T.MeshLambertMaterial(all) : new T.MeshStandardMaterial(all)
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grain() }
     s.uniforms.unit = { value: unit }
@@ -141,13 +143,13 @@ vec3 gr; float wearK; float rim;`)
   float dirt = vSurf.w * (.34 * (1. - gr.b) + .16 * smoothstep(.16, .03, d));
   diffuseColor.rgb *= 1. - dirt;
   diffuseColor.rgb *= .97 + .06 * gr.r;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .66), wearK); }`)
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .66), wearK);${plain ? ' diffuseColor.rgb *= 1. + rim * .55 + vSurf.y * .25;' : ''} }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(vSurf.x + (.5 - gr.b) * .22 + gr.g * .12, .34, wearK), .06, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vSurf.y, .85, wearK);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 o = normalize(vOut); if (dot(o, normal) > .2) normal = normalize(mix(normal, o, rim * .62)); }`)
   }
-  m.customProgramCacheKey = () => 'skin'
+  m.customProgramCacheKey = () => (plain ? 'skin-plain' : 'skin')
   return m
 }
 

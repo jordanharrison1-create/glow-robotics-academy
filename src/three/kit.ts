@@ -89,8 +89,8 @@ export function kit(low: boolean, accent: string, glow = '#dff1ff', unit = 0.042
     : new T.MeshStandardMaterial({ color, roughness, metalness, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
   // White lamps can burn bright. Coloured ones wash out if they do.
   const soft = new T.Color(glow).getHSL({ h: 0, s: 0, l: 0 }).l > 0.85 ? 1.5 : 1.15, hot = soft > 1.4 ? glow : new T.Color(glow).multiplyScalar(0.12).getStyle()
-  const own = low ? null : [skin(unit), skin(unit, { color: accent })]
-  const m = { body: own?.[0] ?? mat('#ffffff', 0.55, 0.06, { vertexColors: true }), accent: own?.[1] ?? mat(accent, 0.45, 0.1), glow: mat(hot, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
+  const own = [skin(unit, {}, low), skin(unit, { color: accent }, low)]
+  const m = { body: own[0], accent: own[1], glow: mat(hot, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
   const lines = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42 })
   const pile = new Map<T.Object3D, Partial<Record<keyof typeof m, Geo[]>>>()
   const edge = new Map<T.Object3D, Geo[]>()
@@ -110,8 +110,8 @@ export function kit(low: boolean, accent: string, glow = '#dff1ff', unit = 0.042
       edge.set(to, e)
     }
     for (const g of geos) {
-      if (!low && (own || k === 'accent')) dress(g, MADE[k as Tint])
-      ;(p[slot] ??= []).push(own || (k === 'accent' && !low) ? tinted(g, own ? new T.Color(TINT[k as Tint]) : WHITE) : g)
+      if (own || k === 'accent') dress(g, MADE[k as Tint])
+      ;(p[slot] ??= []).push(own || k === 'accent' ? tinted(g, own ? new T.Color(TINT[k as Tint]) : WHITE) : g)
     }
   }
   const group = (p: T.Object3D, x = 0, y = 0, z = 0) => {

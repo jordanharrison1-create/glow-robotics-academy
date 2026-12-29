@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { PartId } from '../../content/modules.ts'
+import { studio } from './skin.ts'
 import { makeRobot, type RobotModel } from './robot.ts'
 
 // The workbench: a slowly turning stand where the robot is put together, one part at a time.
@@ -25,10 +25,8 @@ export class Bench {
     this.renderer.toneMapping = T.NeutralToneMapping
     this.renderer.toneMappingExposure = 1.1
     if (!low) {
-      const pm = new T.PMREMGenerator(this.renderer)
-      this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture
-      this.scene.environmentIntensity = 0.55
-      pm.dispose()
+      this.scene.environment = studio(this.renderer)
+      this.scene.environmentIntensity = 0.85
     } else this.scene.add(new T.HemisphereLight('#dfe8fb', '#55607a', 4))
     const l = new T.DirectionalLight('#fff3e2', 2.4)
     l.position.set(-2, 4, 3)

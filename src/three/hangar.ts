@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RobotKind } from '../../engine/types.ts'
 import { makeFamily } from './family.ts'
+import { studio } from './skin.ts'
 import { makeRobot, WHEEL, type Motion, type RobotModel } from './robot.ts'
 import { U } from './units.ts'
 
@@ -60,10 +60,8 @@ export class Hangar {
     r.shadowMap.enabled = !low
     r.shadowMap.type = T.PCFShadowMap
     if (!low) {
-      const pm = new T.PMREMGenerator(r)
-      this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture
-      this.scene.environmentIntensity = 0.55
-      pm.dispose()
+      this.scene.environment = studio(r)
+      this.scene.environmentIntensity = 0.95
     } else this.scene.add(new T.HemisphereLight('#ffffff', '#7f8db5', 2.6))
     const l = new T.DirectionalLight('#fff6e6', 2.6)
     l.position.set(-3, 6, 4)

@@ -5,12 +5,12 @@ import { ceiling, ROOMS, wallPicture, type Side } from './rooms.ts'
 import { nightOf, skyDome, wetOf } from './sky.ts'
 import type { Cell, Gate } from '../../engine/drive.ts'
 import { POWER, ROBOT } from '../../engine/sim.ts'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Site } from '../../engine/types.ts'
 import { robotOf, twoLegs } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
+import { studio } from './skin.ts'
 import { crown, cutaway, seeThrough, skin, skinOf } from './surface.ts'
 import { Batch, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
@@ -271,7 +271,7 @@ export class World {
   private ghosts: { root: T.Object3D; model: RobotModel; mat: T.MeshBasicMaterial }[] = []
   private times: number[] = []
   private lastT = 0
-  private env: T.WebGLRenderTarget | null = null
+  private env: T.Texture | null = null
   private lookAt: Look
   private movers: Mover[] = []
   private markers: Marker[] = []
@@ -320,15 +320,15 @@ export class World {
     const look = (this.lookAt = base.out && dark && site.kind !== 'garden' ? nightOf(LOOK[site.kind]) : dark && site.rail ? nightOf(base) : site.wet ? wetOf(base) : base)
     if (ROOMS[site.kind] && site.walled && !look.out) look.tall = ROOMS[site.kind]!
     const outNight = dark && !!look.out
-    if (!low) {
-      const pm = new T.PMREMGenerator(r)
-      this.env = pm.fromScene(new RoomEnvironment(), 0.04)
-      this.scene.environment = this.env.texture
-      this.scene.environmentIntensity = dark && !outNight ? 0.2 : look.env
-      pm.dispose()
-    } else this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill))
+    // The robot always has something to reflect, except on the slowest devices. The place itself does so only on fast ones.
+    if (level !== 'low') {
+      this.env = studio(r)
+      this.scene.environment = this.env
+      this.scene.environmentIntensity = (dark && !outNight ? 0.26 : look.env * 1.25) * (low ? 0.75 : 1)
+    }
+    if (low) this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill))
     this.build(low)
-    this.robot = this.spawn(low)
+    this.robot = this.spawn(level === 'low')
     // The robot throws a real shadow where the device can draw one each frame; the soft patch under it stays for contact
     this.casts = !low && !dark
     this.robot.root.traverse((o) => (o.castShadow = this.casts && o instanceof T.Mesh))

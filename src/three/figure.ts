@@ -11,14 +11,14 @@ export type Part = {
   /** Hangs from this joint, and is moved by it. */
   joint: T.Group
   /** All the shapes, already in the joint's own space, with colours, and with `out_`, the way the outline grows. */
-  solid: Geo; trim: Geo | null; lamp: Geo | null; edges: Float32Array
+  solid: Geo; trim: Geo | null; lamp: Geo | null; sign: Geo | null; edges: Float32Array
   /** Middle of the part in the joint's space, and the way it leaves the body when it comes apart. */
   mid: T.Vector3; away: T.Vector3
 }
 export type Figure = { root: T.Group; parts: Part[]; joints: Record<string, T.Group>; at: Record<string, T.Vector3> }
 
 export type Hues = Record<string, [string, keyof typeof FINISH]>
-/** A colour name and the shapes painted with it. 'lamp' glows. */
+/** A colour name and the shapes painted with it. 'lamp' glows, and 'sign' is the light a program can change. */
 export type Row = [string, ...Geo[]]
 export type V = [number, number, number]
 const PI = Math.PI
@@ -134,8 +134,8 @@ const whole = (g: Geo) => {
   return new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(out, 3)) as Geo
 }
 /** A turned part: outline as [radius, distance along the axle]. */
-export const spin = (line: P2[], x: number, y: number, z: number, axis: 'x' | 'y' | 'z' = 'y', seg = 28) => {
-  const g = new T.LatheGeometry(line.map(([r, h]) => new T.Vector2(r, h)), seg)
+export const spin = (line: P2[], x: number, y: number, z: number, axis: 'x' | 'y' | 'z' = 'y', seg = 28, from = 0, sweep = PI * 2) => {
+  const g = new T.LatheGeometry(line.map(([r, h]) => new T.Vector2(r, h)), seg, from, sweep)
   if (axis === 'x') g.rotateZ(-PI / 2)
   if (axis === 'z') g.rotateX(PI / 2)
   return outward(whole(plain(g))).translate(x, y, z)
@@ -146,6 +146,41 @@ export const wing = (st: [number, number, number, number, number][]) => outward(
   return sec.map(([u, v]): V => [r, u * s + v * c, u * c - v * s])
 }), true))
 
+/** Finds where straight lines from given points meet a shape, with the way the surface faces there. */
+const meet = (on: Geo, dir: V) => {
+  const m = new T.Mesh(on, new T.MeshBasicMaterial({ side: T.DoubleSide })), ray = new T.Raycaster(), d = new T.Vector3(...dir).normalize()
+  return (p: V) => {
+    ray.set(new T.Vector3(...p).addScaledVector(d, -1000), d)
+    const h = ray.intersectObject(m)[0]
+    if (!h) return null
+    const n = h.face!.normal.clone()
+    return { p: h.point, n: n.dot(d) > 0 ? n.negate() : n }
+  }
+}
+/** The gap between two body panels: a fine dark line drawn over a shape, as seen along `dir`. */
+export const seam = (on: Geo, dir: V, ...paths: V[][]) => paths.flatMap((path) => {
+  const at = meet(on, dir), out: Geo[] = [], pts: { p: T.Vector3; n: T.Vector3 }[] = []
+  path.forEach((a, i) => { if (!i) return; const b = path[i - 1], n = Math.max(2, Math.round(span(a, b) / 24)); for (let j = i > 1 ? 1 : 0; j <= n; j++) { const h = at([0, 1, 2].map((q) => b[q] + ((a[q] - b[q]) * j) / n) as V); if (h) pts.push(h) } })
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], w = b.p.clone().sub(a.p)
+    if (w.length() > 60 || w.length() < 0.01) continue
+    const side = w.normalize().cross(a.n).normalize().multiplyScalar(1.3)
+    out.push(hull([a, b].flatMap(({ p, n }) => [-1, 1].flatMap((e) => [-1.5, 0.7].map((u) => { const q = p.clone().addScaledVector(side, e).addScaledVector(n, u); return [q.x, q.y, q.z] })))))
+  }
+  return out
+})
+/** Countersunk screws set flush in a shape. */
+export const stud = (on: Geo, dir: V, r: number, ...pts: V[]) => pts.flatMap((v) => {
+  const h = meet(on, dir)(v)
+  return h ? [plain(new T.CylinderGeometry(r, r * 1.15, 3, 10).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), h.n)).translate(h.p.x + h.n.x * 0.6, h.p.y + h.n.y * 0.6, h.p.z + h.n.z * 0.6))] : []
+})
+/** Lays a flat shape, drawn face up in x and z, on the surface below a point. */
+export const lie = (on: Geo, dir: V, v: V, up: number): ((g: Geo) => Geo) => {
+  const h = meet(on, dir)(v) ?? { p: new T.Vector3(...v), n: new T.Vector3(0, 1, 0) }
+  const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), h.n), p = h.p.clone().addScaledVector(h.n, up)
+  return (g) => g.applyQuaternion(q).translate(p.x, p.y, p.z)
+}
+
 /** Collects parts. `own` names the colour a student may repaint, which is kept as shapes of its own. */
 export function figure(hues: Hues, low = false, own = '', crease = 24) {
   const root = new T.Group(), joints: Record<string, T.Group> = {}, at: Record<string, T.Vector3> = {}, parts: Part[] = []
@@ -155,15 +190,15 @@ export function figure(hues: Hues, low = false, own = '', crease = 24) {
     if (up) { g.position.sub(at[up]); joints[up].add(g) } else root.add(g)
   }
   const make = (id: string, name: string, on: string, list: Row[], away: V) => {
-    const solid: Geo[] = [], trim: Geo[] = [], lamp: Geo[] = [], lines: number[] = [], o = at[on], c = new T.Color(), box3 = new T.Box3()
+    const solid: Geo[] = [], trim: Geo[] = [], lamp: Geo[] = [], sign: Geo[] = [], lines: number[] = [], o = at[on], c = new T.Color(), box3 = new T.Box3()
     for (const [hue, ...geos] of list) for (const raw of geos) {
       const g = plain(raw.clone().translate(-o.x, -o.y, -o.z))
       g.computeVertexNormals()
       // Paint has no thickness, so it is not outlined
-      const flat = hue === 'white'
+      const flat = hues[hue]?.[1] === 'decal'
       const e = low ? [] : new T.EdgesGeometry(g, crease).getAttribute('position').array
       for (let i = 0; i < e.length; i++) lines.push(e[i])
-      if (hue === 'lamp') { lamp.push(g); continue }
+      if (hue === 'lamp' || hue === 'sign') { (hue === 'lamp' ? lamp : sign).push(g); continue }
       dress(g, FINISH[hues[hue][1]], 0.88, 1)
       if (flat) (g.getAttribute('out_').array as Float32Array).fill(0)
       const p = g.getAttribute('position') as T.BufferAttribute, col = new Float32Array(p.count * 3)
@@ -179,7 +214,7 @@ export function figure(hues: Hues, low = false, own = '', crease = 24) {
       g.setAttribute('color', new T.BufferAttribute(col, 3))
       ;(hue === own ? trim : solid).push(g)
     }
-    parts.push({ id, name, joint: joints[on], solid: mergeGeometries(solid), trim: trim.length ? mergeGeometries(trim) : null, lamp: lamp.length ? mergeGeometries(lamp) : null, edges: new Float32Array(lines), mid: box3.getCenter(new T.Vector3()), away: new T.Vector3(...away).normalize() })
+    parts.push({ id, name, joint: joints[on], solid: solid.length ? mergeGeometries(solid) : new T.BufferGeometry(), trim: trim.length ? mergeGeometries(trim) : null, lamp: lamp.length ? mergeGeometries(lamp) : null, sign: sign.length ? mergeGeometries(sign) : null, edges: new Float32Array(lines), mid: box3.getCenter(new T.Vector3()), away: new T.Vector3(...away).normalize() })
   }
   /** One part for each side, modelled once. */
   const pair = (id: string, name: string, on: string, list: Row[], [x, y, z]: V) => {
@@ -190,21 +225,23 @@ export function figure(hues: Hues, low = false, own = '', crease = 24) {
   return { root, joints, parts, joint, make, pair, at }
 }
 
-/** Puts a figure into a kit: everything on one joint becomes as few meshes as possible. */
+/** Puts a figure into a kit: everything on one joint becomes as few meshes as possible. No scale: the caller places the joints. */
 export function mount(k: Kit, x: Figure, scale: number) {
-  type Slot = 'body' | 'accent' | 'glow'
+  type Slot = 'body' | 'accent' | 'glow' | 'led'
   const slots = new Map<T.Object3D, Partial<Record<Slot, Geo[]>>>(), lines = new Map<T.Object3D, Float32Array[]>()
   for (const p of x.parts) {
     const l = slots.get(p.joint) ?? {}
-    if (p.solid) (l.body ??= []).push(p.solid)
+    if (p.solid.getAttribute('position')) (l.body ??= []).push(p.solid)
     if (p.trim) (l.accent ??= []).push(p.trim)
     if (p.lamp) (l.glow ??= []).push(p.lamp)
+    if (p.sign) (l.led ??= []).push(p.sign)
     slots.set(p.joint, l)
     if (p.edges.length) lines.set(p.joint, [...(lines.get(p.joint) ?? []), p.edges])
   }
   const ink = new T.LineBasicMaterial({ color: '#0d0f12', transparent: true, opacity: 0.42 })
   for (const [g, l] of slots) for (const [key, geos] of Object.entries(l) as [Slot, Geo[]][]) { const o = new T.Mesh(mergeGeometries(geos), k.m[key]); o.castShadow = true; g.add(o); geos.forEach((q) => q.dispose()) }
   for (const [g, l] of lines) { const all = new Float32Array(l.reduce((n, a) => n + a.length, 0)); let n = 0; for (const a of l) { all.set(a, n); n += a.length } g.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(all, 3)), ink)) }
+  if (!scale) return
   x.root.scale.setScalar(scale)
   x.root.rotation.y = PI
   k.root.add(x.root)
