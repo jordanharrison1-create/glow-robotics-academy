@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { Icon, iconPath } from './icons.tsx'
 import { BARS, BOX, WORD } from './wordmark.ts'
 import { toasts } from '../store.ts'
-import { burst } from './motion.ts'
 import { BADGES } from '../../content/game.ts'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
@@ -118,11 +117,19 @@ export function Toasts() {
     </>
   )
 }
-/** A new rank gets a moment of its own. A tap closes it. */
+const HOST = ['rover', 'mower', 'courier', 'drone', 'cleaner', 'arm', 'dog', 'humanoid', 'worker', 'exo']
+/** A new rank gets a moment of its own: one of the units is drawn, then lit. A tap closes it. */
 function RankUp({ title, line }: { title: string; line: string }) {
-  const [, n, name] = /^Rank (\d+): (.*)$/.exec(title) ?? [null, '', title]
-  useEffect(() => { const t = setTimeout(() => burst(innerWidth / 2, innerHeight * 0.42, 70, 1.15), 500); return () => clearTimeout(t) }, [])
-  return <div className="rankup" onClick={() => toasts.set(toasts.get().filter((t) => t.kind !== 'rank'))}><div><svg viewBox="-100 -100 200 200" className="rays" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <path key={i} d="M0-66V-92" transform={`rotate(${i * 22.5})`} />)}</svg><Hex tone="coral" size={120}>{n}</Hex><p>New rank</p><h2>{name}</h2><small>{line}</small></div><img src={asset('art/unit/exo.webp')} alt="" /></div>
+  const [, n, name] = /^Rank (\d+): (.*)$/.exec(title) ?? [null, '1', title]
+  const host = HOST[Math.min(10, Math.max(1, +n)) - 1]
+  return (
+    <div className="rankup" onClick={() => toasts.set(toasts.get().filter((t) => t.kind !== 'rank'))}>
+      <i className="ru-bars" aria-hidden="true"><i /><i /><i /></i>
+      <b className="ru-n" aria-hidden="true">{n.padStart(2, '0')}</b>
+      <div className="ru-bot" aria-hidden="true">{host !== 'exo' && <img className="ru-line" src={asset(`art/unit/${host}-line.webp`)} alt="" />}<img className="ru-full" src={asset(`art/unit/${host}.webp`)} alt="" /><i className="ru-scan" /></div>
+      <div className="ru-txt"><p className="mono">New rank <i>/</i> {n} of 10</p><h2>{name}</h2><span className="cells" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={cx(i < +n && 'on')} style={{ animationDelay: `${0.9 + i * 0.06}s` }} />)}</span><small>{line}</small></div>
+    </div>
+  )
 }
 /** Shows a short "copied" message. Works inside the click that asked for it. */
 export function CopyButton({ text, children = 'Copy' }: { text: string; children?: ReactNode }) {

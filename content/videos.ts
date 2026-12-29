@@ -13,7 +13,7 @@ const BRIEF: Record<string, string> = {
   m4: 'How to break a big route into small pieces and name each piece.',
   m5: 'What a distance sensor really sees, shown with a hand, a box and a glass door.',
   m6: 'How a robot chooses. Two paths, one question, and what happens when the question is wrong.',
-  m7: 'A bug we made ourselves in a real workshop, and how we found it.',
+  m7: 'One stubborn bug, tracked down step by step.',
   m8: 'The move from blocks to Python, line by line, with nothing new to be afraid of.',
   m9: 'Why a robot that works alone needs a rule for when it is stuck.',
   m10: 'Meeting somebody whose day the robot could change, and what to ask them.',

@@ -15,20 +15,27 @@ For whoever works on this next. Updated 28 December 2026.
 2. **Our own reader for a small part of Python, not a full Python in a worker.** A full Python is a download of several megabytes on a tablet. Ours loads at once, gives errors in plain English, highlights each line, stops endless loops, and turns into the same program as the blocks. It covers variables, if, while, for, functions, comparisons, `random` and the robot commands. It does not cover lists, dictionaries, classes or imports of other libraries.
 
 ## Look
-Bright by default. The page is pale sky, type is the logo's navy, and whole screens or tiles are filled with one solid colour: teal, coral, amber, blue or lime (`c-${toneOf(n)}`). Each module and place keeps its colour. Headings are Unbounded, very large; text is Figtree. The main button runs from lime to cyan, taken from the website's Book now. One big idea and one main button on each screen. Dark is a setting (`data-theme`), and the 3D rescue sites stay dark because the job needs it. An earlier dark navy version was rejected: do not drift back to it.
+Set by the owner on 29 December 2026, from their own robot artwork, working drawings, asset sheet and logo. Earlier looks (dark navy, then bright candy colours) were rejected, the second as too childish. Do not drift back to solid colour fields, rounded cartoon type or bouncy movement.
+- **Page:** warm off-white with a faint drawing grid, charcoal ink, one safety yellow. Red, light blue and yellow each belong to a family of robots. Everything else is steel and concrete.
+- **Type:** Goldman for headings and names, Barlow for text, JetBrains Mono for codes and readings.
+- **Panels:** cut corners, thin outlines and slanted bars, all drawn as SVG borders in `src/styles.css` (`--frame`, `--plate`, `--cut`, `--slant`). Robots stand in a light studio (`--wall`), also in dark mode.
+- **Logo:** `Logo` in `src/ui/ui.tsx`. The name is Robotics & Coding Academy, with the Glow Group logo small beside it. Paper has the stacked version.
+- **Movement** is held back, then spent on a few moments: the rover drawing that fills in on the front page, robots scanned from line to colour, the mission win, a new rank.
 
 ### Artwork
-The miniature scenes and the robot film are path traced in Blender (`pip install bpy`), from `scripts/art3d/`:
-- `bot.py` is the robot, `scenes.py` the 17 scenes, `seq.py` the 48 frames of it coming apart.
-- `python3 scenes.py 960 56 out` and `python3 seq.py 700 24 seqout`, about a minute a scene on four cores.
-- `python3 scripts/pack-art.py out seqout` crops them and writes `public/art` and `public/spin`.
-The live 3D robot in `src/three/robot.ts` is built to match. The lettering font used on the renders is Unbounded.
+- `public/art/unit`, `draw` and `bust*` are the owner's images, cut out of their sheets. Originals are kept with the project files, not here.
+- `m0` to `m11`, places, `part-*`, `team` and `studio` are pictures of our own 3D scenes. `scripts/pictures` has the pages and the camera list that made them: run `npm run dev`, then `bash scripts/pictures/covers.sh 2`.
+- `ui-*` and `role-*` are screenshots of the site. Take new ones when those screens change.
+- The nine 3D robots are in `src/three/units.ts`, built to match the owner's drawings. Places are in `places.ts` and `dress.ts`.
+
+### Recordings by Jordan and Chris
+`content/videos.ts` lists all 18, and `docs/SHOT_LIST.md` has an outline for each. Put the file in `public/video` and set `src`. Until then the page shows a labelled frame.
 
 ## What each module holds
 Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch and code steps (`content/modules.ts`), Real world (`content/world.ts`), Reflect. Warm-up, Explore and Real world save under a name, not a number (`m3:idea`), so adding a step never moves anyone's progress.
 
 ## Beyond the course
-- **Job board** (`content/jobs.ts`): 44 extra missions in twelve places, tested like the course.
+- **Job board** (`content/jobs.ts`): 46 extra missions in twelve places, tested like the course.
 - **Mission Studio** (`content/studio.ts`, `src/student/Studio.tsx`): students and teachers build missions. A mission travels inside its link. Nobody can share one they haven't solved, and the server runs the answer again before it accepts it.
 - **Live lessons** (`server/`, `src/teacher/Player.tsx`): student screens follow the teacher's, Eyes up pauses them, and the class can vote. No names are kept with votes.
 - **Before and after** (`content/check.ts`, `src/student/Check.tsx`, Growth in `ClassPage.tsx`): ten skills checked in week one and again after ten modules, with different questions. Only the first answer counts, and class growth uses only students who did both.
@@ -85,7 +92,7 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - On phones the steps are bars in the top bar, and the task folds away after the first edit. Choosing a value (`Sheet peek`) never covers the robot with a scrim.
 - Blocks can be dragged (`src/editor/drag.ts`): mouse straight away, touch after a short hold, or pulled up out of the tray. Tapping and the keyboard still do everything, and must keep doing so.
 - `COACH` in `Lab.tsx` points at one thing at a time in the first programs, then goes away.
-- Every badge has its own medal, rendered by `scripts/art3d/medals.py`. A new badge needs a new medal (a test checks).
+- Badges are drawn in code (`Medal` in `src/ui/ui.tsx`). A new badge needs an emblem there (a test checks).
 - Teacher, Class: a lesson number opens a grid of every step (`StepGrid`), and a star count or number of tries opens that student's code.
 - Round eleven: every robot part has a picture (`scripts/art3d/parts.py`), used in Build the Robot and the Workshop Passport. Parts fly to the bench when chosen; the bench top is a cutting mat drawn in `src/three/bench.ts`.
 
@@ -113,7 +120,7 @@ Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/u
 - **Large text.** Root text size follows the browser's setting times our own (`--zoom`). `watchTextSize` in `src/ui/motion.ts` puts `big-text` on the page from 21px up, and the rules at the end of `src/styles.css` give words their own space. The `crawl` suite checks nine pages at 175%.
 - **Phone camera.** On narrow screens `World.work()` frames the robot, its start and its goals instead of the whole site.
 - **Schools page.** Twelve week tiles link to the lesson plans, and each reader sees a real screen (`art/role-*.webp`; retake them if those screens change).
-- **Colours.** The Robots page has the colour picker for all seven robots. A locked colour can be tried on there but is not saved.
+- **Colours.** The Robots page has the colour picker for all nine robots. A locked colour can be tried on there but is not saved.
 
 ## Round nineteen: dependable
 

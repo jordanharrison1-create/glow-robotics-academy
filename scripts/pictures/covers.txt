@@ -1,0 +1,13 @@
+warehouse wh-blocked,72,112,212,8,2.9,.85,.4,,.35
+farm farm-bales,64,112,205,-10,2.9,.8,.4,,.3
+
+port port-berth,108,128,205,10,3.0,.85,.5,,.35
+garden mower-1,40,45,215,-8,2.5,.75,.15,,.3
+plant plant-pipe,70,115,205,-6,3.0,.85,.45,,.35
+wind wind-tower,52,90,205,-10,3.7,1.0,1.1,40,.55
+factory arm-first,130,40,45,-14,6.6,2.0,1.1,20,.2
+home home-fetch,70,100,205,6,4.0,1.2,.85,,.5
+street street-doors,60,100,205,8,3.0,.95,.5,,.35
+rescue rescue-maze,16,98,196,-2,2.5,1.35,.2,,.3
+track track-gate,50,70,215,0,2.7,.95,.2,,.2
+hospital ward-one,80,80,210,0,1.75,.72,.36,,.3

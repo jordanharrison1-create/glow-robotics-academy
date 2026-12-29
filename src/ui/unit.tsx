@@ -59,7 +59,7 @@ export function FilmSlot({ id, wide, open: start = false }: { id: string; wide?:
       <i className="corners" aria-hidden="true" />
       <img src={asset('art/draw/head.webp')} alt="" loading="lazy" />
       <span className="f-play"><Icon id="play" size={26} /></span>
-      <span className="f-txt"><i className="mono">Video from Jordan or Chris, {f.mins} min</i><b>{f.title}</b><span>{open ? f.brief : 'Recording to come. Tap to see what it will cover.'}</span></span>
+      <span className="f-txt"><i className="mono">Video from Jordan or Chris, {f.mins} min</i><b>{f.title}</b><span>{open ? `Recording to come. ${f.brief}` : 'Recording to come. Tap to see what it will cover.'}</span></span>
     </button>
   )
 }
