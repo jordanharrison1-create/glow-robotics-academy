@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { blankMission, CELL, cleanMission, decodeMission, encodeMission, MAX_ITEMS, MAX_STOPS, missionId, missionLevel, missionSite, PIECES, pieceName, PLACES, problem, rectOf, SAMPLES, SIZES, solved, stopsOf, type Item, type ItemKind, type Mission, type Rule } from '../../content/studio.ts'
+import { blankMission, CELL, cleanMission, decodeMission, encodeMission, MAX_ITEMS, MAX_STOPS, missionId, missionLevel, missionSite, PIECES, pieceName, PLACES, problem, fits, robotAt, rectOf, SAMPLES, SIZES, solved, stopsOf, type Item, type ItemKind, type Mission, type Rule } from '../../content/studio.ts'
+import { robotInfo } from '../../content/robots.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import { api, student, teacher, useBackend } from '../api/client.ts'
 import { Lab } from '../lab/Lab.tsx'
@@ -40,8 +41,8 @@ function Home() {
   }
   return (
     <div className="wrap jobs">
-      <div className="studio-top hero-tile"><img src={asset('art/studio.webp')} alt="" /><div><h1>Mission Studio</h1><p>Draw a site. Set the rules. Prove it can be done. Then hand it to somebody and watch them try.</p></div></div>
-      <div className="places" role="group" aria-label="Start a new mission in">{PLACES.map((k, i) => <button key={k} className={`c-${toneOf(i)}`} onClick={() => create(blankMission(k))}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span><Icon id="plus" size={16} />{SITE_KINDS[k].name}</span></button>)}</div>
+      <div className="studio-top hero-tile"><img src={asset('art/studio.webp')} alt="" /><div><h1>Mission Studio</h1><p>Draw a site. Set the rules. Prove it can be done. Pick a drone, a robot dog, a humanoid, a delivery robot or the rover, then hand your mission to somebody and watch them try.</p></div></div>
+      <div className="places" role="group" aria-label="Start a new mission in">{[...PLACES.slice(7), ...PLACES.slice(0, 7)].map((k, i) => <button key={k} className={`c-${toneOf(i)}`} onClick={() => create(blankMission(k))}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span><Icon id="plus" size={16} />{SITE_KINDS[k].name}</span></button>)}</div>
       {list.length > 0 && <section className="sec"><h2>Yours</h2><div className="tickets">{[...list].reverse().map((d) => <div key={d.key} className="ticket"><SiteMap site={missionSite(d.m)} className="thumb" label="" /><div><p className="eyebrow">{solved(d.m) ? 'Ready to share' : problem(d.m) ? 'Being built' : 'Needs solving'}</p><h2>{d.m.title || 'Untitled'}</h2><p>{SITE_KINDS[d.m.place].name}, {stopsOf(d.m).length} stop{stopsOf(d.m).length === 1 ? '' : 's'}</p><div className="row"><a className="btn sm" href={`#studio-edit-${d.key}`}>Open</a><button className="ib" aria-label={`Delete ${d.m.title || 'untitled mission'}`} onClick={() => drafts.set(drafts.get().filter((x) => x.key !== d.key))}><Icon id="trash" /></button></div></div></div>)}</div></section>}
       {path && <section className="sec"><h2>From your class</h2>{!posted ? <p className="mute">Loading</p> : posted.length ? <div className="tickets">{posted.map((p, i) => card(p.mission, i, p.staff ? 'Set by your teacher' : p.mine ? 'You' : p.by, (p.mine || t) && <button className="btn sm" onClick={() => void api(`${path}/${p.id}`, { method: 'DELETE' }).then(fetchList, (e: Error) => toast('Not removed', e.message))}>Take down</button>))}</div> : <p className="mute">Nobody has posted a mission yet. Yours could be the first.</p>}</section>}
       <section className="sec"><h2>Made by us, to get you started</h2><div className="tickets">{SAMPLES.map((m, i) => card(m, i, 'Glow Group', <button className="btn sm" onClick={() => create({ ...m, title: `${m.title} 2`.slice(0, 40), proof: m.proof })}>Change it</button>))}</div></section>
@@ -50,7 +51,7 @@ function Home() {
   )
 }
 
-const TOOLS: ItemKind[] = ['stop', 'block', 'wide', 'tallwall', 'red', 'green', 'blue', 'yellow', 'pool']
+const TOOLS: ItemKind[] = ['stop', 'block', 'wide', 'tallwall', 'red', 'green', 'blue', 'yellow', 'pool', 'walker', 'box']
 const RULE: [Rule, string][] = [['none', 'Anything goes'], ['repeat', 'Must use a loop'], ['sensor:distance', 'Must use the distance sensor'], ['sensor:colour', 'Must use the colour sensor'], ['if', 'Must use an if']]
 type Step = 'build' | 'prove' | 'share'
 
@@ -121,9 +122,9 @@ function Build({ m, set, bad, ok, next }: { m: Mission; set: (p: Partial<Mission
         </SiteMap>
       </div>
       <div className="side">
-        {box ? <div className="sel-bar"><b>{sel === 'robot' ? 'Robot' : cap(nameOf(sel as number))}</b><button className="btn sm" onClick={spin}><Icon id="undo" size={16} />Turn</button>{sel !== 'robot' && <button className="btn sm" onClick={del}><Icon id="trash" size={16} />Remove</button>}</div> : <h2 className="pick-h">Pick a piece, then tap the map</h2>}
-        <div className="pieces">{TOOLS.filter((k) => k !== 'pool' || m.place === 'garden').map((k) => <button key={k} aria-pressed={tool === k} onClick={() => { setTool(tool === k ? null : k); setSel(null) }}><Piece k={k} place={m.place} />{cap(pieceName(k, m.place))}</button>)}</div>
-        <p className="note">Drag anything to move it. The robot visits the stops in number order.</p>
+        {box ? <div className="sel-bar"><b>{sel === 'robot' ? robotInfo(robotAt(m.place)).name : cap(nameOf(sel as number))}</b><button className="btn sm" onClick={spin}><Icon id="undo" size={16} />Turn</button>{sel !== 'robot' && <button className="btn sm" onClick={del}><Icon id="trash" size={16} />Remove</button>}</div> : <h2 className="pick-h">Pick a piece, then tap the map</h2>}
+        <div className="pieces">{TOOLS.filter((k) => fits(k, m.place)).map((k) => <button key={k} aria-pressed={tool === k} onClick={() => { setTool(tool === k ? null : k); setSel(null) }}><Piece k={k} place={m.place} />{cap(pieceName(k, m.place))}</button>)}</div>
+        <p className="note">Drag anything to move it. {m.items.some((i) => i.k === 'box') ? 'Boxes have to end up on the last stop.' : 'The robot visits the stops in number order.'}{m.items.some((i) => i.k === 'walker') ? ' People walk 40 cm to the right and back, or down if you turn them.' : ''}</p>
         <div className="field">Size<Seg label="Size" value={m.size} options={[['s', 'Small'], ['m', 'Wide'], ['l', 'Large']]} onChange={(size) => { const [W, H] = SIZES[size]; set({ size, start: { ...m.start, x: Math.min(m.start.x, W - 10), y: Math.min(m.start.y, H - 10) }, items: m.items.map((i) => { const r = rectOf({ ...i, x: 0, y: 0 }); return { ...i, x: Math.min(i.x, (W - r.w) / CELL), y: Math.min(i.y, (H - r.h) / CELL) } }) }) }} /></div>
         <label className="field">Rule<select value={m.must} onChange={(e) => set({ must: e.target.value as Rule })}>{RULE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <label className="tick"><input type="checkbox" checked={m.beep} onChange={(e) => set({ beep: e.target.checked })} />The robot has to beep at the last stop</label>

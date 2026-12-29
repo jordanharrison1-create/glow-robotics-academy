@@ -71,6 +71,7 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
         {(site.kind === 'garden' || site.clean) && !print && <polyline ref={cut} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#c8f08c" strokeOpacity=".35" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" />}
         <g ref={solid}>{site.obstacles.map((o, i) => (
           <g key={i}>
+            {o.move && <path d={`M${o.x + o.w / 2} ${o.y + o.h / 2}l${o.move.dx} ${o.move.dy}`} stroke="#ff8d7b" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />}
             <rect x={o.x} y={o.y} width={o.w} height={o.h} rx={o.kind === 'plant' ? o.w / 2 : 1} fill={print ? '#e3e8f1' : OB[o.kind]} stroke={print ? '#223e7b' : 'rgba(0,0,0,.35)'} strokeWidth=".8" />
             {o.kind === 'crate' && <path d={`M${o.x} ${o.y}l${o.w} ${o.h}M${o.x + o.w} ${o.y}l${-o.w} ${o.h}`} stroke={print ? '#223e7b' : 'rgba(0,0,0,.3)'} strokeWidth=".7" />}
             {o.kind === 'rack' && !print && <rect x={o.x + 1.5} y={o.y + 2} width={o.w - 3} height={o.h - 4} fill="#c39a6b" />}
