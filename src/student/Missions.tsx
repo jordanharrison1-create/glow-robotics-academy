@@ -35,7 +35,7 @@ export function Missions() {
   return (
     <div className="wrap deck">
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
-      <a className="status" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP. Open your portfolio`}>
+      <a className="status" href="#portfolio">
         <Hex tone="amber" size={64}>{r.level}</Hex>
         <span className="st-main"><span className="row spread"><b>{r.name}</b><span className="mono">{xp} XP{r.to ? ` of ${r.to}` : ''}</span></span><Segments part={r.part} /><small>{r.to ? `${r.to - xp} XP to ${rankOf(r.to).name}` : 'Top rank reached'}</small></span>
         <span className="st-stat"><Icon id="flame" size={22} /><b>{st}</b><small>day{st === 1 ? '' : 's'} in a row</small></span>

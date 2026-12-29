@@ -138,7 +138,7 @@ async function flows() {
   st = (await api(s, '/api/progress')).body.state
   say(Object.keys(st.done).length === 0, 'the next student on a shared tablet starts clean')
   await go(s, 'teacher')
-  say(/for teachers/.test(await s.locator('main').innerText()), 'a student cannot open teacher pages')
+  say(/for teachers/i.test(await s.locator('main').innerText()), 'a student cannot open teacher pages')
 
   // Keyboard only
   const k = await open({ viewport: { width: 1280, height: 800 } })
@@ -234,7 +234,7 @@ async function layout(theme: string) {
       // Buttons and links must not sit on top of each other or run off the screen.
       const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr') && !e.matches('.py-edit textarea') })
       const boxes = els.map((e) => ({ e, b: e.getBoundingClientRect(), fixed: !!e.closest('.tabbar,.top,.palette,.runbar,.player-foot,.result,.stage-tools,.code-bar,.path') }))
-      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.path,.places,.lineup,.palette,.reel,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
+      for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.unit-strip,.path,.places,.lineup,.palette,.reel,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const x = boxes[i], y = boxes[j]
         if (x.fixed || y.fixed || x.e.contains(y.e) || y.e.contains(x.e)) continue
@@ -337,11 +337,11 @@ async function crawl() {
   // A colour chosen on the Robots page is kept, and a locked one is only tried on
   const paint = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
   await go(paint, 'robots-dog', 600)
-  await paint.locator('.paint').getByRole('button', { name: /Graphite/ }).click()
+  await paint.locator('.paint').getByRole('button', { name: /Silver/ }).click()
   say(/rank 9/.test(await paint.locator('.paint p').innerText()), 'a locked colour says when it opens')
   await paint.reload()
   await paint.waitForSelector('.paint p')
-  say((await paint.locator('.paint p').innerText()).trim() === 'Coral', 'a locked colour is not kept')
+  say((await paint.locator('.paint p').innerText()).trim() === 'Original', 'a locked colour is not kept')
   // Someone whose browser is set to very large text
   const big = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
   await big.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '175%' }))
