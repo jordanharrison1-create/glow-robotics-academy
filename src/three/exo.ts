@@ -1,108 +1,24 @@
-import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { dress, FINISH } from './skin.ts'
-import { cyl, hull, loft, plain, ring, rod, tube, box, type Geo, type P2, type Ring } from './kit.ts'
+import { cyl, hull, loft, ring, rod, slashes, tube, box, type Geo, type P2, type Ring } from './kit.ts'
+import { bolt, figure, flank, lay, shield, span, twin, type Figure, type Hues, type Row, type V } from './figure.ts'
 
 // The EXO unit from Jordan's working drawings: front (with its fourteen labels), rear, the side elevation it shares
 // with the X-01, and the head profile. One unit here is one pixel of the front drawing, 2.6 mm, so numbers can be read
 // straight off it: x from the centre line, y up from the floor. It faces +Z. Only the front page uses it.
 
-export type ExoPart = {
-  id: string; name: string
-  /** Hangs from this joint, and is moved by it. */
-  joint: T.Group
-  /** All the shapes, already in the joint's own space, with colours, and with `out_`, the way the outline grows. */
-  solid: Geo; lamp: Geo | null; edges: Float32Array
-  /** Middle of the part in the joint's space, and the way it leaves the body when it comes apart. */
-  mid: T.Vector3; away: T.Vector3
-}
-export type Exo = { root: T.Group; parts: ExoPart[]; joints: Record<string, T.Group> }
-
-/** Colour and finish of each kind of surface. */
-const HUES = { plate: ['#9ba0a7', 'satin'], light: ['#bfc3c8', 'satin'], steel: ['#666c74', 'cast'], dark: ['#41464d', 'satin'], deep: ['#33373d', 'metal'], black: ['#1c1f23', 'plastic'], metal: ['#b4b9bf', 'metal'], yellow: ['#fcbf1a', 'paint'], white: ['#f6f7f7', 'decal'] } satisfies Record<string, [string, keyof typeof FINISH]>
-type Hue = keyof typeof HUES | 'lamp'
-type V = [number, number, number]
 const PI = Math.PI
-
-/** A plate seen from the front whose face curves away to the sides, cut back all round. */
-const shield = (pts: P2[], z0: number, z1: number, cut: number, curve = 0, tip = 0) => {
-  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, out: number[][] = []
-  for (const [x, y] of pts) {
-    const d = Math.hypot(cx - x, cy - y) || 1, k = Math.min(0.5, cut / d), ix = x + (cx - x) * k, iy = y + (cy - y) * k
-    const b = (u: number, v: number) => -curve * u * u + tip * (v - cy)
-    out.push([x, y, z0 + b(x, y)], [x, y, z1 - cut * 0.8 + b(x, y)], [ix, iy, z1 + b(ix, iy)])
+/** Colour and finish of each kind of surface. */
+const HUES = { plate: ['#9ba0a7', 'satin'], light: ['#bfc3c8', 'satin'], steel: ['#666c74', 'cast'], dark: ['#41464d', 'satin'], deep: ['#33373d', 'metal'], black: ['#1c1f23', 'plastic'], metal: ['#b4b9bf', 'metal'], yellow: ['#fcbf1a', 'paint'], silver: ['#b9bdc1', 'decal'], white: ['#f6f7f7', 'decal'] } satisfies Hues
+/** `work` is the X-01: the same machine in black, with high-visibility bands, a visor slot and the factory mark. */
+export function makeExo(work = false, low = false): Figure {
+  const hues: Hues = work ? { ...HUES, plate: ['#50555c', 'satin'], light: ['#646a72', 'satin'], steel: ['#3f444b', 'cast'], dark: ['#31353b', 'satin'], silver: ['#b9bdc1', 'decal'] } : HUES
+  /** Work clothes: a yellow, silver, yellow band round a limb. Without them, just the armour. */
+  const band = (g: (q: Geo) => Geo, y0: number, y1: number, w: number, d: number, w1: number, d1: number, z = 0, x = 0): Row[] => {
+    if (!work) return []
+    const at = (t: number): Ring => [y0 + (y1 - y0) * t, w + (w1 - w) * t, d + (d1 - d) * t, z, x]
+    return [['yellow', ...[...loft([at(0), at(0.3)], 0.55), ...loft([at(0.7), at(1)], 0.55)].map(g)], ['silver', ...loft([at(0.3), at(0.7)], 0.55).map(g)]]
   }
-  return hull(out)
-}
-/** The same, seen from the side: outline as [z, y], between two values of x. */
-const flank = (pts: P2[], x0: number, x1: number, cut: number, inner = false) => {
-  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, cz = pts.reduce((s, p) => s + p[0], 0) / pts.length, s = Math.sign(x1 - x0), out: number[][] = []
-  for (const [z, y] of pts) {
-    const d = Math.hypot(cz - z, cy - y) || 1, k = Math.min(0.5, cut / d), iz = z + (cz - z) * k, iy = y + (cy - y) * k
-    out.push([x0 + (inner ? s * cut * 0.8 : 0), y, z], [x1 - s * cut * 0.8, y, z], [x1, iy, iz])
-    if (inner) out.push([x0, iy, iz])
-  }
-  return hull(out)
-}
-const bolt = (x: number, y: number, z: number, axis: 'x' | 'z' = 'z', r = 2.6) => cyl(r, 2.4, x, y, z, axis, 10)
-/** Left-hand copy of a right-hand shape. */
-const flip = (g: Geo) => {
-  const n = plain(g.clone()), p = n.getAttribute('position') as T.BufferAttribute, a = p.array as Float32Array
-  for (let i = 0; i < a.length; i += 3) a[i] = -a[i]
-  for (let i = 0; i < a.length; i += 9) for (let j = 0; j < 3; j++) { const t = a[i + 3 + j]; a[i + 3 + j] = a[i + 6 + j]; a[i + 6 + j] = t }
-  return n
-}
-/** Lays a shape modelled hanging down from the origin along the line from a to b. */
-const lay = (a: V, b: V) => {
-  const p = new T.Vector3(...a), d = new T.Vector3(...b).sub(p).normalize(), z = new T.Vector3(0, 0, 1)
-  const y = d.clone().negate(), x = y.clone().cross(z).normalize(), m = new T.Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(p)
-  return (g: Geo) => g.applyMatrix4(m)
-}
-const span = (a: V, b: V) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-export function makeExo(): Exo {
-  const root = new T.Group(), joints: Record<string, T.Group> = {}, at: Record<string, T.Vector3> = {}, parts: ExoPart[] = []
-  const joint = (id: string, up: string | null, p: V) => {
-    const g = (joints[id] = new T.Group()), v = (at[id] = new T.Vector3(...p))
-    g.position.copy(v)
-    if (up) { g.position.sub(at[up]); joints[up].add(g) } else root.add(g)
-  }
-  const make = (id: string, name: string, on: string, list: [Hue, ...Geo[]][], away: V) => {
-    const solid: Geo[] = [], lamp: Geo[] = [], lines: number[] = [], o = at[on], c = new T.Color(), box3 = new T.Box3()
-    for (const [hue, ...geos] of list) for (const raw of geos) {
-      const g = plain(raw.clone().translate(-o.x, -o.y, -o.z))
-      g.computeVertexNormals()
-      // Paint has no thickness, so it is not outlined
-      const flat = hue === 'white'
-      const e = new T.EdgesGeometry(g, 24).getAttribute('position').array
-      for (let i = 0; i < e.length; i++) lines.push(e[i])
-      if (hue === 'lamp') { lamp.push(g); continue }
-      dress(g, FINISH[HUES[hue][1]], 0.88, 1)
-      if (flat) (g.getAttribute('out_').array as Float32Array).fill(0)
-      const p = g.getAttribute('position') as T.BufferAttribute, col = new Float32Array(p.count * 3)
-      g.computeBoundingBox()
-      const bb = g.boundingBox!, tall = Math.max(1, bb.max.y - bb.min.y)
-      box3.union(bb)
-      c.set(HUES[hue][0])
-      for (let i = 0; i < p.count; i++) {
-        // Painted shading: each plate is a little darker towards its lower edge
-        const k = 0.74 + 0.3 * ((p.getY(i) - bb.min.y) / tall)
-        col.set([c.r * k, c.g * k, c.b * k], i * 3)
-      }
-      g.setAttribute('color', new T.BufferAttribute(col, 3))
-      solid.push(g)
-    }
-    parts.push({ id, name, joint: joints[on], solid: mergeGeometries(solid), lamp: lamp.length ? mergeGeometries(lamp) : null, edges: new Float32Array(lines), mid: box3.getCenter(new T.Vector3()), away: new T.Vector3(...away).normalize() })
-  }
+  const { root, joints, parts, joint, make, pair, at } = figure(hues, low, work ? 'yellow' : '')
   const mark3 = () => [box(17, 6.4, 2, 3.4, 685, 97), box(39, 6.4, 2, 0, 673, 96.6), box(17, 6.4, 2, -3.4, 661, 96)]
-  /** One part for each side, modelled once. */
-  const pair = (id: string, name: string, on: string, list: [Hue, ...Geo[]][], [x, y, z]: V) => {
-    const to = (e: string) => (joints[on] ? on : on + e)
-    make(`${id}R`, name, to('R'), list, [x, y, z])
-    make(`${id}L`, name, to('L'), list.map(([h, ...g]) => [h, ...g.map(flip)]), [-x, y, z])
-  }
-  const twin = (...g: Geo[]) => g.flatMap((q) => [q, flip(q)])
-
   // ---------- joints, read off the front drawing and the side elevation ----------
   const S: V = [120, 762, 2], E: V = [188, 602, -12], W: V = [238, 474, 30], H: V = [66, 512, -8], K: V = [106, 296, 20], A: V = [122, 78, -40]
   const m = (v: V): V => [-v[0], v[1], v[2]]
@@ -122,12 +38,19 @@ export function makeExo(): Exo {
       ['steel', hull([[-24, 900, -8], [24, 900, -8], [28, 872, -20], [-28, 872, -20], [-24, 896, -4], [24, 896, -4], [-20, 852, -17], [20, 852, -17]])],
       // Dark core that shows between the housings
       ['black', flank([p(48, 380), p(230, 335), p(560, 290), p(600, 480), p(420, 600), p(170, 660), p(90, 600)], -31, 31, 8, true)],
-      // Two eyes, slanted, folding round the corner of the visor
-      ['lamp', ...twin(hull([[7, 852, 101.5], [27, 858, 95], [28.5, 851, 94], [9, 844.5, 101.5], [7, 852, 92], [27, 858, 84], [28.5, 851, 84], [9, 844.5, 92]]), hull([[29.5, 858.5, 94], [38.5, 863, 72], [38.5, 856, 72], [30.5, 851, 93], [27, 858, 84], [35, 862, 66], [35, 855, 66], [28, 850, 84]]))],
-      // Front panel: a tall mask with a slot, folded back along the jaw
-      ['plate', shield([[-6, 847], [6, 847], [25, 840], [23, 818], [16, 799], [-16, 799], [-23, 818], [-25, 840]], 74, 106, 4, 0.012, 0.18), ...twin(hull([[27, 845, 93], [41, 851, 68], [42, 838, 58], [37, 812, 54], [19, 797, 80], [21, 806, 92], [26, 830, 95], [20, 840, 78], [34, 846, 58], [28, 808, 54]]))],
-      ['steel', shield([[-15, 836], [15, 836], [12, 821], [-12, 821]], 86, 107, 2, 0.012, 0.18)],
-      ['black', shield([[-11, 816], [11, 816], [8, 809], [-8, 809]], 80, 104, 1.4, 0.012, 0.18)],
+      ...(work ? [
+        // Face plate down to a lit slot, and a jaw below it
+        ['light', shield([[-20, 878], [20, 878], [27, 862], [23, 838], [-23, 838], [-27, 862]], 74, 104, 4, 0.012, -0.12)],
+        ['lamp', shield([[-19, 836], [19, 836], [14, 828], [-14, 828]], 78, 105, 1, 0.012, 0.1)],
+        ['plate', shield([[-22, 825], [22, 825], [15, 797], [-15, 797]], 74, 102, 4, 0.012, 0.18), ...twin(hull([[29, 862, 90], [41, 856, 68], [42, 838, 58], [37, 812, 54], [19, 797, 80], [21, 806, 92], [26, 830, 95], [20, 840, 78], [34, 852, 58], [28, 808, 54]]))],
+      ] : [
+        // Two eyes, slanted, folding round the corner of the visor
+        ['lamp', ...twin(hull([[7, 852, 101.5], [27, 858, 95], [28.5, 851, 94], [9, 844.5, 101.5], [7, 852, 92], [27, 858, 84], [28.5, 851, 84], [9, 844.5, 92]]), hull([[29.5, 858.5, 94], [38.5, 863, 72], [38.5, 856, 72], [30.5, 851, 93], [27, 858, 84], [35, 862, 66], [35, 855, 66], [28, 850, 84]]))],
+        // Front panel: a tall mask with a slot, folded back along the jaw
+        ['plate', shield([[-6, 847], [6, 847], [25, 840], [23, 818], [16, 799], [-16, 799], [-23, 818], [-25, 840]], 74, 106, 4, 0.012, 0.18), ...twin(hull([[27, 845, 93], [41, 851, 68], [42, 838, 58], [37, 812, 54], [19, 797, 80], [21, 806, 92], [26, 830, 95], [20, 840, 78], [34, 846, 58], [28, 808, 54]]))],
+        ['steel', shield([[-15, 836], [15, 836], [12, 821], [-12, 821]], 86, 107, 2, 0.012, 0.18)],
+        ['black', shield([[-11, 816], [11, 816], [8, 809], [-8, 809]], 80, 104, 1.4, 0.012, 0.18)],
+      ]) as Row[],
       ['steel', ...twin(flank([p(255, 440), p(300, 385), p(480, 330), p(585, 370), p(575, 480), p(420, 570), p(330, 580), p(265, 500)], 34, 42, 4)), ...twin(flank([p(590, 300), p(655, 380), p(645, 470), p(585, 520), p(560, 380)], 24, 38, 4))],
       // Rotary joint at the ear
       ['deep', ...twin(cyl(17.4, 9, 45, 846, 38, 'x', 28))], ['metal', ...twin(ring(15, 1.7, 49.5, 846, 38, 'x', 32))], ['light', ...twin(cyl(9.6, 3, 50.4, 846, 38, 'x', 24))], ['dark', ...twin(cyl(5, 3, 51.4, 846, 38, 'x', 18))],
@@ -155,7 +78,8 @@ export function makeExo(): Exo {
     // Shoulder sockets
     ['deep', ...twin(cyl(26, 34, 102, 762, 0, 'x', 24), rod([70, 742, 26], [112, 730, 20], 7, 12))], ['metal', ...twin(ring(20, 3, 120, 762, 0, 'x', 28), rod([84, 740, 32], [106, 732, 27], 9, 12))],
     // The three bars every unit carries
-    ['white', ...mark3()],
+    ['white', ...(work ? [box(40, 14, 3, 0, 668, 96), ...[-1, 0, 1].map((i) => hull([[-7, 0, -1.5], [6, 0, -1.5], [6, 11, -1.5], [-7, 0, 1.5], [6, 0, 1.5], [6, 11, 1.5]].map(([x, y, z]) => [x + i * 13 - 1, y + 674, z + 96.5]))), box(5, 30, 3, 17, 684, 96.8)] : mark3())],
+    ...(work ? [['yellow', ...slashes(4, 11, (g) => g.rotateX(-0.06).translate(0, 650, 94.8))] as Row] : []),
     ['steel', ...twin(bolt(60, 744, 74), bolt(74, 712, 66), bolt(34, 628, 88))],
   ], [0, 0.15, 1])
   pair('yoke', 'Shoulder articulation assembly', 'chest', [
@@ -172,10 +96,10 @@ export function makeExo(): Exo {
   ], [0, -0.2, 1])
   make('power', 'Central power system', 'hips', [
     ['black', ...loft([[560, 60, 40, -8], [510, 62, 46, -8], [462, 30, 34, -6]], 0.45)],
-    ['plate', shield([[-58, 566], [58, 566], [62, 552], [44, 528], [26, 524], [-26, 524], [-44, 528], [-62, 552]], 24, 62, 6, 0.005, 0.1)],
+    [work ? 'yellow' : 'plate', shield([[-58, 566], [58, 566], [62, 552], [44, 528], [26, 524], [-26, 524], [-44, 528], [-62, 552]], 24, 62, 6, 0.005, 0.1)],
     ['steel', shield([[-36, 530], [36, 530], [30, 500], [18, 452], [-18, 452], [-30, 500]], 16, 56, 6, 0.006, 0.3)],
     ['black', shield([[-22, 540], [22, 540], [18, 530], [-18, 530]], 40, 65.5, 2, 0.004, 0.1)],
-    ['yellow', ...twin(hull([[44, 558, 53], [56, 556, 46], [54, 550, 46], [40, 552, 54], [44, 558, 48], [56, 556, 41], [54, 550, 41], [40, 552, 49]]))],
+    [work ? 'dark' : 'yellow', ...twin(hull([[44, 558, 53], [56, 556, 46], [54, 550, 46], [40, 552, 54], [44, 558, 48], [56, 556, 41], [54, 550, 41], [40, 552, 49]]))],
     // Seat plate at the back, a shield pointing down
     ['plate', shield([[-34, 560], [34, 560], [44, 540], [22, 470], [-22, 470], [-44, 540]], 20, 58, 6, 0.004, 0.2).rotateY(PI).translate(0, 0, -12)],
     ['steel', ...twin(bolt(46, 545, 51), bolt(24, 548, -69.5), bolt(14, 484, -56))],
@@ -197,23 +121,24 @@ export function makeExo(): Exo {
       hull(([[84, 806, 26], [110, 824, 18], [146, 806, 30], [116, 796, 50], [88, 790, 46], [84, 806, -26], [110, 824, -20], [146, 806, -30], [116, 796, -48], [88, 790, -42], [178, 768, 24], [178, 768, -26], [150, 770, 53], [150, 770, -52]] as V[])),
       hull(([[116, 796, 50], [150, 770, 53], [138, 706, 46], [112, 752, 53], [178, 768, 24], [208, 700, 22], [190, 700, 45], [178, 768, -26], [208, 700, -24], [190, 700, -46], [150, 770, -52], [138, 706, -46], [112, 752, -50], [116, 796, -48]] as V[])),
       hull(([[138, 706, 46], [190, 700, 45], [208, 700, 22], [208, 700, -24], [190, 700, -46], [138, 706, -46], [208, 668, 18], [208, 668, -20], [190, 646, 22], [176, 640, 20], [150, 676, 38], [176, 640, -22], [190, 646, -24], [150, 676, -38]] as V[]))],
-    ['light', hull(([[120, 790, 53], [146, 770, 55.5], [138, 716, 50], [116, 752, 55.5], [120, 790, 46], [146, 770, 46], [138, 716, 42], [116, 752, 46]] as V[]))],
+    [work ? 'yellow' : 'light', hull(([[120, 790, 53], [146, 770, 55.5], [138, 716, 50], [116, 752, 55.5], [120, 790, 46], [146, 770, 46], [138, 716, 42], [116, 752, 46]] as V[]))],
     ['black', hull(([[100, 818, 24], [112, 822, 20], [128, 812, 26], [116, 806, 36], [100, 810, 18], [112, 814, 14], [128, 806, 18], [116, 800, 30]] as V[])), ...[52.5, -51].map((z) => hull(([[166, 740, 0], [178, 728, -1.5], [176, 708, -4], [164, 696, -4], [152, 710, -2], [154, 730, 0]] as V[]).flatMap(([x, y, d]) => [[x, y, z + d * Math.sign(z)], [x, y, z * 0.8]])))],
     ['steel', bolt(188, 660, 33), bolt(124, 778, 55), bolt(156, 758, 53.5), cyl(9, 6, 208, 720, 0, 'x', 6)],
     ['yellow', hull(([[152, 802, 24], [180, 766, 21], [180, 766, -21], [152, 802, -24], [150, 806, 18], [178, 770, 16], [178, 770, -18], [150, 806, -20], [183, 762, 16], [183, 762, -16]] as V[]))],
   ], [1, 0.45, 0.15])
   pair('upper', 'Upper arm actuators', 'arm', [
     ['deep', ...[...loft([[10, 20, 22], [-UL + 24, 20, 22]], 0.5)].map(ua)],
-    ['plate', ...loft([[-58, 30, 32], [-84, 35, 38], [-112, 35, 37]] as Ring[], 0.5).map(ua)], ['steel', ...loft([[-114, 34, 36], [-134, 31, 33], [-142, 26, 28]] as Ring[], 0.5).map(ua)],
+    ['plate', ...loft([[-58, 30, 32], [-84, 35, 38], [-112, 35, 37]] as Ring[], 0.5).map(ua)], [work ? 'yellow' : 'steel', ...loft([[-114, 34, 36], [-134, 31, 33], [-142, 26, 28]] as Ring[], 0.5).map(ua)],
     ['metal', ...[rod([-18, -40, 30], [-14, -UL + 22, 24], 5, 12), rod([18, -40, -30], [14, -UL + 22, -24], 5, 12)].map(ua)],
   ], [1, 0, 0.5])
   pair('elbow', 'Elbow articulation', 'fore', [
     ['deep', cyl(21, 62, 0, 0, 0, 'x', 24)], ['plate', shield([[-15, 24], [15, 24], [18, 10], [15, -20], [-15, -20], [-18, 10]], 6, 30, 5)], ['steel', cyl(24, 13, 33, 0, 0, 'x', 24), cyl(24, 13, -33, 0, 0, 'x', 24)],
     ['metal', ring(15, 2, 40, 0, 0, 'x', 28), ring(15, 2, -40, 0, 0, 'x', 28)], ['yellow', cyl(6, 3, 40.4, 0, 0, 'x', 16), cyl(6, 3, -40.4, 0, 0, 'x', 16)],
-  ].map(([h, ...g]) => [h, ...(g as Geo[]).map(fa)] as [Hue, ...Geo[]]), [0.8, -0.1, 0.7])
+  ].map(([h, ...g]) => [h, ...(g as Geo[]).map(fa)] as Row), [0.8, -0.1, 0.7])
   pair('forearm', 'Forearm assembly', 'fore', [
     ['black', ...loft([[-14, 18, 20], [-FL - 4, 17, 19]], 0.5).map(fa)],
     ['plate', ...loft([[-20, 26, 30, -4], [-40, 38, 42, -2], [-62, 38, 41]] as Ring[], 0.55).map(fa), ...loft([[-64, 37.4, 40.4], [-90, 34, 36], [-94, 33, 35]] as Ring[], 0.55).map(fa)],
+    ...band(fa, -54, -92, 39.5, 42.5, 34.8, 37),
     ['steel', ...loft([[-96, 32.5, 34.5], [-122, 27, 29], [-FL + 4, 24, 26]] as Ring[], 0.55).map(fa)],
     ['light', ...[flank([[-18, -34], [14, -38], [18, -84], [-10, -84]], 30, 41, 4)].map(fa)],
     ['yellow', ...[flank([[-8, -46], [-2, -46], [-2, -74], [-8, -74]], 34, 42.4, 1.5)].map(fa)], ['dark', ...[box(3, 3, 22, 34, -104, 0), box(3, 3, 22, 33, -111, 0)].map(fa)],
@@ -246,14 +171,15 @@ export function makeExo(): Exo {
     ['steel', ...loft([[-148, 39, 43, 5, 3], [-166, 34, 38, 7, 2], [-176, 28, 32, 8, 2]] as Ring[], 0.55).map(ul),
       // Kit pouches on the outside of the thigh
       ul(flank([[-30, -26], [16, -26], [18, -58], [14, -84], [-28, -84], [-34, -58]], 42, 64, 6))],
-    ['yellow', ul(flank([[17, -30], [23, -32], [24, -78], [17, -82]], 44, 62, 2)), ...loft([[-100, 48.6, 55, 2, 4], [-111, 48, 53.6, 2, 4]] as Ring[], 0.55).map(ul)],
+    ['yellow', ul(flank([[17, -30], [23, -32], [24, -78], [17, -82]], 44, 62, 2)), ...(work ? [] : loft([[-100, 48.6, 55, 2, 4], [-111, 48, 53.6, 2, 4]] as Ring[], 0.55).map(ul))],
+    ...band(ul, -92, -138, 48.8, 55.6, 43.4, 48.4, 2, 4),
     ['dark', ul(box(3, 3, 40, 62, -54, -8)), ul(flank([[-16, 2], [4, 2], [4, -16], [-16, -16]], 40, 58, 4))],
   ], [0.8, 0.2, 0.8])
   pair('knee', 'Knee joint mechanism', 'shin', [
     ['deep', cyl(25, 66, 0, 0, 0, 'x', 26)], ['steel', cyl(27, 12, 36, 0, 0, 'x', 26), cyl(27, 12, -36, 0, 0, 'x', 26)], ['metal', ring(17, 2.6, 42.6, 0, 0, 'x', 28), ring(17, 2.6, -42.6, 0, 0, 'x', 28)], ['dark', cyl(9, 4, 42.6, 0, 0, 'x', 18), cyl(9, 4, -42.6, 0, 0, 'x', 18)],
     ['plate', shield([[-26, 44], [26, 44], [34, 26], [32, -8], [22, -30], [-22, -30], [-32, -8], [-34, 26]], 14, 52, 8, 0.006, 0.12)],
     ['light', shield([[-15, 2], [15, 2], [18, -8], [13, -24], [-13, -24], [-18, -8]], 30, 55, 4, 0.005, 0.12)],
-  ].map(([h, ...g]) => [h, ...(g as Geo[]).map(ll)] as [Hue, ...Geo[]]), [0.2, 0.1, 1])
+  ].map(([h, ...g]) => [h, ...(g as Geo[]).map(ll)] as Row), [0.2, 0.1, 1])
   pair('shin', 'Lower leg assembly', 'shin', [
     ['black', ...loft([[-10, 22, 24], [-SL + 6, 18, 20]], 0.5).map(ll)],
     ['plate', ll(hull([[-28, -34, 40], [28, -34, 40], [40, -48, 14], [36, -96, 28], [-36, -96, 28], [-38, -48, 14], [22, -100, 48], [-22, -100, 48]])), ...loft([[-94, 36, 36, 14], [-126, 32, 32, 14], [-150, 28, 28, 14], [-172, 26, 26, 14]] as Ring[], 0.55).map(ll),
@@ -261,7 +187,8 @@ export function makeExo(): Exo {
       ll(flank([[-46, -12], [-14, -2], [14, -24], [16, -62], [-8, -98], [-40, -84], [-52, -48]], 34, 52, 7)), ll(flank([[-46, -12], [-14, -2], [14, -24], [16, -62], [-8, -98], [-40, -84], [-52, -48]], -34, -50, 7))],
     ['light', ll(hull([[-16, -40, 44], [16, -40, 44], [16, -92, 51], [-16, -92, 51], [-16, -40, 36], [16, -40, 36], [16, -92, 42], [-16, -92, 42]]))],
     ['steel', ll(flank([[-44, -18], [-20, -10], [-10, -40], [-30, -78], [-46, -46]], 48, 55, 3)), ll(hull([[-20, -20, -30], [20, -20, -30], [22, -60, -48], [-22, -60, -48], [16, -90, -36], [-16, -90, -36], [-18, -30, -20], [18, -30, -20]]))],
-    ['yellow', ll(flank([[-24, -34], [-18, -30], [-14, -48], [-20, -58]], 50, 56.4, 1.2)), ...loft([[-132, 33, 33, 14], [-141, 31.6, 31.6, 14]] as Ring[], 0.55).map(ll)],
+    ['yellow', ll(flank([[-24, -34], [-18, -30], [-14, -48], [-20, -58]], 50, 56.4, 1.2)), ...(work ? [] : loft([[-132, 33, 33, 14], [-141, 31.6, 31.6, 14]] as Ring[], 0.55).map(ll))],
+    ...band(ll, -106, -146, 36.2, 36.2, 30, 30, 14),
     ['metal', ll(rod([14, -84, -34], [12, -SL + 10, -8], 5.6, 12)), ll(rod([-14, -84, -34], [-12, -SL + 10, -8], 5.6, 12))], ['deep', ll(rod([14, -84, -34], [13, -132, -23], 8.4, 12)), ll(rod([-14, -84, -34], [-13, -132, -23], 8.4, 12))],
   ], [0.6, -0.1, 0.8])
   const fx = A[0] + 2
@@ -277,6 +204,6 @@ export function makeExo(): Exo {
     ['steel', hull([[-26, 24, 80], [26, 24, 80], [28, 12, 83], [-28, 12, 83], [-22, 42, 62], [22, 42, 62], [-22, 32, 58], [22, 32, 58]].map(([x, y, z]) => [x + fx, y, z])), cyl(17, 102, fx, 26, -58, 'x', 22)],
     ['yellow', ...[-1, 1].map((e) => hull([[50, 10, 32], [52, 10, -28], [50, 17, -28], [48, 18, 28], [46, 10, 32], [48, 10, -28], [46, 17, -28], [44, 18, 28]].map(([x, y, z]) => [x * e + fx, y, z]))), ring(12, 2.4, fx + 52, 26, -58, 'x', 22), ring(12, 2.4, fx - 52, 26, -58, 'x', 22)], ['black', cyl(6, 106, fx, 26, -58, 'x', 14), box(40, 3.4, 4, fx, 30, -103)],
   ], [0.3, -0.5, 1])
-  return { root, parts, joints }
+  return { root, parts, joints, at }
 }
 const slabFoot = (x: number, y0: number, y1: number, w: number, front: number, back: number) => hull([[-w + 8, front], [w - 8, front], [w, front - 16], [w, back + 14], [w - 10, back], [-w + 10, back], [-w, back + 14], [-w, front - 16]].flatMap(([a, z]) => [[a + x, y0, z], [a + x, y1, z]]))

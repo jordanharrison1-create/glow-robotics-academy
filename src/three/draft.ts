@@ -2,14 +2,15 @@ import * as T from 'three'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
-import { makeExo, type Exo, type ExoPart } from './exo.ts'
+import { makeExo } from './exo.ts'
+import type { Figure, Part } from './figure.ts'
 import { skin, studio } from './skin.ts'
 
 // The opening picture. The EXO unit turns as a working drawing, its real parts fly in and lock on in a new order each
 // time, the head goes on last and the eyes light. After a while a line of light passes down it and it is a drawing again.
 
 export type Stage = 'drawing' | 'building' | 'waking' | 'live' | 'erasing'
-type Piece = ExoPart & {
+type Piece = Part & {
   draw: T.Group; real: T.Group; ink: T.ShaderMaterial
   /** When it sets off, the way it comes in, and how far along it is: 0 away, 1 fitted. */
   go: number; from: T.Vector3; turn: T.Vector3; k: number; flash: number; pop: number
@@ -30,7 +31,7 @@ export class Draft {
   private r: T.WebGLRenderer
   private scene = new T.Scene()
   private cam = new T.PerspectiveCamera(20, 1, 4, 80)
-  private exo: Exo
+  private exo: Figure
   private pieces: Piece[]
   private turn = new T.Group()
   private dial: T.LineSegments

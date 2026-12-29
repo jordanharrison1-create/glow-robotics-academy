@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { dress, FINISH, skin, type Finish } from './skin.ts'
 
 // The workshop for the robots: flat armour plates with their edges cut back, wheels, joints and light strips.
 // Everything of one group that keeps its own colour goes into a single mesh, so nine detailed robots
@@ -75,19 +76,22 @@ export const onY = (x: number, y: number, z: number, tilt = 0) => (g: Geo) => g.
 export const onZ = (x: number, y: number, z: number, tilt = 0) => (g: Geo) => g.rotateX(tilt).translate(x, y, z)
 
 /** Colours that belong to the robot itself. The accent can be repainted, and lamps glow. */
-export const TINT = { shell: '#e6e4df', pale: '#c5c8cb', mid: '#6d737a', dark: '#454a51', black: '#25292e', metal: '#8d939a', silver: '#c9ced3', bone: '#ebe3d6', white: '#f7f7f5', rubber: '#2b2e33', wood: '#c39a63' }
+export const TINT = { shell: '#dcdad5', pale: '#b6babe', mid: '#646a72', dark: '#464b52', black: '#23262b', metal: '#a9aeb4', silver: '#c9ced3', bone: '#ebe3d6', white: '#f7f7f5', rubber: '#2b2e33', wood: '#c39a63' }
+/** What each colour is made of: painted plate, cast metal, rubber and so on. */
+const MADE: Record<keyof typeof TINT | 'accent', Finish> = { shell: FINISH.gloss, bone: FINISH.gloss, pale: FINISH.satin, mid: FINISH.cast, dark: FINISH.satin, black: FINISH.plastic, metal: FINISH.metal, silver: [0.34, 0.6, 0.1, 0.3], white: FINISH.decal, rubber: FINISH.rubber, wood: FINISH.plastic, accent: FINISH.paint }
 export type Tint = keyof typeof TINT
 type Key = Tint | 'accent' | 'glow' | 'led'
-const LIGHT_LINE = new T.Color('#8b929a'), INK = new T.Color('#15181c')
+const INK = new T.Color('#0d0f12'), WHITE = new T.Color('#ffffff')
 
-export function kit(low: boolean, accent: string, glow = '#dff1ff') {
+export function kit(low: boolean, accent: string, glow = '#dff1ff', unit = 0.042) {
   const mat = (color: string, roughness: number, metalness: number, x: object = {}) => low
     ? new T.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
     : new T.MeshStandardMaterial({ color, roughness, metalness, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
   // White lamps can burn bright. Coloured ones wash out if they do.
   const soft = new T.Color(glow).getHSL({ h: 0, s: 0, l: 0 }).l > 0.85 ? 1.5 : 0.55
-  const m = { body: mat('#ffffff', 0.55, 0.06, { vertexColors: true }), accent: mat(accent, 0.45, 0.1), glow: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
-  const lines = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6 })
+  const own = low ? null : [skin(unit), skin(unit, { color: accent })]
+  const m = { body: own?.[0] ?? mat('#ffffff', 0.55, 0.06, { vertexColors: true }), accent: own?.[1] ?? mat(accent, 0.45, 0.1), glow: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
+  const lines = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42 })
   const pile = new Map<T.Object3D, Partial<Record<keyof typeof m, Geo[]>>>()
   const edge = new Map<T.Object3D, Geo[]>()
   const tinted = (g: Geo, c: T.Color) => {
@@ -101,12 +105,14 @@ export function kit(low: boolean, accent: string, glow = '#dff1ff') {
     let p = pile.get(to)
     if (!p) pile.set(to, (p = {}))
     if (!low && k !== 'glow' && k !== 'led' && k !== 'rubber') {
-      const c = k === 'shell' || k === 'bone' || k === 'white' || k === 'pale' || k === 'silver' || k === 'accent' ? INK : LIGHT_LINE
       const e = edge.get(to) ?? []
-      for (const g of geos) e.push(tinted(new T.EdgesGeometry(g, 32), c))
+      for (const g of geos) e.push(tinted(new T.EdgesGeometry(g, 32), INK))
       edge.set(to, e)
     }
-    for (const g of geos) (p[slot] ??= []).push(own ? tinted(g, new T.Color(TINT[k as Tint])) : g)
+    for (const g of geos) {
+      if (!low && (own || k === 'accent')) dress(g, MADE[k as Tint])
+      ;(p[slot] ??= []).push(own || (k === 'accent' && !low) ? tinted(g, own ? new T.Color(TINT[k as Tint]) : WHITE) : g)
+    }
   }
   const group = (p: T.Object3D, x = 0, y = 0, z = 0) => {
     const g = new T.Group()

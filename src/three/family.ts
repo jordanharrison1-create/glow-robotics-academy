@@ -1,6 +1,9 @@
 import * as T from 'three'
 import type { RobotKind } from '../../engine/types.ts'
-import { both, box, cyl, hull, kit, loft, mark, onX, onY, onZ, plain, ring, rod, slab, slabY, slabZ, slashes, tube, wheel, type Kit, type P2, type Ring } from './kit.ts'
+import { both, box, cyl, hull, kit, loft, mark, onX, onY, plain, ring, rod, slab, slabY, slabZ, slashes, tube, wheel, type Kit, type P2 } from './kit.ts'
+import { makeExo } from './exo.ts'
+import { mount, type Figure } from './figure.ts'
+import { makeHome } from './home.ts'
 import { camera, lamps, LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
 import { U } from './units.ts'
 
@@ -151,121 +154,43 @@ function dog(k: Kit) {
 }
 
 // ---------- H-01 at home and X-01 on the factory floor ----------
-function humanoid(k: Kit, work = false) {
-  const { add, group, root } = k
-  const A = 0.4, B = 0.42, F = 0.075, AU = 0.27, AF = 0.27
-  const plate = work ? 'dark' : 'bone', under = work ? 'mid' : 'black', b = work ? 1.5 : 1
-  const wide = (r: Ring[], s = b): Ring[] => r.map(([y, w, d, z = 0, x = 0]) => [y, w * s, d * s, z * s, x])
-  /** High-visibility band: yellow, silver, yellow. */
-  const band = (g: T.Object3D, y: number, w: number, d: number, z = 0) => { if (work) { add(g, 'accent', ...loft([[y + 0.028, w, d, z], [y + 0.01, w, d, z]]), ...loft([[y - 0.01, w, d, z], [y - 0.028, w, d, z]])); add(g, 'silver', ...loft([[y + 0.01, w * 1.004, d * 1.004, z], [y - 0.01, w * 1.004, d * 1.004, z]])) } }
-  const hips = group(root)
-  add(hips, 'black', ...loft([[0.14, 0.075, 0.06], [0.06, 0.085, 0.07], [-0.02, 0.095, 0.075], [-0.07, 0.05, 0.05]]))
-  add(hips, plate, slabZ([[-0.05, 0.075], [0.05, 0.075], [0.066, 0.03], [0.026, -0.085], [-0.026, -0.085], [-0.066, 0.03]], -0.094, -0.05, 0.01), ...both((e) => slab([[-0.05, 0.075], [0.05, 0.075], [0.07, 0.02], [0.03, -0.03], [-0.05, -0.01]], e * 0.085, e * 0.125, 0.012)))
-  add(hips, 'accent', slabZ([[-0.08, 0.088], [0.08, 0.088], [0.055, 0.056], [-0.055, 0.056]], -0.1, -0.06, 0.006))
-  const chest = group(hips, 0, 0.16, 0)
-  add(chest, 'black', ...loft(wide([[-0.03, 0.07, 0.055], [0.06, 0.08, 0.062], [0.14, 0.12, 0.08], [0.3, 0.165, 0.09], [0.38, 0.1, 0.06]])), cyl(0.045, 0.12, 0, 0.43, 0.005, 'y', 14))
-  add(chest, under, ...[0, 1, 2].map((i) => slabZ([[-0.055 - i * 0.006, 0.02], [0.055 + i * 0.006, 0.02], [0.05 + i * 0.006, -0.012], [-0.05 - i * 0.006, -0.012]].map(([x, y]) => [x * b, y + 0.01 + i * 0.038]), -0.072 * b, -0.04, 0.005)))
-  add(chest, plate, slabZ([[-0.08, 0.385], [0.08, 0.385], [0.13, 0.31], [0.115, 0.2], [0.05, 0.115], [-0.05, 0.115], [-0.115, 0.2], [-0.13, 0.31]].map(([x, y]) => [x * b, y]), -0.125 * b, -0.06, 0.028), ...both((e) => slab([[-0.09, 0.3], [0.05, 0.32], [0.07, 0.2], [-0.04, 0.13], [-0.09, 0.19]], e * 0.1 * b, e * 0.152 * b, 0.02)))
-  add(chest, 'black', slabZ([[-0.05, 0.372], [0.05, 0.372], [0.04, 0.35], [-0.04, 0.35]], -0.128 * b, -0.1, 0.003))
-  add(chest, 'accent', ...both((e) => slabZ([[0.108, 0.245], [0.122, 0.235], [0.085, 0.14], [0.07, 0.145]].map(([x, y]) => [e * x * b, y]), -0.112 * b, -0.07, 0.003)))
-  if (work) {
-    // A factory: three-tooth roof and a chimney
-    const y = 0.262, z = -0.1895
-    add(chest, 'white', box(0.07, 0.022, 0.004, 0, y - 0.012, z), ...[-1, 0, 1].map((i) => hull([[-0.012, 0, 0], [0.012, 0, 0], [0.012, 0.018, 0], [-0.012, 0, 0.004], [0.012, 0, 0.004], [0.012, 0.018, 0.004]].map(([a, c, d]) => [a + i * 0.0235, c + y - 0.001, d + z - 0.002]))), box(0.01, 0.05, 0.004, 0.027, y + 0.015, z))
-    add(chest, 'accent', ...slashes(5, 0.017, onZ(0, 0.205, -0.1895)))
-    add(chest, 'mid', slab([[0.1, 0.4], [0.19, 0.38], [0.21, 0.16], [0.19, 0.08], [0.1, 0.1]], -0.12, 0.12, 0.022))
-    add(chest, 'accent', slabZ([[-0.07, 0.36], [0.07, 0.36], [0.07, 0.25], [-0.07, 0.25]], 0.2, 0.216, 0.006))
-    add(chest, 'black', ...both((e) => [tube([[e * 0.1, 0.36, 0.17], [e * 0.12, 0.47, 0.13], [e * 0.1, 0.53, 0.05], [e * 0.075, 0.55, 0.0]], 0.013, 14), rod([e * 0.13, 0.36, 0.19], [e * 0.1, 0.06, 0.16], 0.012, 6)]))
-  } else {
-    const roof = (z: number, s: number) => [...both((e) => box(0.034 * s, 0.006 * s, 0.004, e * 0.013 * s, 0.283 + 0.022 * s, z, 0, 0, e * -0.72)), ...both((e) => box(0.006 * s, 0.03 * s, 0.004, e * 0.017 * s, 0.283, z)), box(0.04 * s, 0.006 * s, 0.004, 0, 0.283 - 0.015 * s, z), box(0.008 * s, 0.018 * s, 0.004, 0, 0.283 - 0.007 * s, z)]
-    add(chest, 'black', ...roof(-0.1265, 1), ...slashes(3, 0.013, onZ(0, 0.215, -0.1265)))
-    add(chest, 'dark', slab([[0.07, 0.37], [0.13, 0.35], [0.135, 0.17], [0.07, 0.14]], -0.085, 0.085, 0.016))
-    add(chest, 'glow', ...roof(0.137, 0.9), ...[0, 1].map((i) => box(0.05, 0.004, 0.004, 0, 0.235 - i * 0.012, 0.137)))
-  }
-  const head = group(chest, 0, 0.49, 0)
-  if (work) {
-    add(head, 'dark', ...loft([[-0.035, 0.045, 0.05, -0.01], [0.02, 0.07, 0.085, -0.008], [0.11, 0.08, 0.1], [0.17, 0.076, 0.095, 0.004], [0.205, 0.05, 0.065, 0.01]], 0.5))
-    add(head, 'mid', slabZ([[-0.05, 0.19], [0.05, 0.19], [0.062, 0.12], [0.046, 0.075], [-0.046, 0.075], [-0.062, 0.12]], -0.108, -0.07, 0.01), ...both((e) => cyl(0.034, 0.018, e * 0.082, 0.08, 0.02, 'x', 16)))
-    add(head, 'black', slabZ([[-0.044, 0.07], [0.044, 0.07], [0.036, 0.0], [0.022, -0.022], [-0.022, -0.022], [-0.036, 0.0]], -0.104, -0.06, 0.008))
-    add(head, 'glow', box(0.052, 0.012, 0.006, 0, 0.062, -0.11), ...both((e) => box(0.024, 0.011, 0.006, e * 0.034, 0.055, -0.108, 0, 0, e * -0.6)))
-  } else {
-    add(head, 'black', ...loft([[-0.03, 0.042, 0.045, -0.008], [0.03, 0.066, 0.082, -0.01], [0.1, 0.076, 0.1, -0.004], [0.15, 0.072, 0.096], [0.19, 0.045, 0.062, 0.006]], 0.6))
-    add(head, 'bone', slab([[-0.06, 0.172], [-0.02, 0.2], [0.04, 0.198], [0.095, 0.15], [0.1, 0.07], [0.07, 0.04], [0.03, 0.12]], -0.07, 0.07, 0.03), ...both((e) => slab([[-0.075, 0.075], [0.0, 0.11], [0.05, 0.08], [0.03, -0.01], [-0.055, -0.02]], e * 0.052, e * 0.079, 0.012)))
-    add(head, 'glow', box(0.1, 0.009, 0.006, 0, 0.098, -0.108), ...both((e) => [box(0.026, 0.009, 0.006, e * 0.06, 0.099, -0.099, 0, e * -0.7), ring(0.024, 0.0035, e * 0.086, 0.07, 0.012, 'x', 24)]))
-    add(head, 'black', ...both((e) => cyl(0.031, 0.02, e * 0.076, 0.07, 0.012, 'x', 20)))
-  }
-  const legs = [-1, 1].map((i) => {
-    const e = i as 1 | -1, thigh = group(hips, i * (work ? 0.128 : 0.09), -0.03, 0)
-    add(thigh, 'black', cyl(0.055, 0.07, 0, 0, 0, 'x', 16), ...loft(wide([[0.02, 0.045, 0.055], [-0.14, 0.05, 0.058], [-0.33, 0.036, 0.042], [-A, 0.034, 0.036]])))
-    add(thigh, plate, ...loft(wide([[0.0, 0.04, 0.05, -0.02, e * 0.012], [-0.07, 0.054, 0.056, -0.016, e * 0.01], [-0.2, 0.05, 0.05, -0.014, e * 0.004], [-0.3, 0.036, 0.034, -0.016]])))
-    add(thigh, 'accent', slab([[-0.02, -0.02], [0.005, -0.04], [0.005, -0.2], [-0.012, -0.22]], e * 0.062 * b, e * 0.069 * b, 0.003))
-    band(thigh, -0.225, 0.054 * b, 0.056 * b, -0.016 * b)
-    add(thigh, work ? 'mid' : 'metal', cyl(0.036 * b, 0.09 * b, 0, -A, 0, 'x', 18))
-    if (!work) add(thigh, 'glow', ring(0.026, 0.003, e * 0.046, -A, 0, 'x', 24))
-    const shin = group(thigh, 0, -A, 0)
-    add(shin, plate, slabZ([[-0.034, 0.05], [0.034, 0.05], [0.042, 0.01], [0.03, -0.045], [-0.03, -0.045], [-0.042, 0.01]].map(([x, y]) => [x * b, y]), -0.068 * b, -0.03, 0.012), ...loft(wide([[-0.045, 0.034, 0.034, -0.012], [-0.1, 0.05, 0.05, 0.004], [-0.17, 0.048, 0.048, 0.004], [-0.3, 0.03, 0.03, -0.006], [-0.35, 0.03, 0.03, -0.006]])))
-    add(shin, 'black', ...loft(wide([[0, 0.028, 0.03], [-0.36, 0.022, 0.024], [-B, 0.024, 0.026]])))
-    if (work) { band(shin, -0.2, 0.05 * b, 0.05 * b, 0.003 * b); add(shin, 'metal', rod([e * 0.02, -0.2, 0.085], [e * 0.02, -0.37, 0.06], 0.009, 8)) }
-    else add(shin, 'accent', slab([[0.0, -0.08], [0.03, -0.1], [0.02, -0.24], [0.004, -0.26]], e * 0.04, e * 0.0515, 0.003))
-    const foot = group(shin, 0, -B, 0)
-    add(foot, plate, slab([[-0.15, -F + 0.012], [-0.145, -F + 0.035], [-0.05, 0.005], [0.03, 0.01], [0.06, -F + 0.04], [0.06, -F + 0.012]], -0.044 * b, 0.044 * b, 0.014))
-    add(foot, 'black', slab([[-0.155, -F], [0.066, -F], [0.066, -F + 0.02], [-0.15, -F + 0.02]], -0.05 * b, 0.05 * b, 0.005), cyl(0.028, 0.078 * b, 0, -0.004, 0.01, 'x', 16))
-    if (work) add(foot, 'accent', ...both((s) => ring(0.026, 0.006, s * 0.058, -F + 0.034, 0.036, 'x', 18)), box(0.1, 0.012, 0.006, 0, -F + 0.028, -0.152))
-    else add(foot, 'glow', ring(0.02, 0.003, e * 0.042, -0.004, 0.01, 'x', 20))
-    return { thigh, shin, foot, i }
-  })
-  const SX = work ? 0.3 : 0.222
-  const arms = [-1, 1].map((i) => {
-    const e = i as 1 | -1, up = group(chest, i * SX, 0.33, 0)
-    add(up, 'black', plain(new T.IcosahedronGeometry(0.056 * b, 1)), ...loft(wide([[-0.02, 0.034, 0.038], [-AU, 0.03, 0.032]])), rod([e * -0.1, 0.0, 0], [0, 0, 0], 0.03, 10))
-    // The big shoulder plate
-    add(up, plate, hull([[-0.045, 0.085, -0.055], [-0.045, 0.085, 0.055], [0.03, 0.09, -0.06], [0.03, 0.09, 0.06], [0.082, 0.03, -0.068], [0.082, 0.03, 0.068], [0.088, -0.06, -0.05], [0.088, -0.06, 0.05], [0.06, -0.11, -0.03], [0.06, -0.11, 0.03], [0.02, 0.02, -0.07], [0.02, 0.02, 0.07]].map(([x, y, z]) => [e * x * b, y * (work ? 1.15 : 1), z * b])))
-    if (work) add(up, 'accent', hull([[-0.03, 0.09, -0.05], [-0.03, 0.09, 0.05], [0.032, 0.094, -0.055], [0.032, 0.094, 0.055], [0.086, 0.032, -0.062], [0.086, 0.032, 0.062], [0.05, 0.03, 0], [0, 0.06, 0]].map(([x, y, z]) => [e * x * b, y * 1.15 + 0.002, z * b])))
-    else add(up, 'black', ...slashes(3, 0.012, onX(e * 0.0895, -0.012, 0)))
-    add(up, plate, ...loft(wide([[-0.1, 0.034, 0.036], [-0.14, 0.041, 0.043], [-0.215, 0.034, 0.035]])))
-    if (work) add(up, 'accent', ...loft([[-0.15, 0.064, 0.067], [-0.19, 0.06, 0.062]]))
-    add(up, work ? 'mid' : 'metal', cyl(0.032 * b, 0.066 * b, 0, -AU, 0, 'x', 16))
-    if (!work) add(up, 'glow', ring(0.02, 0.003, e * 0.034, -AU, 0, 'x', 20))
-    const low = group(up, 0, -AU, 0)
-    add(low, plate, ...loft(wide([[-0.03, 0.03, 0.032], [-0.07, 0.042, 0.044], [-0.16, 0.036, 0.038], [-0.215, 0.026, 0.028]])))
-    band(low, -0.11, 0.043 * b, 0.045 * b)
-    add(low, 'black', cyl(0.022, 0.05, 0, -AF + 0.035, 0, 'y', 12), ...loft([[-AF + 0.012, 0.016, 0.03], [-AF - 0.03, 0.019, 0.036], [-AF - 0.055, 0.015, 0.034]]), ...[-1.5, -0.5, 0.5, 1.5].flatMap((n) => [rod([0, -AF - 0.05, n * 0.017], [-e * 0.004, -AF - 0.085, n * 0.018], 0.0085, 6), rod([-e * 0.004, -AF - 0.085, n * 0.018], [-e * 0.014, -AF - 0.115, n * 0.017], 0.0075, 6)]), rod([-e * 0.012, -AF - 0.015, -0.03], [-e * 0.03, -AF - 0.05, -0.048], 0.0095, 6))
-    add(low, under === 'black' ? 'dark' : 'mid', ...loft([[-AF + 0.008, 0.02, 0.034], [-AF - 0.026, 0.022, 0.039]], 0.3))
-    return { up, low, i }
-  })
-  k.build()
+/** Walking, carrying and stooping for a figure off the drawing board, worked out from its own resting pose. */
+function walker(k: Kit, x: Figure, S: number, wide: number) {
+  mount(k, x, S)
+  const j = x.joints, at = x.at, dir = (p: string, q: string): [number, number] => [Math.hypot(at[p].y - at[q].y, at[q].z - at[p].z), Math.atan2(at[q].z - at[p].z, at[p].y - at[q].y)]
+  const [A, a0] = dir('legR', 'shinR'), [B, s0] = dir('shinR', 'footR'), k0 = s0 - a0, F = at.footR.y, HIP = at.legR.y, REST = at.footR.z - at.legR.z, up0 = at.hips.y - HIP
   let phase = 0, amp = 0, turn = 0, carry = 0, stoop = 0
   return (s: Motion) => {
-    const speed = Math.abs(s.v) * U, S = 0.42
+    const speed = Math.abs(s.v) * U, L = 0.42
     amp = ease(amp, Math.min(1, speed / 0.4), s.dt, 8)
     turn = ease(turn, Math.min(1, Math.abs(s.w) / 60), s.dt, 8)
-    phase += (Math.max(speed, Math.abs(s.w) * 0.006) * s.dt * Math.sign(s.v || 1)) / (S * 2)
+    phase += (Math.max(speed, Math.abs(s.w) * 0.006) * s.dt * Math.sign(s.v || 1)) / (L * 2)
     carry = ease(carry, s.hold > 0 ? 1 : 0, s.dt, 6)
     stoop = ease(stoop, s.held, s.dt, 9)
-    const reach = Math.max(carry, stoop), low = stoop * 0.34
-    const bob = Math.cos(phase * PI * 4) * 0.016 * amp
-    const y = A + B + F - 0.03 - 0.02 - low + bob + (1 - amp) * Math.sin(s.t * 1.5) * 0.003
-    hips.position.set(Math.sin(phase * PI * 2) * 0.018 * Math.max(amp, turn), y + 0.03, low * 0.35)
-    hips.rotation.y = Math.sin(phase * PI * 2) * 0.09 * amp
-    chest.rotation.set(-0.05 * amp - stoop * 0.62, -Math.sin(phase * PI * 2) * 0.16 * amp * (1 - reach), 0)
-    head.rotation.set(stoop * 0.3 + carry * -0.12, (1 - amp) * (1 - stoop) * Math.sin(s.t * 0.6) * 0.16, 0)
-    for (const g of legs) {
-      const [f, l] = stride(phase + (g.i > 0 ? 0.5 : 0))
-      const fore = f * S * amp + low * 0.35, up = l * (0.11 * amp + 0.05 * turn * (1 - amp))
-      const [a, k] = bend(fore, y - F - up, A, B, 1)
-      g.thigh.rotation.x = a
-      g.shin.rotation.x = k
-      g.foot.rotation.x = -a - k + (l ? -0.25 * amp * (f < 0 ? 1 : -0.6) : 0)
-    }
-    for (const g of arms) {
-      const swing = Math.sin((phase + (g.i > 0 ? 0 : 0.5)) * PI * 2) * 0.5 * amp
-      g.up.rotation.x = (swing + 0.06) * (1 - reach) + reach * (0.62 + stoop * 0.5)
-      g.up.rotation.z = g.i * 0.1 * (1 - reach) - g.i * 0.1 * reach
-      g.low.rotation.x = (0.28 + Math.max(0, swing) * 0.6) * (1 - reach) + reach * (0.95 - stoop * 0.7)
-      g.low.rotation.z = -g.i * 0.16 * reach
+    const reach = Math.max(carry, stoop), low = stoop * 150, wave = Math.sin(phase * PI * 2)
+    const y = HIP - 8 * amp - low + Math.cos(phase * PI * 4) * 9 * amp + (1 - amp) * Math.sin(s.t * 1.5) * 1.2
+    j.hips.position.set(-wave * 10 * Math.max(amp, turn), y + up0, at.hips.z - low * 0.35)
+    j.hips.rotation.y = wave * 0.08 * amp
+    j.chest.rotation.set(0.05 * amp + stoop * 0.62, -wave * 0.15 * amp * (1 - reach), 0)
+    j.head.rotation.set(-stoop * 0.3 + carry * 0.12, (1 - amp) * (1 - stoop) * Math.sin(s.t * 0.6) * 0.16, 0)
+    // Facing +Z here, so the left of the drawing is the robot's right
+    for (const [n, off] of [['R', 0], ['L', 0.5]] as const) {
+      const [f, l] = stride(phase + off), fore = (f * L * amp) / S + low * 0.35, up = (l * (0.11 * amp + 0.05 * turn * (1 - amp))) / S
+      const [a, b] = bend(fore + REST, y - F - up, A, B, 1)
+      j[`leg${n}`].rotation.x = a0 - a
+      j[`shin${n}`].rotation.x = k0 - b
+      j[`foot${n}`].rotation.x = a + b - a0 - k0 + (l ? 0.25 * amp * (f < 0 ? 1 : -0.6) : 0)
+      const swing = Math.sin((phase + off + 0.5) * PI * 2) * 0.46 * amp, e = n === 'R' ? 1 : -1
+      j[`arm${n}`].rotation.set(-(swing + 0.02) * (1 - reach) - reach * (0.7 + stoop * 0.5), 0, e * (-wide * (1 - reach) - 0.3 * reach))
+      j[`fore${n}`].rotation.x = -Math.max(0, swing) * 0.6 * (1 - reach) - reach * (0.62 - stoop * 0.6)
+      j[`fore${n}`].rotation.z = -e * 0.2 * reach
     }
   }
 }
+
+/** H-01 at home and X-01 on the factory floor, both from their drawings. */
+const humanoid = (k: Kit) => walker(k, makeHome(k.low), 0.00197, 0)
+const worker = (k: Kit) => walker(k, makeExo(true, k.low), 0.00197, 0.06)
 
 // ---------- A-01 factory arm ----------
 export const SHOULDER = 30 * U
@@ -436,9 +361,9 @@ function mower(k: Kit) {
 
 /** The colour each unit was designed in, and the colour of its lamps. */
 const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#d9dcdf', '#e4f3ff'], dog: ['#f5a300', '#ffa200'], drone: ['#f59a00', '#ff9a00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
-const MAKE = { drone, dog, humanoid: (k: Kit) => humanoid(k), worker: (k: Kit) => humanoid(k, true), arm, courier, cleaner, mower }
+const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
-  const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
+  const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, kind === 'worker' || kind === 'humanoid' ? 38 : undefined), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
   return {
     root: k.root, parts: noParts(), wheels: [], tick,
     setFinish: (hex) => void k.m.accent.color.set(!hex || hex === ORIGINAL ? paint : hex),

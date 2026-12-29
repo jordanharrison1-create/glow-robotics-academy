@@ -8,7 +8,7 @@ import type { Geo } from './kit.ts'
 /** Roughness, metalness, how much the paint has worn at the edges, how much dirt it holds. */
 export type Finish = [number, number, number, number]
 export const FINISH = {
-  paint: [0.42, 0.12, 0.75, 0.5], satin: [0.5, 0.3, 0.55, 0.5], gloss: [0.26, 0.05, 0.3, 0.25], metal: [0.3, 0.92, 0, 0.45], cast: [0.6, 0.55, 0.35, 0.7],
+  paint: [0.42, 0.12, 0.75, 0.5], satin: [0.48, 0.3, 0.45, 0.5], gloss: [0.26, 0.05, 0.3, 0.25], metal: [0.3, 0.92, 0, 0.45], cast: [0.6, 0.55, 0.35, 0.7],
   rubber: [0.86, 0, 0, 0.6], plastic: [0.56, 0.02, 0, 0.35], decal: [0.6, 0, 0, 0.3],
 } satisfies Record<string, Finish>
 
@@ -96,6 +96,17 @@ export function dress(g: Geo, finish: Finish, sharp = 0.9, digits = 4): Geo {
       surf.set(finish, (t + j) * 4)
     }
   }
+  // Faces that meet at a shallow angle are one curved surface, so they are shaded as one
+  const at = new Map<number, number[]>(), nor = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) { const l = at.get(id[i]); if (l) l.push(i); else at.set(id[i], [i]) }
+  for (let i = 0; i < n; i++) {
+    const t = i - (i % 3)
+    let x = 0, y = 0, z = 0
+    for (const j of at.get(id[i])!) { const o = j - (j % 3); if (dot(o, t) > 0.86) { x += fn[o]; y += fn[o + 1]; z += fn[o + 2] } }
+    const l = Math.hypot(x, y, z) || 1
+    nor[i * 3] = x / l; nor[i * 3 + 1] = y / l; nor[i * 3 + 2] = z / l
+  }
+  g.setAttribute('normal', new T.BufferAttribute(nor, 3))
   g.setAttribute('edge', new T.BufferAttribute(edge, 3))
   g.setAttribute('out_', new T.BufferAttribute(out, 3))
   g.setAttribute('surf', new T.BufferAttribute(surf, 4))
@@ -104,7 +115,7 @@ export function dress(g: Geo, finish: Finish, sharp = 0.9, digits = 4): Geo {
 
 /** The painted metal itself. `unit` is how many scene units make 10 cm, so scratches are the same size on every robot. */
 export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}) {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...more })
+  const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...more })
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grain() }
     s.uniforms.unit = { value: unit }
