@@ -62,6 +62,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       const canvas = document.createElement('canvas')
       canvas.setAttribute('aria-hidden', 'true')
       const w = new m.World(canvas, site, level, { finish, part: look.part })
+      if (world.current) w.view = world.current.view
       b.querySelectorAll('canvas').forEach((c) => c.remove())
       world.current?.dispose()
       b.prepend(canvas)
@@ -150,7 +151,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
         gate = 0
       }
       if (busy) idle = now
-      motor(busy && s ? s.v + (Math.abs(s.w) > 5 ? 14 : 0) : 0)
+      motor(busy && s ? Math.abs(s.v) + (Math.abs(s.w) > 5 ? 14 : 0) : 0, site.robot ?? 'rover', busy && !!s && s.z > 0.3)
       const ghosts = l.ghosts.filter((g) => g.site === site)
       const w = world.current
       let moving = false
@@ -159,9 +160,12 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
         w.mode = m === 'auto' ? (busy && s && s.t > 0.3 && site.w > 120 && site.robot !== 'arm' ? 'follow' : 'site') : m
         if (s) {
           if (r.at !== null) { w.showTrail((l.whole ?? s).trace); events = s.events.length }
-          w.setPose({ x: s.x, y: s.y, h: s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen, z: s.z, reach: s.reach, stance: s.stance, hold: s.held?.size ?? 0, stoop: s.hands === null ? 0 : Math.max(0.12, 1 - s.hands / 27), under: site.robot === 'drone' || site.robot === 'arm' ? s.below(s.x, s.y, s.held) : 0 })
-          if (s.items.length) w.setThings(s.items, s.held ? s.items.indexOf(s.held) : -1)
-          w.setSolids(s.solids)
+          // Draw between the last two steps: the engine works at 50 a second and screens at 60, 90 or 120
+          const a = l.was?.of === s ? l.was : null, k = a ? l.part : 1, mix = (p: number, q: number) => (Math.abs(q - p) > 30 ? q : p + (q - p) * k)
+          w.setPose({ x: a ? mix(a.x, s.x) : s.x, y: a ? mix(a.y, s.y) : s.y, h: a ? mix(a.h, s.h) : s.h, d: s.distance, v: s.v, light: s.light, screen: s.screen, z: a ? mix(a.z, s.z) : s.z, reach: a ? mix(a.reach, s.reach) : s.reach, stance: s.stance, hold: s.held?.size ?? 0, stoop: s.hands === null ? 0 : Math.max(0.12, 1 - s.hands / 27), under: site.robot === 'drone' || site.robot === 'arm' ? s.below(s.x, s.y, s.held) : 0 })
+          if (s.items.length) w.setThings(a && a.items.length === s.items.length * 3 ? s.items.map((t, i) => ({ x: mix(a.items[i * 3], t.x), y: mix(a.items[i * 3 + 1], t.y), z: mix(a.items[i * 3 + 2], t.z) })) : s.items, s.held ? s.items.indexOf(s.held) : -1)
+          let n = 0
+          w.setSolids(a?.solids.length ? s.solids.map((o) => (o.move ? { ...o, x: mix(a.solids[n++], o.x), y: mix(a.solids[n++], o.y) } : o)) : s.solids)
           if (s.lawnTotal && (s.mown !== cutAt && (frames % 6 === 0 || !busy))) {
             w.setCut(s.lawn)
             cutAt = s.mown
@@ -193,9 +197,45 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   useEffect(() => { wonRef.current = won; wake.current() }, [won])
   useEffect(() => wake.current(), [run.state, run.index, run.at, mode, ready, gap])
 
+  // Drag to look round, pinch or scroll to come closer, tap twice to put it back
+  const [turned, setTurned] = useState(false)
+  const [tip, setTip] = useState(() => !ls.get('glow-looked'))
+  const by = useRef(new Map<number, [number, number]>())
+  const orbit = (x: number, y: number, z = 1) => { const w = world.current; if (!w || course) return; w.orbit(x, y, z); setTurned(w.turnedBy); if (tip) { setTip(false); ls.set('glow-looked', '1') } wake.current() }
+  const back = () => { const w = world.current; if (w) { w.view = { yaw: 0, pitch: 0, zoom: 1 }; setTurned(false); wake.current() } }
+  useEffect(back, [mode, site])
+  useEffect(() => {
+    const b = box.current
+    if (!b || flat || course || bare) return
+    const wheel = (e: WheelEvent) => { if (!(e.target as HTMLElement).closest('canvas')) return; if (!e.ctrlKey && !b.closest('.lab')) return; e.preventDefault(); orbit(0, 0, Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.003)) }
+    b.addEventListener('wheel', wheel, { passive: false })
+    return () => b.removeEventListener('wheel', wheel)
+  }, [flat, !!course, bare]) // eslint-disable-line react-hooks/exhaustive-deps
+  const looks = flat || course || bare ? {} : {
+    onPointerDown: (e: React.PointerEvent) => { if (!(e.target as HTMLElement).closest('canvas')) return; e.currentTarget.setPointerCapture(e.pointerId); by.current.set(e.pointerId, [e.clientX, e.clientY]) },
+    onPointerMove: (e: React.PointerEvent) => {
+      const m = by.current, p = m.get(e.pointerId)
+      if (!p) return
+      const dx = e.clientX - p[0], dy = e.clientY - p[1], other = [...m].find(([id]) => id !== e.pointerId)?.[1]
+      if (other) {
+        const was = Math.hypot(p[0] - other[0], p[1] - other[1]), is = Math.hypot(e.clientX - other[0], e.clientY - other[1])
+        orbit(-dx * 0.002, dy * 0.002, Math.max(0.8, Math.min(1.25, was / Math.max(20, is))))
+      } else orbit(-dx * 0.0065, dy * 0.005)
+      p[0] = e.clientX
+      p[1] = e.clientY
+    },
+    onPointerUp: (e: React.PointerEvent) => void by.current.delete(e.pointerId),
+    onPointerCancel: (e: React.PointerEvent) => void by.current.delete(e.pointerId),
+    onDoubleClick: (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest('canvas')) back() },
+  }
+  const arrows = (e: React.KeyboardEvent) => {
+    const k = ({ ArrowLeft: [-0.16, 0, 1], ArrowRight: [0.16, 0, 1], ArrowUp: [0, 0.1, 1], ArrowDown: [0, -0.1, 1], '+': [0, 0, 0.88], '=': [0, 0, 0.88], '-': [0, 0, 1.14] } as Record<string, [number, number, number]>)[e.key]
+    if (k) { e.preventDefault(); orbit(...k) }
+  }
+
   const cells: [string, string][] = site.robot && CELLS[site.robot] ? CELLS[site.robot]! : site.kind === 'garden' ? [['distance', 'Distance'], ['colour', 'Colour'], ['mowed', 'Mowed'], ['heading', 'Heading']] : [['distance', 'Distance'], ['colour', 'Colour'], ['speed', 'Speed'], ['heading', 'Heading']]
   return (
-    <div className={`stage ${flat ? 'flat' : ''} ${compact ? 'compact' : ''} ${dim ? 'dim' : ''} k-${site.kind}`} ref={box}>
+    <div className={`stage ${flat ? 'flat' : ''} ${compact ? 'compact' : ''} ${dim ? 'dim' : ''} k-${site.kind}${flat || course || bare ? '' : ' looks'}`} ref={box} {...looks}>
       {flat ? <SiteMap ref={map} site={site} finish={finish} /> : <SiteMap site={site} robot={false} className="sr" />}
       {!flat && !ready && <div className="stage-wait"><span className="spin" />Loading the site</div>}
       {!bare && <>
@@ -205,10 +245,12 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       </div>
       <div className="stage-tools">
         {!flat && (
-          <button onClick={() => setMode(mode === 'auto' ? 'chase' : mode === 'chase' ? 'eye' : mode === 'eye' ? 'follow' : mode === 'follow' ? 'top' : mode === 'top' ? 'site' : 'auto')} aria-label={`Camera: ${mode === 'auto' ? 'automatic' : mode === 'site' ? 'whole site' : mode === 'top' ? 'from above' : mode === 'chase' ? 'behind the robot' : mode === 'eye' ? 'what the robot sees' : 'close up'}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>
+          <button onKeyDown={arrows} onClick={() => setMode(mode === 'auto' ? 'chase' : mode === 'chase' ? 'eye' : mode === 'eye' ? 'follow' : mode === 'follow' ? 'top' : mode === 'top' ? 'site' : 'auto')} aria-label={`Camera: ${mode === 'auto' ? 'automatic' : mode === 'site' ? 'whole site' : mode === 'top' ? 'from above' : mode === 'chase' ? 'behind the robot' : mode === 'eye' ? 'what the robot sees' : 'close up'}. Tap to change, or use the arrow keys, plus and minus to look round.`} title="Change camera. Drag the picture to look round"><Icon id="camera" /></button>
         )}
+        {turned && !flat && <button onClick={back} aria-label="Put the view back" title="Put the view back"><Icon id="undo" /></button>}
         {!fail && <button className="mono" onClick={() => setSettings({ view: flat ? '3d' : '2d' })} aria-label={flat ? 'Switch to 3D view' : 'Switch to flat view'}>{flat ? '3D' : '2D'}</button>}
       </div>
+      {tip && ready && !flat && !compact && !course && run.state === 'idle' && <p className="look-tip" aria-hidden="true">Drag to look round. Pinch or scroll to zoom.</p>}
       <div className="tel" ref={tel} role="group" aria-label="Live readings">
         {cells.map(([k, n]) => <div key={k}><small>{n}</small><b className="mono" data-k={k}>--</b></div>)}
       </div>

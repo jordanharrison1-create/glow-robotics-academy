@@ -45,28 +45,41 @@ function noise(len: number, freq: number, vol: number) {
   } catch { /* no sound on this device */ }
 }
 
-// The motors: one quiet note that rises with speed and stops when the robot does.
-let hum: { o: OscillatorNode; g: GainNode; f: BiquadFilterNode } | null = null
-export function motor(speed: number) {
-  const v = Math.min(1, Math.abs(speed) / 40)
+// The motors. Wheels hum, rotors buzz whenever the drone is up, joints whine, and things with legs have footsteps.
+type Voice = { wave: OscillatorType; low: number; high: number; cut: number; vol: number; step?: number }
+const WHEELS: Voice = { wave: 'sawtooth', low: 58, high: 132, cut: 420, vol: 0.022 }
+const VOICE: Record<string, Voice> = {
+  rover: WHEELS, courier: { ...WHEELS, low: 74, high: 150, cut: 360, vol: 0.018 }, mower: { ...WHEELS, wave: 'square', low: 64, high: 92, cut: 300, vol: 0.02 },
+  drone: { wave: 'sawtooth', low: 168, high: 214, cut: 900, vol: 0.013 }, cleaner: { wave: 'triangle', low: 236, high: 262, cut: 700, vol: 0.02 }, arm: { wave: 'sawtooth', low: 118, high: 240, cut: 620, vol: 0.013 },
+  dog: { wave: 'sawtooth', low: 120, high: 190, cut: 380, vol: 0.006, step: 8 }, humanoid: { wave: 'sawtooth', low: 104, high: 160, cut: 340, vol: 0.005, step: 11 }, worker: { wave: 'sawtooth', low: 84, high: 128, cut: 300, vol: 0.007, step: 11 },
+}
+let hum: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode; kind: string } | null = null
+let gone = 0, stepAt = 0
+/** Called every frame with the speed in cm/s. `up` is true while a robot is off the ground. */
+export function motor(speed: number, kind = 'rover', up = false) {
+  const v = Math.min(1, Math.abs(speed) / 40), now = performance.now(), dt = Math.min(0.1, (now - stepAt) / 1000), k = VOICE[kind] ?? WHEELS
+  stepAt = now
   if (!settings.get().sound || !ctx) {
     if (hum) hum.g.gain.value = 0
     return
   }
+  if (k.step && v && (gone += Math.abs(speed) * dt) > k.step) { gone = 0; noise(0.06, kind === 'dog' ? 700 : 380, kind === 'worker' ? 0.05 : 0.03) }
+  const on = kind === 'drone' ? up : v > 0
   try {
     if (!hum) {
-      if (!v) return
-      const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter()
-      o.type = 'sawtooth'
+      if (!on) return
+      const a = ctx.createOscillator(), b = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter()
       f.type = 'lowpass'
-      f.frequency.value = 420
       g.gain.value = 0
-      o.connect(f).connect(g).connect(ctx.destination)
-      o.start()
-      hum = { o, g, f }
+      for (const o of [a, b]) { o.connect(f); o.start() }
+      f.connect(g).connect(ctx.destination)
+      hum = { a, b, g, f, kind: '' }
     }
-    hum.o.frequency.setTargetAtTime(58 + v * 74, ctx.currentTime, 0.06)
-    hum.g.gain.setTargetAtTime(v ? 0.012 + v * 0.01 : 0, ctx.currentTime, 0.05)
+    if (hum.kind !== kind) { hum.kind = kind; hum.a.type = hum.b.type = k.wave; hum.f.frequency.value = k.cut }
+    const note = k.low + (k.high - k.low) * v
+    hum.a.frequency.setTargetAtTime(note, ctx.currentTime, 0.06)
+    hum.b.frequency.setTargetAtTime(note * 1.013 + 1, ctx.currentTime, 0.08) // a hair apart, like two real motors
+    hum.g.gain.setTargetAtTime(on ? k.vol * (0.3 + 0.3 * v) : 0, ctx.currentTime, 0.05)
   } catch { /* no sound on this device */ }
 }
 /** Browsers only allow sound after a tap, so Run wakes it up. */

@@ -7,6 +7,10 @@ import { beep } from '../ui/sound.ts'
 // Plays a simulation in real time: run, pause, step, slow and fast. The picture calls tick() once a
 // frame; the engine always moves in the same fixed steps, so speed never changes the result.
 
+/** Where everything was one step ago, so the picture can glide between steps on any screen. */
+export type Was = { of: object; x: number; y: number; h: number; z: number; reach: number; items: number[]; solids: number[] }
+export const wasAt = (s: Sim): Was => ({ of: s, x: s.x, y: s.y, h: s.h, z: s.z, reach: s.reach, items: s.items.flatMap((i) => [i.x, i.y, i.z]), solids: s.solids.flatMap((o) => (o.move ? [o.x, o.y] : [])) })
+
 export type RunState = 'idle' | 'running' | 'paused' | 'done'
 export type Run = ReturnType<typeof useRun>
 
@@ -18,7 +22,7 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
   /** The moment being looked at after a run, in seconds, or null when nobody has gone back. */
   const [at, setAt] = useState<number | null>(null)
   const site = sites[Math.min(index, sites.length - 1)]
-  const live = useRef({ sim: null as Sim | null, over: null as Sim | null, whole: null as Sim | null, ghosts: [] as Sim[], acc: 0, checks: 0, stepFrom: -1, prog: null as Program | null, sim0: {} as SimOptions, ghostProgs: [] as Program[], beeps: 0, version: 0 })
+  const live = useRef({ sim: null as Sim | null, over: null as Sim | null, whole: null as Sim | null, ghosts: [] as Sim[], acc: 0, checks: 0, stepFrom: -1, prog: null as Program | null, sim0: {} as SimOptions, ghostProgs: [] as Program[], beeps: 0, version: 0, was: null as Was | null, part: 1 })
   const onEnd = useRef(opt.onEnd)
   onEnd.current = opt.onEnd
   const stop = useMemo(() => (opt.goal ? stopEarly(opt.goal) : undefined), [opt.goal])
@@ -77,10 +81,12 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
     if (!l.sim) return
     const whole = (l.whole ??= l.sim)
     let s = l.sim
+    if (!quiet) l.was = null
     if (t >= whole.t - DT / 2) s = whole
     else {
       if (s === whole || s.t > t + DT / 2) s = new Sim(whole.site, l.prog!, { maxTime, ...l.sim0 })
-      while (s.t < t - DT / 2 && s.status === 'running') s.step()
+      while (s.t < t - DT / 2 && s.status === 'running') { if (quiet) l.was = wasAt(s); s.step() }
+      l.part = quiet ? Math.max(0, Math.min(1, (t - s.t) / DT + 0.5)) : 1
     }
     l.sim = s
     if (quiet) return
@@ -109,6 +115,7 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
     let ended = false
     while (l.acc >= DT && !ended) {
       l.acc -= DT
+      if (l.acc < DT) l.was = wasAt(s) // only the last step of a frame is ever drawn
       s.step()
       for (const g of l.ghosts) g.step()
       if (stop && ++l.checks % 25 === 0 && stop(s)) ended = true
@@ -120,6 +127,7 @@ export function useRun(sites: Site[], opt: { goal?: Goal; onEnd?: (s: Sim, i: nu
         break
       }
     }
+    l.part = ended || stateRef.current === 'paused' ? 1 : l.acc / DT
     const b = s.events.reduce((n, e) => n + (e.type === 'beep' ? 1 : 0), 0)
     if (b > l.beeps) beep()
     l.beeps = b

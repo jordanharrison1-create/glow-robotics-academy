@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course } from '../../../content/drive.ts'
 import { Drive } from '../../../engine/drive.ts'
 import { DT, type Sample, type Sim, type Stick } from '../../../engine/sim.ts'
-import type { Run } from '../../lab/useRun.ts'
+import { wasAt, type Run, type Was } from '../../lab/useRun.ts'
 import { ls } from '../../store.ts'
 import { chime, thud, tick as click } from '../../ui/sound.ts'
 import { Controls } from './controls.ts'
@@ -37,7 +37,7 @@ export function useDrive(c: Course, onOver: (d: Drive) => void) {
   const drive = useRef<Drive>(null as never)
   drive.current ??= new Drive(c)
   const controls = useMemo(() => new Controls(c.kind), [c.kind])
-  const live = useRef({ sim: null as Sim | null, whole: null as Sim | null, ghosts: [] as unknown[], version: 0, acc: 0, bumps: 0 })
+  const live = useRef({ sim: null as Sim | null, whole: null as Sim | null, ghosts: [] as unknown[], version: 0, acc: 0, bumps: 0, was: null as Was | null, part: 1 })
   const best = useRef<Saved | null>(null)
   const echo = useRef<Echo | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -81,9 +81,11 @@ export function useDrive(c: Course, onOver: (d: Drive) => void) {
     const stick = controls.read(), hands = (globalThis as { glowHands?: (d: Drive) => Stick }).glowHands // the browser tests drive with this
     while (l.acc >= DT && !d.over) {
       l.acc -= DT
+      if (l.acc < DT) l.was = wasAt(d.sim)
       if (d.step(hands?.(d) ?? stick) >= 0 && !d.over) chime()
     }
-    echo.current?.to(d.sim.t)
+    l.part = d.over ? 1 : l.acc / DT
+    echo.current?.to(d.sim.t - (1 - l.part) * DT)
     if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); try { navigator.vibrate?.(35) } catch { /* not on this device */ } }
     if (d.over) { go('over'); over.current(d) }
   }, [controls])

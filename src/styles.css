@@ -825,3 +825,7 @@ p.big { font-size: 1.5rem; margin-bottom: 8px; font-family: var(--display) } .so
 a.folder-top { text-decoration: none } .ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px } .ticks li { margin: 0; display: flex; gap: 10px; align-items: baseline } .ticks .icon { flex: none; translate: 0 3px } .folder-top .btn { justify-self: start }
 .cover { justify-self: end; margin-right: -24px } @media (min-width: 800px) { .cover { margin-right: -44px } }
 @media (max-height: 480px) { body:has(.ph-over) .top, body:has(.ph-ready) .top { display: none } .drive.ph-over, .drive.ph-ready { height: 100dvh } .drive-card.over { width: min(620px, calc(100% - 24px)); grid-template-columns: 1fr 1.2fr; gap: 8px 22px } .drive-card.over .as-code { grid-column: 2; grid-row: 1 / 4; border: 0; padding: 0 } .drive-card.over pre { display: none } .drive-card.over > .row { align-content: end } }
+
+/* Looking round a 3D site by hand */
+.looks canvas { cursor: grab; touch-action: pan-y } .looks canvas:active { cursor: grabbing } .lab .looks canvas { touch-action: none }
+.look-tip { position: absolute; left: 10px; top: 42px; margin: 0; padding: 5px 10px; border-radius: 3px; background: #14171bc4; color: #f4f4f2; font-size: .85rem; pointer-events: none }

@@ -73,6 +73,21 @@ async function flows() {
   await s.locator('.runbar .main').tap()
   await s.locator('.result.ok').waitFor({ timeout: 25000 })
   say(true, 'a whole program is built and passed by touch, with no dragging')
+  {
+    const l = await open({ viewport: { width: 1100, height: 700 } }, { view: '3d' })
+    await go(l, 'level-m3-long')
+    await l.locator('.stage canvas').waitFor({ timeout: 30000 })
+    const reset = l.getByRole('button', { name: 'Put the view back' }), b = (await l.locator('.stage').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2
+    const none = (await reset.count()) === 0
+    await l.mouse.move(x, y); await l.mouse.down(); await l.mouse.move(x + 60, y - 20, { steps: 4 }); await l.mouse.up()
+    await reset.click()
+    await l.waitForTimeout(100)
+    const back = (await reset.count()) === 0
+    await l.getByRole('button', { name: /^Camera/ }).focus()
+    await l.keyboard.press('ArrowLeft')
+    say(none && back && (await reset.count()) === 1, 'a 3D site turns by dragging or with the arrow keys, and goes back with one tap')
+    await l.close()
+  }
   say(!!(await s.locator('.lab [aria-live]').innerText()).match(/drove|turned/i), 'the run is described in words for screen readers', (await s.locator('.lab [aria-live]').innerText()).slice(0, 90))
   await s.waitForTimeout(2600)
   await go(t, 'teacher-class'); await t.reload(); await t.waitForTimeout(900)

@@ -7,6 +7,7 @@ import type { Site } from '../../engine/types.ts'
 import { robotOf, twoLegs } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
+import { crown, skin, skinOf } from './surface.ts'
 import { Batch, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
 import { makeFamily, STAND } from './family.ts'
@@ -131,12 +132,12 @@ function floorCanvas(site: Site, low: boolean) {
   if (site.kind === 'warehouse' || site.kind === 'port') {
     joints(site.kind === 'port' ? 50 : 40, 'rgba(8,12,20,.4)', 0.25)
     // Tyre marks and scuffs from years of forklifts
-    for (let i = 0; i < 26; i++) {
-      g.strokeStyle = `rgba(5,8,14,${0.05 + R() * 0.1})`
-      g.lineWidth = px * (0.8 + R() * 1.4)
-      g.beginPath()
-      g.arc(R() * c.width, R() * c.height, (14 + R() * 60) * px, R() * 6, R() * 6 + 0.7)
-      g.stroke()
+    for (let i = 0; i < 14; i++) {
+      // Two tyres side by side, on a wide gentle curve
+      const x = R() * c.width, y = R() * c.height, r = (60 + R() * 120) * px, a = R() * 6.283, l = 0.25 + R() * 0.4, dark = 0.03 + R() * 0.05
+      g.strokeStyle = `rgba(5,8,14,${dark})`
+      g.lineWidth = px * (1.2 + R() * 0.8)
+      for (const e of [0, 9 * px]) { g.beginPath(); g.arc(x - Math.cos(a) * r, y - Math.sin(a) * r, r + e, a - l / 2, a + l / 2); g.stroke() }
     }
   }
   if (site.kind === 'farm' && site.floor === 'grey') {
@@ -286,6 +287,7 @@ export class World {
   private puff = 0
   private lastV = 0
   private tilt = 0
+  private lean = 0
   private ratio = 1
 
   constructor(canvas: HTMLCanvasElement, site: Site, level: Level, opt: { finish?: string; part?: string; keep?: boolean } = {}) {
@@ -386,14 +388,15 @@ export class World {
     const set: Dress = { site: s, b, W, H, R, low, add: (o) => this.scene.add(o), life: (m) => { this.movers.push(m); m(4, 0) } }
 
     // Ground around the site, then the site's own floor
-    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), this.mat(low, night ? '#26332b' : look.ground, 0.95))
+    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), skin(this.mat(low, night ? '#26332b' : look.ground, 0.95), this.level === 'low' || !look.out ? 'none' : 'ground', false))
     ground.position.y = s.walled ? -0.002 : look.out ? -0.004 : -0.5
     ground.receiveShadow = true
     this.scene.add(ground)
     const tex = new T.CanvasTexture(floorCanvas(s, low))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = low ? 2 : 8
-    const fm = this.mat(low, '#ffffff', look.out ? 1 : s.kind === 'hospital' || s.kind === 'track' ? 0.32 : 0.5, 0.04, { map: tex })
+    const fm = this.mat(low, '#ffffff', look.out ? 1 : s.kind === 'hospital' || s.kind === 'track' ? 0.32 : 0.5, 0.04, { map: tex, ...(low || s.kind === 'track' ? {} : { bumpMap: tex, bumpScale: s.kind === 'home' ? 1.6 : 0.7 }) })
+    if (this.level !== 'low' && !look.out) skin(fm, 'grain', false)
     const floor = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), fm)
     floor.receiveShadow = true
     floor.position.y = 0.002
@@ -538,10 +541,15 @@ export class World {
     }
     for (const [k, l] of b.geos) {
       const [c, ro, me = 0, x = {}] = mats[k]
-      const m = new T.Mesh(mergeGeometries(l), this.mat(low, c, ro, me, x))
+      const m = new T.Mesh(mergeGeometries(l), skin(this.mat(low, c, ro, me, x), this.level === 'low' ? 'none' : skinOf(k), !low))
       m.castShadow = m.receiveShadow = true
       this.scene.add(m)
       l.forEach((g) => g.dispose())
+    }
+    if (b.leaves.length) {
+      const c = crown(b.leaves, !low)
+      this.scene.add(c.mesh)
+      this.movers.push(c.tick)
     }
 
     // Light
@@ -887,7 +895,39 @@ export class World {
     }
     return 1
   }
+  /** How far the person has turned, tipped and zoomed the picture with a finger or the mouse. */
+  view = { yaw: 0, pitch: 0, zoom: 1 }
+  get turnedBy() { return Math.abs(this.view.yaw) > 0.01 || Math.abs(this.view.pitch) > 0.01 || Math.abs(this.view.zoom - 1) > 0.01 }
+  /** Turns the camera round what it is looking at. */
+  orbit(yaw: number, pitch: number, zoom = 1) {
+    const v = this.view
+    v.yaw += yaw
+    v.pitch = Math.max(-1.2, Math.min(1.2, v.pitch + pitch))
+    v.zoom = Math.max(0.28, Math.min(1.5, v.zoom * zoom))
+    this.held = 1
+  }
+  private held = 0
   private aim() {
+    this.place()
+    const v = this.view
+    if (this.party > 0 || !this.turnedBy) return
+    if (this.mode === 'eye') {
+      // From the robot's own seat, turning looks left and right
+      const d = this.lookTo.clone().sub(this.eyeTo), a = Math.atan2(d.x, d.z) + v.yaw, r = Math.hypot(d.x, d.z)
+      this.lookTo.set(this.eyeTo.x + Math.sin(a) * r, this.lookTo.y + v.pitch * r * 0.6, this.eyeTo.z + Math.cos(a) * r)
+      return
+    }
+    // Zooming in goes to the robot, not to the middle of an empty floor
+    if (v.zoom < 1 && this.kind !== 'arm') {
+      const k = Math.min(1, (1 - v.zoom) * 1.5)
+      const dx = (this.px(this.pose.x) - this.lookTo.x) * k, dz = (this.pz(this.pose.y) - this.lookTo.z) * k
+      this.lookTo.x += dx; this.lookTo.z += dz; this.eyeTo.x += dx; this.eyeTo.z += dz
+    }
+    const d = this.eyeTo.clone().sub(this.lookTo), r = d.length() * v.zoom, a = Math.atan2(d.x, d.z) + v.yaw
+    const t = Math.max(0.1, Math.min(1.54, Math.asin(Math.max(-1, Math.min(1, d.y / d.length()))) + v.pitch))
+    this.eyeTo.set(this.lookTo.x + Math.sin(a) * Math.cos(t) * r, Math.max(0.14, this.lookTo.y + Math.sin(t) * r), this.lookTo.z + Math.cos(a) * Math.cos(t) * r)
+  }
+  private place() {
     if (this.party <= 0 && this.mode === 'eye') {
       // What the robot itself sees, from just in front of its own front panel
       const p = this.pose, hd = (-p.h * Math.PI) / 180, x = this.px(p.x), z = this.pz(p.y), k = this.kind
@@ -974,8 +1014,11 @@ export class World {
     this.party = Math.max(0, this.party - dt)
     this.since += dt
     const k = !this.started || this.still ? 1 : 1 - Math.exp(-dt * (this.intro > 0 ? 0.6 + (1 - this.intro) * 3 : this.mode === 'eye' ? 26 : this.mode === 'chase' ? 7.5 : 3.2))
-    this.eye.lerp(this.eyeTo, k)
-    this.look.lerp(this.lookTo, k)
+    // The picture stays with the finger while it is being turned, then settles
+    this.held = Math.max(0, this.held - dt * 3)
+    const kk = this.held > 0 && !this.still ? Math.max(k, 1 - Math.exp(-dt * 22)) : k
+    this.eye.lerp(this.eyeTo, kk)
+    this.look.lerp(this.lookTo, kk)
     this.started = true
     this.camera.position.copy(this.eye)
     if (!this.still) {
@@ -983,7 +1026,12 @@ export class World {
       const v = this.pose.v, acc = dt ? (v - this.lastV) / dt : 0
       this.lastV = v
       this.tilt += (Math.max(-0.05, Math.min(0.05, acc * 0.0009)) - this.tilt) * Math.min(1, dt * 12)
-      if (this.kind === 'rover') this.robot.root.rotation.x = this.tilt
+      if (['rover', 'courier', 'mower'].includes(this.kind)) {
+        // ...and leans out of a turn taken at speed
+        this.lean += (Math.max(-0.035, Math.min(0.035, this.w * v * 0.000012)) - this.lean) * Math.min(1, dt * 9)
+        this.robot.root.rotation.x = this.tilt
+        this.robot.root.rotation.z = this.lean
+      }
       if (busy && Math.abs(v) > 12 && this.kind !== 'drone' && this.kind !== 'cleaner' && (this.puff += dt) > 0.07 && this.level !== 'low') {
         this.puff = 0
         const g = this.site.kind

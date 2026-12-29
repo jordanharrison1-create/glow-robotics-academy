@@ -80,6 +80,13 @@ To add a challenge, add it to `content/levels.ts` with a model answer and three 
 - `Recap.tsx` (`#story`) cuts the student's own saved programs into a short film. Numbers come only from their saved work.
 - "Less movement" in Settings, or the device's own reduced-motion setting, stops all of it. Nothing may depend on movement to be understood.
 
+## Surfaces, gliding and looking round
+
+- `src/three/surface.ts`: every scenery paint in `PAINT` gets a surface from `skinOf` (brick, timber, card, brushed or painted steel, concrete, cloth), worked out in the shader from one small noise picture made in code. The lowest quality level skips it. Leaves are sprays drawn in one call (`crown`); more layers cost a tablet a lot, so mind the counts in `foliage`.
+- The engine takes 50 steps a second. `wasAt` keeps the step before, and `Stage` draws between the two, so movement glides at any screen speed or in slow motion. Never draw the raw step.
+- `World.orbit` turns, tips and zooms on top of any camera. Drag, pinch, scroll, or arrow keys on the camera button. Driving by hand leaves it off.
+- `motor()` in `src/ui/sound.ts` has a voice for each robot, with footsteps for those that walk.
+
 ## Lessons (round seven)
 
 - Module 2 opens with a sequence fault (`m2-fix`: move one block), module 4's own block has a reason to exist (beep and turn, four times), module 7 ends with two faults that hide each other (`m7-two`), module 9 starts by watching a 90 degree mower get stuck at 62%, module 10 starts with an interview (`content/people.ts`, `src/student/Meet.tsx`), and module 11 has a warm-up before the boss (`m11-train`).
