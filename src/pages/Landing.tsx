@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { MODULES } from '../../content/modules.ts'
 import { IDEAS } from '../../content/ideas.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import type { SiteKind } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
 import { BADGES, RANKS } from '../../content/game.ts'
 import { Doors } from '../ui/Doors.tsx'
-import { Route } from '../ui/Route.tsx'
+import { Journey } from './Journey.tsx'
 import { asset, Medal } from '../ui/ui.tsx'
 import { FilmSlot, Head, Unit, UnitCards } from '../ui/unit.tsx'
 import { Anatomy, Hero } from './Hero.tsx'
@@ -65,10 +64,10 @@ export function Landing() {
         <a className="shot-wide" data-rise href="#case-c9"><img src={asset('art/ui-rewind.webp')} alt="The robotic quadruped stopped in front of a low pipe, with a slider for moving through the run" loading="lazy" /><span className="btn main slant">Solve a case<Icon id="arrow" size={22} /></span></a>
       </div></section>
 
-      <section className="band"><div className="wrap">
+      <section className="band jy-band"><div className="wrap">
         <Head n="08" kicker="The course" title="Twelve weeks, first drive to final project">Tap blocks together at first. In week nine the same program appears as Python, and they carry on in the real language.</Head>
-        <Route><ol className="weeks">{MODULES.map((m) => <li key={m.id}><a href={`#${m.id}-1`}><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i className="mono">{String(m.n + 1).padStart(2, '0')}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span></a></li>)}</ol></Route>
-      </div></section>
+        </div><Journey />
+      </section>
 
       <section className="band dark"><div className="wrap">
         <Head n="09" kicker="Achievements" title={`Ten ranks. ${BADGES.length} badges.`}>Students earn XP for finishing, fixing and explaining. Daily quests, a weekly league and new parts for their robots keep them coming back.</Head>

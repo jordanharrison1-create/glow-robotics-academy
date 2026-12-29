@@ -60,6 +60,13 @@ Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch 
 ## The robots on the front page
 `src/pages/Reel.tsx` runs real missions with their real programs. It runs only on screen, and waits for a press on phones, small devices and with motion off.
 
+## The twelve weeks journey
+Jordan chose this on 29 December 2026: one 3D journey where the robots take over from each other, "extremely impressive", at phone size too.
+- `src/three/journey.ts` is the world. `u` runs from 0 to 12 with the scroll. Every robot, light and prop is a function of `u`, so scrolling back runs it backwards. `SHOTS` is the camera, `LEAD` is who it follows, `LEGS` are the lit lines on the floor, `CAST` is the last scene.
+- `src/pages/Journey.tsx` is the page part: the sticky picture, the week card, the bar of twelve. With movement off, with flat view chosen, without WebGL, or if it still runs very slowly, it is a plain list of weeks.
+- It drops to fewer pixels, then no shadows, on slow devices. Low quality uses flat light and fewer leaves.
+- To look at one moment, open the site with `?jy` and use `window.jy` (`u`, `frame`).
+
 ## Where things are
 | Folder | What |
 | --- | --- |
