@@ -16,7 +16,7 @@ export function Check() {
   if (ended) return <Result />
   if (began && !endOpen(p)) return <Card art="stop" title="Your starting point is saved" text="Ten more questions open when you have finished ten modules. Then you will see how far you have come." />
   if (!on) return (
-    <Card art={part === 'start' ? 'track' : 'team'} title={part === 'start' ? 'Where are you starting from?' : 'How far have you come?'}
+    <Card art={part === 'start' ? 'unit/rover' : 'team'} title={part === 'start' ? 'Where are you starting from?' : 'How far have you come?'}
       text={part === 'start' ? 'Ten questions, about five minutes. This is not a test and it has no mark. If you don\'t know, say so. That is what a starting point is for.' : 'The same ten skills as week one, with new questions. At the end you see both results side by side.'}
       go={() => setOn(true)} label={checkCount(p, part) ? 'Carry on' : 'Start'} />
   )

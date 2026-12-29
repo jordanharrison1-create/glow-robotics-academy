@@ -5,7 +5,7 @@ import { DESCRIPTOR as D } from '../../content/descriptor.ts'
 import { LEGO_LINE, LESSONS, lessonById, openNext, TIMES } from '../../content/lessons.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { toneOf } from '../ui/tone.ts'
-import { asset, PrintButton } from '../ui/ui.tsx'
+import { asset, cx, Logo, PrintButton } from '../ui/ui.tsx'
 import { useClass } from './data.ts'
 
 // Everything a teacher can print. Each page is plain black on white, with the logo once.
@@ -25,7 +25,7 @@ function Hub() {
     </div>
   )
 }
-const Paper = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <article className={`paper ${cls}`} tabIndex={0} aria-label="Page to print"><img src={asset('logo.png')} alt="Glow Group" height={54} style={{ justifySelf: cls ? 'center' : 'start' }} />{children}</article>
+const Paper = ({ children, cls = '' }: { children: ReactNode; cls?: string }) => <article className={`paper ${cls}`} tabIndex={0} aria-label="Page to print"><div className={cx('p-logo', cls && 'mid')}><Logo full /></div>{children}</article>
 
 function Poster() {
   const { cls, demo } = useClass()

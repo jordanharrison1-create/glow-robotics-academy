@@ -3,7 +3,7 @@ import { modulesDone, rankOf } from '../../content/game.ts'
 import { findLevel } from '../../content/find.ts'
 import { DESCRIPTOR } from '../../content/descriptor.ts'
 import { MODULES } from '../../content/modules.ts'
-import { asset, PrintButton } from '../ui/ui.tsx'
+import { Logo, PrintButton } from '../ui/ui.tsx'
 import { CASES } from '../../content/cases.ts'
 import { caseCount, part, starCount, useClass, xpOf } from './data.ts'
 
@@ -28,7 +28,7 @@ export function Report({ id }: { id: string }) {
     <div className="wrap" style={{ maxWidth: 860 }}>
       <div className="row spread no-print" style={{ marginBottom: 16 }}><a className="btn ghost sm" href={`#teacher-student-${s.id}`}>Back</a><PrintButton /></div>
       <article className="paper" tabIndex={0} aria-label="Report to print">
-        <img src={asset('logo.png')} alt="Glow Group" height={54} style={{ justifySelf: 'start' }} />
+        <div className="p-logo"><Logo full /></div>
         <p>Coding and Robotics, Transition Year. {cls.name}. {new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <h1>{s.name}</h1><hr />
         <div className="facts">{[[`${modulesDone(p)} of 12`, 'modules finished'], [String(passed.length), 'challenges passed'], [String(starCount(p)), 'stars'], [`${caseCount(p)} of ${CASES.length}`, 'faults traced'], [rankOf(xpOf(p)).name, 'rank']].map(([n, l]) => <div key={l}><b>{n}</b><span>{l}</span></div>)}</div>

@@ -12,7 +12,7 @@ import { ls, patchProgress, useProgress } from '../store.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { FilmSlot } from '../ui/unit.tsx'
-import { asset, Bar, Hex, Medal, MedalSheet, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
+import { asset, Bar, Hex, Logo, Medal, MedalSheet, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { BenchView } from './BenchView.tsx'
 import { PlanCard } from './Project.tsx'
@@ -91,7 +91,7 @@ export function Certificate() {
         <ul className="cert-list">{done.map((m) => <li key={m.id}><b>{m.title}</b>: {m.idea[0].toLowerCase() + m.idea.slice(1)}</li>)}</ul>
         <p className="mute">{Object.values(p.done).reduce((a, d) => a + (d.stars ?? 0), 0)} stars. {Object.keys(p.done).filter((k) => k.startsWith('case:')).length} debugging cases closed. {new Date().toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         <div className="row spread" style={{ marginTop: 22 }}><span className="sign">Teacher</span><span className="sign">School</span></div>
-        <div className="row spread"><img src={asset('logo.png')} alt="Glow Group" height={70} /><p style={{ color: '#22262d', fontWeight: 650 }}>Where Creativity Meets Coding</p></div>
+        <div className="row spread"><div className="p-logo"><Logo full /></div><p style={{ color: '#22262d', fontWeight: 650 }}>Where Creativity Meets Coding</p></div>
       </div>
     </div>
   )

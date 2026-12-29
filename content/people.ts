@@ -11,7 +11,7 @@ export type Person = {
 export const ASKS = 3
 export const PEOPLE: Person[] = [
   {
-    id: 'home', who: 'A retired bus driver who lives alone', art: 'm10', hello: 'My hands are stiff and I use a stick. What I want is a robot that makes tea.',
+    id: 'home', who: 'A retired bus driver who lives alone', art: 'home', hello: 'My hands are stiff and I use a stick. What I want is a robot that makes tea.',
     asks: [
       { q: 'Would you like a robot to help you?', a: 'Oh, that would be lovely.', good: false, why: 'Most people say yes to be polite. You learned nothing you can design for.' },
       { q: 'Walk me through the last time you made tea.', a: 'Kettle, cup, no bother. Then I have the cup in one hand and the stick in the other, and I spill half of it on the way to my chair.', good: true, why: 'Asking about the last time gets you a real story, not an opinion.' },
