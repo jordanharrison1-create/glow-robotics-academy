@@ -28,6 +28,9 @@ const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ defa
 const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
 const Drive = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.Drive })))
 const DriveCode = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveCode })))
+const Ground = lazy(() => import('./student/Ground.tsx').then((m) => ({ default: m.Ground })))
+const GroundLab = lazy(() => import('./student/Ground.tsx').then((m) => ({ default: m.GroundLab })))
+const GroundTest = lazy(() => import('./student/Ground.tsx').then((m) => ({ default: m.GroundTest })))
 const DriveHome = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveHome })))
 const Play = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.PlayMission })))
 const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default: m.Daily })))
@@ -69,6 +72,9 @@ function route(h: string): Page {
   if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots key={h} at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
   if (h === 'drive') return { el: <DriveHome />, title: 'Test Drive', tab: 'jobs', area: 'student' }
   if (h.startsWith('drive-')) return { el: <Drive key={h} kind={h.slice(6)} />, title: 'Test Drive', tab: 'jobs', area: 'student', lab: true }
+  if (h === 'ground') return { el: <Ground />, title: 'Proving Ground', tab: 'jobs', area: 'student' }
+  if (h.startsWith('ground-test-')) return { el: <GroundTest key={h} id={h.slice(12)} />, title: 'Proving Ground', tab: 'jobs', area: 'student' }
+  if (h.startsWith('ground-') || h.startsWith('level-g-')) return { el: <GroundLab key={h} id={h.replace(/^(ground|level-g)-/, '')} />, title: 'Proving Ground', tab: 'jobs', area: 'student', lab: true }
   if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'jobs', area: 'student', lab: true }
   if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'jobs', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }

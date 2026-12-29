@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course } from '../../../content/drive.ts'
 import { Drive } from '../../../engine/drive.ts'
-import { DT, type Sample, type Sim } from '../../../engine/sim.ts'
+import { DT, type Sample, type Sim, type Stick } from '../../../engine/sim.ts'
 import type { Run } from '../../lab/useRun.ts'
 import { ls } from '../../store.ts'
 import { chime, thud, tick as click } from '../../ui/sound.ts'
@@ -78,10 +78,10 @@ export function useDrive(c: Course, onOver: (d: Drive) => void) {
     const l = live.current, d = drive.current
     if (now.current !== 'drive') return
     l.acc = Math.min(l.acc + ms / 1000, 0.25)
-    const stick = controls.read()
+    const stick = controls.read(), hands = (globalThis as { glowHands?: (d: Drive) => Stick }).glowHands // the browser tests drive with this
     while (l.acc >= DT && !d.over) {
       l.acc -= DT
-      if (d.step(stick) >= 0 && !d.over) chime()
+      if (d.step(hands?.(d) ?? stick) >= 0 && !d.over) chime()
     }
     echo.current?.to(d.sim.t)
     if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); try { navigator.vibrate?.(35) } catch { /* not on this device */ } }

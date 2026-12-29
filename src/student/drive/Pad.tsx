@@ -43,7 +43,7 @@ export function Pad({ c, kind }: { c: Controls; kind: RobotKind }) {
         onPointerUp={end} onPointerCancel={end}>
         <div className="ring" ref={ring}><i ref={knob} /></div>
       </div>
-      {btns.length > 0 && <div className="pad-r">{btns.map(([k, n, i]) => <button key={k} className={k === 'main' ? 'main' : ''} {...hold(k)}><Icon id={i} size={24} />{n}</button>)}</div>}
+      {btns.length > 0 && <div className="pad-r">{btns.map(([k, n, i]) => <button key={k} className={k === 'main' && kind !== 'dog' ? 'main' : ''} {...hold(k)}><Icon id={i} size={24} />{n}</button>)}</div>}
     </div>
   )
 }

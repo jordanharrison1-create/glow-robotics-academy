@@ -137,6 +137,16 @@ export function recordDrive(kind: string, time: number, stars: number) {
   })
   return old
 }
+/** How many of 100 new sites a program got through. */
+export function recordProof(id: string, n: number, stars: number) {
+  const old = progress.get().proof[id] ?? 0, key = `ground:${id}`
+  change((p) => {
+    const q: Progress = { ...p, proof: { ...p.proof, [id]: Math.max(n, old) }, ...(stars ? { done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(p.done[key]?.stars ?? 0, stars) } } } : {}) }
+    const r = active(stars ? withXp(q, key, stars * XP.proof) : q, 'run')
+    return old && n > old ? active(r, 'better') : r
+  })
+  return old
+}
 export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
 export const answerQuiz = (id: string, ok: boolean) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now() } } }))
 export const saveDaily = (day: string, score: number) =>

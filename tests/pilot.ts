@@ -9,7 +9,13 @@ import { twoLegs } from '../engine/types.ts'
 
 const clamp = (v: number, a = -1, b = 1) => Math.max(a, Math.min(b, v))
 export function pilot(c: Course, keen = 1): Drive {
-  const d = new Drive(c), s = d.sim
+  const d = new Drive(c), hand = hands(c, d, keen)
+  while (!d.over) { const k = hand(); if (!k) return d; d.step(k) }
+  return d
+}
+/** The driver on its own: call it before each step to get the stick. Null when it has nothing left to do. */
+export function hands(c: Course, d: Drive, keen = 1): () => Stick | null {
+  const s = d.sim
   let press = 0, back = 0, still = 0, away = 0, at = 0
   const aim = (x: number, y: number, slow = 0): Stick => {
     const e = wrap((Math.atan2(x - s.x, s.y - y) * 180) / Math.PI - s.h), far = Math.hypot(x - s.x, y - s.y)
@@ -40,7 +46,7 @@ export function pilot(c: Course, keen = 1): Drive {
     }
     return []
   }
-  while (!d.over) {
+  return () => {
     let k: Stick = { ...HANDS_OFF }
     const blocked = s.solids.some((o) => o.move && Math.hypot(o.x + 6 - s.x, o.y + 6 - s.y) < 34 && Math.abs(wrap((Math.atan2(o.x + 6 - s.x, s.y - o.y - 6) * 180) / Math.PI - s.h)) < 60)
     if (c.gates.length) {
@@ -61,7 +67,7 @@ export function pilot(c: Course, keen = 1): Drive {
     } else if (c.job!.checks[0].k === 'cover') {
       if (todo.length && Math.hypot(todo[0][0] - s.x, todo[0][1] - s.y) < 3) todo.shift()
       if (!todo.length) todo = route()
-      if (!todo.length) return d
+      if (!todo.length) return null
       const [x, y] = todo[0]
       k = aim(x, y)
       k.go = Math.abs(wrap((Math.atan2(x - s.x, s.y - y) * 180) / Math.PI - s.h)) > 14 ? 0 : 0.8
@@ -92,7 +98,6 @@ export function pilot(c: Course, keen = 1): Drive {
       if (still > 25) { away = 22; still = 0 }
       if (away > 0) { away--; k = { ...k, go: -0.8, turn: 0 } }
     }
-    d.step(k)
+    return k
   }
-  return d
 }
