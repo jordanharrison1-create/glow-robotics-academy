@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { LC_NOTE } from '../../content/curriculum.ts'
+import { MODULES } from '../../content/modules.ts'
 import { quote } from '../../content/pricing.ts'
 import { api, useBackend } from '../api/client.ts'
 import { CountUp } from '../ui/CountUp.tsx'
@@ -7,7 +8,7 @@ import { Icon } from '../ui/icons.tsx'
 import { Marks, SET_A, toneOf } from '../ui/Marks.tsx'
 import { asset, Switch } from '../ui/ui.tsx'
 
-type Reader = { id: string; name: string; lead: string; points: [string, string][]; links: [string, string][] }
+type Reader = { id: string; name: string; lead: string; points: [string, string][]; links: [string, string][]; pic: [string, string] }
 const READERS: Reader[] = [
   { id: 'principal', name: 'Principal', lead: 'One TY module, planned and ready, with nothing to buy but the places.', points: [
     ['No kits', 'Nothing to store, charge, lose or replace. Seven robots, from a drone to a humanoid, are on the screen.'],
@@ -15,25 +16,25 @@ const READERS: Reader[] = [
     ['A known cost', 'The price depends on student numbers and stops at €1,250 for the school year.'],
     ['Proof it worked', 'The class answers ten questions in week one and ten new ones at the end. You see the growth in each skill.'],
     ['Something to show', 'Portfolios, student reports and certificates for parents and the school website.'],
-  ], links: [['Print the one-page guide', '#teacher-print-principal'], ['Read the letter to parents', '#teacher-print-letter']] },
+  ], links: [['Print the one-page guide', '#teacher-print-principal'], ['Read the letter to parents', '#teacher-print-letter']], pic: ['principal', 'The printed one-page guide for principals'] },
   { id: 'coordinator', name: 'TY coordinator', lead: 'It fits a ten or twelve-week block, and the paperwork is written.', points: [
     ['Module descriptor', 'Rationale, outcomes, assessment and features of quality, under the headings a TY plan asks for.'],
     ['All four dimensions', 'Personal growth, being a learner, civic and community engagement, and career exploration.'],
     ['Careers every week', 'Each module names a real job and how people get into it.'],
     ['Evidence as they go', 'Programs, reflections and a team project collect in the portfolio. A rubric is included.'],
-  ], links: [['Open the module descriptor', '#teacher-print-module'], ['See the curriculum map', '#teacher-print-map']] },
+  ], links: [['Open the module descriptor', '#teacher-print-module'], ['See the curriculum map', '#teacher-print-map']], pic: ['module', 'The first page of the Transition Year module descriptor'] },
   { id: 'teacher', name: 'Class teacher', lead: 'You do not need to know any code. You need to press start.', points: [
     ['The lesson player', 'What to say, what screens should show, and what usually goes wrong.'],
     ['Live lessons', 'Student screens follow yours. Eyes up pauses all of them, and the class can vote.'],
     ['Class replay', 'Every student\'s answer runs at the same time on the board, ready to talk about.'],
     ['Who needs you', 'The class page shows who is stuck, on what, and what they tried.'],
-  ], links: [['Teach a lesson now', '#teacher-play-m5'], ['Try the ten-minute training', '#teacher-training']] },
+  ], links: [['Teach a lesson now', '#teacher-play-m5'], ['Try the ten-minute training', '#teacher-training']], pic: ['class', 'The class page, with each student\'s progress through the twelve lessons. The names are made up.'] },
   { id: 'it', name: 'IT and data protection', lead: 'A website, a first name and a class code. That is the whole footprint.', points: [
     ['Nothing to install', 'It runs in a current browser on phones, tablets, Chromebooks and laptops.'],
     ['Made for weak Wi-Fi', 'Once it has loaded, lessons keep working offline and save later.'],
     ['Very little data', 'No student emails, photos or dates of birth. No adverts, trackers or outside AI tools.'],
     ['Deleted on time', 'Class data goes on 30 September. The school is the data controller, under a written agreement.'],
-  ], links: [['Read the privacy notice', '#privacy'], ['Run the speed test', '#speed']] },
+  ], links: [['Read the privacy notice', '#privacy'], ['Run the speed test', '#speed']], pic: ['phone', 'A drone mission running in a phone browser'] },
 ]
 const eur = (n: number) => `€${n.toLocaleString('en-IE', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
 
@@ -51,11 +52,17 @@ export function Schools() {
         <a className="wide-shot" href="#teacher-play-m5" data-rise="pop"><img src={asset('art/ui-live.webp')} alt="The lesson player during a live class. A question is on the board and the class's votes appear as bars." /></a>
       </div></section>
 
+      <section className="band alt"><div className="wrap">
+        <div className="head" data-rise><h2>Twelve weeks, already planned</h2><p className="lead">Each class is 40 minutes with a script, a timer and a printed activity for the day the Wi-Fi fails. Open any plan.</p></div>
+        <ol className="year">{MODULES.map((m) => <li key={m.id} data-rise><a className={`c-${toneOf(m.n + Math.floor(m.n / 4))}`} href={`#teacher-lesson-${m.id}`}><b className="mono">{m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><img src={asset(`art/${m.id}.webp`)} alt="" loading="lazy" /></a></li>)}</ol>
+      </div></section>
+
       <section className="band"><div className="wrap">
         <div className="head" data-rise><h2>What do you need to know?</h2></div>
         <div className="readers" role="group" aria-label="Your role">{READERS.map((r) => <button key={r.id} aria-pressed={who.id === r.id} onClick={() => setWho(r)}>{r.name}</button>)}</div>
         <div key={who.id} className="reader" aria-live="polite">
           <p className="say">{who.lead}</p>
+          <img className={`role-pic r-${who.pic[0]}`} src={asset(`art/role-${who.pic[0]}.webp`)} alt={who.pic[1]} />
           <dl className="ty">{who.points.map(([a, b], i) => <div key={a} className={`c-${toneOf(i)}`}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
           <div className="row">{who.links.map(([t, h]) => <a key={h} className="btn" href={h}>{t}</a>)}</div>
         </div>

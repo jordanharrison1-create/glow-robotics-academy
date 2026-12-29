@@ -78,6 +78,7 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
             {(o.kind === 'person' || o.kind === 'tree') && !print && <circle cx={o.x + o.w / 2} cy={o.y + o.h / 2} r={Math.min(o.w, o.h) * 0.3} fill="rgba(255,255,255,.55)" />}
           </g>
         ))}</g>
+        {site.zones.map((z, i) => <ZoneLabel key={i} z={z} dark={print || (z.colour ? z.colour === 'yellow' || z.colour === 'white' : site.floor === 'white' || site.floor === 'yellow')} under={site.items?.find((t) => Math.abs(t.x - z.x - z.w / 2) < t.size && Math.abs(t.y - z.y - z.h / 2) < t.size)?.size} />)}
         <g ref={things}>{(site.items ?? []).map((t) => <g key={t.name} transform={`translate(${t.x} ${t.y})`}><rect x={-t.size / 2} y={-t.size / 2} width={t.size} height={t.size} rx="1.2" fill={FILL[t.colour]} stroke={print ? '#223e7b' : '#fff'} strokeWidth=".9" /></g>)}</g>
         {arm && <><line ref={boom} x1={s.x} y1={s.y} x2={at.x} y2={at.y} stroke={finish ?? '#f0806f'} strokeWidth="5" strokeLinecap="round" /><circle cx={s.x} cy={s.y} r="10" fill="#1b222e" /></>}
         <polyline ref={line} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={finish ?? '#f59688'} strokeWidth="1.6" strokeLinejoin="round" />
@@ -94,14 +95,18 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
     )
   },
 )
+/** `under` is the size of a box that starts in the middle of the zone, so the label moves above it. */
+function ZoneLabel({ z, dark, under }: { z: Zone; dark: boolean; under?: number }) {
+  if (!((z.role === 'goal' || z.role === 'mark') && z.label && Math.min(z.w, z.h) > 8)) return null
+  const room = under ? (z.h - under) / 2 : z.h
+  return <text x={z.x + z.w / 2} y={z.y + room / 2} fontSize={Math.min(room * (under ? 0.85 : 0.42), (z.w * 1.4) / Math.max(2, z.label.length))} fontWeight="700" textAnchor="middle" dominantBaseline="central" fill={dark ? '#17233a' : '#fff'}>{z.label}</text>
+}
 function ZoneShape({ z, print }: { z: Zone; print: boolean }) {
   const bay = z.role === 'goal' || z.role === 'mark'
   const fill = z.role === 'water' ? '#1f9ab5' : z.role === 'paving' ? '#efe9dc' : z.colour && !(bay && z.colour === 'white') ? FILL[z.colour] : bay && z.label ? 'rgba(84,195,197,.16)' : 'none'
-  const size = Math.min(z.h * 0.42, (z.w * 1.4) / Math.max(2, z.label?.length ?? 1))
   return (
     <g>
       <rect x={z.x} y={z.y} width={z.w} height={z.h} fill={fill} fillOpacity={print && z.colour ? 0.35 : 1} stroke={bay && z.label ? (print ? '#223e7b' : '#fff') : 'none'} strokeWidth=".9" strokeDasharray={z.role === 'mark' ? '3 2' : undefined} />
-      {bay && z.label && Math.min(z.w, z.h) > 8 && <text x={z.x + z.w / 2} y={z.y + z.h / 2} fontSize={size} fontWeight="700" textAnchor="middle" dominantBaseline="central" fill={print || z.colour === 'yellow' ? '#17233a' : '#fff'}>{z.label}</text>}
       {z.role === 'water' && <text x={z.x + z.w / 2} y={z.y + z.h / 2} fontSize="5" textAnchor="middle" dominantBaseline="central" fill="#fff">Pool</text>}
     </g>
   )
