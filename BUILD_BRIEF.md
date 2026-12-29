@@ -122,3 +122,8 @@ Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/u
 - **Server:** the live lesson's step is stored (`live_lessons`), votes never are. Sign-ins extend while used. Join limits count per class and per address; `CLIENT_IP_HEADER` says where the address comes from, and the Admin page shows it so it can be checked. Admin can delete a teacher account with everything in it.
 - **Offline copy:** code at once, pictures one by one after 20 to 120 seconds (`public/sw.js`). Unchanged files are reused after an update.
 - **Small pictures** for lists are in `art/s`, made by `scripts/small-art.py`. Run it after new artwork.
+
+## Feedback and real Python
+- `engine/judge.ts` says which kind of mistake a failed run was (wrong way, too far, wrong item, gripper too high, never set off). `tests/feedback.test.ts` holds the wording to it.
+- `engine/python.ts` gives beginners' typing mistakes their own advice, and refuses what real Python would refuse (no import for randint, a function used above its def, break outside a loop).
+- `scripts/real-python.ts` and `.py` run every program in the course in real Python 3 with a stand-in robot. The only failure should be the deliberate `step` mistake in m8-edit.

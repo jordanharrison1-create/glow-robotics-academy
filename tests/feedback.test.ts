@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LEVELS } from '../content/levels.ts'
 import { JOBS } from '../content/jobs.ts'
-import { parsePython } from '../engine/python.ts'
+import { parsePython, toPython } from '../engine/python.ts'
 import { runAll } from '../engine/sim.ts'
 import { judgeRun } from '../engine/judge.ts'
 
@@ -53,4 +53,14 @@ test('common typing mistakes in Python get advice that fits them', () => {
 })
 test('quotes and dashes from a tablet keyboard still work', () => {
   assert.deepEqual(parsePython('robot.light(“green”)\nrobot.drive(–20)\nrobot.light(‘red’)'), parsePython('robot.light("green")\nrobot.drive(-20)\nrobot.light("red")'))
+})
+test('Python that real Python would refuse is refused here too', () => {
+  for (const [code, want] of [
+    ['robot.turn(randint(1, 6))', /from random import randint/], ['go()\ndef go():\n    robot.stop()', /above here/], ['break', /inside a loop/], ['for i in range(2):\n    robot.beep()\ncontinue', /inside a loop/], ['return', /function/],
+  ] as const) assert.throws(() => parsePython(code), want, code)
+  for (const ok of ['import random\nrobot.turn(random.randint(1, 6))', 'from random import randint\nx = randint(1, 6)', 'def a():\n    b()\ndef b():\n    robot.beep()\na()', 'for i in range(3):\n    if i == 1:\n        break'])
+    assert.doesNotThrow(() => parsePython(ok), ok)
+  const p = parsePython('import random\nrobot.turn(random.randint(1, 6))')
+  assert.match(toPython(p).text, /^from random import randint\n\nrobot\.turn/)
+  assert.deepEqual(toPython(parsePython(toPython(p).text)).text, toPython(p).text)
 })

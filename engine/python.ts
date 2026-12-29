@@ -103,6 +103,11 @@ export function parsePython(src: string): Program {
   let p = 0
   let ids = 0
   const defs: Def[] = []
+  // Real Python stops for these, so they are caught here too: what works in the portal works outside it.
+  let inLoop = 0, inDef = 0
+  const brought = new Set<string>()
+  const early: { name: string; line: number }[] = []
+  const used = (name: string, line: number) => { if (!inDef && !defs.some((d) => d.name === name)) early.push({ name, line }) }
   const peek = () => toks[p]
   const is = (v: string) => (peek().k === 'op' || peek().k === 'name') && peek().v === v
   const eat = (v: string) => (is(v) ? (p++, true) : false)
@@ -213,11 +218,17 @@ export function parsePython(src: string): Program {
       args()
       return { t: 'sensor', s: SENSORS[m] }
     }
-    const n = name()
+    let n = name()
+    if (n === 'random' && eat('.')) {
+      if (!brought.has('random')) fail('Add this as the first line: import random', t.line)
+      n = name()
+      if (n !== 'randint') fail('From random, this robot only uses randint, such as random.randint(1, 6).', t.line)
+    } else if (n === 'randint' && is('(') && !brought.has('randint')) fail('randint has to be brought in first. Add this as the first line: from random import randint', t.line)
     if (is('(')) {
       const a = args()
-      if (n === 'randint' || n === 'random') return a.length === 2 ? { t: 'random', a: a[0], b: a[1] } : fail('randint needs two numbers, such as randint(1, 6).', t.line)
+      if (n === 'randint') return a.length === 2 ? { t: 'random', a: a[0], b: a[1] } : fail('randint needs two numbers, such as randint(1, 6).', t.line)
       if (n === 'int' || n === 'round' || n === 'float' || n === 'str') return a.length === 1 ? (n === 'int' ? { t: 'op', op: '//', a: a[0], b: { t: 'num', v: 1 } } : a[0]) : fail(`${n}() needs one value.`, t.line)
+      used(n, t.line)
       return { t: 'fn', name: n, args: a }
     }
     return { t: 'var', name: n }
@@ -225,6 +236,13 @@ export function parsePython(src: string): Program {
 
   // ---------- statements ----------
   function suite(what: string): Stmt[] {
+    const loop = / loop$/.test(what)
+    if (loop) inLoop++
+    const body = lines(what)
+    if (loop) inLoop--
+    return body
+  }
+  function lines(what: string): Stmt[] {
     need(':')
     if (peek().k !== 'nl') return simple()
     p++
@@ -244,11 +262,17 @@ export function parsePython(src: string): Program {
     const t = peek()
     const line = t.line
     if (eat('pass')) return []
+    if ((is('break') || is('continue')) && !inLoop) fail(`${t.v} only works inside a loop.`)
+    if (is('return') && !inDef) fail('return only works inside a function, below its def line.')
     if (eat('break')) return [{ id: id(), line, t: 'break' }]
     if (eat('continue')) return [{ id: id(), line, t: 'continue' }]
     if (eat('return')) return [{ id: id(), line, t: 'return', ...(peek().k === 'nl' || peek().k === 'end' ? {} : { v: expr() }) }]
-    if (eat('import') || eat('from')) {
-      while (peek().k !== 'nl' && peek().k !== 'end') p++
+    if (is('import') || is('from')) {
+      const words: string[] = []
+      while (peek().k !== 'nl' && peek().k !== 'end') words.push(toks[p++].v)
+      const s = words.join(' ')
+      if (s === 'import random') brought.add('random')
+      if (/^from random import (.*\brandint\b|\*)/.test(s)) brought.add('randint')
       return []
     }
     if (is('robot')) return action()
@@ -259,6 +283,7 @@ export function parsePython(src: string): Program {
         if (n === 'print') return [{ id: id(), line, t: 'show', v: a[0] ?? { t: 'str', v: '' } }]
         const g = ACTIONS.includes(n)
         if (g) fail(`Start with robot, like this: robot.${n}(...)`, line)
+        used(n, line)
         return [{ id: id(), line, t: 'call', name: n, ...(a.length ? { args: a } : {}) }]
       }
       if (eat('=')) return [{ id: id(), line, t: 'set', name: n, v: expr() }]
@@ -365,8 +390,8 @@ export function parsePython(src: string): Program {
       if (!a.length || a.length > 3) fail('range() needs one to three numbers.', line)
       const b = { id: id(), line }
       const body = suite('the for loop')
-      const used = JSON.stringify(body).includes(`"t":"var","name":"${v}"`)
-      if (a.length === 1 && !used) return [{ ...b, t: 'repeat', n: a[0], body }]
+      const counts = JSON.stringify(body).includes(`"t":"var","name":"${v}"`)
+      if (a.length === 1 && !counts) return [{ ...b, t: 'repeat', n: a[0], body }]
       const n0: Expr = { t: 'num', v: 0 }
       return [{ ...b, t: 'for', name: v, from: a.length > 1 ? a[0] : n0, to: a.length > 1 ? a[1] : a[0], by: a[2] ?? { t: 'num', v: 1 }, body }]
     }
@@ -383,7 +408,12 @@ export function parsePython(src: string): Program {
       const d: Def = { name: n, id: id(), line, body: [], ...(params.length ? { params } : {}) }
       if (defs.some((x) => x.name === n)) fail(`There are two blocks called "${n}". Give one a new name.`, line)
       defs.push(d)
+      const outer = inLoop
+      inLoop = 0
+      inDef++
       d.body = suite(`${n}()`)
+      inDef--
+      inLoop = outer
       return []
     }
     return simple()
@@ -394,6 +424,8 @@ export function parsePython(src: string): Program {
     if (peek().k === 'nl') p++
     else main.push(...statement())
   }
+  const soon = early.find((e) => defs.some((d) => d.name === e.name))
+  if (soon) fail(`Python reads from the top, and ${soon.name}() has not been made yet at this line. Move its def above here.`, soon.line)
   return { main, defs }
 }
 
@@ -498,6 +530,10 @@ export function toPython(prog: Program): { text: string; lines: Record<string, n
         return body(s.body, d + 1)
       }
     }
+  }
+  if (JSON.stringify(prog).includes('"t":"random"')) {
+    put(0, 'from random import randint')
+    put(0, '')
   }
   for (const f of prog.defs) {
     put(0, `def ${f.name}(${(f.params ?? []).join(', ')}):`, f.id)

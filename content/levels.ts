@@ -223,14 +223,14 @@ export const LEVELS: Level[] = [
     start: 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()', easier: 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(90)',
     checks: [{ k: 'cover', min: 80 }], stars: [{ k: 'maxTime', s: 120 }, { k: 'real' }],
     hints: ['Turning exactly 90 keeps the robot on the same few lines. Watch the pattern it makes.', 'Try an angle that is not a factor of 360, or let the robot pick a random one.', 'Forever: start driving, wait until colour is not green, stop, reverse 5, turn right a random number from 95 to 160.'],
-    model: 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(95, 160))', wrong: ['while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()', 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(180)', 'while True:\n    robot.drive(70)\n    robot.turn(100)'],
+    model: 'from random import randint\n\nwhile True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(95, 160))', wrong: ['while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()', 'while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(180)', 'while True:\n    robot.drive(70)\n    robot.turn(100)'],
   },
   {
     id: 'm9-stretch', module: 9, title: 'The quiet mower', sites: [S.mower3], blocks: ALL, python: true, early: true, maxTime: 180, stretch: true,
     brief: 'Mow 88% in 3 minutes. Coverage gets harder as less grass is left, so tune your turn, your reverse and your speed.',
     checks: [{ k: 'cover', min: 88 }], stars: [{ k: 'maxTime', s: 120 }, { k: 'maxBlocks', n: 9 }],
     hints: ['Which patches are always missed? What would send the robot there?', 'A faster speed gives more passes in 3 minutes.', 'Set speed to 45 first, then use a wide random turn, such as 80 to 200.'],
-    model: 'robot.speed(45)\nwhile True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(80, 200))', wrong: ['while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(90)', 'robot.speed(50)\nwhile True:\n    robot.drive(60)\n    robot.turn(100)', 'while True:\n    robot.forward()'],
+    model: 'from random import randint\n\nrobot.speed(45)\nwhile True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(randint(80, 200))', wrong: ['while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(90)', 'robot.speed(50)\nwhile True:\n    robot.drive(60)\n    robot.turn(100)', 'while True:\n    robot.forward()'],
   },
   // ---------- 11 Boss ----------
   homeMeds,
