@@ -64,7 +64,7 @@ export function League({ playing }: { playing?: boolean }) {
       </div>
       <div className="two even">
         <div className="card c-amber"><h3>Three ways to win</h3><p>Fastest, shortest program and cleanest run. Few people hold all three, because short code is rarely the fastest.</p></div>
-        <div className="card lg-next"><div><h3>Next Monday</h3><p>{robotOf(after.site).name}, in a {SITE_KINDS[after.site.kind].name.toLowerCase()}. The mission opens with the new week.</p></div><img src={asset(`art/bot-${kindOf(after.site)}.webp`)} alt="" loading="lazy" /></div>
+        <div className="card lg-next"><div><h3>Next Monday</h3><p>{robotOf(after.site).name}, in a {SITE_KINDS[after.site.kind].name.toLowerCase()}. The mission opens with the new week.</p></div><img src={asset(`art/s/bot-${kindOf(after.site)}.webp`)} alt="" loading="lazy" /></div>
       </div>
       <section className="sec card">
         <div className="row spread"><h2>Class board</h2><Seg label="Board" value={board} onChange={setBoard} options={[['time', 'Fastest'], ['blocks', 'Shortest'], ['clean', 'No bumps']]} /></div>

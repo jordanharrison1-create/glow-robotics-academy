@@ -66,16 +66,16 @@ export function Missions() {
           {MODULES.map((m) => {
             const done = m.stages.filter((_, i) => p.done[stageKey(m, i)]).length
             const full = done === m.stages.length, locked = m.n > openTo
-            const body = <><b className="wk"><img src={asset(`art/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
+            const body = <><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
             return <li key={m.id} data-rise className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
         </ol>
       </section>
       <a className="py-cta sec" href="#python"><img src={asset('art/python.webp')} alt="" loading="lazy" /><div><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><span className="mono">{pySteps}/12</span></a>
-      <a className="meet sec c-blue" href="#robots"><h2>Seven robots</h2><p>One flies, one climbs, one has hands. See how each moves and pick one to program.</p><div className="row3">{['dog', 'humanoid', 'drone'].map((k) => <img key={k} src={asset(`art/bot-${k}.webp`)} alt="" loading="lazy" />)}</div></a>
+      <a className="meet sec c-blue" href="#robots"><h2>Seven robots</h2><p>One flies, one climbs, one has hands. See how each moves and pick one to program.</p><div className="row3">{['dog', 'humanoid', 'drone'].map((k) => <img key={k} src={asset(`art/s/bot-${k}.webp`)} alt="" loading="lazy" />)}</div></a>
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
-        <div className="places">{(['wind', 'plant', 'factory', 'home', 'street', 'hospital', 'port', 'farm'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
+        <div className="places">{(['wind', 'plant', 'factory', 'home', 'street', 'hospital', 'port', 'farm'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/s/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
         <section className="studio-cta" style={{ marginTop: 14 }}><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main" href="#studio"><Icon id="wrench" size={18} />Build one</a></section>
       </section>
     </div>

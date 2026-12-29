@@ -1,7 +1,8 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
-import type { Server } from 'node:http'
+import { createHash } from 'node:crypto'
+import type { IncomingMessage, Server } from 'node:http'
 import { leagueMission, weekOf } from '../../content/daily.ts'
 import { emptyProgress, type Progress } from '../../engine/progress.ts'
 import { parsePython } from '../../engine/python.ts'
@@ -9,9 +10,10 @@ import { buildApp, newWork } from '../app.ts'
 import type { Config } from '../config.ts'
 import { openDb, purgeExpired, retainUntil } from '../db.ts'
 import { SAMPLES } from '../../content/studio.ts'
+import { clientIp } from '../http.ts'
 import { cleanName, nameAllowed, textAllowed } from '../names.ts'
 
-const cfg: Config = { port: 0, publicUrl: 'http://localhost:1', databasePath: ':memory:', staticDir: './nowhere', google: { clientId: 'gid', clientSecret: 's' }, microsoft: null, adminEmails: ['boss@glow.example'], proxies: 0, devLogin: true, sessionDays: 1 }
+const cfg: Config = { port: 0, publicUrl: 'http://localhost:1', databasePath: ':memory:', staticDir: './nowhere', google: { clientId: 'gid', clientSecret: 's' }, microsoft: null, adminEmails: ['boss@glow.example'], proxies: 0, ipHeader: '', devLogin: true, sessionDays: 1 }
 const db = openDb(':memory:')
 let server: Server, base = ''
 let claims: Record<string, unknown> = {}
@@ -233,6 +235,33 @@ test('Studio missions: solved ones only, kept to one class, and either side can 
   for (const x of ['Ask your teacher. It was hit by a crate, was it?', 'Get to A, then B']) assert.ok(textAllowed(x), x)
 })
 
+test('visitors are told apart by the header our host sets, never by one they send', () => {
+  const req = (headers: Record<string, string>) => ({ headers, socket: { remoteAddress: '10.0.0.1' } }) as unknown as IncomingMessage
+  assert.equal(clientIp(req({ 'cf-connecting-ip': '1.1.1.1', 'x-forwarded-for': '9.9.9.9' }), 1, 'cf-connecting-ip'), '1.1.1.1')
+  assert.equal(clientIp(req({ 'cf-connecting-ip': '1.1.1.1', 'x-forwarded-for': '9.9.9.9, 2.2.2.2' }), 1), '2.2.2.2')
+  assert.equal(clientIp(req({ 'x-forwarded-for': '9.9.9.9' }), 0), '10.0.0.1')
+})
+test('a student who keeps coming back stays signed in, and one who does not is signed out', async () => {
+  const t = await approved('stay@school.example'), s = await pupil((await klass(t)).code, 'Aoife')
+  const id = createHash('sha256').update(s.split('=')[1]).digest('hex'), left = () => (db.prepare('SELECT expires_at AS e FROM sessions WHERE id = ?').get(id) as { e: number }).e - Date.now()
+  assert.equal((await call('/api/me', { as: s })).cookie, '', 'a new sign-in is left alone')
+  db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(Date.now() + 3_600_000, id)
+  assert.equal((await call('/api/me', { as: s })).cookie, s, 'the same cookie, with more time')
+  assert.ok(left() > 23 * 3_600_000)
+  db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(Date.now() - 1, id)
+  assert.equal((await call('/api/me', { as: s })).body.user, null)
+})
+test('a class closes when its teacher loses access, and goes when the account is deleted', async () => {
+  const t = await approved('gone@school.example'), c = await klass(t), s = await pupil(c.code, 'Aoife')
+  const id = (await call('/api/me', { as: t })).body.user.id
+  assert.equal((await call(`/api/admin/teachers/${id}`, { as: t, method: 'DELETE' })).status, 403)
+  await call(`/api/admin/teachers/${id}`, { as: boss, body: { status: 'denied' } })
+  assert.equal((await call('/api/join', { body: { code: c.code, name: 'Ben' } })).status, 403)
+  assert.equal((await call(`/api/admin/teachers/${id}`, { as: boss, method: 'DELETE' })).status, 200)
+  assert.equal((await call('/api/me', { as: s })).body.user, null)
+  assert.equal((await call('/api/me', { as: t })).body.user, null)
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get(id) as { n: number }).n, 0)
+})
 test('live lesson: screens follow the teacher, votes are counted without names, and other classes hear nothing', async () => {
   const t = await approved('live@school.example'), other = await approved('live2@school.example')
   const c = await klass(t), c2 = await klass(other)

@@ -130,7 +130,7 @@ function Today() {
   )
 }
 function LessonList({ pupils }: { pupils: { p: Parameters<typeof part>[0] }[] }) {
-  return <div className="mods">{MODULES.map((m) => <a key={m.id} className={`mod c-${toneOf(m.n)}`} href={`#teacher-lesson-${m.id}`}><img src={asset(`art/${m.id}.webp`)} alt="" width={84} height={76} loading="lazy" /><span><b>{m.n + 1}. {m.title}</b><small>{m.idea}</small></span><span className="mono mute">{pupils.length ? `${pupils.filter((s) => part(s.p, m) === 1).length}/${pupils.length}` : ''}</span></a>)}</div>
+  return <div className="mods">{MODULES.map((m) => <a key={m.id} className={`mod c-${toneOf(m.n)}`} href={`#teacher-lesson-${m.id}`}><img src={asset(`art/s/${m.id}.webp`)} alt="" width={84} height={76} loading="lazy" /><span><b>{m.n + 1}. {m.title}</b><small>{m.idea}</small></span><span className="mono mute">{pupils.length ? `${pupils.filter((s) => part(s.p, m) === 1).length}/${pupils.length}` : ''}</span></a>)}</div>
 }
 function Lessons() {
   const { pupils } = useClass()

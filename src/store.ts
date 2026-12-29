@@ -34,7 +34,7 @@ export function makeStore<T>(initial: T, onChange?: (v: T) => void) {
 const parse = (s: string | null) => { try { return JSON.parse(s ?? 'null') as unknown } catch { return null } }
 
 // ---------- progress ----------
-const KEY = 'glow-progress'
+export const KEY = 'glow-progress'
 export const progress = makeStore<Progress>(cleanProgress(parse(ls.get(KEY)) ?? emptyProgress()), (p) => ls.set(KEY, JSON.stringify(p)))
 export const useProgress = <U,>(f: (p: Progress) => U) => progress.use(f)
 

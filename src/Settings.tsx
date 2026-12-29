@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { student, teacher, useBackend } from './api/client.ts'
 import { signOut } from './api/sync.ts'
 import { setSettings, settings } from './store.ts'
@@ -7,7 +8,8 @@ import { CopyButton, Seg, Sheet, Switch } from './ui/ui.tsx'
 export function Settings({ onClose }: { onClose: () => void }) {
   const s = settings.use((x) => x)
   const me = useBackend(student), t = useBackend(teacher)
-  const saved = useBackend((b) => b.saved)
+  const saved = useBackend((b) => b.saved), [stuck, setStuck] = useState('')
+  const leave = () => void signOut().then(onClose, (e: Error) => setStuck(e.message))
   const read = () => {
     speechSynthesis.cancel()
     const el = document.getElementById('main')
@@ -18,8 +20,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
   }
   return (
     <Sheet title="Settings" onClose={onClose}>
-      {me && <div className="card"><div className="row spread"><b>{me.user!.name}</b><span className="note">{me.class.name}. {saved ? 'Saved' : 'Saving'}</span></div><div className="row spread"><span>Comeback code <b className="mono">{me.comeback}</b></span><CopyButton text={me.comeback} /></div><small>Use this code to get your work on another device. Don't share it.</small><button className="btn sm" onClick={() => void signOut().then(onClose)}>Sign out</button></div>}
-      {t && <div className="card row spread"><span><b>{t.name}</b><small style={{ display: 'block' }}>{t.email}</small></span><button className="btn sm" onClick={() => void signOut().then(onClose)}>Sign out</button></div>}
+      {stuck && <p className="note warn" role="alert">{stuck}</p>}
+      {me && <div className="card"><div className="row spread"><b>{me.user!.name}</b><span className="note">{me.class.name}. {saved ? 'Saved' : 'Saving'}</span></div><div className="row spread"><span>Comeback code <b className="mono">{me.comeback}</b></span><CopyButton text={me.comeback} /></div><small>Use this code to get your work on another device. Don't share it.</small><button className="btn sm" onClick={leave}>Sign out</button></div>}
+      {t && <div className="card row spread"><span><b>{t.name}</b><small style={{ display: 'block' }}>{t.email}</small></span><button className="btn sm" onClick={leave}>Sign out</button></div>}
       <div className="field">Colours<Seg label="Colours" value={s.theme === 'dark' ? 'dark' : 'light'} onChange={(theme) => setSettings({ theme })} options={[['light', 'Bright'], ['dark', 'Dark']]} /></div>
       <div className="field">Text size<Seg label="Text size" value={String(s.size)} onChange={(n) => setSettings({ size: +n })} options={[['100', 'Normal'], ['112', 'Large'], ['125', 'Larger']]} /></div>
       <div className="field">Letters<Seg label="Letters" value={s.font} onChange={(font) => setSettings({ font })} options={[['default', 'Standard'], ['lexend', 'Easier to read']]} /></div>

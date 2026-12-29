@@ -21,7 +21,8 @@ Any host that runs a Docker container with a permanent disk in the EU will also 
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 3 |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | From step 4 |
 | `MS_TENANT` | Leave empty for school accounts only. Use `common` if an admin signs in with Hotmail or Outlook |
-| `TRUST_PROXY` | `1` on Render |
+| `CLIENT_IP_HEADER` | `cf-connecting-ip` on Render, which `render.yaml` sets for you. Leave it out on other hosts |
+| `TRUST_PROXY` | `1` on most hosts. Only used when the setting above is missing |
 
 Never set `DEV_LOGIN` on a public server. The server refuses to start if you do.
 
@@ -41,6 +42,10 @@ Never set `DEV_LOGIN` on a public server. The server refuses to start if you do.
 1. Sign in with an `ADMIN_EMAILS` account and open **Teacher**, then **Admin**.
 2. Add a school with its places and dates.
 3. When a teacher asks for access, check who they are, choose their school and approve them.
+
+4. On the same Admin page, compare the address at the bottom with what an address-checking website shows you. They should match. If they don't, the limits on wrong class codes count everybody as one visitor. Fix the two address settings before a school joins.
+
+To delete a teacher and everything in their classes, use **Delete account** beside their name.
 
 ## Backups
 The whole database is one file, `/data/glow.db`. Turn on daily disk snapshots with your host. Set old snapshots to be deleted within 30 days, so that deleted student data does not linger.

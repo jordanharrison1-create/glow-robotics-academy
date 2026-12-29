@@ -3,13 +3,27 @@ import { cleanLive, EYES_FOR, LIVE_FOR, stageOf, voteOf, type Live, type LiveCou
 import { MODULES, stageKey } from '../content/modules.ts'
 import type { Progress } from '../engine/progress.ts'
 
-// Live lessons are kept in memory only. Votes are never written down, and end with the lesson.
+// Votes are kept in memory only: they are never written down, and end with the lesson. The step the
+// lesson is on is written down, so that a server restart does not drop a class half way through.
 
 type Room = { live: Live | null; votes: Map<string, number>; students: Map<ServerResponse, string>; teachers: Set<ServerResponse>; eyes?: NodeJS.Timeout; end?: NodeJS.Timeout; soon?: NodeJS.Timeout }
 
-export function liveRooms(classWork: (classId: string) => Progress[]) {
+export type LiveStore = { load: (id: string) => { live: unknown; until: number } | null; save: (id: string, live: Live | null, until: number) => void }
+
+export function liveRooms(classWork: (classId: string) => Progress[], store: LiveStore) {
   const rooms = new Map<string, Room>()
-  const room = (id: string) => { let r = rooms.get(id); if (!r) rooms.set(id, (r = { live: null, votes: new Map(), students: new Map(), teachers: new Set() })); return r }
+  function room(id: string) {
+    const old = rooms.get(id)
+    if (old) return old
+    const r: Room = { live: null, votes: new Map(), students: new Map(), teachers: new Set() }
+    rooms.set(id, r)
+    const kept = store.load(id), live = kept && kept.until > Date.now() ? cleanLive(kept.live) : null
+    if (kept && live) {
+      r.live = { ...live, eyes: false }
+      r.end = setTimeout(() => set(id, null), kept.until - Date.now()).unref()
+    }
+    return r
+  }
   const send = (res: ServerResponse, x: unknown) => void res.write(`data: ${JSON.stringify(x)}\n\n`)
   const seen = (r: Room, who: string): LiveSeen => ({ live: r.live, mine: r.votes.get(who) ?? null })
   function count(id: string, r: Room): LiveCount {
@@ -34,6 +48,7 @@ export function liveRooms(classWork: (classId: string) => Progress[]) {
     clearTimeout(r.eyes); clearTimeout(r.end)
     if (!next || next.m !== r.live?.m || (next.vote && !r.live.vote)) r.votes.clear()
     r.live = next
+    store.save(id, next, Date.now() + LIVE_FOR)
     if (next?.eyes) r.eyes = setTimeout(() => { if (r.live) { r.live = { ...r.live, eyes: false }; tell(id, r) } }, EYES_FOR).unref()
     if (next) r.end = setTimeout(() => set(id, null), LIVE_FOR).unref()
     tell(id, r)

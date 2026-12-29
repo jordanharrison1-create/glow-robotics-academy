@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.server.json",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts server/test/*.test.ts",
     "test:browser": "node scripts/browser-test.ts",
+    "test:class": "node --disable-warning=ExperimentalWarning scripts/class-test.ts",
     "art": "python3 scripts/pack-art.py",
     "lint": "oxlint"
   },

@@ -8,7 +8,7 @@ type Q = { id: string; school: string; contact: string; email: string; students:
 
 /** For Glow Group only: approve teachers, record licences and answer invoice requests. */
 export function Admin() {
-  const [d, setD] = useState<{ teachers: T[]; schools: S[]; quotes: Q[] } | null>(null)
+  const [d, setD] = useState<{ address: string; teachers: T[]; schools: S[]; quotes: Q[] } | null>(null)
   const [tab, setTab] = useState<'teachers' | 'schools' | 'quotes'>('teachers')
   const [err, setErr] = useState('')
   const load = useCallback(() => { api<NonNullable<typeof d>>('/api/admin').then(setD, (e: Error) => setErr(e.message)) }, [])
@@ -24,21 +24,24 @@ export function Admin() {
         {!d.schools.length && <p className="why">Add a school first. A teacher is always approved into a school.</p>}
         {!d.teachers.length && <p className="mute">No teachers yet.</p>}
         {[...waiting, ...d.teachers.filter((t) => !waiting.includes(t))].map((t) => <TeacherRow key={t.id} t={t} schools={d.schools} act={act} />)}
+        <p className="note">You are visiting from {d.address}. If that is not your own internet address, the limits on wrong class codes will not work properly. See the hosting guide.</p>
       </div>}
       {tab === 'schools' && <div className="stack">{d.schools.map((s) => <SchoolForm key={s.id} s={s} save={(b) => act(`/api/admin/schools/${s.id}`, b, 'PATCH')} />)}<SchoolForm save={(b) => act('/api/admin/schools', b)} /></div>}
       {tab === 'quotes' && <div className="stack">{!d.quotes.length && <p className="mute">No requests yet.</p>}{d.quotes.map((q) => <div key={q.id} className="card"><div className="row spread"><h2>{q.school}</h2><b className="mono">€{q.total.toFixed(2)}</b></div><p>{q.students} students{q.workshop ? ', with workshop' : ''}. {q.contact}, <a href={`mailto:${q.email}`}>{q.email}</a>. {new Date(q.created).toLocaleDateString('en-IE')}</p>{q.note && <p className="mute">{q.note}</p>}<button className="btn sm" style={{ justifySelf: 'start' }} onClick={() => void act(`/api/admin/quotes/${q.id}`, {}, 'DELETE')}>Dealt with, remove</button></div>)}</div>}
     </div>
   )
 }
-function TeacherRow({ t, schools, act }: { t: T; schools: S[]; act: (p: string, b: unknown) => void }) {
-  const [school, setSchool] = useState(t.schoolId ?? '')
+function TeacherRow({ t, schools, act }: { t: T; schools: S[]; act: (p: string, b: unknown, m?: string) => void }) {
+  const [school, setSchool] = useState(t.schoolId ?? ''), [sure, setSure] = useState(false)
   return (
     <div className="card">
       <div className="row spread"><h2>{t.name}</h2><span className={cx('pill', t.status === 'approved' && 'good', t.status === 'pending' && 'amber')}>{t.status === 'approved' ? 'Approved' : t.status === 'denied' ? 'Not approved' : t.asked ? 'Waiting' : 'Has not asked yet'}</span></div>
       <p>{t.email}{t.asked && <>. Says: {t.role} at {t.asked}</>}</p>
       <div className="row"><select aria-label={`School for ${t.name}`} style={{ width: 'auto' }} value={school} onChange={(e) => setSchool(e.target.value)}><option value="">Choose a school</option>{schools.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <button className="btn sm main" disabled={!school} onClick={() => act(`/api/admin/teachers/${t.id}`, { status: 'approved', schoolId: school })}>{t.status === 'approved' ? 'Save' : 'Approve'}</button>
-        {t.status !== 'denied' && <button className="btn sm" onClick={() => act(`/api/admin/teachers/${t.id}`, { status: 'denied' })}>{t.status === 'approved' ? 'Remove access' : 'Turn down'}</button>}</div>
+        {t.status !== 'denied' && <button className="btn sm" onClick={() => act(`/api/admin/teachers/${t.id}`, { status: 'denied' })}>{t.status === 'approved' ? 'Remove access' : 'Turn down'}</button>}
+        {!sure && <button className="btn sm" onClick={() => setSure(true)}>Delete account</button>}</div>
+      {sure && <div className="row"><p><b>This deletes the account{t.classes ? `, ${t.classes} class${t.classes === 1 ? '' : 'es'} and all their students' work` : ''}.</b> It cannot be undone.</p><button className="btn sm" onClick={() => setSure(false)}>Keep it</button><button className="btn sm danger" onClick={() => act(`/api/admin/teachers/${t.id}`, {}, 'DELETE')}>Delete for good</button></div>}
     </div>
   )
 }

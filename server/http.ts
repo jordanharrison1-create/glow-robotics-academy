@@ -56,7 +56,9 @@ export function limiter(max: number, windowMs: number) {
   }
 }
 /** The caller's address. Only believes the forwarded header as far as our own proxy wrote it. */
-export function clientIp(req: IncomingMessage, proxies: number) {
+export function clientIp(req: IncomingMessage, proxies: number, header = '') {
+  const told = header && req.headers[header]
+  if (typeof told === 'string' && told) return told
   const chain = String(req.headers['x-forwarded-for'] ?? '').split(',').map((x) => x.trim()).filter(Boolean)
   return (proxies > 0 && chain[chain.length - proxies]) || req.socket.remoteAddress || '?'
 }

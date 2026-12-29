@@ -12,7 +12,7 @@ import { runAll } from '../engine/sim.ts'
 import type { Config } from './config.ts'
 import { purgeExpired, retainUntil, type Db } from './db.ts'
 import { clientIp, cookies, HttpError, json, limiter, readJson, redirect, setCookie, str } from './http.ts'
-import { createSession, endSession, finishSignIn, newId, normaliseCode, randomCode, requireAdmin, requireStudent, requireTeacher, SESSION_COOKIE, STATE_COOKIE, startSignIn, upsertTeacher, whoami, type Who } from './auth.ts'
+import { createSession, endSession, extendSession, finishSignIn, newId, normaliseCode, randomCode, requireAdmin, requireStudent, requireTeacher, SESSION_COOKIE, STATE_COOKIE, startSignIn, upsertTeacher, whoami, type Who } from './auth.ts'
 import { cleanMission, problem, solved } from '../content/studio.ts'
 import { liveRooms } from './live.ts'
 import { cleanName, nameAllowed, textAllowed } from './names.ts'
@@ -51,11 +51,17 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   const secure = cfg.publicUrl.startsWith('https://')
   if (cfg.devLogin && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(cfg.publicUrl)) throw new Error('DEV_LOGIN lets anyone in as a teacher, so it only works on localhost. Remove it.')
   // Generous, because a whole school can share one address.
-  const joinLimit = limiter(120, 10 * 60_000), badCode = limiter(40, 10 * 60_000), pairLimit = limiter(10, 10 * 60_000)
+  const joinLimit = limiter(600, 10 * 60_000), classLimit = limiter(150, 10 * 60_000), badCode = limiter(60, 10 * 60_000), pairLimit = limiter(10, 10 * 60_000)
   const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000), postLimit = limiter(10, 10 * 60_000)
   const cookie = (sid: string) => setCookie(SESSION_COOKIE, sid, { maxAge: cfg.sessionDays * 86_400, secure })
 
-  const live = liveRooms((id) => (db.prepare('SELECT progress FROM students WHERE class_id = ?').all(id) as { progress: string | null }[]).map((x) => progressOf(x.progress)))
+  const live = liveRooms((id) => (db.prepare('SELECT progress FROM students WHERE class_id = ?').all(id) as { progress: string | null }[]).map((x) => progressOf(x.progress)), {
+    load: (id) => { const r = db.prepare('SELECT live, until FROM live_lessons WHERE class_id = ?').get(id) as { live: string; until: number } | undefined; return r ? { live: JSON.parse(r.live), until: r.until } : null },
+    save: (id, x, until) => {
+      if (x) db.prepare('INSERT INTO live_lessons (class_id, live, until) VALUES (?, ?, ?) ON CONFLICT (class_id) DO UPDATE SET live = excluded.live, until = excluded.until').run(id, JSON.stringify(x), until)
+      else db.prepare('DELETE FROM live_lessons WHERE class_id = ?').run(id)
+    },
+  })
   const voteLimit = limiter(30, 60_000)
 
   function ownClass(who: Who | null, id: string) {
@@ -81,6 +87,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   function enrol(code: string, rawName: unknown, comeback: unknown) {
     const c = db.prepare('SELECT c.id, t.school_id, t.status, t.email FROM classes c JOIN teachers t ON t.id = c.teacher_id WHERE c.code = ?').get(code) as { id: string; school_id: string | null; status: string; email: string | null } | undefined
     if (!c || code.length < 4) return null
+    if (!classLimit(c.id)) throw new HttpError(429, 'Too many people are joining this class at once. Wait a few minutes.')
     const back = String(comeback ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
     if (back) {
       const s = db.prepare('SELECT id FROM students WHERE class_id = ? AND comeback = ?').get(c.id, back) as { id: string } | undefined
@@ -89,6 +96,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     const name = cleanName(rawName)
     if (!name) throw new HttpError(400, 'Type your first name, using letters only')
     if (!nameAllowed(name)) throw new HttpError(400, 'Choose a different name')
+    if (c.status !== 'approved' && !cfg.adminEmails.includes(c.email ?? '')) throw new HttpError(403, 'This class is closed. Tell your teacher.')
     const l = licence(c.school_id)
     if (l && !l.live) throw new HttpError(403, "Your school's access has ended or not started yet. Tell your teacher.")
     if (l && seatsUsed(l.id) >= l.seats) throw new HttpError(403, 'Every place your school has is taken. Tell your teacher.')
@@ -114,7 +122,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
 
   async function api(req: IncomingMessage, res: ServerResponse, path: string, url: URL): Promise<void> {
     const m = req.method ?? 'GET'
-    const ip = clientIp(req, cfg.proxies)
+    const ip = clientIp(req, cfg.proxies, cfg.ipHeader)
     const who = whoami(db, cfg, req)
     const [, , a, b, c, d] = path.split('/')
     const ok = (x: unknown = { ok: true }) => json(res, 200, x)
@@ -123,6 +131,8 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     if (path === '/api/config') return ok({ google: !!cfg.google, microsoft: !!cfg.microsoft, devLogin: cfg.devLogin })
     if (path === '/api/me') {
       if (!who) return ok({ user: null })
+      const more = extendSession(db, cfg, req)
+      if (more) res.setHeader('set-cookie', cookie(more))
       if (who.kind === 'teacher') return ok({ user: { kind: 'teacher', id: who.id, name: who.name, email: who.email, status: who.status, admin: who.admin, school: who.school } })
       db.prepare('UPDATE students SET last_seen = ? WHERE id = ?').run(Date.now(), who.id)
       const r = db.prepare('SELECT s.comeback, s.nudge, c.name, c.settings FROM students s JOIN classes c ON c.id = s.class_id WHERE s.id = ?').get(who.id) as { comeback: string; nudge: string | null; name: string; settings: string }
@@ -363,6 +373,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
       requireAdmin(who)
       if (!b && m === 'GET')
         return ok({
+          address: ip,
           teachers: (db.prepare('SELECT t.*, (SELECT COUNT(*) FROM classes c WHERE c.teacher_id = t.id) AS n FROM teachers t ORDER BY created_at DESC').all() as Record<string, string | number | null>[]).map((t) => ({ id: t.id, name: t.name, email: t.email, status: cfg.adminEmails.includes(String(t.email)) ? 'approved' : t.status, asked: t.asked_school, role: t.asked_role, schoolId: t.school_id, classes: t.n })),
           schools: (db.prepare('SELECT * FROM schools ORDER BY name').all() as { id: string; name: string; seats: number; starts: string; ends: string; workshop: number }[]).map((s) => ({ id: s.id, name: s.name, seats: s.seats, start: s.starts, end: s.ends, workshop: !!s.workshop, used: seatsUsed(s.id) })),
           quotes: (db.prepare('SELECT * FROM quotes ORDER BY created_at DESC').all() as Record<string, unknown>[]).map((q) => ({ ...q, workshop: !!q.workshop, created: q.created_at })),
@@ -375,6 +386,14 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         if (status === 'approved' && !db.prepare('SELECT 1 FROM schools WHERE id = ?').get(school)) throw new HttpError(400, 'Choose a school first')
         if (status === 'approved') db.prepare('UPDATE teachers SET status = ?, school_id = ? WHERE id = ?').run(status, school, c)
         else db.prepare('UPDATE teachers SET status = ? WHERE id = ?').run(status, c)
+        return ok()
+      }
+      if (b === 'teachers' && c && m === 'DELETE') {
+        if (who?.kind === 'teacher' && who.id === c) throw new HttpError(400, 'You cannot delete your own account while you are using it')
+        const held = db.prepare('SELECT id FROM classes WHERE teacher_id = ?').all(c) as { id: string }[]
+        db.prepare('DELETE FROM teachers WHERE id = ?').run(c) // their classes and students go with them
+        for (const x of held) live.close(x.id)
+        purgeExpired(db)
         return ok()
       }
       if (b === 'schools' && (m === 'POST' || m === 'PATCH')) {
@@ -395,7 +414,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     if (p !== 'google' && p !== 'microsoft') throw new HttpError(404, 'Not found')
     const back = (msg: string) => redirect(res, `/?signin_error=${encodeURIComponent(msg)}#teacher`)
     try {
-      if (!signInLimit(clientIp(req, cfg.proxies))) return back('Too many tries from here. Wait a few minutes.')
+      if (!signInLimit(clientIp(req, cfg.proxies, cfg.ipHeader))) return back('Too many tries from here. Wait a few minutes.')
       if (step === 'start') {
         const s = startSignIn(db, cfg, p)
         return redirect(res, s.url, { 'set-cookie': setCookie(STATE_COOKIE, s.state, { maxAge: 900, secure }) })

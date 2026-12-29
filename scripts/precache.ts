@@ -1,6 +1,6 @@
 // After the build: lists every file for offline use, and makes small .br copies for slow school Wi-Fi.
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
 
@@ -9,8 +9,12 @@ const walk = (dir: string) => readdirSync(dir).forEach((f) => { const p = join(d
 walk('dist')
 const LATIN = /-(cyrillic|greek|vietnamese)(-ext)?-/
 const keep = files.filter((f) => !f.endsWith('sw.js') && !f.includes('spin/') && !f.endsWith('.html') && !LATIN.test(f) && !f.includes('lexend-latin-ext')).map((f) => f.slice(4).replaceAll('\\', '/'))
+const print = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 8)
+// Code, main fonts and icons at once. Pictures, printed pages and spare fonts later.
+const isCore = (f: string) => /\.(js|css|webmanifest|png)$/.test(f) || /(figtree|unbounded|jetbrains-mono)-latin-wght/.test(f)
+const core = keep.filter(isCore), rest = keep.filter((f) => !isCore(f))
 const version = createHash('sha256').update(files.map((f) => f + createHash('sha256').update(readFileSync(f)).digest('hex')).join()).digest('hex').slice(0, 10)
-const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).replace('FILES = []', `FILES = ${JSON.stringify(['/', ...keep])}`)
+const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).replace('CORE = {}', `CORE = ${JSON.stringify(Object.fromEntries([['/', print('dist/index.html')], ...core.map((f) => [f, print(`dist${f}`)])]))}`).replace('REST = {}', `REST = ${JSON.stringify(Object.fromEntries(rest.map((f) => [f, print(`dist${f}`)])))}`)
 writeFileSync('dist/sw.js', sw)
 for (const f of files) if (/\.(js|css|html|webmanifest|svg)$/.test(f)) { const b = readFileSync(f); writeFileSync(`${f}.br`, brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } })) }
 
@@ -24,6 +28,6 @@ for (const f of files) if (/\.js$/.test(f)) {
 const html = readFileSync('dist/index.html', 'utf8')
 const first = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])
 const size = first.reduce((n, f) => n + statSync(`dist${f}.br`).size, 0)
-const total = keep.reduce((n, f) => n + statSync(`dist${f}`).size, 0)
-console.log(`First page: ${Math.round(size / 1024)} KB of code. Offline copy: ${keep.length} files, ${(total / 1048576).toFixed(1)} MB. Version ${version}.`)
+const weigh = (l: string[]) => (l.reduce((n, f) => n + statSync(existsSync(`dist${f}.br`) ? `dist${f}.br` : `dist${f}`).size, 0) / 1048576).toFixed(1)
+console.log(`First page: ${Math.round(size / 1024)} KB of code. Offline copy: ${weigh(core)} MB at once, ${weigh(rest)} MB later. Version ${version}.`)
 if (size > 300 * 1024) { console.error('The first page is over 300 KB. Load something later.'); process.exit(1) }

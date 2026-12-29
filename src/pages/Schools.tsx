@@ -54,7 +54,7 @@ export function Schools() {
 
       <section className="band alt"><div className="wrap">
         <div className="head" data-rise><h2>Twelve weeks, already planned</h2><p className="lead">Each class is 40 minutes with a script, a timer and a printed activity for the day the Wi-Fi fails. Open any plan.</p></div>
-        <ol className="year">{MODULES.map((m) => <li key={m.id} data-rise><a className={`c-${toneOf(m.n + Math.floor(m.n / 4))}`} href={`#teacher-lesson-${m.id}`}><b className="mono">{m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><img src={asset(`art/${m.id}.webp`)} alt="" loading="lazy" /></a></li>)}</ol>
+        <ol className="year">{MODULES.map((m) => <li key={m.id} data-rise><a className={`c-${toneOf(m.n + Math.floor(m.n / 4))}`} href={`#teacher-lesson-${m.id}`}><b className="mono">{m.n + 1}</b><span><b>{m.title}</b><small>{m.idea}</small></span><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /></a></li>)}</ol>
       </div></section>
 
       <section className="band"><div className="wrap">

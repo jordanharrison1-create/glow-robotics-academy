@@ -43,6 +43,7 @@ export function openDb(path: string): Db {
       id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
       student_id TEXT REFERENCES students(id) ON DELETE CASCADE, mission TEXT NOT NULL, created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS live_lessons (class_id TEXT PRIMARY KEY REFERENCES classes(id) ON DELETE CASCADE, live TEXT NOT NULL, until INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS quotes (
       id TEXT PRIMARY KEY, school TEXT NOT NULL, contact TEXT NOT NULL, email TEXT NOT NULL, students INTEGER NOT NULL,
       workshop INTEGER NOT NULL, total REAL NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -59,6 +60,8 @@ export function purgeExpired(db: Db, now = new Date()) {
   const r = db.prepare('DELETE FROM classes WHERE retain_until <= ?').run(day)
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now.getTime())
   db.prepare("DELETE FROM sessions WHERE kind = 'student' AND user_id NOT IN (SELECT id FROM students)").run()
+  db.prepare("DELETE FROM sessions WHERE kind = 'teacher' AND user_id NOT IN (SELECT id FROM teachers)").run()
+  db.prepare('DELETE FROM live_lessons WHERE until < ?').run(now.getTime())
   db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(now.getTime() - 15 * 60_000)
   // Invoice requests are only needed until they are answered.
   db.prepare('DELETE FROM quotes WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)

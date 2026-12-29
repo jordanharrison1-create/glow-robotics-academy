@@ -24,6 +24,13 @@ export function createSession(db: Db, cfg: Config, kind: 'teacher' | 'student', 
   db.prepare('INSERT INTO sessions (id, kind, user_id, expires_at) VALUES (?, ?, ?, ?)').run(hash(id), kind, userId, Date.now() + cfg.sessionDays * 86_400_000)
   return id
 }
+/** Someone who keeps coming back stays signed in. Returns the cookie's value when it has been given more time. */
+export function extendSession(db: Db, cfg: Config, req: IncomingMessage) {
+  const sid = cookies(req)[SESSION_COOKIE], full = cfg.sessionDays * 86_400_000
+  if (!sid) return null
+  const r = db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ? AND expires_at > ? AND expires_at < ?').run(Date.now() + full, hash(sid), Date.now(), Date.now() + full * 0.8)
+  return Number(r.changes) ? sid : null
+}
 export function endSession(db: Db, req: IncomingMessage) {
   const sid = cookies(req)[SESSION_COOKIE]
   if (sid) db.prepare('DELETE FROM sessions WHERE id = ?').run(hash(sid))

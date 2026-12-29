@@ -1,5 +1,5 @@
 import { cleanProgress, emptyProgress, mergeProgress, type Progress } from '../../engine/progress.ts'
-import { ls, progress } from '../store.ts'
+import { KEY, ls, progress } from '../store.ts'
 import { api, ApiError, backend, isPreview, setBackend, student, type ClassInfo, type ClassSettings, type Me, type RosterEntry } from './client.ts'
 
 // Keeps this device and the school's server in step. The device always saves first, so lessons never
@@ -12,6 +12,8 @@ const PARTNER = 'glow-partner'
 let timer: ReturnType<typeof setTimeout> | null = null
 let applying = false
 let on = false
+let holds = ls.get(OWNER) // whose work this tab has in memory
+let wait = 4000
 
 export async function startBackend() {
   if (isPreview || location.protocol === 'file:') return setBackend({ status: 'demo' })
@@ -25,7 +27,13 @@ export async function startBackend() {
     return
   }
   await refreshMe(true)
-  setInterval(() => document.visibilityState === 'visible' && void refreshMe(false), 60_000)
+  setInterval(() => { if (document.visibilityState === 'visible') void refreshMe(false).then(() => flush()) }, 60_000)
+  // Another tab did some work, or somebody else signed in there
+  addEventListener('storage', (e) => {
+    if (e.key === OWNER && e.newValue !== holds) return void refreshMe(false)
+    if (e.key !== KEY || !e.newValue || ls.get(OWNER) !== holds) return
+    try { const both = mergeProgress(progress.get(), cleanProgress(JSON.parse(e.newValue))); if (JSON.stringify(both) !== JSON.stringify(progress.get())) { applying = true; progress.set(both); applying = false } } catch { applying = false }
+  })
   addEventListener('online', () => { setBackend({ status: 'online' }); void flush() })
   addEventListener('offline', () => setBackend({ status: 'offline' }))
 }
@@ -35,7 +43,7 @@ export async function refreshMe(first: boolean) {
   try { me = await api<Me>('/api/me') } catch { return }
   if (!me.user) {
     // Signed out, or removed by the teacher: don't leave their work on a shared device.
-    if (ls.get(OWNER)) clearDevice()
+    if (ls.get(OWNER) || holds) clearDevice()
     setBackend({ me })
     return
   }
@@ -44,11 +52,13 @@ export async function refreshMe(first: boolean) {
     if (first && me.user.status === 'approved') await loadClasses()
     return
   }
-  if (first) await loadProgress(me.user.id)
+  if (first || holds !== me.user.id) await loadProgress(me.user.id)
   setBackend({ me })
   listen()
+  void flush()
 }
 function clearDevice() {
+  holds = null
   ls.del(OWNER)
   ls.del(DIRTY)
   sessionStorage.removeItem(PARTNER)
@@ -58,16 +68,19 @@ function clearDevice() {
   applying = false
 }
 async function loadProgress(id: string) {
-  const owner = ls.get(OWNER)
+  const owner = holds ?? ls.get(OWNER)
   // Someone else's work is on this device: start clean, never mix two students.
-  if (owner && owner !== id) clearDevice()
+  if (owner && owner !== id) {
+    if (ls.get(OWNER) === id) { applying = true; progress.set(cleanProgress(JSON.parse(ls.get(KEY) ?? 'null') ?? emptyProgress())); applying = false } // they signed in from another tab
+    else clearDevice()
+  }
   const r = await api<{ state: unknown }>('/api/progress').catch(() => null)
+  holds = id
   applying = true
   if (r?.state) progress.set(mergeProgress(progress.get(), cleanProgress(r.state)))
   applying = false
   ls.set(OWNER, id)
-  ls.set(DIRTY, '1') // includes anything they did before joining
-  void flush()
+  ls.set(DIRTY, '1') // includes anything they did before joining. refreshMe sends it.
 }
 function listen() {
   if (on) return
@@ -92,7 +105,13 @@ export async function flush(leaving = false) {
     progress.set(mergeProgress(now, cleanProgress(r.state)))
     applying = false
     if (now === sent) { ls.set(DIRTY, '0'); setBackend({ saved: true }) }
-  } catch { /* stays marked as unsaved, and goes up on the next change or when back online */ }
+    wait = 4000
+  } catch {
+    // Still marked as unsaved. Try again, a little later each time and not in step with the rest of the class.
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => void flush(), wait * (0.75 + Math.random() / 2))
+    wait = Math.min(wait * 2, 60_000)
+  }
 }
 
 export async function joinClass(code: string, name: string, comeback?: string) {
@@ -105,7 +124,8 @@ export async function devTeacher(email = 'teacher@example.ie') {
 }
 export async function signOut() {
   await flush()
-  await api('/api/logout', { body: {} }).catch(() => null)
+  if (student(backend.get()) && ls.get(DIRTY) === '1') throw new ApiError(0, 'Your latest work is not saved yet. Get back online, then sign out.')
+  await api('/api/logout', { body: {} })
   clearDevice()
   setBackend({ me: { user: null }, classes: [], activeClass: null })
   location.hash = ''

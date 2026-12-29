@@ -17,4 +17,8 @@ createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></
 startMotion()
 watchTextSize()
 void startBackend()
-if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'preview') addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => null))
+if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'preview') addEventListener('load', () => {
+  void navigator.serviceWorker.register('/sw.js').catch(() => null)
+  // The code is saved for offline use straight away. The pictures wait for a random moment, so a class does not fetch them all together.
+  if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) setTimeout(() => void navigator.serviceWorker.ready.then((r) => r.active?.postMessage('save the rest')), (20 + Math.random() * 100) * 1000)
+})

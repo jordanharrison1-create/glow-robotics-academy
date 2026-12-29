@@ -114,3 +114,11 @@ Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/u
 - **Phone camera.** On narrow screens `World.work()` frames the robot, its start and its goals instead of the whole site.
 - **Schools page.** Twelve week tiles link to the lesson plans, and each reader sees a real screen (`art/role-*.webp`; retake them if those screens change).
 - **Colours.** The Robots page has the colour picker for all seven robots. A locked colour can be tried on there but is not saved.
+
+## Round nineteen: dependable
+
+- `npm run test:class` runs 30 students against a real server: joining, live votes, saving, the league and a restart in the middle of a lesson. `npm run test:browser -- sync` covers a dropped connection, a failed save, two tabs and two students on one device.
+- **Sync** (`src/api/sync.ts`): `holds` is the student whose work this tab has in memory. A failed save retries with a growing, uneven wait. Signing out is refused while work is unsaved.
+- **Server:** the live lesson's step is stored (`live_lessons`), votes never are. Sign-ins extend while used. Join limits count per class and per address; `CLIENT_IP_HEADER` says where the address comes from, and the Admin page shows it so it can be checked. Admin can delete a teacher account with everything in it.
+- **Offline copy:** code at once, pictures one by one after 20 to 120 seconds (`public/sw.js`). Unchanged files are reused after an update.
+- **Small pictures** for lists are in `art/s`, made by `scripts/small-art.py`. Run it after new artwork.

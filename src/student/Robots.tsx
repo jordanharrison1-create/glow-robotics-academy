@@ -76,7 +76,7 @@ export function Robots({ at }: { at: string }) {
       </section>
       <div className="wrap">
         <div className="lineup" ref={row} role="group" aria-label="Choose a robot">
-          {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/bot-${x.kind}.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
+          {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/s/bot-${x.kind}.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
         </div>
         <div className="two">
           <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="ask"><b>Think about it.</b> {r.think}</p></section>

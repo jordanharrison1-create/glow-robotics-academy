@@ -25,14 +25,14 @@ export function Jobs({ at }: { at: string }) {
       <div className="place"><img src={asset(`art/${place}.webp`)} alt="" key={place} /><div className="wrap"><p className="eyebrow">Job board, {total} of {JOBS.length} done</p><h1>{SITE_KINDS[place as SiteKind].name}</h1><p>{SITE_KINDS[place as SiteKind].line}</p><a className="btn dark" style={{ marginTop: 16 }} href="#robots">Meet the robots</a></div></div>
       <div className="wrap">
         <div className="places" role="group" aria-label="Places">
-          {PLACES.map((k, i) => <button key={k} className={`c-${toneOf(i)}`} aria-pressed={k === place} onClick={() => { setPlace(k); history.replaceState(null, '', `#jobs-${k}`) }}><img src={asset(`art/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></button>)}
+          {PLACES.map((k, i) => <button key={k} className={`c-${toneOf(i)}`} aria-pressed={k === place} onClick={() => { setPlace(k); history.replaceState(null, '', `#jobs-${k}`) }}><img src={asset(`art/s/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></button>)}
         </div>
         <div className="tickets">
           {list.map((j) => {
             const d = done[`l:${j.id}`], g = j.job!.grade
             return (
               <a key={j.id} data-rise className="ticket" href={`#level-${j.id}`}>
-                <SiteMap site={j.sites[0]} className="thumb" label="" />{j.sites[0].robot && <span className="by"><img src={asset(`art/bot-${j.sites[0].robot}.webp`)} alt="" loading="lazy" /></span>}
+                <SiteMap site={j.sites[0]} className="thumb" label="" />{j.sites[0].robot && <span className="by"><img src={asset(`art/s/bot-${j.sites[0].robot}.webp`)} alt="" loading="lazy" /></span>}
                 <div><p className="eyebrow">{j.job!.client}</p><h2>{j.title}</h2><p>{j.brief}</p>
                   <div className="row"><span className="grade" title={`Level ${g} of 3`}>{[1, 2, 3].map((x) => <i key={x} className={cx(x <= g && 'on')} />)}<span className="sr">Level {g} of 3. </span>{GRADE[g]}</span>{d ? <Stars n={d.stars ?? 1} /> : <span className="mono mute">+{XP.job + (g - 1) * 10} XP</span>}</div>
                 </div>

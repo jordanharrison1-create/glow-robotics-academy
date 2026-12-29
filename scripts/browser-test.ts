@@ -1,6 +1,6 @@
 // Runs the built site against the real server in a real browser. Build first: npm run build.
 //   npm run test:browser              everything
-//   npm run test:browser -- flows     one part: flows, layout, access or crawl
+//   npm run test:browser -- flows     one part: flows, layout, access, crawl or sync
 // Uses Playwright from this machine. Set PLAYWRIGHT_DIR if it is installed somewhere else.
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
@@ -13,7 +13,7 @@ import { MODULES } from '../content/modules.ts'
 import { encodeMission, SAMPLES } from '../content/studio.ts'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/node-tools/')('playwright')
-const PARTS = ['flows', 'layout-dark', 'layout-light', 'access', 'crawl']
+const PARTS = ['flows', 'layout-dark', 'layout-light', 'access', 'crawl', 'sync']
 const part = process.argv[2]
 if (!part || part === 'layout') {
   const run = PARTS.filter((p) => !part || p.startsWith(part))
@@ -252,6 +252,70 @@ async function access() {
   })))
 }
 /** Opens every step of every module, every job and every case, and moves every slider. Nothing may break. */
+/** Saved work: a dropped connection, two tabs, and two students taking turns on one tablet. */
+async function sync() {
+  const { t, code } = await makeClass()
+  await api(t, `/api/classes/${(await api(t, '/api/classes')).body.classes[0].id}`, { settings: { open: 11 } }, 'PATCH')
+  const a = await open({ viewport: { width: 390, height: 844 } }, { motion: false }), ctx = a.context()
+  await a.goto(base)
+  await api(a, '/api/join', { code, name: 'Aoife' })
+  await go(a, 'home')
+  await a.reload()
+  await a.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 8000 })
+  const back = (await api(a, '/api/me')).body.comeback
+  const reflect = async (p: any, m: string, text: string) => { await go(p, m); await p.locator('main textarea').first().fill(text, { timeout: 5000 }); await p.getByRole('button', { name: 'Save to my portfolio' }).click() }
+  const stored = async (p: any) => (await api(p, '/api/progress')).body.state.reflect as Record<string, { text: string }>
+  const words = 'one two three four five six seven eight nine'
+  // The connection drops
+  await ctx.setOffline(true)
+  await reflect(a, 'm0-7', `first ${words}`)
+  await a.waitForTimeout(2200)
+  say(await a.evaluate(() => localStorage['glow-dirty'] === '1'), 'work done offline is marked as unsaved')
+  await go(a, 'home')
+  await a.getByRole('button', { name: 'Settings' }).first().click({ timeout: 5000 })
+  await a.getByRole('button', { name: 'Sign out' }).click()
+  await a.waitForTimeout(500)
+  say(/not saved yet/.test(await a.locator('[role=alert]').first().innerText().catch(() => '')) && await a.evaluate(() => localStorage['glow-progress'].includes('first one two')), 'signing out offline is refused, and nothing is wiped')
+  await a.keyboard.press('Escape')
+  await ctx.setOffline(false)
+  await a.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 20000 }).catch(() => null)
+  say((await stored(a)).m0?.text.startsWith('first'), 'it saves by itself once the connection is back')
+  // The server fails once, with no change of connection
+  let fails = 1
+  await a.route('**/api/progress', (r: any) => (r.request().method() === 'PUT' && fails-- > 0 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue()))
+  await reflect(a, 'm1-6', `second ${words}`)
+  await a.waitForTimeout(8500)
+  say((await stored(a)).m1?.text.startsWith('second'), 'a failed save tries again without being asked')
+  // Two tabs of one student, both offline
+  const b = await ctx.newPage()
+  await go(b, 'home')
+  await ctx.setOffline(true)
+  await reflect(a, 'm2-8', `third ${words}`)
+  await reflect(b, `m3-${MODULES[3].stages.length}`, `fourth ${words}`)
+  const m3 = await b.evaluate(() => Object.keys(JSON.parse(localStorage['glow-progress']).reflect).join())
+  say(['m0', 'm1', 'm2', 'm3'].every((x) => m3.includes(x)), 'two tabs do not overwrite each other', m3)
+  await ctx.setOffline(false)
+  await a.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 20000 }).catch(() => null)
+  // Another student takes over in the second tab, while the first tab is still open
+  await go(b, 'home')
+  await b.getByRole('button', { name: 'Settings' }).first().click({ timeout: 5000 })
+  await b.getByRole('button', { name: 'Sign out' }).click()
+  await b.waitForFunction(() => !localStorage['glow-owner'], null, { timeout: 8000 })
+  await api(b, '/api/join', { code, name: 'Ben' })
+  await b.reload()
+  await b.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 8000 })
+  await a.waitForTimeout(1500)
+  await reflect(a, 'm0-7', `ben ${words}`)
+  await a.waitForTimeout(3000)
+  const ben = await stored(b)
+  say(ben.m0?.text.startsWith('ben') && Object.keys(ben).length === 1, 'a second student never picks up the first one\'s work', Object.keys(ben).join())
+  const c = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
+  await c.goto(base)
+  await api(c, '/api/join', { code, comeback: back })
+  const mine = await stored(c)
+  say(mine.m0.text.startsWith('first') && !!mine.m1 && !!mine.m2 && !!mine.m3, 'the first student gets everything back on another device', Object.keys(mine).join())
+  await t.close()
+}
 async function crawl() {
   const all = [...MODULES.flatMap((m) => m.stages.map((_, i) => `${m.id}-${i + 1}`)), ...JOBS.map((j) => `level-${j.id}`), ...CASES.map((c) => `case-${c.id}`)]
   await Promise.all([0, 1, 2, 3].map(async (n) => {
@@ -284,7 +348,7 @@ async function crawl() {
   }
   say(all.length > 100, 'enough pages to be worth it', String(all.length))
 }
-try { await (part === 'crawl' ? crawl() : part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
+try { await (part === 'crawl' ? crawl() : part === 'sync' ? sync() : part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
 say(!missing.size, 'every picture exists', [...missing].slice(0, 5).join(', '))
 console.log(`${part}: ${bad ? `${bad} problems` : 'all clear'}`)
 await browser.close()

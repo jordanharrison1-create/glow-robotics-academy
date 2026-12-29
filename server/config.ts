@@ -15,6 +15,8 @@ export const config = {
   adminEmails: list(env.ADMIN_EMAILS),
   /** How many trusted proxies sit in front of the server. Render has one. Used to find the real address for rate limits. */
   proxies: Number(env.TRUST_PROXY ?? 0),
+  /** A header our host sets itself and visitors can't fake, such as cf-connecting-ip on Render. Used before the count above. */
+  ipHeader: (env.CLIENT_IP_HEADER ?? '').toLowerCase(),
   /** Local testing only: sign in as a teacher without Google or Microsoft. It refuses to start on a public address. */
   devLogin: env.DEV_LOGIN === '1',
   sessionDays: Number(env.SESSION_DAYS ?? 30),
