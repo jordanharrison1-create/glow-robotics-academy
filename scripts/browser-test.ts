@@ -264,6 +264,14 @@ async function crawl() {
       say((await p.locator('main').innerText().catch(() => '')).length > 20, `#${h} shows something`)
     }
   }))
+  // A colour chosen on the Robots page is kept, and a locked one is only tried on
+  const paint = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
+  await go(paint, 'robots-dog', 600)
+  await paint.locator('.paint').getByRole('button', { name: /Graphite/ }).click()
+  say(/rank 9/.test(await paint.locator('.paint p').innerText()), 'a locked colour says when it opens')
+  await paint.reload()
+  await paint.waitForSelector('.paint p')
+  say((await paint.locator('.paint p').innerText()).trim() === 'Coral', 'a locked colour is not kept')
   // Someone whose browser is set to very large text
   const big = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
   await big.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '175%' }))

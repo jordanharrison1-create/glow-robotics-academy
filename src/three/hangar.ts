@@ -99,6 +99,14 @@ export class Hangar {
     this.size()
     if (!this.raf) this.loop(performance.now())
   }
+  /** A new colour, with half a turn so every side is seen. */
+  paint(finish: string) {
+    if (finish === this.finish) return
+    this.finish = finish
+    this.robot?.setFinish(finish)
+    if (!this.still) this.push = 5
+    this.draw(0)
+  }
   private size() {
     const p = this.canvas.parentElement
     if (!p?.clientWidth) return

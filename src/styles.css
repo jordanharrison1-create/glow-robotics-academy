@@ -552,3 +552,9 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 30p
 .role-pic { display: block; width: 100%; height: 300px; object-fit: cover; object-position: 50% 0; border-radius: 20px; box-shadow: 0 8px 0 #14215a, 0 0 0 1px var(--line) } .role-pic.r-phone { height: 420px; width: auto; aspect-ratio: 585 / 1200; justify-self: center; border: 8px solid #14215a; border-radius: 34px; box-shadow: 0 18px 40px #14215a40 }
 @media (min-width: 1000px) { .reader { grid-template-columns: 1.15fr 1fr; column-gap: 48px; align-items: start } .reader .say { margin: 0 } .reader .role-pic { grid-column: 2; grid-row: 1 / 4; height: 560px } .reader .role-pic.r-phone { height: 600px } .reader .ty { grid-template-columns: 1fr } .reader > .row { align-self: start } [data-motion='on'] .role-pic { animation: settle .7s cubic-bezier(.2, .9, .3, 1.1) backwards } }
 .big-text .year { grid-template-columns: 1fr }
+
+/* Colour picker beside the turntable */
+.hangar .paint { position: absolute; right: 18px; bottom: 84px; display: grid; justify-items: end; gap: 8px; pointer-events: none } .paint p { font-size: .9rem; font-weight: 600; background: #fff; color: #14215a; padding: 5px 11px; border-radius: 12px } .paint div { display: grid; gap: 6px; pointer-events: auto; padding: 5px; border-radius: 26px; background: #ffffff80 }
+.paint button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #14215a; box-shadow: inset 0 0 0 2px #14215a30; transition: transform .2s } .paint button.shut { opacity: .72 } .paint button[style*='57, 70, 92'], .paint button[style*='61, 106, 214'] { color: #fff } .paint button[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px #14215a; opacity: 1 } .paint button:active { transform: scale(.9) }
+@media (min-width: 900px) { .hangar .paint { bottom: 96px } .paint button { width: 44px; height: 44px } }
+.big-text .paint p { font-size: 1rem; max-width: 9em; text-align: right }

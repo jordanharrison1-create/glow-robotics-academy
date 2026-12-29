@@ -107,3 +107,10 @@ The front page (`src/pages/Spin.tsx`) plays 48 ready-made frames of the rover co
 ## Rewind
 
 Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/useRun.ts`). Nothing is recorded: the engine always gives the same answer, so a moment is worked out again from the start, which takes under 50 ms for the longest run. `World.showTrail` draws the whole line first, then only the robot moves along it. The fourteen debugging cases use the same thing through `open`, so they play in 3D with the graph as the slider. New cases go in `content/cases.ts`; the tests check that each one is broken as given, fixed by one changed line, and that `CASE_COUNT` in `Missions.tsx` matches.
+
+## Rounds sixteen to eighteen
+
+- **Large text.** Root text size follows the browser's setting times our own (`--zoom`). `watchTextSize` in `src/ui/motion.ts` puts `big-text` on the page from 21px up, and the rules at the end of `src/styles.css` give words their own space. The `crawl` suite checks nine pages at 175%.
+- **Phone camera.** On narrow screens `World.work()` frames the robot, its start and its goals instead of the whole site.
+- **Schools page.** Twelve week tiles link to the lesson plans, and each reader sees a real screen (`art/role-*.webp`; retake them if those screens change).
+- **Colours.** The Robots page has the colour picker for all seven robots. A locked colour can be tried on there but is not saved.

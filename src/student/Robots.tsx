@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { FINISHES } from '../../content/game.ts'
+import { FINISHES, rankOf, totalXp } from '../../content/game.ts'
 import { JOBS } from '../../content/jobs.ts'
 import { LEVELS } from '../../content/levels.ts'
 import { moduleById } from '../../content/modules.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import type { RobotKind } from '../../engine/types.ts'
-import { settings, useProgress } from '../store.ts'
+import { patchProgress, settings, useProgress } from '../store.ts'
 import type { Hangar } from '../three/hangar.ts'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/Marks.tsx'
-import { asset, Stars } from '../ui/ui.tsx'
+import { asset, cx, Stars } from '../ui/ui.tsx'
 
 // Every robot in the academy, moving, with the code only it understands and the missions it is for.
 
-function Turntable({ kind }: { kind: RobotKind }) {
-  const box = useRef<HTMLDivElement>(null), h = useRef<Hangar | null>(null), want = useRef(kind)
+function Turntable({ kind, finish }: { kind: RobotKind; finish: string }) {
+  const box = useRef<HTMLDivElement>(null), h = useRef<Hangar | null>(null), want = useRef(kind), hue = useRef(finish)
   want.current = kind
+  hue.current = finish
   const [fail, setFail] = useState(false)
-  const finish = useProgress((p) => FINISHES.find((f) => f.id === p.look.finish)?.hex ?? '#f0806f')
   useEffect(() => {
     let dead = false
     const c = document.createElement('canvas')
@@ -26,12 +26,25 @@ function Turntable({ kind }: { kind: RobotKind }) {
       if (dead) return
       if (!w.webglWorks()) return setFail(true)
       box.current!.append(c)
-      try { h.current = new m.Hangar(c, w.guessLevel() === 'low', !settings.get().motion, finish); h.current.show(want.current) } catch { setFail(true) }
+      try { h.current = new m.Hangar(c, w.guessLevel() === 'low', !settings.get().motion, hue.current); h.current.show(want.current) } catch { setFail(true) }
     }, () => setFail(true))
     return () => { dead = true; h.current?.dispose(); h.current = null; c.remove() }
-  }, [finish])
+  }, [])
+  useEffect(() => h.current?.paint(finish), [finish])
   useEffect(() => h.current?.show(kind), [kind])
   return <div className="turntable" ref={box}>{fail && <img src={asset(`art/bot-${kind}.webp`)} alt="" />}</div>
+}
+
+/** The same colour on every robot. A colour that is not open yet can be tried on here, but not kept. */
+function Paint({ shown, show }: { shown: string; show: (id: string) => void }) {
+  const look = useProgress((p) => p.look), rank = useProgress((p) => rankOf(totalXp(p)).level)
+  const f = FINISHES.find((x) => x.id === shown)!, shut = rank < f.rank
+  return (
+    <div className="paint">
+      <p role="status"><b>{f.name}</b>{shut ? ` opens at rank ${f.rank}` : ''}</p>
+      <div role="group" aria-label="Colour for all your robots">{FINISHES.map((x) => <button key={x.id} aria-pressed={x.id === shown} className={cx(rank < x.rank && 'shut')} style={{ background: x.hex }} aria-label={rank < x.rank ? `Try on ${x.name}. Opens at rank ${x.rank}.` : x.name} title={x.name} onClick={() => { show(x.id); if (rank >= x.rank) patchProgress({ look: { ...look, finish: x.id, t: Date.now() } }) }}>{rank < x.rank && <Icon id="lock" size={15} />}</button>)}</div>
+    </div>
+  )
 }
 
 export function Robots({ at }: { at: string }) {
@@ -43,18 +56,20 @@ export function Robots({ at }: { at: string }) {
   const show = r.kind === 'rover' ? missions.filter((l) => l.job).slice(0, 4) : missions
   const go = (i: number) => { const k = (i + ROBOTS.length) % ROBOTS.length; setN(k); history.replaceState(null, '', `#robots-${ROBOTS[k].kind}`) }
   const mod = moduleById(r.module)!
+  const kept = useProgress((p) => FINISHES.find((f) => f.id === p.look.finish)?.id ?? 'coral'), [shown, setShown] = useState(kept)
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => { const b = row.current?.children[n] as HTMLElement | undefined; if (b) row.current!.scrollTo({ left: b.offsetLeft - row.current!.clientWidth / 2 + b.clientWidth / 2, behavior: settings.get().motion ? 'smooth' : 'auto' }) }, [n])
   return (
     <div className={`robots c-${tone}`}>
       <section className="hangar">
-        <Turntable kind={r.kind} />
+        <Turntable kind={r.kind} finish={FINISHES.find((f) => f.id === shown)!.hex} />
         <div className="wrap">
           <div className="who" key={r.kind}>
             <p className="eyebrow">Robot {n + 1} of {ROBOTS.length}</p>
             <h1>{r.name}</h1>
             <p>{r.line}</p>
           </div>
+          <Paint shown={shown} show={setShown} />
           <dl className="size">{r.size.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           <div className="turn"><button className="ib" onClick={() => go(n - 1)} aria-label="Previous robot"><Icon id="back" /></button><button className="ib" onClick={() => go(n + 1)} aria-label="Next robot"><Icon id="next" /></button></div>
         </div>
