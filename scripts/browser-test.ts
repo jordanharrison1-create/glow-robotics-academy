@@ -52,7 +52,32 @@ async function makeClass() {
   return { t, code }
 }
 
+/** With movement on, everything that arrives as you scroll must have arrived, and still be there when you scroll back. */
+async function arrivals() {
+  const p = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { motion: true })
+  for (const h of ['', 'robots', 'join', 'family', 'schools', 'home', 'jobs', 'drive', 'ground']) {
+    await go(p, h, 600)
+    await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 160)) } })
+    await p.waitForTimeout(3200)
+    const r = await p.evaluate(() => {
+      scrollTo(0, 0)
+      const pics = [...document.querySelectorAll<HTMLImageElement>('main img')].filter((i) => !i.matches('.u-line,.an-full') && i.getClientRects().length)
+      const gone = pics.filter((i) => {
+        const b = i.getBoundingClientRect()
+        // The far end of a row you swipe loads when it is swiped to
+        if (!i.complete || !i.naturalWidth) return b.left < innerWidth && b.right > 0
+        for (let e: HTMLElement | null = i; e; e = e.parentElement) { const c = getComputedStyle(e); if (+c.opacity < 0.05 || c.visibility === 'hidden' || /inset\(100%/.test(c.clipPath)) return true }
+        return false
+      }).map((i) => i.getAttribute('src')!)
+      return { n: pics.length, gone: [...new Set(gone)] }
+    })
+    say(!r.gone.length, `with movement on, all ${r.n} pictures on #${h || 'front page'} arrive and stay`, r.gone.slice(0, 6).join(', '))
+  }
+  await p.context().close()
+}
 async function flows() {
+  await arrivals()
+  if (process.env.ONLY === 'arrivals') return
   const { t, code } = await makeClass()
   await go(t, 'teacher-class')
   const text = () => t.locator('body').innerText() as Promise<string>

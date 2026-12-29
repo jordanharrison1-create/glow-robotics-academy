@@ -33,7 +33,7 @@ export function watchTextSize() {
 export function startMotion() {
   const seen = new IntersectionObserver((list) => {
     let i = 0
-    for (const e of list) if (e.isIntersecting) { const el = e.target as HTMLElement; el.style.setProperty('--wait', `${Math.min(i++, 8) * 70}ms`); el.classList.add('in'); seen.unobserve(el) }
+    for (const e of list) if (e.isIntersecting) { const el = e.target as HTMLElement; el.style.setProperty('--wait', `${Math.min(i++, 8) * 70}ms`); el.classList.add('in'); el.querySelectorAll<HTMLImageElement>('img[loading=lazy]').forEach((p) => (p.loading = 'eager')); seen.unobserve(el) }
   }, { rootMargin: '0px 0px -6% 0px' })
   const scan = (n: ParentNode) => n.querySelectorAll('[data-rise]:not(.in)').forEach((e) => seen.observe(e))
   scan(document)
