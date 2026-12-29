@@ -1,23 +1,25 @@
 import { useEffect, useRef } from 'react'
 import { Icon } from '../ui/icons.tsx'
 import { moving } from '../ui/motion.ts'
-import { Unit } from '../ui/unit.tsx'
+import { HeroRobot } from './HeroRobot.tsx'
 import { settings } from '../store.ts'
 import { asset, By, cx } from '../ui/ui.tsx'
 
-/** The opening screen, laid out like the top of the asset sheet. The robot is drawn, then filled in. */
+/** The opening screen: a working drawing that turns, and builds itself into the real robot. */
 export function Hero() {
   return (
     <section className="hero">
       <div className="hero-in">
-        <div className="hero-txt">
+        <div className="hero-top">
           <p className="kick mono"><b>01</b><i>/</i>Transition Year</p>
           <h1>Learn to program real‑world robots</h1>
-          <p className="lead">Twelve weeks of robotics and coding. Nine robots, from an all-purpose rover to a humanoid, all in the browser. No kit to buy.</p>
+        </div>
+        <div className="hero-pic"><div className="studio-wall" aria-hidden="true" /><HeroRobot /><i className="corners" aria-hidden="true" /></div>
+        <div className="hero-txt">
           <div className="row"><a className="btn main slant" href="#m0-1">Start driving<Icon id="arrow" size={22} /></a><a className="btn frame" href="#teacher"><Icon id="users" size={18} />For teachers</a></div>
+          <p className="lead">Twelve weeks of robotics and coding. Nine robots, from an all-purpose rover to a humanoid, all in the browser. No kit to buy.</p>
           <p className="slashes" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</p>
         </div>
-        <div className="hero-pic"><div className="studio-wall" aria-hidden="true" /><Unit k="exo" draw eager alt="A grey armoured humanoid robot with bright eyes, from the waist up" /><i className="corners" aria-hidden="true" /></div>
       </div>
       <div className="hero-by"><By>Where Creativity Meets Coding</By></div>
     </section>
