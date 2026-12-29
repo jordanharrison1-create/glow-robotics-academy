@@ -96,21 +96,21 @@ function Course1({ c }: { c: CourseT }) {
         const q = c.gates.length && !d.over && s.t > 0 ? w.whereNext() : null
         a.hidden = !q || q.seen
         if (q && !q.seen) {
-          const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), x = Math.max(-0.86, Math.min(0.86, q.x * k)), y = Math.max(-0.5, Math.min(0.55, q.y * k))
+          const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), x = Math.max(-0.86, Math.min(0.86, q.x * k)), y = Math.max(controls.used === 'touch' ? 0.05 : -0.5, Math.min(0.55, q.y * k))
           a.style.left = `${50 + x * 50}%`
           a.style.top = `${50 - y * 50}%`
           a.style.rotate = `${Math.atan2(q.x, q.y)}rad`
         }
       },
     }
-  }, [c, drive])
+  }, [c, drive, controls])
   const begin = () => { wakeSound(); setEnd(null); (document.activeElement as HTMLElement | null)?.blur?.(); start() }
   const at = COURSES.indexOf(c), next = COURSES[(at + 1) % COURSES.length]
   const lab = DRIVE_LEVELS.find((l) => l.id === c.level) ?? JOBS.find((j) => robotOf(j.sites[0]) === c.kind)
 
   return (
     <div className={cx('drive', `ph-${phase}`, used === 'touch' && 'touch')}>
-      <Stage run={run} title={c.name} bare camera={CAMS[cam][0]} course={course} won={phase === 'over' && end?.over === 'done' ? end.stars : 0} />
+      <Stage run={run} title={c.name} bare camera={CAMS[cam][0]} course={course} won={phase === 'over' && end?.over === 'done' && c.kind !== 'arm' ? end.stars : 0} />
       <div className="drive-hud" ref={hud} aria-hidden={phase !== 'drive'}>
         <div className="h-time"><b className="mono" data-k="time">0.0</b><em className="mono" data-k="bumps" /><span className="pace"><i />{c.times.slice(0, 3).map((t, i) => <u key={t} className={`m${3 - i}`} style={{ left: `${(t / (c.times[2] * 1.1)) * 100}%` }} />)}</span></div>
         <div className="h-part"><small>{c.gates.length ? 'Gate' : c.job!.checks[0].k === 'cover' ? (c.kind === 'mower' ? 'Cut' : 'Clean') : 'Placed'}</small><b className="mono" data-k="part">0</b></div>
@@ -161,7 +161,7 @@ function Finish({ c, end, again, next, lab }: { c: CourseT; end: End; again: () 
   const up = end.stars < 3 ? c.times[end.stars === 2 ? 0 : 1] : 0
   return (
     <div className="drive-card over" ref={ref} tabIndex={-1} role="group" aria-label="Result">
-      <div className="won"><Medalet n={end.stars} size={64} /><div><h2 className="mono">{sec(end.time)}</h2><p>{end.old === undefined ? `${MEDALS[3 - end.stars]}. First time round.` : end.time < end.old ? `${MEDALS[3 - end.stars]}. ${(end.old - end.time).toFixed(1)} s faster than before.` : `${MEDALS[3 - end.stars]}. Your best is ${sec(end.old)}.`}</p></div></div>
+      <div className="result-top"><Medalet n={end.stars} size={64} /><div><h2 className="mono">{sec(end.time)}</h2><p>{end.old === undefined ? `${MEDALS[3 - end.stars]}. First time round.` : end.time < end.old ? `${MEDALS[3 - end.stars]}. ${(end.old - end.time).toFixed(1)} s faster than before.` : `${MEDALS[3 - end.stars]}. Your best is ${sec(end.old)}.`}</p></div></div>
       <p className="note">{end.bumps ? `${end.bumps} bump${end.bumps === 1 ? '' : 's'} cost you ${end.bumps * 2} s. ` : 'No bumps. '}{up ? `${MEDALS[end.stars === 2 ? 0 : 1]} is ${up} s.` : 'Nothing left to win here by hand.'}</p>
       {k && c.level ? (
         <section className="as-code">

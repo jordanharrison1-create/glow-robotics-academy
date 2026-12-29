@@ -737,7 +737,7 @@ p.big { font-size: 1.5rem; margin-bottom: 8px; font-family: var(--display) } .so
 /* ---------- Test Drive ---------- */
 .drive { position: relative; height: calc(100dvh - var(--top)); overflow: hidden; background: #1a1d21; color: #f4f4f2; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .drive .stage-tools { top: 12px; z-index: 4 }
-.drive-hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s } .ph-drive .drive-hud, .ph-count .drive-hud, .ph-over .drive-hud { opacity: 1 }
+.drive-hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s } .ph-drive .drive-hud, .ph-count .drive-hud { opacity: 1 }
 .drive-hud > div { position: absolute; background: #14171bd0; padding: 8px 14px; clip-path: var(--cut) }
 .h-time { left: 50%; top: 12px; translate: -50% 0; min-width: 190px; text-align: center } .h-time b { font-size: 2rem; line-height: 1.1; color: #fff } .h-time em { position: absolute; right: 12px; top: 14px; font-style: normal; font-size: .82rem; color: #ff9c8f }
 .pace { display: block; position: relative; height: 4px; margin: 5px 0 3px; background: #444a52 } .pace i { position: absolute; inset: 0; background: #f4f4f2; transform-origin: 0; transform: scaleX(0) } .pace u { position: absolute; top: -3px; width: 3px; height: 10px; background: var(--m) }
@@ -752,7 +752,7 @@ p.big { font-size: 1.5rem; margin-bottom: 8px; font-family: var(--display) } .so
 .drive-card h1 { font-size: clamp(1.6rem, 5vw, 2.1rem) } .drive-card.small { width: min(320px, calc(100% - 24px)) } .drive-card .btn { justify-content: center }
 .keys { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line) } .keys div { display: grid; grid-template-columns: 9.5rem 1fr; padding: 7px 0; border-bottom: 1px solid var(--line) } .keys dt { font-weight: 600 } .keys dd { margin: 0; color: var(--mute) }
 .targets { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px } .targets li { display: flex; align-items: center; gap: 7px } .targets .you { margin-left: auto; gap: 8px } .targets small { color: var(--mute) }
-.won { display: flex; align-items: center; gap: 16px } .won h2 { font-size: 2.3rem; line-height: 1 } .won p { color: var(--mute); margin-top: 4px }
+.result-top { display: flex; align-items: center; gap: 16px } .result-top h2 { font-size: 2.3rem; line-height: 1 } .result-top p { color: var(--mute); margin-top: 4px }
 .as-code { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line) } .as-code h3 { font-size: 1.05rem } .as-code pre { margin: 0; padding: 12px 14px; background: #1a1d21; color: #e9ecef; font: 500 .82rem/1.55 var(--mono); overflow: hidden }
 .by-hand { display: flex; align-items: center; gap: 6px }
 .pad { position: absolute; inset: 0; pointer-events: none; z-index: 3 } .pad-l, .pad-r button { touch-action: none; pointer-events: auto }
@@ -824,3 +824,4 @@ p.big { font-size: 1.5rem; margin-bottom: 8px; font-family: var(--display) } .so
 .pack { display: grid; gap: 24px } .folder .prog i { background: var(--card2) } .folder .prog div { grid-template-columns: 1fr auto } .folder .prog div i { grid-column: 1 / 3; grid-row: 2 }
 a.folder-top { text-decoration: none } .ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px } .ticks li { margin: 0; display: flex; gap: 10px; align-items: baseline } .ticks .icon { flex: none; translate: 0 3px } .folder-top .btn { justify-self: start }
 .cover { justify-self: end; margin-right: -24px } @media (min-width: 800px) { .cover { margin-right: -44px } }
+@media (max-height: 480px) { body:has(.ph-over) .top, body:has(.ph-ready) .top { display: none } .drive.ph-over, .drive.ph-ready { height: 100dvh } .drive-card.over { width: min(620px, calc(100% - 24px)); grid-template-columns: 1fr 1.2fr; gap: 8px 22px } .drive-card.over .as-code { grid-column: 2; grid-row: 1 / 4; border: 0; padding: 0 } .drive-card.over pre { display: none } .drive-card.over > .row { align-content: end } }

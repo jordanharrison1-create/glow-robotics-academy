@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { CASES } from '../content/cases.ts'
 import { JOBS } from '../content/jobs.ts'
 import { MODULES } from '../content/modules.ts'
+import { packSnap } from '../content/family.ts'
 import { encodeMission, SAMPLES } from '../content/studio.ts'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/node-tools/')('playwright')
@@ -203,6 +204,57 @@ async function flows() {
   await k.locator('.result.ok').waitFor({ timeout: 25000 })
   say(true, 'a Python program passes')
 
+  // The TY folder: set a goal, look back at it, choose a moment, present, and show somebody at home
+  const y = await open({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  await y.goto(base)
+  await api(y, '/api/join', { code, name: 'Roisin' })
+  await go(y, 'folder')
+  await y.reload()
+  await go(y, 'folder-goals')
+  await y.getByRole('button', { name: 'Career Exploration' }).tap()
+  await y.locator('.goal-new input').fill('Ask my aunt about her job')
+  await y.getByRole('button', { name: 'Add this goal' }).tap()
+  await y.getByRole('button', { name: 'Partly' }).tap()
+  await y.locator('.goal textarea').fill('She is hard to catch but I got ten minutes')
+  await go(y, 'folder-back')
+  await y.locator('main textarea').fill('word '.repeat(35))
+  await go(y, 'folder')
+  say((await y.locator('.folder-parts .done').count()) === 3, 'a goal, a review and a look back fill three parts of the folder', String(await y.locator('.folder-parts .done').count()))
+  await go(y, 'folder-print')
+  say(/Ask my aunt about her job[\s\S]*Partly\.[\s\S]*ten minutes/.test(await y.locator('.folder-paper').innerText()), 'the printed folder holds the goal and the review')
+  await go(y, 'folder-show', 900)
+  for (let i = 0; i < 2; i++) await y.getByRole('button', { name: 'Next' }).tap()
+  say(/What changed|Any questions/i.test(await y.locator('.film-text').innerText()), 'the folder can be presented full screen')
+  await go(y, 'folder-share')
+  await y.getByRole('link', { name: /See the page/ }).tap()
+  await y.waitForSelector('.family')
+  const home = await open({ viewport: { width: 390, height: 844 } })
+  await home.goto(y.url())
+  await home.waitForSelector('.family')
+  say(/Roisin/.test(await home.locator('.fam-top').innerText()) && /Ask my aunt/.test(await home.locator('.family').innerText()), 'a parent can open the page with no account')
+  await y.waitForTimeout(3500)
+  const mine = (await api(t, `/api/classes/${(await api(t, '/api/classes')).body.classes[0].id}/students`)).body.students.find((x: any) => x.name === 'Roisin')
+  await go(t, `teacher-folder-${mine?.id}`, 900)
+  say(/Ask my aunt about her job/.test(await text()), 'the teacher can read the folder')
+  await go(t, 'teacher-year', 900)
+  const box = t.getByLabel('Roisin, Interview')
+  await box.fill('21')
+  await t.reload()
+  await t.waitForSelector('.year-table')
+  say((await t.getByLabel('Roisin, Interview').inputValue()) === '21', 'draft credits are kept on the teacher\'s device')
+
+  // Test Drive by keyboard and by thumb
+  const d1 = await open({ viewport: { width: 1000, height: 700 } }, { view: '3d' })
+  await go(d1, 'drive-rover', 800)
+  await d1.getByRole('button', { name: /^Start/ }).click()
+  await d1.waitForSelector('.ph-drive', { timeout: 30000 })
+  await d1.keyboard.down('w')
+  await d1.waitForFunction(() => +(document.querySelector('[data-k=speed]')?.textContent ?? 0) > 10, null, { timeout: 30000 })
+  await d1.keyboard.up('w')
+  say(true, 'a robot can be driven with the keyboard')
+  await d1.getByRole('button', { name: 'Pause' }).click()
+  say(await d1.getByRole('button', { name: 'Carry on' }).isVisible(), 'a drive can be paused')
+
   // Movement on: everything on the front page must have arrived by the time it has been scrolled past
   const f = await open({ viewport: { width: 390, height: 760 } }, { motion: true })
   await go(f, '')
@@ -213,9 +265,10 @@ async function flows() {
   say(outside.length === 0, 'nothing is loaded from any other company', outside[0])
 }
 
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'join', 'schools', 'privacy', 'speed']
-const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog']
-const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 } }
+const SNAP = { name: 'Aoife', done: ['m0', 'm1', 'm5'], rank: 'Technician', when: '2027-01-11', moments: [{ title: 'Kept going on The square, the short way', line: 'Passed it on try 7.', why: 'I nearly gave up on this one.' }], goals: [{ text: 'Try five times before I ask for help', how: 'met' as const }], drives: [{ kind: 'rover', time: 31.4 }] }
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'join', 'schools', 'privacy', 'speed']
+const TEACHER = ['teacher', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
+const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 }, drives: { rover: 31.4 }, proof: { lane: 88 }, folder: { 'goal:1790000000000': { text: 'Try five times before I ask for help', a: 'growth', t: 1 }, 'review:1790000000000': { text: 'I counted, and it took seven.', a: 'part', t: 1 }, 'pick:first': { text: 'It was the first time anything I wrote moved.', a: '1', t: 1 }, 'dim:growth': { text: 'I used to delete everything when it went wrong. Now I change one number at a time and write down what happened, and that works better for me.', t: 1 }, 'log:2027-01-11.1': { text: 'Mower square', a: '60', t: 1 } } }
 const only = process.argv[3]?.split(',')
 async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {
   const p = await open({ viewport: { width, height: width < 700 ? 760 : width < 1000 ? 1024 : 800 } }, { theme })
