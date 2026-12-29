@@ -4,7 +4,8 @@ import { findLevel } from '../content/find.ts'
 import { stageOf } from '../content/live.ts'
 import { LESSONS, openNext, TIMES } from '../content/lessons.ts'
 import { moduleById, STAGE_NAME } from '../content/modules.ts'
-import { ASKS, PEOPLE, PROJECT_ZONES } from '../content/people.ts'
+import { ASKS, PEOPLE } from '../content/people.ts'
+import { PROJECT_SITES } from '../content/projects.ts'
 
 for (const l of LESSONS)
   test(`${l.id}: a cover teacher has what they need`, () => {
@@ -26,6 +27,6 @@ test('interviews: enough good questions, one right need, and a place to test it'
     assert.equal(p.asks.length, 6)
     assert.ok(p.asks.filter((a) => a.good).length >= ASKS)
     assert.ok(p.needs[p.answer].reply.startsWith('Yes'))
-    assert.ok(PROJECT_ZONES[p.site].includes(p.zone))
+    assert.ok(PROJECT_SITES[p.site].zones.includes(p.zone))
   }
 })

@@ -5,12 +5,12 @@ import * as F from './fleet-sites.ts'
 // Missions for the robot family. Each robot gets blocks for the things only it can do; everything
 // else (loops, sensors, decisions, variables) is exactly what students already know.
 
-const FLY: BlockId[] = ['up', 'down', 'drive', 'back', 'right', 'left']
-const WALK: BlockId[] = ['stance', 'drive', 'back', 'right', 'left']
-const ARM: BlockId[] = ['down', 'up', 'grab', 'drop', 'right', 'left', 'reach', 'pull']
-const HANDS: BlockId[] = ['grab', 'drop', 'drive', 'back', 'right', 'left']
-const GO: BlockId[] = ['go', 'stop', 'waitUntil', 'wait', 'speed']
-const DATA: BlockId[] = ['repeat', 'until', 'forever', 'if', 'ifelse', 'set', 'change', 'def', 'light', 'beep']
+export const FLY: BlockId[] = ['up', 'down', 'drive', 'back', 'right', 'left']
+export const WALK: BlockId[] = ['stance', 'drive', 'back', 'right', 'left']
+export const ARM: BlockId[] = ['down', 'up', 'grab', 'drop', 'right', 'left', 'reach', 'pull']
+export const HANDS: BlockId[] = ['grab', 'drop', 'drive', 'back', 'right', 'left']
+export const GO: BlockId[] = ['go', 'stop', 'waitUntil', 'wait', 'speed']
+export const DATA: BlockId[] = ['repeat', 'until', 'forever', 'if', 'ifelse', 'set', 'change', 'def', 'light', 'beep']
 const nobump: Check = { k: 'nobump' }
 
 // ---------- In the modules ----------

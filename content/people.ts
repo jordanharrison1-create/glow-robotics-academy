@@ -25,7 +25,7 @@ export const PEOPLE: Person[] = [
       { text: 'A way to get a hot cup from the kitchen to the chair without spilling it', reply: 'Yes. The problem is the walk, not the tea. A robot that carries is also much easier to build than one that brews.' },
       { text: 'A stronger walking stick', reply: 'It might help with walking, but they would still have only one free hand.' },
     ], answer: 1,
-    user: 'A retired person who lives alone and walks with a stick', need: 'A way to get a hot drink from the kitchen to their chair without spilling it, because one hand is always on the stick', site: 'home', zone: 'person',
+    user: 'A retired person who lives alone and walks with a stick', need: 'A way to get a hot drink from the kitchen to their chair without spilling it, because one hand is always on the stick', site: 'flat', zone: 'armchair',
   },
   {
     id: 'farm', who: 'A sheep farmer who works alone', art: 'farm', hello: 'Get me one of those drones. The neighbours have one.',
@@ -62,5 +62,3 @@ export const PEOPLE: Person[] = [
     user: 'A hospital porter who works nights', need: 'A way to send small things to the lab and back, because patients are left waiting every time they go themselves', site: 'warehouse', zone: 'bay 4',
   },
 ]
-/** The places a project can be tested in, and where the robot can be asked to finish. */
-export const PROJECT_ZONES: Record<string, string[]> = { warehouse: ['bay 2', 'bay 4'], home: ['kitchen', 'person', 'door'], garden: ['gate', 'shed'], rescue: ['survivor'] }

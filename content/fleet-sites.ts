@@ -91,3 +91,17 @@ export const streetBusy = (a: number, b: number) => street(`street-busy-${a}-${b
   h: 170, start: { x: 60, y: 156, h: 0 }, zones: [goal('front door', 47, 6, 26, 26, 'Door')],
   obstacles: [person(54, 104, 46, 2, a), { ...person(54, 54, -46, 2, b), name: 'cyclist' }, ob('tree', 106, 120, 14, 14, 'tree'), ob('car', 130, 60, 40, 20, 'parked car')],
 })
+
+// ---------- For the design project: somewhere real for each robot, with a couple of places to finish ----------
+export const projectHome = home('project-flat', {
+  start: { x: 34, y: 54, h: 0 }, zones: [goal('armchair', 116, 96, 26, 26, 'Armchair'), goal('front door', 22, 104, 26, 26, 'Door')],
+  obstacles: [ob('kitchen', 12, 22, 90, 18, 'counter'), ob('sofa', 118, 8, 46, 20, 'sofa'), ob('table', 74, 72, 24, 16, 'table')],
+  items: [{ name: 'cup', x: 34, y: 37, z: 26, size: 6, colour: 'yellow', look: 'cup' }, { name: 'medicine', x: 70, y: 37, z: 26, size: 7, colour: 'red', look: 'medicine' }],
+})
+export const projectWind = wind('project-wind', {
+  start: { x: 26, y: 118, h: 0 }, zones: [goal('far field', 110, 12, 28, 28, 'Field', 'yellow'), goal('back door', 116, 98, 26, 26, 'Door', 'blue')],
+  obstacles: [tall(ob('hedge', 0, 66, 160, 9), 22), ob('house', 60, 90, 40, 32, 'house'), ob('tree', 60, 26, 14, 14, 'tree')], items: [{ name: 'parcel', x: 26, y: 104, size: 7, colour: 'red' }],
+})
+export const projectPlant = { ...plantLane(['step', 'pipe']), id: 'project-plant' }
+export const projectStreet = { ...streetCross(94, 3), id: 'project-street' }
+export const projectFactory = { ...armGuard, id: 'project-factory' }

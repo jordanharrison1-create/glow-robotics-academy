@@ -214,7 +214,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
         {lang === 'python' && showPy && !pure && !canBlocks && !err && <p className="note tight">This program uses Python that blocks can't show, so it stays in Python.</p>}
         {lang === 'blocks'
           ? <Blocks key={level.id} program={program} onChange={live ? undefined : change} blocks={level.blocks} site={run.site} active={live ? run.active : ''} errorId={run.live.current.sim?.status === 'error' ? run.live.current.sim.active : undefined} />
-          : live ? <PyView code={text} active={srcLine(run.active)} /> : bank ? <Arrange lines={bank} code={text} onChange={typed} error={err} /> : <PyEdit code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
+          : live ? <PyView code={text} active={srcLine(run.active)} /> : bank ? <Arrange lines={bank} code={text} onChange={typed} error={err} /> : <PyEdit robot={level.sites[0].robot} code={text} onChange={typed} error={err ?? (run.live.current.sim?.status === 'error' ? { line: srcLine(run.live.current.sim.active) ?? 1, message: run.live.current.sim.error } : null)} />}
       </div>
       <div className="runbar">
         {live ? (

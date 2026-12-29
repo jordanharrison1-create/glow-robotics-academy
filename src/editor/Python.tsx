@@ -1,3 +1,4 @@
+import type { RobotKind } from '../../engine/types.ts'
 import { useRef } from 'react'
 import { cx } from '../ui/ui.tsx'
 
@@ -36,8 +37,15 @@ export function PyView({ code, active, picked, onPick, bad }: { code: string; ac
   )
 }
 
-const KEYS = ['robot.drive()', 'robot.turn()', 'robot.forward()', 'robot.stop()', 'robot.distance()', 'robot.colour()', 'for i in range():', 'while True:', 'if ', 'else:', 'pass', '    ', '<', '>', '==', '"', ':', '=']
-export function PyEdit({ code, onChange, active, error }: { code: string; onChange: (s: string) => void; active?: number; error?: { line: number; message: string } | null }) {
+const MOVES: Partial<Record<RobotKind, string[]>> = {
+  drone: ['robot.up()', 'robot.drive()', 'robot.turn()', 'robot.down()', 'robot.height()', 'robot.distance()', 'robot.colour()'],
+  dog: ['robot.drive()', 'robot.turn()', 'robot.stance("")', 'robot.forward()', 'robot.stop()', 'robot.distance()', 'robot.height_ahead()'],
+  arm: ['robot.down()', 'robot.grab()', 'robot.up()', 'robot.turn()', 'robot.release()', 'robot.reach()', 'robot.colour()', 'robot.height()'],
+  humanoid: ['robot.drive()', 'robot.turn()', 'robot.grab()', 'robot.release()', 'robot.colour()', 'robot.distance()'],
+}
+const BASIC = ['robot.drive()', 'robot.turn()', 'robot.forward()', 'robot.stop()', 'robot.distance()', 'robot.colour()']
+const KEYS = [ 'for i in range():', 'while True:', 'if ', 'else:', 'pass', '    ', '<', '>', '==', '"', ':', '=']
+export function PyEdit({ code, onChange, active, error, robot }: { robot?: RobotKind; code: string; onChange: (s: string) => void; active?: number; error?: { line: number; message: string } | null }) {
   const ta = useRef<HTMLTextAreaElement>(null)
   const lines = code.split('\n')
   const put = (text: string, caret: number) => {
@@ -50,8 +58,8 @@ export function PyEdit({ code, onChange, active, error }: { code: string; onChan
   const type = (k: string) => {
     const t = ta.current!
     const a = t.selectionStart, b = t.selectionEnd
-    const inside = k.indexOf('()')
-    put(code.slice(0, a) + k + code.slice(b), a + (inside >= 0 ? inside + 1 : k.length))
+    const inside = k.indexOf('(')
+    put(code.slice(0, a) + k + code.slice(b), a + (k.includes('("') ? inside + 2 : k.includes('()') ? inside + 1 : k.length))
   }
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const t = e.currentTarget
@@ -78,7 +86,7 @@ export function PyEdit({ code, onChange, active, error }: { code: string; onChan
       </div>
       <p id="py-err" className="py-err" role="status">{error ? <><b>Line {error.line}.</b> {error.message}</> : ''}</p>
       <div className="palette py-keys" role="group" aria-label="Type for me">
-        {KEYS.map((k) => <button key={k} className="chip mono" onPointerDown={(e) => e.preventDefault()} onClick={() => type(k)}>{k === '    ' ? 'indent' : k.trim()}</button>)}
+        {[...(MOVES[robot ?? 'rover'] ?? BASIC), ...KEYS].map((k) => <button key={k} className="chip mono" onPointerDown={(e) => e.preventDefault()} onClick={() => type(k)}>{k === '    ' ? 'indent' : k.trim()}</button>)}
       </div>
     </div>
   )
