@@ -3,8 +3,9 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import type { RobotKind } from '../../engine/types.ts'
 import { makeWorker } from './worker.ts'
-import { bend, PAINT, UNIT, WEARS } from './family.ts'
-import { DOG, makeDog, makeDrone } from './field.ts'
+import { PAINT, UNIT, WEARS } from './family.ts'
+import { makeDog } from './dog.ts'
+import { makeDrone } from './field.ts'
 import type { Figure, Part } from './figure.ts'
 import { makeHome } from './home.ts'
 import { HOT, INK, inkOf, paperOf, thinOf } from './ink.ts'
@@ -36,10 +37,6 @@ type Piece = Part & {
 /** The joints as they sit when the robot is standing still. */
 function pose(kind: RobotKind, x: Figure) {
   const j = x.joints
-  if (kind === 'dog') {
-    const [a, b] = bend(0, DOG.hip - DOG.ankle, DOG.thigh, DOG.shin, -1)
-    for (const l of ['FR', 'FL', 'BR', 'BL']) { j[`thigh${l}`].rotation.x = -a; j[`shin${l}`].rotation.x = -b; j[`foot${l}`].rotation.x = a + b }
-  }
   if (kind === 'arm') {
     j.upper.rotation.x = -0.28; j.fore.rotation.x = 1.72; j.wrist.rotation.x = -1.44
     j.fingerR.position.x = 0.12 / ARM.scale; j.fingerL.position.x = -0.12 / ARM.scale

@@ -3,14 +3,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { baseOf, hunt, PARTS, ROUNDS, starsFor } from '../content/parts.ts'
 import type { RobotKind } from '../engine/types.ts'
-import { makeExo } from '../src/three/exo.ts'
-import { makeDog, makeDrone } from '../src/three/field.ts'
+import { makeWorker } from '../src/three/worker.ts'
+import { makeDog } from '../src/three/dog.ts'
+import { makeDrone } from '../src/three/field.ts'
 import { makeHome } from '../src/three/home.ts'
 import { insides } from '../src/three/insides.ts'
 import { makeArm } from '../src/three/robotarm.ts'
 import { makeDisc, makeMow, makeRover, makeVan } from '../src/three/rolling.ts'
 
-const MAKE = { rover: makeRover, courier: makeVan, mower: makeMow, cleaner: makeDisc, drone: makeDrone, dog: makeDog, arm: makeArm, humanoid: makeHome, worker: (low: boolean) => makeExo(true, low) }
+const MAKE = { rover: makeRover, courier: makeVan, mower: makeMow, cleaner: makeDisc, drone: makeDrone, dog: makeDog, arm: makeArm, humanoid: makeHome, worker: makeWorker }
 const kinds = Object.keys(PARTS) as RobotKind[]
 
 test('every part of every robot has a name and a job, and every entry is a real part', () => {

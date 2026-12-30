@@ -3,7 +3,8 @@ import type { RobotKind } from '../../engine/types.ts'
 import { kit, type Kit } from './kit.ts'
 import { makeWorker, WORKER } from './worker.ts'
 import { mount, type Figure } from './figure.ts'
-import { DOG, makeDog, makeDrone } from './field.ts'
+import { DOG, HOUND, makeDog } from './dog.ts'
+import { makeDrone } from './field.ts'
 import { HOME, makeHome } from './home.ts'
 import type { Photo } from './photo.ts'
 import { ARM, makeArm } from './robotarm.ts'
@@ -93,7 +94,7 @@ function dog(k: Kit) {
   const x = makeDog(k.low), j = x.joints, A = DOG.thigh * KS, B = DOG.shin * KS, HZ = DOG.reach * KS, TALL = DOG.hip * KS, SIDE = DOG.side * KS
   mount(k, x, KS)
   const legs = (['F', 'B'] as const).flatMap((f) => (['R', 'L'] as const).map((e) => ({ thigh: j[`thigh${f}${e}`], shin: j[`shin${f}${e}`], foot: j[`foot${f}${e}`], i: e === 'R' ? -1 : 1, j: f === 'F' ? -1 : 1 })))
-  const b = new Travel(), L = { A: DOG.thigh, B: DOG.shin, a0: 0, k0: 0, lat: 0 }, long = (A + B) * 0.985
+  const b = new Travel(), L = { A: DOG.thigh, B: DOG.shin, a0: DOG.a0, k0: DOG.k0, lat: 0 }, long = (A + B) * 0.985
   // A trot: each front leg goes with the back leg across from it. Faster means longer, quicker strides, and at a run all four leave the ground
   const feet = new Feet(legs.map((g) => [g.i * SIDE, g.j * -HZ, g.i * g.j > 0 ? 0 : 0.5]), { hz: (v) => 1.35 + v * 0.5, duty: (v) => Math.max(0.42, 0.62 - v * 0.075), long: 0.44, lift: 0.085 })
   const p = springs({ pitch: [2.4, 0.7], roll: [2.4, 0.7], high: [3, 0.8], land: [3.2, 0.75], slopeP: [2.6, 0.85], slopeR: [2.6, 0.85], fore: [2, 0.75], head: [2.2, 0.7], nod: [2.2, 0.6] })
@@ -275,7 +276,7 @@ export const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mo
 /** How big a scratch is, in the units each one is modelled in. */
 export const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
 /** The robots that wear their own picture, and which one. */
-export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME }
+export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME, dog: HOUND }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
   const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind], WEARS[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
