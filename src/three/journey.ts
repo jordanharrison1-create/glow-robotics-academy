@@ -1,3 +1,4 @@
+import { Lens } from './lens.ts'
 import * as T from 'three'
 import type { RobotKind } from '../../engine/types.ts'
 import { Batch, foliage } from './batch.ts'
@@ -199,6 +200,7 @@ export class Journey {
   private w = 1
   private h = 1
   private gone = false
+  private lens: Lens | null = null
   private blobMap: T.Texture
 
   constructor(canvas: HTMLCanvasElement, level: Level) {
@@ -207,6 +209,7 @@ export class Journey {
     const r = (this.r = new T.WebGLRenderer({ canvas, antialias: level !== 'low', powerPreference: 'high-performance' }))
     this.ratio = Math.min(devicePixelRatio, level === 'high' ? 2 : level === 'mid' ? 1.25 : 1)
     r.setPixelRatio(this.ratio)
+    if (level === 'high') this.lens = new Lens(r, false)
     r.toneMapping = T.NeutralToneMapping
     r.toneMappingExposure = 1.05
     r.shadowMap.enabled = !this.low
@@ -499,6 +502,7 @@ export class Journey {
     this.cam.fov = Math.min(64, Math.max(38, (2 * Math.atan(Math.tan(0.42) / a) * 180) / PI))
     this.cam.setViewOffset(w, h, -this.room[0] * w, this.room[1] * h, w, h)
     this.fx.view(h * this.ratio, this.cam.fov)
+    this.lens?.size(w, h, this.ratio)
   }
   frame(dt: number) {
     this.t += this.still ? 0 : dt
@@ -520,7 +524,7 @@ export class Journey {
     if (u > 11.86 && this.late <= 11.86 && !this.still) for (const x of [-1.9, 1.9]) this.fx.burst({ n: 60, at: [x, 0.1, STAGE + 0.6], up: 4.4, out: 0.8, colour: ['#fcbf1a', '#ffffff', '#ffdf85'], life: 1.8, size: 0.05, fall: 4 })
     this.late = u
     this.fx.tick(dt)
-    this.r.render(this.scene, this.cam)
+    if (this.lens) this.lens.draw(this.scene, this.cam); else this.r.render(this.scene, this.cam)
     this.watch(dt)
   }
   private sky(u: number) {
@@ -586,7 +590,9 @@ export class Journey {
     const mid = this.times.sort((a, b) => a - b)[22]
     this.times = []
     if (mid < 0.03) return
-    if (this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.75); this.r.setPixelRatio(this.ratio); this.resize(this.w, this.h) } else if (this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.sun.castShadow = false } else if (mid > 0.075) this.onSlow?.()
+    if (this.lens?.corners) this.lens.corners = false
+    else if (this.lens) { this.lens.dispose(); this.lens = null }
+    else if (this.ratio > 0.8) { this.ratio = Math.max(0.8, this.ratio * 0.75); this.r.setPixelRatio(this.ratio); this.resize(this.w, this.h) } else if (this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.sun.castShadow = false } else if (mid > 0.075) this.onSlow?.()
   }
   dispose() {
     this.gone = true
@@ -596,6 +602,7 @@ export class Journey {
     for (const c of this.cast.values()) c.m.dispose()
     this.blobMap.dispose()
     this.env?.dispose()
+    this.lens?.dispose()
     this.r.dispose()
   }
 }

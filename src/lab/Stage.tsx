@@ -7,7 +7,7 @@ import { Icon } from '../ui/icons.tsx'
 import type { Cell, Gate } from '../../engine/drive.ts'
 import type { Gap } from '../../engine/judge.ts'
 import type { CameraMode, Level, World } from '../three/world.ts'
-import { motor, splash, thud } from '../ui/sound.ts'
+import { motor, splash, thud, knock } from '../ui/sound.ts'
 import { SiteMap, type MapHandle } from './SiteMap.tsx'
 import type { Run } from './useRun.ts'
 
@@ -73,6 +73,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       if (!opened.current && !courseRef.current) w.open()
       opened.current = true
       w.resize(b.clientWidth, b.clientHeight)
+      w.onKnock = knock
       w.onSlow = (l) => {
         if (settings.get().quality !== 'auto') return
         ls.set(QKEY, l)

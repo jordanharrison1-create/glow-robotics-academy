@@ -73,7 +73,7 @@ export function water(w: number, d: number, deep = '#3f6473', pale = '#a9c4ce'):
 }
 
 /** Blades or leaves planted on a grid. Those on cut grass shrink away. */
-export function plants(list: { x: number; z: number; cell: number }[], tall: number, colours: string[], wide = 0.012): { mesh: T.InstancedMesh; tick: Mover; cut: (lawn: Uint8Array) => void; reset: () => void } {
+export function plants(list: { x: number; z: number; cell: number }[], tall: number, colours: string[], wide = 0.012): { mesh: T.InstancedMesh; tick: Mover; near: (x: number, z: number, r: number) => void; cut: (lawn: Uint8Array) => void; reset: () => void } {
   const pos: number[] = []
   for (let i = 0; i < 4; i++) {
     const a = i * 1.7, x = Math.cos(a) * wide, z = Math.sin(a) * wide, lx = Math.cos(a + 1) * tall * 0.3, lz = Math.sin(a + 1) * tall * 0.3
@@ -83,10 +83,12 @@ export function plants(list: { x: number; z: number; cell: number }[], tall: num
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
   const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
-  const u = { value: 0 }
+  const u = { value: 0 }, by = { value: new T.Vector3() }
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = u
-    s.vertexShader = `uniform float wind;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n float bend=transformed.y*transformed.y*${(1.4 / tall).toFixed(2)}; transformed.x+=sin(wind*1.7+instanceMatrix[3].x*2.6+instanceMatrix[3].z*1.3)*bend*.3;`)
+    s.uniforms.by = by
+    s.vertexShader = `uniform vec3 by; uniform float wind;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n float bend=transformed.y*transformed.y*${(1.4 / tall).toFixed(2)}; transformed.x+=sin(wind*1.7+instanceMatrix[3].x*2.6+instanceMatrix[3].z*1.3)*bend*.3;
+ { vec3 aw=vec3(instanceMatrix[3].x-by.x,0.,instanceMatrix[3].z-by.y); float al=length(aw), ak=by.z>0.?1.-smoothstep(by.z*.55,by.z,al):0.; float ah=transformed.y; vec3 ap=transpose(mat3(instanceMatrix))*(aw/max(al,.001)); transformed+=normalize(ap+vec3(0.,1e-4,0.))*ak*ah*.95; transformed.y-=ak*ah*.62; }`)
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
   }
   const mesh = new T.InstancedMesh(g, mat, list.length)
@@ -105,6 +107,8 @@ export function plants(list: { x: number; z: number; cell: number }[], tall: num
   mesh.frustumCulled = false
   return {
     mesh, tick: (t) => void (u.value = t),
+    /** Blades lean away from whatever is standing in them, and come back up behind it. */
+    near: (x, z, r) => void by.value.set(x, z, r),
     cut(lawn) {
       let any = false
       for (let i = 0; i < list.length; i++) { const n = lawn[list[i].cell] === 2 ? 1 : 0; if (gone[i] !== n) { gone[i] = n; put(i, n ? 0.24 : 1); any = true } }

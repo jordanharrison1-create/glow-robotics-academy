@@ -195,3 +195,14 @@ Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/u
 - `engine/judge.ts` says which kind of mistake a failed run was (wrong way, too far, wrong item, gripper too high, never set off). `tests/feedback.test.ts` holds the wording to it.
 - `engine/python.ts` gives beginners' typing mistakes their own advice, and refuses what real Python would refuse (no import for randint, a function used above its def, break outside a loop).
 - `scripts/real-python.ts` and `.py` run every program in the course in real Python 3 with a stand-in robot. The only failure should be the deliberate `step` mistake in m8-edit.
+
+## Weight, light and reflection (round twenty-one)
+- **Loose things:** `engine/bodies.ts` is a small rigid-body solver (boxes, drums, cones, balls; they sleep at rest). `src/three/loose.ts` stands them beside Test Drive courses, off the best line (`tests/loose.test.ts`). They never touch the simulator: the robot is not slowed, timed or judged by them. Never put them on a coding mission, because the distance sensor can't see them. They are not shown with less movement.
+- **Springs:** `src/three/ride.ts`. The body of a wheeled robot follows its wheels through a spring and damper; wheels follow the ground's bumps. Picture only.
+- **Reflections and clouds:** `src/three/shine.ts`. `Mirror` draws the place again from under the floor (high level only; floors must stay in its hide list or the GPU reads what it is writing). `shineOf` in `world.ts` sets how each floor shines. `clouded` takes sunlight away under drifting cloud. `hologram` draws a rival.
+- **Corners:** `lens.ts` works out soft shade from depth (high level only).
+- On a slow device `watchSpeed` drops reflections, then corner shade, then the lens, then pixels, then the level.
+- **Grass** bends round a robot and flattens under a low quadcopter (`near` in `life.ts`).
+- **Badges:** `src/three/medal.ts`, opened from the Achievements wall when earned. Unearned ones, and less movement, keep the drawing.
+- **Pages:** block dragging hangs on a spring (`editor/drag.ts`); `startRocking` in `ui/motion.ts` leans robots with the scroll; the last block of `styles.css` has the roll-in, the panels that stand up and `--spring`.
+- `new World(...)` can be drawn on its own from the dev server for any site, which is the quick way to look at one.

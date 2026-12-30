@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Icon, iconPath } from './icons.tsx'
 import { BARS, BOX, WORD } from './wordmark.ts'
 import { toasts } from '../store.ts'
+import { moving } from './motion.ts'
 import { BADGES } from '../../content/game.ts'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
@@ -78,8 +79,25 @@ export function Medal({ id, size = 84, off }: { id: string; size?: number; off?:
 }
 /** A medal held up to the light. It leans towards a finger or the pointer. */
 export function MedalSheet({ b, have, onClose }: { b: { id: string; name: string; line: string }; have: boolean; onClose: () => void }) {
-  const lean = (e: { currentTarget: HTMLElement; clientX: number; clientY: number }) => { const r = e.currentTarget.getBoundingClientRect(), s = e.currentTarget.style; s.setProperty('--rx', `${((e.clientY - r.top) / r.height - 0.5) * -34}deg`); s.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 44}deg`) }
-  return <Sheet title={b.name} onClose={onClose}><div className="medal-stage" onPointerMove={lean} onPointerDown={lean} onPointerLeave={(e) => { e.currentTarget.style.setProperty('--rx', '0deg'); e.currentTarget.style.setProperty('--ry', '0deg') }}><Medal id={b.id} size={230} off={!have} /></div><p style={{ textAlign: 'center' }}><b>{have ? 'Earned' : 'Not earned yet'}.</b> {b.line}.</p></Sheet>
+  const box = useRef<HTMLDivElement>(null), view = useRef<{ dispose(): void; turn(by: number): void } | null>(null), [real, setReal] = useState(false)
+  // A badge you have is a piece of metal you can throw round. One you have not is still a drawing.
+  useEffect(() => {
+    if (!have || !moving()) return
+    let gone = false
+    void Promise.all([import('../three/medal.ts'), document.fonts?.load('700 20px Goldman')]).then(([m]) => {
+      if (gone || !box.current) return
+      view.current = m.medal(box.current, { emblem: iconPath(EMBLEM[b.id] ?? 'star'), rare: RARE.includes(b.id), name: b.name, by: 'GLOW GROUP' })
+      setReal(true)
+    }).catch(() => null)
+    return () => { gone = true; view.current?.dispose(); view.current = null }
+  }, [b.id, b.name, have])
+  return (
+    <Sheet title={b.name} onClose={onClose}>
+      <div className={cx('medal-stage', real && 'real')} ref={box}><Medal id={b.id} size={230} off={!have} /></div>
+      {real && <button className="btn ghost sm medal-turn" onClick={() => view.current?.turn(1)}><Icon id="loop" size={16} />Turn it over</button>}
+      <p style={{ textAlign: 'center' }}><b>{have ? 'Earned' : 'Not earned yet'}.</b> {b.line}.</p>
+    </Sheet>
+  )
 }
 export function Bar({ part, label }: { part: number; label: string }) {
   return <div className="bar" role="progressbar" aria-label={label} aria-valuenow={Math.round(part * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, part * 100)}%` }} /></div>

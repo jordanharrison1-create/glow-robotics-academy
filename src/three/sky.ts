@@ -16,16 +16,17 @@ export function skyDome(l: Look, o: { night: boolean; wet: boolean; land: 'hills
     fragmentShader: `varying vec3 d; uniform sampler2D grit; uniform float t,cover; uniform vec3 high,low,sun,tint;
       void main(){
         vec3 v=normalize(d); float h=max(v.y,0.);
-        vec3 c=mix(low,high,smoothstep(.0,.42,h));
-        ${o.night ? '' : 'c=mix(c,high*high*.92,smoothstep(.35,1.,h)*.55);'}
+        ${o.night || o.wet ? '' : 'vec3 deep=high*vec3(.6,.78,1.);'}
+        vec3 c=mix(low,${o.night || o.wet ? 'high' : 'deep'},smoothstep(.0,.3,h));
+        ${o.night ? '' : o.wet ? 'c=mix(c,high*high*.92,smoothstep(.35,1.,h)*.55);' : 'c=mix(c,deep*deep*.8,smoothstep(.25,1.,h)*.7);'}
         float s=max(dot(v,sun),0.);
         ${o.night ? 'c+=tint*(smoothstep(.9988,.9994,s)*.95+pow(s,60.)*.09); vec2 q=vec2(atan(v.z,v.x)*3.2,v.y*7.); float st=texture2D(grit,q).g*texture2D(grit,q*1.73+.31).g; c+=vec3(.75,.82,1.)*smoothstep(.86,.97,st)*smoothstep(.05,.3,h);'
           : o.wet ? '' : 'c+=tint*(pow(s,8.)*.13+pow(s,90.)*.35+smoothstep(.9992,.9996,s)*.8);'}
         vec2 p=v.xz/(h+.14)*.085+vec2(t*.0011,t*.0004);
         float n=texture2D(grit,p).r*.62+texture2D(grit,p*2.9+.4).r*.26+texture2D(grit,p*7.1).r*.12;
-        float k=smoothstep(.66-cover*.28,.86-cover*.16,n)*smoothstep(.015,.17,h);
+        float k=smoothstep(.66-cover*.28,.8-cover*.16,n)*smoothstep(.02,.12,h);
         float lit=texture2D(grit,p+sun.xz*.012).r;
-        vec3 w=${o.night ? 'mix(low*1.15,low*1.9,n)' : o.wet ? 'mix(vec3(.38,.42,.46),vec3(.66,.69,.72),n)' : 'mix(vec3(.74,.79,.84),vec3(1.02,1.01,.99),clamp(.55+(n-lit)*2.2,0.,1.))'};
+        vec3 w=${o.night ? 'mix(low*1.15,low*1.9,n)' : o.wet ? 'mix(vec3(.38,.42,.46),vec3(.66,.69,.72),n)' : 'mix(vec3(.6,.67,.75),vec3(1.12,1.1,1.06),clamp(.58+(n-lit)*3.4-smoothstep(.55,.9,n)*.35,0.,1.))+tint*pow(s,14.)*.35*(1.-k)'};
         c=mix(c,w,k*${o.night ? '.5' : '.86'});
         // What stands on the horizon: two ranges of hills with trees along them, or the roofs, cranes and chimneys of a town
         float a=atan(v.z,v.x)/6.28318+.5;

@@ -16,6 +16,9 @@ import { crown, cutaway, seeThrough, skin, skinOf } from './surface.ts'
 import { Batch, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
 import { makeFamily, STAND } from './family.ts'
+import { Loose } from './loose.ts'
+import { Ride } from './ride.ts'
+import { air, clouded, hologram, Mirror, shiny, type Air } from './shine.ts'
 import { moving } from './people.ts'
 import { item } from './places.ts'
 import { obstacle, surround, type Set as Dress } from './dress.ts'
@@ -227,6 +230,21 @@ function floorCanvas(site: Site, low: boolean) {
   return c
 }
 
+/** What each floor gives back, on devices fast enough to draw it. */
+function shineOf(s: Site): Parameters<typeof shiny>[2] | null {
+  if (s.wet) return { gloss: 0.55, pools: 0.8, wet: true }
+  switch (s.kind) {
+    case 'hospital': return { gloss: 0.34, pools: 0 }
+    case 'home': return { gloss: 0.2, pools: 0 }
+    case 'factory': case 'warehouse': return { gloss: 0.24, pools: 0 }
+    case 'track': return { gloss: 0.2, pools: 0 }
+    case 'port': case 'plant': return { gloss: 0.03, pools: 0.52 }
+    case 'rescue': return { gloss: 0.08, pools: 0.6 }
+    case 'street': return { gloss: 0.03, pools: 0.36 }
+    default: return null
+  }
+}
+
 /** A soft vertical fade, lighter at the horizon. */
 function sky(l: Look) {
   const c = document.createElement('canvas')
@@ -270,11 +288,14 @@ export class World {
   private trailOf: unknown = null
   private trailLast: [number, number, number] | null = null
   private cut: { tex: T.CanvasTexture; g: CanvasRenderingContext2D; img: ImageData } | null = null
-  private ghosts: { root: T.Object3D; model: RobotModel; mat: T.MeshBasicMaterial }[] = []
+  private ghosts: { root: T.Object3D; model: RobotModel; mat: T.ShaderMaterial; near: T.Mesh[] }[] = []
   private times: number[] = []
   private lastT = 0
   private env: T.Texture | null = null
   private lens: Lens | null = null
+  private mirror: Mirror | null = null
+  private air: Air = air(0)
+  private floors: T.Mesh[] = []
   private lookAt: Look
   private movers: Mover[] = []
   private markers: Marker[] = []
@@ -288,6 +309,10 @@ export class World {
   private cells: Cells | null = null
   private route: Route | null = null
   private marks: Marks | null = null
+  private loose: Loose | null = null
+  private ride: Ride | null = null
+  /** Something was knocked: how hard, and what it was. */
+  onKnock?: (hard: number, what: string) => void
   private rain: ReturnType<typeof rain> | null = null
   private dome: ReturnType<typeof skyDome> | null = null
   private reach: T.Group | null = null
@@ -300,8 +325,6 @@ export class World {
   private intro = 0
   private puff = 0
   private lastV = 0
-  private tilt = 0
-  private lean = 0
   private ratio = 1
 
   constructor(canvas: HTMLCanvasElement, site: Site, level: Level, opt: { finish?: string; part?: string; keep?: boolean } = {}) {
@@ -327,9 +350,10 @@ export class World {
     if (level !== 'low') {
       this.env = studio(r)
       this.scene.environment = this.env
-      this.scene.environmentIntensity = (dark && !outNight ? 0.26 : look.env * 1.25) * (low ? 0.75 : 1)
+      this.scene.environmentIntensity = (dark && !outNight ? 0.26 : look.env * (level === 'high' && look.out && !dark && !site.wet ? 1.05 : 1.25)) * (low ? 0.75 : 1)
     }
     if (level === 'high') this.lens = new Lens(r, dark)
+    if (level !== 'low' && look.out && !dark && !site.wet) this.air = air(0.5)
     // A little light from all round, so the shaded side of things keeps its colour
     if (!low) this.scene.add(new T.HemisphereLight(look.out ? '#dfe9f2' : '#e6e8ea', look.out ? '#8a8a7c' : '#6d6f72', dark ? 0.12 : look.out ? 0.75 : 0.5))
     if (low) this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill))
@@ -342,6 +366,7 @@ export class World {
     this.robot.setFinish(opt.finish ?? ORIGINAL)
     this.robot.setExtra(opt.part ?? 'none')
     this.robot.root.rotation.order = 'YXZ'
+    if (['rover', 'courier', 'mower'].includes(this.kind)) this.ride = new Ride(this.robot.root, this.robot.wheels, site.kind)
     this.scene.add(this.robot.root)
     this.blob = this.makeBlob()
     ;[this.beam, this.beamMat] = this.makeBeam()
@@ -420,18 +445,24 @@ export class World {
 
     // Ground around the site, then the site's own floor
     const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), skin(this.mat(low, night ? '#26332b' : look.ground, 0.95), this.level === 'low' || !look.out ? 'none' : ['garden', 'farm', 'wind'].includes(s.kind) ? 'fields' : 'ground', false))
+    clouded(ground.material as T.Material, this.air)
     ground.position.y = s.walled ? -0.002 : look.out ? -0.004 : -0.5
     ground.receiveShadow = true
     this.scene.add(ground)
     const tex = new T.CanvasTexture(floorCanvas(s, low))
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = low ? 2 : 8
-    const fm = this.mat(low, s.wet ? '#a3a8ad' : '#ffffff', s.wet ? 0.16 : look.out ? 1 : s.kind === 'hospital' || s.kind === 'track' ? 0.32 : 0.5, 0.04, { map: tex, ...(low || s.kind === 'track' ? {} : { bumpMap: tex, bumpScale: s.kind === 'home' ? 1.6 : 0.7 }) })
+    const fm = this.mat(low, s.wet ? '#a3a8ad' : s.kind === 'hospital' ? '#e2e6e8' : '#ffffff', s.wet ? 0.16 : look.out ? 1 : s.kind === 'hospital' || s.kind === 'track' ? 0.32 : 0.5, 0.04, { map: tex, ...(low || s.kind === 'track' ? {} : { bumpMap: tex, bumpScale: s.kind === 'home' ? 1.6 : 0.7 }) })
     if (this.level !== 'low' && !look.out) skin(fm, 'grain', false)
+    clouded(fm, this.air)
+    const shine = this.level === 'high' ? shineOf(s) : null
+    if (shine) { shiny(fm, this.air, shine); if (look.out) shiny(ground.material as T.Material, this.air, shine); this.mirror = new Mirror(this.air) }
     const floor = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), fm)
     floor.receiveShadow = true
     floor.position.y = 0.002
     this.scene.add(floor)
+    // A floor can't be in its own reflection
+    this.floors = [ground, floor]
     if (s.kind === 'track') {
       b.box('slab', W + 0.12, 0.14, H + 0.12, 0, -0.072, 0)
       for (const [w, d, x, z] of [[W + 0.14, 0.03, 0, H / 2 + 0.06], [W + 0.14, 0.03, 0, -H / 2 - 0.06], [0.03, H + 0.14, W / 2 + 0.06, 0], [0.03, H + 0.14, -W / 2 - 0.06, 0]] as const) b.box('edge', w, 0.02, d, x, -0.01, z)
@@ -459,9 +490,11 @@ export class World {
         const e = 0.05
         for (const [ww, dd, xx, zz] of [[w + e * 2, e, x, z - d / 2 - e / 2], [w + e * 2, e, x, z + d / 2 + e / 2], [e, d, x - w / 2 - e / 2, z], [e, d, x + w / 2 + e / 2, z]] as const) b.box('coping', ww, 0.045, dd, xx, 0.022, zz)
       }
-      if (this.level !== 'low' && s.kind === 'garden') {
+    }
+    if (s.kind === 'garden' || s.kind === 'wind') {
+      if (this.level !== 'low') {
         // Real blades of grass, planted only where there is lawn
-        const step = low ? 2.9 : 1.75, list: { x: number; z: number; cell: number }[] = []
+        const step = Math.max(low ? 2.9 : 1.75, Math.sqrt((s.w * s.h) / (low ? 4000 : 9000))), list: { x: number; z: number; cell: number }[] = []
         const over = (z: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 0) => x > z.x - pad && y > z.y - pad && x < z.x + z.w + pad && y < z.y + z.h + pad
         for (let y = 1.5; y < s.h - 1; y += step) for (let x = 1.5; x < s.w - 1; x += step) {
           const px = x + (R() - 0.5) * step, py = y + (R() - 0.5) * step
@@ -586,7 +619,7 @@ export class World {
     }
     for (const [k, l] of b.geos) {
       const [c, ro, me = 0, x = {}] = mats[k]
-      const m = new T.Mesh(mergeGeometries(l), seeThrough(skin(this.mat(low, c, ro, me, x), this.level === 'low' ? 'none' : skinOf(k), !low), this.cutaway))
+      const m = new T.Mesh(mergeGeometries(l), seeThrough(clouded(skin(this.mat(low, c, ro, me, x), this.level === 'low' ? 'none' : skinOf(k), !low), this.air), this.cutaway))
       m.castShadow = m.receiveShadow = true
       this.scene.add(m)
       l.forEach((g) => g.dispose())
@@ -594,12 +627,13 @@ export class World {
     if (b.leaves.length) {
       const c = crown(b.leaves, !low)
       seeThrough(c.mesh.material as T.Material, this.cutaway)
+      clouded(c.mesh.material as T.Material, this.air)
       this.scene.add(c.mesh)
       this.movers.push(c.tick)
     }
 
     // Light
-    const sun = new T.DirectionalLight(night ? '#8fa6d8' : look.sun, night ? 0.8 : look.power)
+    const sun = new T.DirectionalLight(night ? '#8fa6d8' : look.sun, night ? 0.8 : look.power * (this.level === 'high' && look.out && !dark && !s.wet ? 1.22 : 1))
     sun.position.set(...look.from)
     sun.castShadow = true
     sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048)
@@ -695,7 +729,9 @@ export class World {
   }
 
   /** The course for driving by hand. */
+  private gateList: Gate[] = []
   setCourse(list: Gate[]) {
+    this.gateList = list
     if (this.gates) this.scene.remove(this.gates.root)
     this.gates = list.length ? new Gates(list, this.site.start, this.px, this.pz) : null
     if (this.gates) this.scene.add(this.gates.root)
@@ -709,6 +745,9 @@ export class World {
     if (this.cells) this.scene.remove(this.cells.root)
     this.cells = cells.length ? new Cells(cells, this.px, this.pz, this.level !== 'high') : null
     if (this.cells) this.scene.add(this.cells.root)
+    if (this.loose) this.scene.remove(this.loose.root)
+    this.loose = this.kind === 'arm' || this.kind === 'drone' ? null : new Loose(this.site, this.kind, this.gateList, cells, this.level === 'low')
+    if (this.loose) this.scene.add(this.loose.root)
     if (['rover', 'mower', 'courier'].includes(this.kind)) {
       this.marks = new Marks(this.site.kind === 'garden' ? '#4c5c33' : '#17191d', this.site.wet ? 0.22 : 0.42)
       this.scene.add(this.marks.mesh)
@@ -824,6 +863,9 @@ export class World {
     this.gates?.reset()
     this.cells?.reset()
     this.marks?.reset()
+    this.loose?.reset()
+    this.ride?.rest()
+    this.lastV = this.acc = 0
     this.swung = this.site.start.h
     this.tufts?.reset()
     this.fx.clear()
@@ -869,10 +911,11 @@ export class World {
   setGhosts(list: { x: number; y: number; h: number; z?: number }[]) {
     while (this.ghosts.length < list.length) {
       const model = this.spawn(true)
-      const m = new T.MeshBasicMaterial({ color: '#dff3ff', transparent: true, opacity: 0.32, depthWrite: false })
-      model.root.traverse((o) => { if (o instanceof T.Mesh) { o.material = m; o.castShadow = false } })
+      const { solid, light } = hologram(), all: T.Mesh[] = []
+      model.root.traverse((o) => { if (o instanceof T.Mesh) all.push(o); else if (o instanceof T.Line || o instanceof T.Points) o.visible = false })
+      const first = all.map((o) => { o.material = light; o.castShadow = o.receiveShadow = false; o.renderOrder = 7; const p = new T.Mesh(o.geometry, solid); p.renderOrder = 6; o.add(p); return p })
       this.scene.add(model.root)
-      this.ghosts.push({ root: model.root, model, mat: m })
+      this.ghosts.push({ root: model.root, model, mat: light, near: first })
     }
     this.ghosts.forEach((g, i) => {
       g.root.visible = i < list.length
@@ -882,7 +925,7 @@ export class World {
         g.root.rotation.y = (-list[i].h * Math.PI) / 180
         // A rival on top of you would only be in the way
         const near = Math.hypot(list[i].x - this.pose.x, list[i].y - this.pose.y, (list[i].z ?? 0) - (this.pose.z ?? 0))
-        if (this.driving && this.kind !== 'arm') { g.mat.opacity = 0.36 * Math.min(1, Math.max(0, (near - 9) / 26)) * Math.min(1, Math.max(0, this.camera.position.distanceTo(g.root.position) - 0.9)); g.root.visible = g.mat.opacity > 0.02 }
+        if (this.driving && this.kind !== 'arm') { const k = (g.mat.uniforms.k.value = 0.85 * Math.min(1, Math.max(0, (near - 9) / 26)) * Math.min(1, Math.max(0, this.camera.position.distanceTo(g.root.position) - 0.9))); g.root.visible = k > 0.02; g.near.forEach((p) => (p.visible = k > 0.3)) }
       }
     })
   }
@@ -894,12 +937,36 @@ export class World {
     this.fx.view(h * this.ratio, this.camera.fov)
     // A new size clears the canvas, so paint it again now. Otherwise the view blinks.
     this.lens?.size(w, h, this.ratio)
+    this.mirror?.size(w, h, this.ratio)
     if (this.started) this.paint()
   }
-  private paint() { if (this.lens) this.lens.draw(this.scene, this.camera); else this.renderer.render(this.scene, this.camera) }
+  private proved = false
+  /** Some phones refuse one of the dearer pictures. Ask once, and go without it rather than show a fault. */
+  private paint() {
+    if (this.proved || !(this.lens || this.mirror)) return this.pass()
+    const g = this.renderer.getContext()
+    while (g.getError()) { /* anything left from before */ }
+    this.pass()
+    this.proved = true
+    for (const drop of [() => { this.mirror?.dispose(); this.mirror = null }, () => { if (this.lens) this.lens.corners = false }, () => { this.lens?.dispose(); this.lens = null }]) {
+      if (!g.getError()) break
+      while (g.getError()) { /* one fault can be reported many times */ }
+      drop()
+      this.pass()
+    }
+  }
+  private pass() {
+    if (this.mirror) {
+      const hole = this.cutaway.cutR.value
+      this.cutaway.cutR.value = 0
+      this.mirror.draw(this.renderer, this.scene, this.camera, [...this.floors, this.rain?.root, this.trail, this.route?.mesh, this.marks?.mesh, this.fx.mesh, ...this.ghosts.map((g) => g.root)])
+      this.cutaway.cutR.value = hole
+    }
+    if (this.lens) this.lens.draw(this.scene, this.camera); else this.renderer.render(this.scene, this.camera)
+  }
   // ---------- moments ----------
   /** Seconds left of any animation that should keep the picture moving. */
-  get lively() { return this.party > 0 || this.shake > 0.001 || this.intro > 0 || this.fx.busy }
+  get lively() { return this.party > 0 || this.shake > 0.001 || this.intro > 0 || this.fx.busy || !!this.loose?.busy }
   get alive() { return !this.still && (this.driving || (this.level !== 'low' && (this.movers.length > 0 || this.markers.length > 0))) }
   private near(back = 0, y = 0.05): [number, number, number] {
     const a = (this.pose.h * Math.PI) / 180
@@ -910,6 +977,7 @@ export class World {
   hit(kind: 'bump' | 'water' | 'edge') {
     if (this.still) return
     this.shake = kind === 'bump' ? 0.5 : 0.8
+    this.ride?.jolt(0.35 + Math.min(0.5, Math.abs(this.pose.v) * 0.008))
     if (kind === 'water') this.burst({ n: 70, back: -0.2, spread: 0.3, up: 2.4, out: 0.9, colour: ['#bff3ff', '#7fd8ea', '#ffffff'], life: 1, size: 0.05, fall: 4.5 })
     else this.burst({ n: 24, back: -0.32, y: 0.14, up: 1.1, out: 1, colour: ['#ffd98a', '#ffffff', '#ff9c5a'], life: 0.4, size: 0.022, fall: 3 })
   }
@@ -1144,13 +1212,8 @@ export class World {
       const v = this.pose.v, acc = dt ? (v - this.lastV) / dt : 0
       this.lastV = v
       this.acc += (acc - this.acc) * Math.min(1, dt * 14)
-      this.tilt += (Math.max(-0.05, Math.min(0.05, acc * 0.0009)) - this.tilt) * Math.min(1, dt * 12)
-      if (['rover', 'courier', 'mower'].includes(this.kind)) {
-        // ...and leans out of a turn taken at speed
-        this.lean += (Math.max(-0.035, Math.min(0.035, this.w * v * 0.000012)) - this.lean) * Math.min(1, dt * 9)
-        this.robot.root.rotation.x = this.tilt
-        this.robot.root.rotation.z = this.lean
-      }
+      // ...and leans out of a turn taken at speed
+      this.ride?.tick(dt, this.px(this.pose.x), this.pz(this.pose.y), (-this.pose.h * Math.PI) / 180, busy ? this.acc : 0, this.w, v)
       if (busy && Math.abs(v) > 12 && this.kind !== 'drone' && this.kind !== 'cleaner' && (this.puff += dt) > 0.07 && this.level !== 'low') {
         this.puff = 0
         const g = this.site.kind
@@ -1176,6 +1239,9 @@ export class World {
     this.cutaway.cutTo.value.set(this.kind === 'arm' ? p.x : this.px(this.pose.x), p.y + 0.15 + tall * 0.5, this.kind === 'arm' ? p.z : this.pz(this.pose.y))
     this.cutaway.cutR.value = through ? 0.62 + tall * 0.45 : 0
     this.dome?.follow(this.camera.position)
+    if (!this.still) this.air.cloudT.value = this.time
+    this.ghosts.forEach((g) => (g.mat.uniforms.t.value = this.still ? 0 : this.time))
+    this.tufts?.near(this.robot.root.position.x, this.robot.root.position.z, this.kind === 'drone' ? ((this.pose.z ?? 0) > 1 ? Math.max(0, 1.1 - (this.pose.z ?? 0) * 0.012) : 0) : 0.42)
     this.rain?.tick(this.time, this.camera.position)
     this.robot.root.visible = this.mode !== 'eye' || this.kind === 'arm' || this.party > 0
     this.beam.visible &&= this.robot.root.visible
@@ -1190,6 +1256,12 @@ export class World {
   /** Tyre marks, exhaust, spray and the arrows to the next gate. */
   private extras(dt: number, busy: boolean) {
     const p = this.pose, x = this.px(p.x), z = this.pz(p.y), a = (-p.h * Math.PI) / 180, up = this.kind === 'drone' ? (p.z ?? 0) * U + 0.05 : 0.14
+    // With less movement on they would have to stand still while a robot drove through them, so they are not there
+    if (this.loose) this.loose.root.visible = !this.still
+    if (!this.still) for (const k of this.loose?.tick(dt, x, z, a, this.kind === 'dog' ? (p.z ?? 0) * U : 0) ?? []) {
+      if (k.by === 'robot') { this.shake = Math.max(this.shake, Math.min(0.28, k.hard * 0.09)); this.ride?.jolt(Math.min(0.25, k.hard * 0.06)); this.fx.burst({ n: 8, at: k.p, spread: 0.08, up: 1.2, out: 0.9, colour: k.dust, life: 0.5, size: 0.022, fall: 4 }) }
+      if (k.hard > 0.5) this.onKnock?.(k.hard, k.kind)
+    }
     this.cells?.tick(this.time, dt)
     this.route?.tick(this.still ? 0.3 : this.time, this.gates?.next ?? 0, p.x, p.y)
     if (this.route) this.route.mesh.visible = this.mode !== 'film' && this.party <= 0
@@ -1240,7 +1312,9 @@ export class World {
     const mid = [...this.times].sort((a, b) => a - b)[20]
     this.times = []
     if (mid < 30) return
-    if (this.lens) { this.lens.dispose(); this.lens = null }
+    // The dearest things go first: reflections, then shading in corners, then the lens
+    if (this.mirror) { this.mirror.dispose(); this.mirror = null } else if (this.lens?.corners) this.lens.corners = false
+    else if (this.lens) { this.lens.dispose(); this.lens = null }
     else if (this.ratio > 1) {
       this.ratio = Math.max(1, this.ratio * 0.75)
       this.renderer.setPixelRatio(this.ratio)
@@ -1268,6 +1342,7 @@ export class World {
     this.robot.dispose()
     this.env?.dispose()
     this.lens?.dispose()
+    this.mirror?.dispose()
     this.renderer.dispose()
   }
 }

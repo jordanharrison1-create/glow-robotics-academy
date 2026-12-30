@@ -132,3 +132,16 @@ export function beat(n: number) {
     }
   }, 60)
 }
+
+let lastKnock = 0
+/** Card, plastic, tin or steel, louder the harder it is hit. */
+export function knock(hard: number, what: string) {
+  const now = performance.now()
+  if (now - lastKnock < 55) return
+  lastKnock = now
+  const v = Math.min(1, hard / 3)
+  if (what === 'drum') tone([170 - v * 30, 118], 0.22, 0.05 + v * 0.08)
+  else if (what === 'can') tone([1250 + Math.random() * 300, 860], 0.07, 0.015 + v * 0.03)
+  else if (what === 'ball') tone([240, 180], 0.08, 0.03 + v * 0.05)
+  else noise(what === 'carton' ? 0.12 : 0.07, what === 'carton' ? 650 : 1500, 0.025 + v * 0.05)
+}
