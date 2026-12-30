@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { baseOf, hunt, PARTS, ROUNDS, starsFor } from '../../content/parts.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import type { RobotKind } from '../../engine/types.ts'
-import { ls, recordParts, settings, useProgress } from '../store.ts'
+import { levelNow, ls, recordParts, settings, useProgress } from '../store.ts'
 import type { Inspect } from '../three/inspect.ts'
 import { Icon } from '../ui/icons.tsx'
 import { chime, miss, whoosh, win } from '../ui/sound.ts'
@@ -33,11 +33,11 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
     const c = document.createElement('canvas')
     c.setAttribute('aria-hidden', 'true')
     Promise.all([import('../three/inspect.ts'), import('../three/world.ts')]).then(([m, w]) => {
-      if (dead) return
+      if (dead || !box.current) return
       if (!w.webglWorks()) return setFlat(true)
       box.current!.append(c)
       try {
-        const e = (eng.current = new m.Inspect(c, w.guessLevel() === 'low', !motion))
+        const e = (eng.current = new m.Inspect(c, levelNow(w.guessLevel) === 'low', !motion))
         e.apart = now.current.apart; e.drawing = now.current.mode === 'drawing' ? 1 : 0
         e.onPick = (id) => tapped.current(id ? baseOf(id) : null, id)
         e.onSpot = (at) => { const t = tag.current; if (!t) return; t.classList.toggle('on', !!at); if (at) t.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)` }

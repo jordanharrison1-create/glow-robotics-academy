@@ -7,12 +7,13 @@ import { moduleById } from '../../content/modules.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import { robotOf } from '../../engine/types.ts'
 import type { RobotKind } from '../../engine/types.ts'
-import { patchProgress, settings, useProgress } from '../store.ts'
+import { levelNow, patchProgress, settings, useProgress } from '../store.ts'
 import type { Hangar } from '../three/hangar.ts'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Stars } from '../ui/ui.tsx'
 import { FilmSlot } from '../ui/unit.tsx'
+import { Near } from '../ui/Near.tsx'
 import { Workshop } from './Workshop.tsx'
 
 // Every robot in the academy, moving, with the code only it understands and the missions it is for.
@@ -29,10 +30,10 @@ function Turntable({ kind, finish }: { kind: RobotKind; finish: string }) {
     const c = document.createElement('canvas')
     c.setAttribute('aria-hidden', 'true')
     Promise.all([import('../three/hangar.ts'), import('../three/world.ts')]).then(([m, w]) => {
-      if (dead) return
+      if (dead || !box.current) return
       if (!w.webglWorks()) return setFail(true)
       box.current!.append(c)
-      try { h.current = new m.Hangar(c, w.guessLevel() === 'low', !settings.get().motion, hue.current); h.current.show(want.current) } catch { setFail(true) }
+      try { h.current = new m.Hangar(c, levelNow(w.guessLevel) === 'low', !settings.get().motion, hue.current); h.current.show(want.current) } catch { setFail(true) }
     }, () => setFail(true))
     return () => { dead = true; h.current?.dispose(); h.current = null; c.remove() }
   }, [])
@@ -84,7 +85,7 @@ export function Robots({ at }: { at: string }) {
         <div className="lineup" ref={row} role="group" aria-label="Choose a robot">
           {ROBOTS.map((x, i) => <button key={x.kind} className={`c-${toneOf(i)}`} aria-pressed={i === n} onClick={() => go(i)}><img src={asset(`art/unit/${x.kind}-s.webp`)} alt="" loading="lazy" /><span>{x.name}</span></button>)}
         </div>
-        <section className="sec" id="workshop"><div className="sec-head"><h2>Take it apart</h2></div><Workshop kind={r.kind} /></section>
+        <section className="sec" id="workshop"><div className="sec-head"><h2>Take it apart</h2></div><Near height={620}><Workshop kind={r.kind} /></Near></section>
         <a className="drive-cta" href={`#drive-${r.kind}`}><Icon id="wheel" size={30} /><span><b>Drive it yourself</b><small>{courseOf(r.kind)!.name}. {courseOf(r.kind)!.line}{hand ? ` Your best is ${hand.toFixed(1)} s.` : ''}</small></span><Icon id="arrow" /></a>
         <div className="two">
           <section className="card"><h2>How it moves</h2><p>{r.moves}</p><p className="think"><b>Think about it.</b> {r.think}</p></section>

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { MODULES } from '../../content/modules.ts'
 import type { Journey as World } from '../three/journey.ts'
-import { ls, settings } from '../store.ts'
+import { levelNow, settings } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { asset, cx } from '../ui/ui.tsx'
-import type { Level } from '../three/world.ts'
 
 // The twelve weeks on the front page: one 3D set that the camera travels through as the page scrolls. The robots
 // hand over to each other along the way. With movement off, or on a device that can't draw it, it is a list.
@@ -30,7 +29,7 @@ function Weeks() {
 
 function Film({ onFail }: { onFail: () => void }) {
   const box = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null)
-  const [n, setN] = useState(0), [ready, setReady] = useState(false)
+  const [n, setN] = useState(0), [ready, setReady] = useState(false), [busy, setBusy] = useState(false)
   useEffect(() => {
     const el = box.current!, v = view.current!
     let world: World | null = null, dead = false, raf = 0, last = 0, cur = -1, seen = false, shown = -1
@@ -52,12 +51,12 @@ function Film({ onFail }: { onFail: () => void }) {
       if (k !== shown) setN((shown = k))
     }
     const wake = () => { if (seen && !raf) { last = performance.now(); raf = requestAnimationFrame(frame) } else if (!seen && raf) { cancelAnimationFrame(raf); raf = 0 } }
-    const near = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; near.disconnect(); void start() }, { rootMargin: '900px' })
+    const near = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; near.disconnect(); setBusy(true); void start() }, { rootMargin: '900px' })
     const start = async () => {
       const [j, w] = await Promise.all([import('../three/journey.ts'), import('../three/world.ts')])
       if (dead) return
       if (!w.webglWorks()) return onFail()
-      const q = settings.get().quality, level = q === 'auto' ? ((ls.get('glow-quality') as Level | null) ?? w.guessLevel()) : q
+      const level = levelNow(w.guessLevel)
       const canvas = document.createElement('canvas')
       canvas.setAttribute('aria-hidden', 'true')
       try { world = new j.Journey(canvas, level) } catch { return onFail() }
@@ -82,7 +81,7 @@ function Film({ onFail }: { onFail: () => void }) {
   return (
     <div className="jy" ref={box}>
       <div className="jy-view" ref={view}>
-        {!ready && <p className="jy-wait" role="status"><i className="spin" />Setting up the course</p>}
+        {busy && !ready && <p className="jy-wait" role="status"><i className="spin" />Setting up the course</p>}
         <i className="corners" aria-hidden="true" />
         <div className="jy-card" key={n}>
           <p className="kick mono"><b>Week {n + 1}</b><i>/</i>{unit}</p>

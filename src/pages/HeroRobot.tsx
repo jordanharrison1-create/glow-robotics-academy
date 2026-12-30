@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ls, settings } from '../store.ts'
+import { levelNow, settings } from '../store.ts'
 import type { Draft, Stage } from '../three/draft.ts'
 import type { Level } from '../three/world.ts'
 import { asset, cx } from '../ui/ui.tsx'
@@ -91,7 +91,7 @@ export function HeroRobot() {
     const start = async () => {
       const [m, w] = await Promise.all([import('../three/draft.ts'), import('../three/world.ts')]).catch(() => [])
       if (dead || !m || !w || !w.webglWorks()) return
-      const level: Level = quality === 'auto' ? ((ls.get('glow-quality') as Level | null) ?? w.guessLevel()) : quality
+      const level: Level = levelNow(w.guessLevel)
       const c = document.createElement('canvas')
       c.setAttribute('aria-hidden', 'true')
       try { d = new m.Draft(c, level === 'low') } catch { return }

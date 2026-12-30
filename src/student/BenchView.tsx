@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PartId } from '../../content/modules.ts'
 import { FINISHES } from '../../content/game.ts'
-import { settings, useProgress } from '../store.ts'
+import { levelNow, settings, useProgress } from '../store.ts'
 import type { Bench } from '../three/bench.ts'
 import { asset } from '../ui/ui.tsx'
 
@@ -17,10 +17,10 @@ export function BenchView({ parts, added, test = null }: { parts?: PartId[]; add
     const c = document.createElement('canvas')
     c.setAttribute('aria-hidden', 'true')
     Promise.all([import('../three/bench.ts'), import('../three/world.ts')]).then(([m, w]) => {
-      if (dead) return
+      if (dead || !box.current) return
       if (!w.webglWorks()) return setFail(true)
       box.current!.append(c)
-      try { bench.current = new m.Bench(c, w.guessLevel() !== 'high', !settings.get().motion, hex, look.part); setReady(true) } catch { setFail(true) }
+      try { bench.current = new m.Bench(c, levelNow(w.guessLevel) !== 'high', !settings.get().motion, hex, look.part); setReady(true) } catch { setFail(true) }
     }, () => setFail(true))
     return () => { dead = true; bench.current?.dispose(); bench.current = null; c.remove() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

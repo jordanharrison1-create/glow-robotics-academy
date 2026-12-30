@@ -41,7 +41,7 @@ async function open(o: any = {}, settings: any = {}) {
   p.on('response', (r: any) => { if (/\/art\//.test(r.url()) && !/^image/.test(r.headers()['content-type'] ?? 'image')) missing.add(r.url()) })
   return p
 }
-const go = async (p: any, h: string, wait = 350) => { await p.goto(`${base}/#${h}`); await p.waitForFunction(() => !document.querySelector('.spin') && !!document.querySelector('main')?.textContent, null, { timeout: 15000 }); await p.waitForTimeout(wait) }
+const go = async (p: any, h: string, wait = 350) => { await p.goto(`${base}/#${h}`); await p.waitForFunction(() => !document.querySelector('.spin') && !!document.querySelector('main')?.textContent, null, { timeout: 15000 }).catch(async () => { throw new Error(`#${h} never finished loading: ${await p.evaluate(() => document.querySelector('.spin')?.parentElement?.outerHTML.slice(0, 200) ?? 'empty page')}`) }); await p.waitForTimeout(wait) }
 const api = (p: any, path: string, body?: any, method = body ? 'POST' : 'GET') => p.evaluate(async ([u, b, m]: any) => { const r = await fetch(u, { method: m, headers: b ? { 'content-type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.json() } }, [path, body, method])
 async function makeClass() {
   const t = await open({ viewport: { width: 1280, height: 800 } })

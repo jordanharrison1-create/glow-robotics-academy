@@ -51,6 +51,8 @@ export const settings = makeStore<Settings>(
   { theme: 'auto', size: 100, font: 'default', contrast: false, motion: !calm, sound: true, view: '3d', quality: 'auto', pair: false, relaxed: false, thumb: 'left', sticks: 'one', quick: 1, buzz: true, music: false, ...(parse(ls.get(SKEY)) as object | null) },
   (s) => ls.set(SKEY, JSON.stringify(s)),
 )
+/** The 3D quality to draw at: what the person picked, or what this device managed last time, or a guess. */
+export const levelNow = (guess: () => 'low' | 'mid' | 'high') => { const q = settings.get().quality; return q === 'auto' ? ((ls.get('glow-quality') as 'low' | 'mid' | 'high' | null) ?? guess()) : q }
 export const setSettings = (p: Partial<Settings>) => settings.set({ ...settings.get(), ...p })
 
 // ---------- celebrations and small messages ----------

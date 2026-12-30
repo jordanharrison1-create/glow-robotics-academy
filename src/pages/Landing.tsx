@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, useState } from 'react'
 import { IDEAS } from '../../content/ideas.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import type { RobotKind, SiteKind } from '../../engine/types.ts'
@@ -8,6 +8,7 @@ import { Doors } from '../ui/Doors.tsx'
 import { Journey } from './Journey.tsx'
 import { asset, Medal } from '../ui/ui.tsx'
 import { FilmSlot, Head, Unit, UnitCards } from '../ui/unit.tsx'
+import { Near } from '../ui/Near.tsx'
 import { Anatomy, Hero } from './Hero.tsx'
 
 const IdeaBench = lazy(() => import('../student/Explore.tsx').then((m) => ({ default: m.IdeaBench })))
@@ -16,18 +17,6 @@ const Reel = lazy(() => import('./Reel.tsx').then((m) => ({ default: m.Reel })))
 const PLACES: [SiteKind, string][] = [['wind', 'Inspect a turbine from the air'], ['plant', 'Climb, crouch and patrol'], ['factory', 'Sort and stack without a mistake'], ['home', 'Fetch the right box for someone'], ['street', 'Cross when nobody is in the way'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['farm', 'Walk the rows, find the dry patch'], ['warehouse', 'Deliver a crate and stop in time'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter'], ['track', 'Prove it before it goes out']]
 const GAMES: [string, string, string, string][] = [['game-street', '#drive-courier', 'Streets that move', 'People, bikes and traffic, and none of them wait'], ['game-night', '#drive-rover:night', 'After dark, in the rain', 'Run the same course at night, in the wet or mirrored'], ['game-dog', '#drive-dog', 'Hand over to your code', 'Write rules for a co-pilot, then see who drives better']]
 const TY = [['Personal growth', 'Students fail safely, fix it and see their own progress.'], ['Being a learner', 'They set goals, look back at them and build a folder for the end of the year.'], ['Civic and community engagement', 'The final project starts with somebody else\'s problem.'], ['Career exploration', 'Every module shows who does this work and how they got there.']]
-
-/** Loads its content only when it is about to be seen. */
-function Near({ children, height }: { children: ReactNode; height: number }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setOn(true); o.disconnect() } }, { rootMargin: '300px' })
-    o.observe(ref.current!)
-    return () => o.disconnect()
-  }, [])
-  return <div ref={ref} style={{ minHeight: on ? undefined : height }}>{on && <Suspense fallback={<div style={{ height }} />}>{children}</Suspense>}</div>
-}
 
 function Bench() {
   const [kind, setKind] = useState<RobotKind>('dog')
