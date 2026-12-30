@@ -52,6 +52,24 @@ async function makeClass() {
   return { t, code }
 }
 
+/** The front page film: labels over the drawing, then the build, then the robot that stays alive. */
+async function film() {
+  const p = await open({ viewport: { width: 390, height: 844 } }, { motion: true })
+  await go(p, '')
+  await p.waitForSelector('.hf.live .hr-note.on', { timeout: 15000 })
+  say(await p.evaluate(() => [...document.querySelectorAll('.hr-note.on')].every((n) => !!n.textContent && !!n.getBoundingClientRect().width)), 'labels flash over the drawing before it is built')
+  await p.waitForSelector('.hf[data-at="live"] .hf-reel.done', { timeout: 40000 })
+  await p.waitForFunction(() => { const v = document.querySelector<HTMLVideoElement>('.hf-reel video')!; return !v.paused && v.currentTime > 0.5 }, null, { timeout: 15000 })
+  say(true, 'the film builds the robot, then the finished robot keeps moving')
+  const r = await p.evaluate(() => fetch('/film/alive-s.mp4', { headers: { range: 'bytes=0-1' } }).then(async (x) => [x.status, x.headers.get('content-type'), (await x.arrayBuffer()).byteLength].join(' ')))
+  say(r === '206 video/mp4 2', 'Safari can ask for part of a film', r)
+  await p.context().close()
+  const q = await open({ viewport: { width: 390, height: 844 } })
+  await go(q, '')
+  say(await q.evaluate(() => !document.querySelector('.hf video') && document.querySelectorAll('.hf .hr-pic img').length === 2), 'with movement off the front page shows a still picture')
+  await q.context().close()
+}
+
 /** With movement on, everything that arrives as you scroll must have arrived, and still be there when you scroll back. */
 async function arrivals() {
   const p = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { motion: true })
@@ -76,6 +94,8 @@ async function arrivals() {
   await p.context().close()
 }
 async function flows() {
+  if (process.env.ONLY !== 'arrivals') await film()
+  if (process.env.ONLY === 'film') return
   await arrivals()
   if (process.env.ONLY === 'arrivals') return
   const { t, code } = await makeClass()

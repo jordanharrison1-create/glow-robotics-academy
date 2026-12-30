@@ -3,24 +3,25 @@ import { levelNow, settings } from '../store.ts'
 import type { Draft, Stage } from '../three/draft.ts'
 import type { Level } from '../three/world.ts'
 import { asset, cx } from '../ui/ui.tsx'
+import { HeroFilm } from './HeroFilm.tsx'
+import { NOTES } from './hero-notes.ts'
 
 // The robot at the top of the front page. Labels come and go on lines drawn from the part to the margin, the way
 // Jordan's working drawing sets them out. The picture underneath is there from the first moment, and stays if the
 // device can't draw in 3D or movement is off.
 
-/** Words from the working drawing: the part, its name, and one line. */
-const NOTES: Record<string, [name: string, line: string]> = {
-  head: ['Head & optical sensors', 'Sees colour, heat and depth'], chest: ['Reinforced torso', 'Protects the core systems'], shoulder: ['Shoulder joint', 'Turns three ways'], upper: ['Upper arm actuators', 'High-torque electric motors'],
-  elbow: ['Elbow joint', 'Precise, sealed, one axis'], forearm: ['Forearm assembly', 'Carries the sensor cables'], hand: ['Articulated hand', 'Grips parts and tools'], power: ['Central power system', 'Battery swaps while it runs'], hip: ['Hip joint', 'Balance starts here'],
-  thigh: ['Thigh armour', 'Spreads the load'], knee: ['Knee joint', 'Takes the shock of each step'], shin: ['Lower leg', 'Composite armour'], ankle: ['Ankle joint', 'Adapts to rough ground'], foot: ['Foot & balance sensors', 'Feels pressure and force'],
-  pack: ['Backpack power unit', 'Cooling and heavy-duty power'], neck: ['Neck interface', 'Power, data and cooling'], core: ['Core frame', 'Bends and braces'], yoke: ['Shoulder yoke', 'Holds the arms on'],
-}
 const SHOWN = ['head', 'shoulder', 'knee', 'hand', 'chest', 'foot', 'elbow', 'thigh', 'power', 'ankle', 'forearm', 'hip', 'upper', 'shin']
 const SAY: Record<Stage, string> = { drawing: 'Working drawing', building: 'Fitting parts', waking: 'Starting up', live: 'Online', erasing: 'Back to the drawing' }
 const bare = (id: string) => id.replace(/[LR]$/, '')
 type Slot = { side: -1 | 1; y: number; el: HTMLElement; line: SVGPolylineElement; dot: SVGCircleElement; id: string; until: number; from: number }
 
+/** Jordan's film of the robot being built. If a device can't play it, the same story is drawn live in 3D. */
 export function HeroRobot() {
+  const [fail, setFail] = useState(false)
+  return fail ? <HeroDrawn /> : <HeroFilm onFail={() => setFail(true)} />
+}
+
+function HeroDrawn() {
   const motion = settings.use((s) => s.motion), view = settings.use((s) => s.view), quality = settings.use((s) => s.quality)
   const box = useRef<HTMLDivElement>(null), [live, setLive] = useState(false), [stage, setStage] = useState<Stage>('drawing')
   const on = motion && view !== '2d'

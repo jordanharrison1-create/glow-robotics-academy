@@ -566,7 +566,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   }
 
   const root = resolve(cfg.staticDir)
-  const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8' }
+  const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4' }
   async function serveStatic(req: IncomingMessage, res: ServerResponse, path: string) {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed')
     let clean: string
@@ -581,7 +581,15 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     // The build makes a small .br copy of each text file, because school Wi-Fi is slow.
     const br = String(req.headers['accept-encoding'] ?? '').includes('br') ? await readFile(`${file}.br`).catch(() => null) : null
     const body = br ?? (await readFile(file).catch(() => { throw new HttpError(404, 'Build the site first: npm run build') }))
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', vary: 'accept-encoding', ...(br ? { 'content-encoding': 'br' } : {}), 'cache-control': clean.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : file.endsWith('.html') || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600' })
+    // Safari plays a video only from a server that can send part of a file.
+    const part = extname(file) === '.mp4' ? /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? '')) : null
+    if (part && (part[1] || part[2])) {
+      const from = part[1] ? +part[1] : Math.max(0, body.length - +part[2]), to = part[1] && part[2] ? Math.min(+part[2], body.length - 1) : body.length - 1
+      if (from > to) { res.writeHead(416, { 'content-range': `bytes */${body.length}` }); return void res.end() }
+      res.writeHead(206, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${body.length}`, 'content-length': to - from + 1, 'cache-control': 'public, max-age=3600' })
+      return void res.end(req.method === 'HEAD' ? undefined : body.subarray(from, to + 1))
+    }
+    res.writeHead(200, { ...(extname(file) === '.mp4' ? { 'accept-ranges': 'bytes', 'content-length': body.length } : {}), 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', vary: 'accept-encoding', ...(br ? { 'content-encoding': 'br' } : {}), 'cache-control': clean.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : file.endsWith('.html') || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600' })
     res.end(req.method === 'HEAD' ? undefined : body)
   }
 
