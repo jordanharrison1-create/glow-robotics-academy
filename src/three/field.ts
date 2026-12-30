@@ -4,7 +4,7 @@ import { bolt, cutX, figure, panel, shield, spin, twin, wing, type Figure, type 
 // Q-04 the quadcopter and K-09 the robot dog, from Jordan's spec sheets and working drawings.
 
 const PI = Math.PI
-const HUES: Hues = { mid: ['#64676a', 'cast'], dark: ['#424447', 'satin'], black: ['#212224', 'plastic'], rubber: ['#24272b', 'rubber'], metal: ['#8f959b', 'metal'], steel: ['#5d636a', 'metal'], gold: ['#ffb000', 'paint'], lens: ['#17465a', 'gloss'], glass: ['#0a0c0e', 'gloss'], white: ['#f2f3f2', 'decal'] }
+const HUES: Hues = { mid: ['#4b4e52', 'cast'], dark: ['#323438', 'satin'], black: ['#191a1c', 'plastic'], rubber: ['#24272b', 'rubber'], metal: ['#8f959b', 'metal'], steel: ['#5d636a', 'metal'], gold: ['#ffb000', 'paint'], lens: ['#17465a', 'gloss'], glass: ['#0a0c0e', 'gloss'], white: ['#f2f3f2', 'decal'] }
 
 /** A camera in a square housing with four small sensors round the lens, looking along +z. */
 export const eye = (y: number, z: number, s: number, seg = 28): Row[] => {
@@ -70,8 +70,8 @@ export function makeDrone(low = false): Figure {
       ['black', spin([[0, -10], [22, -10], [24, -6], [24, 4], [0, 5]], x, 206, z, 'y', 24)],
       ['mid', spin([[0, 14], [17, 14], [23, 9], [23, 3], [0, 3]], x, 206, z, 'y', 24)],
       ['steel', cyl(8, 3, x, 220.5, z, 'y', 6)],
-      ['dark', ...blade([[14, 9, 9, 4, 0.5], [34, 13, 15, 4, 0.45], [66, 22, 24, 3.6, 0.36], [96, 23, 23, 3, 0.28], [140, 18, 17, 2.4, 0.2], [184, 12, 11, 1.8, 0.14]])],
-      ['gold', ...blade([[184, 12, 11, 1.9, 0.14], [204, 8.6, 8, 1.6, 0.12], [212, 3.4, 3, 1, 0.1]])],
+      ['dark', ...blade([[14, 9, 9, 4, 0.5], [34, 13, 15, 4, 0.45], [66, 22, 24, 3.6, 0.36], [96, 23, 23, 3, 0.28], [140, 18, 17, 2.4, 0.2], [174, 13.4, 12.4, 1.9, 0.15]])],
+      ['gold', ...blade([[174, 13.4, 12.4, 2, 0.15], [190, 11, 10, 1.8, 0.13], [204, 8.6, 8, 1.6, 0.12], [212, 3.4, 3, 1, 0.1]])],
     ], [0, 1, 0])
   }
   // A-frame skids: two legs to one long foot

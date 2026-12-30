@@ -10,7 +10,7 @@ import type { Photo } from './photo.ts'
 import { ARM, ARMOUR, flex, makeArm } from './robotarm.ts'
 import { clamp, Feet, springs, Travel, turnBy } from './gait.ts'
 import { LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
-import { makeDisc, makeMow, makeVan, MOW, VAN } from './rolling.ts'
+import { COURIER, makeDisc, makeMow, makeVan, MOW, MOWER, VAN } from './rolling.ts'
 import { U } from './units.ts'
 
 // The other eight units, modelled from Jordan's spec sheets and working drawings. Every robot faces -Z. Their joints
@@ -279,7 +279,7 @@ export const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mo
 /** How big a scratch is, in the units each one is modelled in. */
 export const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
 /** The robots that wear their own picture, and which one. */
-export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME, dog: HOUND, arm: ARMOUR }
+export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME, dog: HOUND, arm: ARMOUR, courier: COURIER, mower: MOWER }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
   const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind], WEARS[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
