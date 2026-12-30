@@ -56,7 +56,7 @@ async function makeClass() {
 async function film() {
   const p = await open({ viewport: { width: 390, height: 844 } }, { motion: true })
   await go(p, '')
-  await p.waitForSelector('.hf.live .hr-note.on', { timeout: 15000 })
+  await p.waitForSelector('.hf.live .hr-note.on b', { timeout: 15000 })
   say(await p.evaluate(() => [...document.querySelectorAll('.hr-note.on')].every((n) => !!n.textContent && !!n.getBoundingClientRect().width)), 'labels flash over the drawing before it is built')
   await p.waitForSelector('.hf[data-at="live"] .hf-reel.done', { timeout: 40000 })
   await p.waitForFunction(() => { const v = document.querySelector<HTMLVideoElement>('.hf-reel video')!; return !v.paused && v.currentTime > 0.5 }, null, { timeout: 15000 })
