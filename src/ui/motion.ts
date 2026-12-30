@@ -56,40 +56,10 @@ export function startMotion() {
     x = e.clientX; y = e.clientY
     if (el && !raf) raf = requestAnimationFrame(paint)
   }, { passive: true })
-  startRocking()
   // A button gives under the finger and springs back when it is let go
   addEventListener('pointerup', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('.btn,.opt,.chip,.tabbar a,.seg button,.ib')
     if (b && moving() && !b.matches(':disabled')) b.animate([{ scale: '.955' }, { scale: '1.028' }, { scale: '.992' }, { scale: '1' }], { duration: 420, easing: 'cubic-bezier(.3,.6,.3,1)' })
-  }, { passive: true })
-}
-
-// ---------- robots on their springs ----------
-/** Fling the page and every robot on it leans with the throw, rocks and settles, as a machine on suspension would. */
-function startRocking() {
-  const shown = new Set<HTMLElement>(), WHO = '.shot > img, .u-pic .unit, .last .unit'
-  const io = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) shown.add(e.target as HTMLElement); else { shown.delete(e.target as HTMLElement); (e.target as HTMLElement).style.rotate = '' } })
-  const known = new WeakSet<Element>()
-  let y = scrollY, v = 0, a = 0, va = 0, last = 0, raf = 0
-  const step = (now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000) || 0.016
-    last = now
-    const nv = (scrollY - y) / dt
-    y = scrollY
-    const push = Math.max(-1, Math.min(1, (nv - v) / 2600))
-    v = nv
-    for (let left = dt; left > 1e-5; left -= 1 / 120) { const h = Math.min(left, 1 / 120); va += (push * 1300 - 210 * a - 6.5 * va) * h; a += va * h }
-    a = Math.max(-5, Math.min(5, a))
-    let i = 0
-    for (const el of shown) if (el.isConnected) el.style.rotate = Math.abs(a) < 0.02 ? '' : `${(a * (i++ % 2 ? 0.8 : 1)).toFixed(2)}deg`; else shown.delete(el)
-    if (Math.abs(a) > 0.02 || Math.abs(va) > 0.2 || Math.abs(v) > 4) raf = requestAnimationFrame(step)
-    else { raf = 0; v = a = va = 0; for (const el of shown) el.style.rotate = '' }
-  }
-  addEventListener('scroll', () => {
-    if (raf || !moving()) return
-    document.querySelectorAll(WHO).forEach((e) => { if (!known.has(e)) { known.add(e); io.observe(e) } })
-    last = performance.now()
-    raf = requestAnimationFrame(step)
   }, { passive: true })
 }
 

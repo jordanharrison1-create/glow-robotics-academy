@@ -204,5 +204,5 @@ Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/u
 - On a slow device `watchSpeed` drops reflections, then corner shade, then the lens, then pixels, then the level.
 - **Grass** bends round a robot and flattens under a low quadcopter (`near` in `life.ts`).
 - **Badges:** `src/three/medal.ts`, opened from the Achievements wall when earned. Unearned ones, and less movement, keep the drawing.
-- **Pages:** block dragging hangs on a spring (`editor/drag.ts`); `startRocking` in `ui/motion.ts` leans robots with the scroll; the last block of `styles.css` has the roll-in, the panels that stand up and `--spring`.
+- **Pages:** block dragging hangs on a spring (`editor/drag.ts`). Pictures of robots on the pages do not move: Jordan saw them rock with the scroll on 2026-12-30 and did not like it. Movement effort goes into the simulations and games.
 - `new World(...)` can be drawn on its own from the dev server for any site, which is the quick way to look at one.
