@@ -16,6 +16,8 @@ export type Photo = {
   file: string
   /** Where a point of the model, before it is posed, is in the picture: 0 to 1 across and up. */
   front(x: number, y: number): P2; side(z: number, y: number): P2; back?(x: number, y: number): P2; more?: Record<string, (z: number, y: number) => P2>
+  /** Other copies of the front view, by the name in `from`. */
+  fronts?: Record<string, (x: number, y: number) => P2>
   /** Whether its pale parts are bare metal, or white plastic. */
   metal: boolean
 }
@@ -46,7 +48,7 @@ export function dressIn(g: Geo, p: Photo, off: T.Vector3) {
     const fold = has('A') && (k === 's' || Math.abs(z) < 0.3) ? Math.sign(a[i] - (x0 + x1) / 2) * 0.32 : 0
     for (let j = 0; j < 3; j++) {
       const q = i + j * 3, px = a[q] + off.x, py = a[q + 1] + off.y, pz = a[q + 2] + off.z
-      const [u, v] = best === r && p.back ? p.back(px, at(py, w.front)) : best === f ? p.front(px - fold * (z1 - a[q + 2]), at(py, w.front) - (w.arch ? Math.abs(Math.abs(px) - w.arch[0]) * w.arch[1] : 0)) : (p.more?.[w.from!] ?? p.side)(pz, at(py, w.side) + (w.tilt ? (pz - w.tilt[0]) * w.tilt[1] : 0))
+      const [u, v] = best === r && p.back ? p.back(px, py) : best === f ? (p.fronts?.[w.from!] ?? p.front)(px - fold * (z1 - a[q + 2]), at(py, w.front) - (w.arch ? Math.abs(Math.abs(px) - w.arch[0]) * w.arch[1] : 0)) : (p.more?.[w.from!] ?? p.side)(pz, at(py, w.side) + (w.tilt ? (pz - w.tilt[0]) * w.tilt[1] : 0))
       out[q] = u; out[q + 1] = v; out[q + 2] = 1
     }
   }

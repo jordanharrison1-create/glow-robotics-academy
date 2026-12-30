@@ -9,7 +9,7 @@ import { makeDrone } from './field.ts'
 import type { Figure, Part } from './figure.ts'
 import { makeHome } from './home.ts'
 import { HOT, INK, inkOf, paperOf, thinOf } from './ink.ts'
-import { ARM, makeArm } from './robotarm.ts'
+import { makeArm } from './robotarm.ts'
 import { makeDisc, makeMow, makeRover, makeVan } from './rolling.ts'
 import { onPicture } from './photo.ts'
 import { skin, studio } from './skin.ts'
@@ -32,15 +32,6 @@ type Piece = Part & {
   go: T.Vector3; late: number; pop: number; flash: number
   /** Its middle in the robot's space, fitted and apart. */
   c0: T.Vector3; c1: T.Vector3
-}
-
-/** The joints as they sit when the robot is standing still. */
-function pose(kind: RobotKind, x: Figure) {
-  const j = x.joints
-  if (kind === 'arm') {
-    j.upper.rotation.x = -0.28; j.fore.rotation.x = 1.72; j.wrist.rotation.x = -1.44
-    j.fingerR.position.x = 0.12 / ARM.scale; j.fingerL.position.x = -0.12 / ARM.scale
-  }
 }
 
 export class Inspect {
@@ -130,7 +121,6 @@ export class Inspect {
     this.clear()
     const x = (this.fig = MAKE[kind](this.low)), [spread, yaw, push] = LOOK[kind], unit = UNIT[kind] ?? 42
     this.yaw = yaw; this.tip = 0.2; this.speed = 0; this.zoom = 0; this.chosen = null
-    pose(kind, x)
     // Hung from the robot's own space, so they turn and scale with it
     const extra = insides(kind, this.low)
     if (extra.length) x.root.add(extra[0].joint)

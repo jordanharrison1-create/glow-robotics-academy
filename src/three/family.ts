@@ -7,7 +7,7 @@ import { DOG, HOUND, makeDog } from './dog.ts'
 import { makeDrone } from './field.ts'
 import { HOME, makeHome } from './home.ts'
 import type { Photo } from './photo.ts'
-import { ARM, makeArm } from './robotarm.ts'
+import { ARM, ARMOUR, flex, makeArm } from './robotarm.ts'
 import { clamp, Feet, springs, Travel, turnBy } from './gait.ts'
 import { LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
 import { makeDisc, makeMow, makeVan, MOW, VAN } from './rolling.ts'
@@ -201,11 +201,12 @@ const humanoid = (k: Kit) => walker(k, makeHome(k.low), 0.00197, 0)
 const worker = (k: Kit) => walker(k, makeWorker(k.low), 0.00197, 0.06)
 
 // ---------- A-01 factory arm ----------
-export const SHOULDER = 30 * U
 function arm(k: Kit) {
   const x = makeArm(k.low), { base, turret, upper, fore, wrist, fingerR, fingerL } = x.joints, S = ARM.scale
-  const A = ARM.link * S, TOOL = ARM.tool * S
-  mount(k, x, S)
+  const A = ARM.lower * S, B = ARM.upper * S, TOOL = ARM.tool * S
+  // The hoses are drawn afresh as the arm moves, so the stiff ones stay out
+  mount(k, { ...x, parts: x.parts.map((q) => (q.id.startsWith('hose') ? { ...q, solid: new T.BufferGeometry(), bare: new Float32Array() } : q)) }, S)
+  const hoses = flex(x, new T.MeshStandardMaterial({ color: '#303236', roughness: 0.5, metalness: 0.25 }), k.low)
   // The links are stiff, but the gears give a little: the tool trails a start and settles after a stop
   const p = springs({ give: [3.4, 0.42], twist: [3.4, 0.42] })
   let grip = 0.2, r0 = 0, w0 = 0, v0 = 0, on = false, vr = 0, vw = 0
@@ -219,15 +220,17 @@ function arm(k: Kit) {
     // The base is bolted down, so it stays put while everything above it turns
     base.rotation.y = -k.root.rotation.y
     // Work back from where the gripper is to the angles of the shoulder and elbow
-    const out = s.reach * U, up = s.z * U + TOOL - SHOULDER, d = Math.min(A * 2 - 1e-3, Math.hypot(out, up))
-    const first = PI / 2 - (Math.atan2(up, out) + Math.acos(d / (2 * A))), second = PI - Math.acos(1 - (d * d) / (2 * A * A))
-    upper.rotation.x = first
-    fore.rotation.x = second
-    wrist.rotation.x = -first - second + (s.t ? p.give.x : 0)
+    const out = s.reach * U - ARM.out * S, up = s.z * U + TOOL - ARM.shoulder * S
+    // Upwards is nothing and forwards is positive, for each link
+    const d = Math.min(A + B - 1e-3, Math.hypot(out, up)), first = Math.atan2(out, up) - Math.acos(clamp((A * A + d * d - B * B) / (2 * A * d), 1)), bent = PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), 1))
+    upper.rotation.x = first - ARM.lean
+    fore.rotation.x = bent - (ARM.bent - ARM.lean)
+    wrist.rotation.x = -upper.rotation.x - fore.rotation.x + (s.t ? p.give.x : 0)
     turret.rotation.y = s.t ? p.twist.x : 0
-    grip = ease(grip, s.hold > 0 ? s.hold * U * 0.5 + 0.02 : 0.19, s.dt, 14)
-    fingerR.position.x = grip / S
-    fingerL.position.x = -grip / S
+    grip = ease(grip, s.hold > 0 ? s.hold * U * 0.5 + 0.005 : 0.17, s.dt, 14)
+    fingerR.position.z = grip / S - ARM.open
+    fingerL.position.z = -fingerR.position.z
+    hoses()
   }
 }
 
@@ -276,7 +279,7 @@ export const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mo
 /** How big a scratch is, in the units each one is modelled in. */
 export const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
 /** The robots that wear their own picture, and which one. */
-export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME, dog: HOUND }
+export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME, dog: HOUND, arm: ARMOUR }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
   const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind], WEARS[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp

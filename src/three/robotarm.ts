@@ -1,126 +1,162 @@
 import * as T from 'three'
-import { box, cyl, hull, plain, ring, type Geo, type P2 } from './kit.ts'
-import { bow, cutX, figure, flank, panel, sheet, spin, twin, type Figure, type Hues, type Row, type V } from './figure.ts'
+import { cyl, hull, rod, type Geo, type P2 } from './kit.ts'
+import { cutX, figure, flank, flip, panel, sheet, spin, twin, type Figure, type Hues, type V } from './figure.ts'
+import { carve, wear, type Line, type Photo, type Wear } from './photo.ts'
 
-// A-01, the factory arm, from Jordan's elevations. Both links are drawn standing straight up from their joints,
-// and the tool hanging straight down from the wrist.
+// A-01, the factory arm, built over the two elevations on Jordan's spec sheet, in the pose they show, and wearing them.
+// Numbers are read off the sheet: 589 is the middle of the base in the big elevation, 1055 the middle of the arm in the
+// narrow one, and 839 is the floor. The arm reaches towards +Z.
 
-const PI = Math.PI
-const HUES: Hues = { mid: ['#6f7176', 'cast'], dark: ['#494b50', 'satin'], black: ['#232427', 'plastic'], hose: ['#2a2b2e', 'rubber'], metal: ['#999da2', 'metal'], steel: ['#5d6066', 'metal'], silver: ['#b9bcc0', 'satin'], gold: ['#fcc21a', 'paint'], white: ['#f2f3f2', 'decal'] }
-export const ARM = { shoulder: 260, link: 502.7, tool: 121.3, scale: 30 / 27 / 260 }
+const Y = (y: number) => 839 - y, Z = (x: number) => x - 589, PI = Math.PI
+const W = 1264, H = 1152, s = 1.6
+const big = (z: number, y: number): P2 => [((z + 589 - 385) * s) / W, 1 - ((839 - y - 125) * s) / H], thin = (sx: number, y: number): P2 => [(872 + (sx - 895) * s) / W, 1 - ((839 - y - 130) * s) / H]
+const S: P2 = [714, 576], E: P2 = [504, 284], Q: P2 = [859, 180], TOOL = Z(Q[0]), far = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1])
+/** The real base is as long as it is wide, though the sheet draws it longer from one side than from the other. */
+const ROUND = { base: [0.733, 1.2, 1018], ring: [0.885, 1.5, 1015] } as const
+export const ARMOUR: Photo = {
+  file: 'arm', metal: true, side: big,
+  // The narrow view is from behind, with the thick cheek on its left, so both sides take that half
+  front: (x, y) => thin(1055 - Math.abs(x), y), back: (x, y) => thin(1055 - x, y),
+  more: { base: (z, y) => big(z / ROUND.base[0], y), ring: (z, y) => big(z / ROUND.ring[0], y), left: (z, y) => big(TOOL * 2 - z, y) },
+  fronts: { base: (x, y) => thin(1018 - x / ROUND.base[1], y), ring: (x, y) => thin(1015 - x / ROUND.ring[1], y), tool: (x, y) => big(TOOL + x, y) },
+}
+const HUES: Hues = { mid: ['#5a5b61', 'cast'], dark: ['#3e3f43', 'satin'], black: ['#1f2023', 'plastic'], hose: ['#2a2b2e', 'rubber'], metal: ['#999da2', 'metal'], steel: ['#5d6066', 'metal'], gold: ['#fcc21a', 'paint'] }
+/**
+ * Sizes for working out its angles. `out` is how far the shoulder stands in front of the middle of the base, `lean` and
+ * `bent` the angles the two links are drawn at, and `open` how far each finger is drawn from the middle.
+ */
+export const ARM = { shoulder: Y(S[1]), out: Z(S[0]), lower: far(S, E), upper: far(E, Q), tool: 190, scale: 0.0053, lean: Math.atan2(E[0] - S[0], S[1] - E[1]), bent: Math.atan2(Q[0] - E[0], E[1] - Q[1]), open: 28 }
 
+/** Where the hoses run, and which joint each point of one follows, so that they can bend with the arm. */
+export const HOSES: [string, V][][] = [
+  [['turret', [0, 690, 500]], ['turret', [0, 648, 489]], ['turret', [0, 610, 492]], ['turret', [0, 582, 514]], ['turret', [0, 556, 548]], ['upper', [0, 532, 570]], ['upper', [0, 508, 567]], ['upper', [0, 470, 548]], ['upper', [0, 430, 526]], ['upper', [0, 396, 508]]],
+  [['upper', [0, 400, 510]], ['upper', [0, 380, 484]], ['upper', [0, 352, 440]], ['upper', [0, 318, 414]], ['upper', [0, 280, 409]], ['fore', [0, 240, 420]], ['fore', [0, 210, 446]], ['fore', [0, 192, 484]], ['fore', [0, 182, 524]], ['fore', [0, 158, 560]], ['fore', [0, 148, 594]], ['fore', [0, 158, 628]], ['fore', [0, 163, 662]], ['fore', [0, 156, 692]]],
+  [['fore', [0, 138, 752]], ['fore', [0, 126, 778]], ['fore', [0, 116, 812]], ['fore', [0, 118, 840]], ['wrist', [0, 132, 862]], ['wrist', [0, 150, 868]]],
+].map((l) => (l as [string, V][]).map(([j, [x, y, z]]) => [j, [x, Y(y), Z(z)]] as [string, V]))
+export const PIPE = 9.5
 /** A ribbed hose along a curve. */
-export const hose = (pts: V[], r: number, ribs: number, seg = 12) => {
-  const c = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), n = ribs * 4, f = c.computeFrenetFrames(n), rows: V[][] = []
+const hose = (pts: V[], ribs: number, seg: number) => {
+  const c = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), n = ribs * 4, X = new T.Vector3(1, 0, 0), t = new T.Vector3(), up = new T.Vector3(), rows: V[][] = []
   for (let i = 0; i <= n; i++) {
-    const p = c.getPointAt(i / n), k = r * (i % 4 < 2 ? 1 : 0.8)
-    rows.push(Array.from({ length: seg + 1 }, (_, j) => { const a = (j / seg) * PI * 2, q = p.clone().addScaledVector(f.normals[i], Math.cos(a) * k).addScaledVector(f.binormals[i], Math.sin(a) * k); return [q.x, q.y, q.z] }))
+    const p = c.getPointAt(i / n), k = PIPE * (i % 4 < 2 ? 1 : 0.84)
+    up.crossVectors(c.getTangentAt(i / n, t), X).normalize()
+    rows.push(Array.from({ length: seg + 1 }, (_, j) => { const a = (j / seg) * PI * 2; return [p.x + Math.cos(a) * k, p.y + up.y * Math.sin(a) * k, p.z + up.z * Math.sin(a) * k] as V }))
   }
   return sheet(rows, true)
 }
 
 export function makeArm(low = false): Figure {
-  const f = figure(HUES, low, 'gold', 28), { joint, make, pair } = f, seg = low ? 22 : 44, ribs = low ? 10 : 1
-  const SH = ARM.shoulder, L = ARM.link, EL = SH + L, WR = EL + L
-  joint('base', null, [0, 0, 0]); joint('turret', null, [0, 0, 0]); joint('upper', 'turret', [0, SH, 0]); joint('fore', 'upper', [0, EL, 0]); joint('wrist', 'fore', [0, WR, 0])
-  joint('fingerR', 'wrist', [0, WR, 0]); joint('fingerL', 'wrist', [0, WR, 0])
-  const pipe = (p: V[], n: number) => (low ? hose(p, 11, ribs, 7) : hose(p, 11, n))
-  /** Round cover with six bolts and a flat, on the outside of a joint. */
-  const cap = (y: number, r: number, x: number): Row[] => [
-    ['black', cyl(r * 1.07, 5, x, y, 0, 'x', seg)], ['dark', spin([[0, 0], [r, 0], [r, 7], [r * 0.93, 11], [0, 11]], x, y, 0, 'x', seg)],
-    ['steel', ...[0, 1, 2, 3, 4, 5].map((i) => cyl(r * 0.05, 3, x + 11.5, y + Math.cos((i * PI) / 3 + 0.4) * r * 0.78, Math.sin((i * PI) / 3 + 0.4) * r * 0.78, 'x', 8))],
-    ['black', box(1.6, r * 0.2, r * 0.13, x + 11.4, y + r * 0.72, 0), ring(r * 0.86, r * 0.012, x + 11, y, 0, 'x', seg)],
-  ]
+  const f = figure(HUES, low, 'gold', 28, ARMOUR), { joint, make, pair } = f, seg = low ? 22 : 44
+  const at = (p: P2): V => [0, Y(p[1]), Z(p[0])]
+  joint('base', null, [0, 0, 0]); joint('turret', null, [0, 0, 0]); joint('upper', 'turret', at(S)); joint('fore', 'upper', at(E)); joint('wrist', 'fore', at(Q))
+  joint('fingerR', 'wrist', at(Q)); joint('fingerL', 'wrist', at(Q))
+  const P = (l: number[][]): P2[] => l.map(([x, y]) => [Z(x), Y(y)]), on = (how: string, more: Omit<Wear, 'how'>, ...g: Geo[]) => wear(how, g, more)
+  const plate = (l: number[][], a: number, b: number, bevel: number) => cutX(P(l), a, b, bevel), slab = (l: number[][], w: number, bevel: number) => flank(P(l), -w, w, bevel, true)
+  const square = (l: P2[]): Line => l.map(([y, h]) => [Y(y), -h, h]), block = (l: P2[], rim = 2) => carve(square(l), square(l), [0.3, 0.3], rim)
+  const disc = (r: number, a: number, b: number, p: P2, n = seg) => spin([[0, a], [r, a], [r * 1.02, a + 2], [r * 1.02, b - 4], [r * 0.95, b], [0, b]], 0, Y(p[1]), Z(p[0]), 'x', n)
 
   // ---------- base ----------
-  const oct = (r: number, c = 0.46): P2[] => [[-r, -r * c], [-r * c, -r], [r * c, -r], [r, -r * c], [r, r * c], [r * c, r], [-r * c, r], [-r, r * c]]
-  const R0 = 128, R1 = 98, q = (g: Geo, i: number) => plain(g.clone()).rotateY((i * PI) / 2), four = (...g: Geo[]) => [0, 1, 2, 3].flatMap((i) => g.map((x) => q(x, i)))
-  /** A point on the sloping face of the base that looks forwards: across, and height. */
-  const face = (x: number, y: number): V => [x, y, R0 + ((R1 - R0) * (y - 16)) / 82]
   make('base', 'Base / rotation unit', 'base', [
-    ['black', hull([...oct(138).flatMap(([x, z]) => [[x, 0, z], [x, 13, z]]), ...oct(134).map(([x, z]) => [x, 17, z])])],
-    ['dark', hull([...oct(R0).map(([x, z]) => [x, 16, z]), ...oct(R1).map(([x, z]) => [x, 90, z]), ...oct(R1 - 7).map(([x, z]) => [x, 97, z])])],
-    ['gold', ...four(...twin(panel([face(56, 26), face(40, 26), face(34, 78), face(44, 78)], 3.5, 2, [0, 50, 0]), panel([face(44, 78), face(44, 65), face(16, 65), face(12, 78)], 3.5, 2, [0, 50, 0])), ...[0, 1, 2].map((i) => panel([face(-13 + i * 10, 26), face(-7 + i * 10, 26), face(-1 + i * 10, 36), face(-7 + i * 10, 36)], 1.6, 0.6, [0, 50, 0])))],
-    ['mid', ...four(...twin(panel([[128, 24, 48], [128, 24, 34], [104, 82, 30], [104, 82, 38]], 2.5, 2, [0, 50, 0])))],
-    ['black', ...four(panel([face(-14, 42), face(14, 42), face(13, 58), face(-13, 58)], 2, 1.5, [0, 50, 0]))],
-    ['steel', ...four(...[0, 1, 2].map((i) => box(22, 2, 3, 0, 46 + i * 4.4, face(0, 46 + i * 4.4)[2] + 1.4)), ...twin(cyl(5, 6, 74, 18, 118, 'y', 6), cyl(5, 6, 118, 18, 74, 'y', 6)))],
-    ['black', cyl(86, 14, 0, 100, 0, 'y', seg)],
+    ['dark', ...on('SIFB', { from: 'base' }, block([[820, 138], [839, 139]]), block([[744, 88], [747, 104], [759, 113], [820, 127]], 1))],
+    ['black', cyl(88, 18, 0, Y(738), 0, 'y', seg)],
+    ['steel', ...[0, 1, 2, 3].flatMap((i) => twin(cyl(5.5, 7, 90, Y(817.5), 90, 'y', 6).rotateY((i * PI) / 2)))],
   ], [0, -1, 0])
   make('ring', 'Slew ring', 'turret', [
-    ['mid', spin([[0, 104], [100, 104], [103, 107], [103, 119], [99, 123], [0, 123]], 0, 0, 0, 'y', seg)],
-    ['black', cyl(90, 12, 0, 127, 0, 'y', seg), ...(low ? [] : Array.from({ length: 16 }, (_, i) => box(8, 7, 2, 0, 113, 103).rotateY((i * PI) / 8 + 0.1)))],
-    ['steel', ...Array.from({ length: 12 }, (_, i) => cyl(3, 4, Math.sin((i * PI) / 6) * 94, 124, Math.cos((i * PI) / 6) * 94, 'y', 6))],
+    ['mid', ...on('SIFB', { from: 'ring' }, spin([[0, Y(730)], [106, Y(730)], [108, Y(728)], [108, Y(707)], [106, Y(705)], [0, Y(705)]], 0, 0, 0, 'y', seg))],
+    ['black', cyl(98, 10, 0, Y(701), 0, 'y', seg)],
+    ['steel', ...Array.from({ length: 12 }, (_, i) => cyl(3, 3, Math.sin((i * PI) / 6) * 102, Y(704), Math.cos((i * PI) / 6) * 102, 'y', 6))],
   ], [0, -1, 0])
 
   // ---------- turret: two cheeks holding the shoulder ----------
-  const y = (l: P2[], d = SH): P2[] => l.map(([a, b]) => [a, b + d])
   make('turret', 'Turret', 'turret', [
-    ['dark', flank(y([[-104, -128], [-96, -78], [-60, -56], [70, -70], [84, -128]]), -58, 58, 9, true)],
-    ['black', cyl(74, 82, 0, SH, 0, 'x', seg), box(60, 40, 40, 0, 168, -70), ...[0, 1, 2].map((i) => box(121, 3, 20, 0, SH - 108 + i * 7, -72))],
-    ['steel', ...twin(...[[-90, -112], [-84, -86], [70, -112], [60, -86]].map(([z, b]) => cyl(4, 4, 58.5, SH + b, z, 'x', 8)))],
-    ['gold', ...twin(cutX(y([[34, -122], [58, -122], [72, -96], [48, -96]]), 57, 61, 2)), box(30, 18, 24, 34, 160, -98)],
+    ['black', slab([[512, 698], [548, 655], [560, 610], [592, 555], [608, 552], [640, 610], [690, 640], [704, 662], [688, 698]], 46, 8), cyl(66, 90, 0, Y(S[1]), Z(S[0]), 'x', seg)],
+    ['dark', slab([[503, 697], [514, 662], [532, 650], [556, 650], [560, 697]], 40, 6), ...on('S', {}, ...twin(plate([[661, 697], [676, 668], [702, 640], [745, 652], [716, 667], [699, 697]], 36, 50, 5)))],
+    ['steel', ...[0, 1, 2, 3].map((i) => rod([-30, Y(664 + i * 7), Z(508 - i * 2.4)], [30, Y(664 + i * 7), Z(508 - i * 2.4)], 1.8, 6))],
   ], [0, 0, -1])
   pair('cheek', 'Shoulder actuator', 'turret', [
-    ['dark', cutX(y([...bow(0, 0, 80, 140, -75, 20), [-86, -46], [-100, -84], [-92, -126], [44, -126]]), 44, 74, 8)],
-    ['gold', cutX(y([...bow(0, 0, 87, 150, -78, 24), [-92, -32], [-108, -46], [-104, -76], [-74, -76], [-60, -36], ...bow(0, 0, 66, -105, 150, 24)]), 50, 80, 5)],
-    ...cap(SH, 62, 74),
+    ['mid', ...on('SFR', {}, plate([[495, 697], [506, 654], [518, 648], [524, 627], [533, 621], [562, 601], [612, 598], [625, 572], [633, 530], [656, 503.5], [690, 502], [715, 507], [742, 513], [762, 529], [775, 551], [781, 578], [777, 606], [764, 632], [742, 651], [736, 651], [725, 639], [702, 640], [666, 672], [658, 697]], 45, 70, 7))],
+    ['dark', ...on('SFR', {}, disc(51, 66, 82, S))],
   ], [1, 0, 0])
 
   // ---------- lower link ----------
-  const u = (l: P2[]) => y(l, SH), band = (a: number, b: number, w: number) => { const z = (v: number) => 73 - v * 0.055; return flank(u([[-z(a) + 4, a], [z(a), a], [z(b), b], [-z(b) + 4, b]]), -w, w, 4, true) }
   make('lower', 'Lower link', 'upper', [
-    ['dark', cyl(70, 86, 0, SH, 0, 'x', seg), flank(u([[-58, 10], [58, 10], [57, 110], [36, 440], [-34, 440], [-54, 110]]), -38, 38, 9, true)],
-    ['mid', flank(u([[-14, 64], [66, 64], [60, 180], [42, 380], [20, 420], [-4, 300]]), -43, 43, 8, true)],
-    ['gold', band(96, 130, 47), band(164, 198, 46)], ['silver', band(130, 164, 46.4)],
-    ['black', flank(u([[-48, 40], [-60, 60], [-50, 400], [-34, 420]]), -20, 20, 4, true), ...twin(cutX(u([[-6, 214], [22, 214], [16, 330], [-4, 330]]), 42, 45, 1.5))],
-    ['steel', ...twin(...[[-40, 230], [-34, 360], [40, 240], [28, 366]].map(([z, b]) => cyl(4, 4, b > 300 && z > 0 ? 43 : 41, SH + b, z, 'x', 8)))],
+    ['mid', ...on('S', {}, slab([[547, 401], [565, 373], [548, 325], [562, 314], [655, 417.5], [706, 467.5], [738, 494], [749, 517], [736, 522], [700, 506], [656, 505], [627, 525.5], [585, 461]], 40, 9))],
+    ['gold', ...on('A', { front: [Y(468), Y(418), Y(524), Y(456)] }, hull([[657.6, 414.8], [709, 464.8], [650, 424], [702, 474]].flatMap(([x, y]) => [[-31, Y(y), Z(x)], [31, Y(y), Z(x)]])), hull([[582.6, 462.7], [624.6, 527.7], [592, 457], [634, 522]].flatMap(([x, y]) => [[-31, Y(y), Z(x)], [31, Y(y), Z(x)]])))],
+    ['dark', slab([[590, 470], [650, 440], [742, 520], [762, 585], [714, 626], [664, 590]], 36, 8), slab([[500, 372], [530, 366], [548, 398], [612, 516], [606, 577], [592, 548]], 21, 5), panel([[-22, Y(330), Z(576)], [22, Y(330), Z(576)], [26, Y(404), Z(643)], [-26, Y(404), Z(643)]], 4, 5, [0, Y(420), Z(560)])],
+    ['black', panel([[-9, Y(338), Z(583)], [9, Y(338), Z(583)], [9, Y(394), Z(634)], [-9, Y(394), Z(634)]], 6, 3, [0, Y(420), Z(560)])],
   ], [0, 0, 1])
-  make('hose1', 'Power and signal hose', 'upper', [
-    ['hose', pipe([[0, SH + 30, -78], [0, SH + 70, -96], [0, SH + 150, -92], [0, SH + 230, -74], [0, SH + 330, -76], [0, SH + 410, -104], [0, SH + 480, -112], [0, SH + 545, -92]], 46)],
-    ['gold', ...[[80, -90], [236, -70], [440, -104]].map(([a, z]) => box(34, 17, 32, 0, SH + a, z + 6)), box(30, 26, 26, 0, SH + 552, -76)],
-    ['steel', ...[[80, -90], [236, -70], [440, -104]].map(([a, z]) => cyl(4, 38, 0, SH + a, z - 6, 'x', 8))],
-  ], [0, 0, -1])
   pair('elbow', 'Elbow actuator', 'upper', [
-    ['dark', cutX([...bow(0, EL, 68, 140, -140, 24), [-30, EL - 130], [28, EL - 130]], 38, 60, 7)],
-    ['gold', cutX([...bow(0, EL, 76, 118, -112, 24), [-66, EL - 60], [-38, EL - 176], [-22, EL - 150], [-38, EL - 60], ...bow(0, EL, 57, -120, 118, 24)], 44, 66, 4)],
-    ...cap(EL, 53, 60),
+    ['black', cyl(70, 26, 13, Y(E[1]), Z(E[0]), 'x', seg)],
+    ['mid', ...on('SFR', {}, plate([[444, 285], [447, 262], [456, 243], [470, 230], [490, 222], [528, 210], [540, 201], [582, 191], [586, 194], [556, 238], [572, 280], [553, 314], [543, 318], [538, 336], [528, 342], [520, 343], [549, 399], [546, 409], [503, 365], [474, 348], [455, 322], [446, 302]], 41, 55, 4))],
+    ['dark', ...on('SFR', {}, disc(47, 52, 66, E))],
   ], [1, 0, 0])
 
   // ---------- upper link ----------
-  const v = (l: P2[]) => y(l, EL), fore = (g: Geo) => g.rotateZ(-PI / 2).rotateY(PI / 2).translate(55.4, EL + 118, 4)
   make('upper', 'Upper link', 'fore', [
-    ['dark', cyl(60, 74, 0, EL, 0, 'x', seg), flank(v([[-62, 30], [-58, 176], [-42, 206], [48, 206], [60, 170], [64, 30]]), -42, 42, 10, true), flank(v([[-46, 196], [46, 196], [36, 330], [-36, 330]]), -34, 34, 7, true)],
-    ['black', cyl(64, 60, 0, EL, 0, 'x', seg), flank(v([[-56, 60], [-70, 84], [-66, 168], [-48, 180]]), -26, 26, 5, true)],
-    ['mid', ...twin(cutX(v([[-28, 62], [32, 62], [54, 96], [50, 168], [30, 196], [-26, 196], [-48, 168], [-46, 92]]), 40, 53, 6), cutX(v([[-20, 218], [24, 218], [18, 300], [-18, 300]]), 32, 38, 3))],
-    ['gold', flank(v([[-44, 312], [42, 312], [36, 420], [22, 440], [-24, 440], [-38, 420]]), -38, 38, 8, true), ...twin(cutX(v([[-60, 34], [-34, 50], [-50, 92], [-52, 132], [-66, 100]]), 40, 50, 3)), ...twin(...[0, 1, 2].map((i) => fore(hull([[-15, 0], [-5, 0], [7, 15], [-3, 15]].flatMap(([a, b]) => [-1, 0.6].map((c) => [a + 40 + (i - 1) * 15 - 8, b - 30, c]))))))],
-    // The factory sign, reading along the link
-    ['white', ...twin(...[box(44, 13, 1.4, 0, 2, 0), box(7, 40, 1.4, 18.5, 15, 0), ...[-1, 0, 1].map((i) => hull([[-6, 7], [6, 7], [6, 18]].flatMap(([a, b]) => [-0.7, 0.7].map((c) => [a + i * 12 - 4, b, c]))))].map((g) => fore(g.translate(-10, -4, 0))))],
-    ['steel', ...twin(...[[-34, 84], [40, 88], [40, 172], [-34, 176]].map(([z, b]) => cyl(3.4, 3, 53, EL + b, z, 'x', 8)), ...[[-26, 330], [28, 330], [20, 420]].map(([z, b]) => cyl(3.4, 3, 38.5, EL + b, z, 'x', 8)))],
-    ['black', flank(v([[-26, 436], [26, 436], [22, L - 20], [-22, L - 20]]), -30, 30, 4, true)],
+    ['mid', ...on('S', {}, slab([[556, 296], [558, 240], [596, 199], [688, 165.5], [734, 162], [757, 199], [700, 217], [660, 286], [600, 303], [566, 311]], 33, 6), ...twin(plate([[597, 203], [606, 196.5], [640, 188.5], [655, 191], [668, 200], [690, 221], [688, 229], [670, 266], [660, 277], [598, 291], [572, 271], [579, 250]], 30, 40, 5)))],
+    ['mid', ...on('S', {}, slab([[689, 157], [768, 137], [781, 143], [800, 159], [801, 180], [792, 190], [756, 199], [737, 167], [727, 162], [690, 161.5]], 36, 6), slab([[780, 144], [804, 146], [809, 155], [809, 205], [804, 211], [790, 216], [776, 220], [782, 190]], 31, 5), slab([[694, 247], [702, 217], [790, 190], [780, 214], [758, 235]], 22, 4))],
+    ['gold', panel([[-26, Y(155), Z(694)], [26, Y(155), Z(694)], [26, Y(137.4), Z(764)], [-26, Y(137.4), Z(764)]], 2.5, 3, [0, Y(180), Z(740)])],
+    ['dark', cyl(62, 66, 0, Y(E[1]), Z(E[0]), 'x', seg), panel([[-24, Y(192), Z(612)], [24, Y(192), Z(612)], [24, Y(168), Z(680)], [-24, Y(168), Z(680)]], 3, 4, [0, Y(230), Z(650)]), ...twin(panel([[4, Y(136.4), Z(772)], [28, Y(136.4), Z(772)], [28, Y(150), Z(792)], [4, Y(150), Z(792)]], 2, 3, [0, Y(180), Z(740)]))],
+    ['black', ...on('S', {}, slab([[804, 150], [838, 145], [842, 212], [806, 208]], 24, 5)), slab([[484, 208], [500, 199], [534, 193], [540, 210], [500, 224]], 20, 5)],
   ], [0, 1, 0])
-  make('hose2', 'Tool hose', 'fore', [
-    ['hose', pipe([[0, EL - 6, -72], [0, EL + 60, -96], [0, EL + 130, -98], [0, EL + 200, -72], [0, EL + 300, -62], [0, EL + 370, -64], [0, EL + 440, -84], [0, EL + 500, -66], [0, WR + 24, -34]], 44)],
-    ['gold', ...[[122, -96], [300, -58]].map(([a, z]) => box(32, 17, 32, 0, EL + a, z + 4)), box(26, 22, 26, 0, WR + 26, -26)],
-    ['steel', ...[[122, -96], [300, -58]].map(([a, z]) => cyl(4, 36, 0, EL + a, z - 6, 'x', 8))],
-  ], [0, 0, -1])
-  make('wristjoint', 'Wrist', 'fore', [
-    ['dark', cyl(38, 84, 0, WR, 0, 'x', seg)], ...cap(WR, 29, 42).map(([h, ...g]): Row => [h, ...twin(...g)]),
-    ['gold', ...twin(cutX([...bow(0, WR, 42, 120, -120, 20), ...bow(0, WR, 32, -120, 120, 20)], 32, 48, 3))],
+  make('wristjoint', 'Wrist', 'wrist', [
+    ['dark', ...on('S', {}, slab([[824, 206], [830, 170], [840, 148], [870, 145], [886, 155], [898, 173], [900, 200], [898, 220], [892, 225], [828, 225], [821, 214]], 33, 8), ...twin(disc(28, 31, 42, [857.5, 180.5], 32)))],
+    ['gold', panel([[-22, Y(158), Z(888)], [22, Y(158), Z(888)], [22, Y(198), Z(900)], [-22, Y(198), Z(900)]], 3, 4, [0, Y(180), TOOL])],
   ], [1, 0, 0])
 
   // ---------- tool ----------
+  const turned = (l: P2[]) => spin([[0, Y(l[0][1])], ...l.map(([r, y]): P2 => [r, Y(y)]), [0, Y(l[l.length - 1][1])]], 0, 0, TOOL, 'y', 28)
   make('gripper', 'End effector', 'wrist', [
-    ['dark', cyl(30, 70, 0, WR, 0, 'x', 24), spin([[0, WR - 41], [31, WR - 41], [31, WR - 47], [25, WR - 50], [0, WR - 50]], 0, 0, 0, 'y', 32), hull([[-34, WR - 62], [34, WR - 62], [40, WR - 68], [40, WR - 75], [-40, WR - 75], [-40, WR - 68]].flatMap(([a, b]) => [[a, b, -14], [a, b, 14]]))],
-    ['mid', cyl(24, 24, 0, WR - 30, 0, 'y', 24), box(22, 14, 34, 0, WR - 68, 0)], ['metal', cyl(33, 4, 0, WR - 52, 0, 'y', 32)],
-    ['gold', spin([[0, WR - 54], [32, WR - 54], [34, WR - 56], [34, WR - 61], [32, WR - 63], [0, WR - 63]], 0, 0, 0, 'y', 32)],
-    ['steel', ...[-1, 1].map((e) => cyl(2.6, 100, 0, WR - 71, e * 9, 'x', 8)), ...Array.from({ length: 8 }, (_, i) => cyl(2, 3, Math.sin((i * PI) / 4) * 34, WR - 58.5, Math.cos((i * PI) / 4) * 34, i % 4 === 0 ? 'z' : 'x', 6))],
+    ['mid', ...on('SIFB', { from: 'tool' }, turned([[29, 224], [29, 232], [34.5, 232], [34.5, 250], [28, 250], [28, 254], [31, 254], [35, 265], [41, 266], [41, 283], [35, 283]]))],
+    ['dark', ...on('SFB', { from: 'tool' }, carve(square([[283, 34], [300, 28], [313, 17], [318, 12]]).map(([y, a, b]) => [y, a * 0.7, b * 0.7]), [[Y(283), TOOL - 37, TOOL + 37], [Y(301), TOOL - 26, TOOL + 26], [Y(318), TOOL - 14, TOOL + 14]], [0.25, 0.2], 2))],
   ], [0, -1, 0])
-  const jaw = (p: P2[], w: number) => hull(p.flatMap(([a, b]) => [[a, WR + b, -w], [a, WR + b, w]]))
-  pair('finger', 'Gripper finger', 'finger', [
-    ['mid', jaw([[-3, -64], [12, -62], [16, -78], [-3, -80]], 13), hull([[2, -76, 11], [13, -76, 11], [16, -104, 9.5], [30, -104, 9.5], [34, -96, 9.5], [16, -70, 11]].flatMap(([a, b, w]) => [[a, WR + b, -w], [a, WR + b, w]]))],
-    ['dark', hull([[14, -98, 10], [32, -98, 10], [34, -108, 10], [12, -110, 10], [-2, -144, 5], [3, -147, 5]].flatMap(([a, b, w]) => [[a, WR + b, -w], [a, WR + b, w]]))],
-    ['metal', cyl(6.5, 23, 24, WR - 101, 0, 'z', 14), ...[0, 1, 2, 3].map((n) => box(3, 3, 12, 0.6 + n * 3, WR - 141 + n * 8, 0))],
-    ['gold', jaw([[4, -66], [12, -65], [14, -76], [5, -76]], 14.5)],
-  ], [1, -0.6, 0])
+  const jaw = (from: string): Geo[] => {
+    const g = [cutX(P([[888, 292], [905, 291.5], [917, 298], [921, 310], [922, 335], [917, 339], [916, 341], [900, 382], [891, 391.5], [886, 391.5], [886, 384], [888, 341], [894, 337], [900, 332], [900, 318], [893, 306], [886, 302]]), -9, 9, 2.5), cutX(P([[898, 314], [922, 308], [924, 330], [920, 336], [902, 336], [899, 330]]), -12.5, 12.5, 2)]
+    return on('SI', { from }, ...(from === 'left' ? g.map((q) => flip(q.translate(0, 0, -TOOL).rotateY(PI)).applyMatrix4(new T.Matrix4().makeTranslation(0, 0, TOOL))) : g))
+  }
+  make('fingerR', 'Gripper finger', 'fingerR', [['mid', ...jaw('')], ['metal', ...[0, 1, 2, 3, 4].map((i) => cyl(2, 12, 0, Y(346 + i * 8), Z(888.5) - i * 0.4, 'x', 6))]], [0, -0.6, 1])
+  make('fingerL', 'Gripper finger', 'fingerL', [['mid', ...jaw('left')], ['metal', ...[0, 1, 2, 3, 4].map((i) => cyl(2, 12, 0, Y(346 + i * 8), TOOL * 2 - Z(888.5) + i * 0.4, 'x', 6))]], [0, -0.6, -1])
+
+  // ---------- hoses ----------
+  const [a, b, c] = HOSES.map((l, i) => hose(l.map((p) => p[1]), low ? [9, 12, 6][i] : [22, 34, 14][i], low ? 7 : 12))
+  /** A yellow clip round a hose: where, and which way the hose runs there. */
+  const clip = (x: number, y: number, tilt: number) => spin([[8, -6], [12.5, -6], [12.5, 6], [8, 6]], 0, 0, 0, 'y', 8).rotateX(tilt).translate(0, Y(y), Z(x))
+  make('hose1', 'Power and signal hose', 'upper', [['hose', a, b], ['gold', clip(511, 416, -0.5), clip(554, 497, -0.45)]], [0, 0, -1])
+  make('hose2', 'Tool hose', 'fore', [['hose', c], ['gold', clip(511, 189, 1.25), clip(629, 160, 1.75)]], [0, 0, -1])
   return f
+}
+
+/** The hoses again, but bending with the arm: each point follows its own joint, and the ribs are laid along the new curve. */
+export function flex(x: Figure, m: T.Material, low: boolean) {
+  const v = new T.Vector3(), t = new T.Vector3(), up = new T.Vector3(), X = new T.Vector3(1, 0, 0), seg = low ? 6 : 10
+  const all = HOSES.map((l, h) => {
+    const ribs = low ? [9, 13, 6][h] : [24, 36, 15][h], n = ribs * 4, pts = l.map(() => new T.Vector3()), curve = new T.CatmullRomCurve3(pts, false, 'centripetal')
+    const pos = new Float32Array((n + 1) * seg * 3), nor = new Float32Array(pos.length), idx: number[] = []
+    for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + ((j + 1) % seg); idx.push(a, b, a + seg, b, b + seg, a + seg) }
+    const g = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(pos, 3)).setAttribute('normal', new T.BufferAttribute(nor, 3)).setIndex(idx), o = new T.Mesh(g, m)
+    o.castShadow = true; o.frustumCulled = false
+    x.root.add(o)
+    return { rest: l.map(([j, p]) => ({ j: x.joints[j], p: new T.Vector3(...p).sub(x.at[j]) })), pts, curve, n, pos, nor, g }
+  })
+  let last = ''
+  return () => {
+    const key = ['turret', 'upper', 'fore', 'wrist'].map((j) => { const r = x.joints[j].rotation; return `${r.x.toFixed(3)},${r.y.toFixed(3)}` }).join()
+    if (key === last) return
+    last = key
+    for (const j of ['turret', 'upper', 'fore', 'wrist']) { const o = x.joints[j]; o.updateMatrix(); if (j === 'turret') o.userData.m = o.matrix.clone(); else o.userData.m = new T.Matrix4().multiplyMatrices((o.parent as T.Object3D).userData.m, o.matrix) }
+    const side = X.clone().applyEuler(x.joints.turret.rotation)
+    for (const h of all) {
+      h.rest.forEach((r, i) => h.pts[i].copy(r.p).applyMatrix4(r.j.userData.m))
+      h.curve.updateArcLengths()
+      for (let i = 0; i <= h.n; i++) {
+        h.curve.getPointAt(i / h.n, v); h.curve.getTangentAt(i / h.n, t); up.crossVectors(t, side).normalize()
+        const k = PIPE * (i % 4 < 2 ? 1 : 0.84), tip = (i % 4 === 0 ? -1 : i % 4 === 1 ? 1 : 0) * 0.7
+        for (let j = 0; j < seg; j++) {
+          const a = (j / seg) * PI * 2, c = Math.cos(a), s = Math.sin(a), q = (i * seg + j) * 3
+          for (const [e, w] of ['x', 'y', 'z'].entries() as unknown as [number, 'x' | 'y' | 'z'][]) { const d = side[w] * c + up[w] * s; h.pos[q + e] = v[w] + d * k; h.nor[q + e] = d + t[w] * tip }
+        }
+      }
+      h.g.attributes.position.needsUpdate = h.g.attributes.normal.needsUpdate = true
+    }
+  }
 }
