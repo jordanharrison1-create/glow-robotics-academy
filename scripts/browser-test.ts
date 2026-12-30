@@ -79,7 +79,8 @@ async function arrivals() {
     await p.waitForTimeout(3200)
     const r = await p.evaluate(() => {
       scrollTo(0, 0)
-      const pics = [...document.querySelectorAll<HTMLImageElement>('main img')].filter((i) => !i.matches('.u-line,.an-full') && i.getClientRects().length)
+      // Once the front page film plays, it stands where its first picture was (film() checks that)
+      const pics = [...document.querySelectorAll<HTMLImageElement>('main img')].filter((i) => !i.matches('.u-line,.an-full') && !i.closest('.hf.live') && i.getClientRects().length)
       const gone = pics.filter((i) => {
         const b = i.getBoundingClientRect()
         // The far end of a row you swipe loads when it is swiped to
