@@ -75,7 +75,7 @@ async function film() {
 /** With movement on, everything that arrives as you scroll must have arrived, and still be there when you scroll back. */
 async function arrivals() {
   const p = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { motion: true })
-  for (const h of ['', 'robots', 'join', 'family', 'schools', 'home', 'jobs', 'drive', 'ground']) {
+  for (const h of ['', 'robots', 'join', 'family', 'schools', 'home', 'jobs', 'drive', 'arena', 'ground']) {
     await go(p, h, 600)
     await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 160)) } })
     await p.waitForTimeout(3200)
@@ -364,6 +364,25 @@ async function flows() {
   await d1.getByRole('button', { name: 'Pause' }).click()
   say(await d1.getByRole('button', { name: 'Carry on' }).isVisible(), 'a drive can be paused')
 
+  // The Arena: by hand, then a brain, then a classmate's brain by its code
+  await go(d1, 'arena-football', 800)
+  await d1.getByRole('button', { name: /^Start/ }).click()
+  await d1.waitForSelector('.arena.ph-drive', { timeout: 30000 })
+  await d1.keyboard.down('w')
+  await d1.waitForFunction(() => document.querySelector('.h-score [data-k=time]')?.textContent !== '1:30', null, { timeout: 30000 })
+  await d1.keyboard.up('w')
+  say(true, 'a football match runs with a robot driven by hand')
+  await go(d1, 'arena-sumo', 800)
+  await d1.getByRole('button', { name: 'Your brain' }).click()
+  await d1.getByRole('button', { name: /^Edit brain/ }).click()
+  await d1.getByRole('button', { name: 'Add a line' }).click()
+  await d1.getByRole('button', { name: /^Play 20/ }).click()
+  await d1.waitForFunction(() => /won/.test(document.querySelector('.ar-tally b')?.textContent ?? '') && !/Match/.test(document.querySelector('.ar-trial .btn')?.textContent ?? 'Match'), null, { timeout: 60000 })
+  const sent = (await d1.locator('.ar-code').innerText()).trim()
+  await d1.getByRole('button', { name: 'Watch it play' }).last().click()
+  await go(d1, `arena-sumo-${sent}`, 800)
+  say(await d1.locator('.rivals [aria-pressed=true]', { hasText: 'Classmate' }).isVisible(), 'a brain can be sent as a code and played against', sent)
+
   // Movement on: everything on the front page must have arrived by the time it has been scrolled past
   const f = await open({ viewport: { width: 390, height: 760 } }, { motion: true })
   await go(f, '')
@@ -375,7 +394,7 @@ async function flows() {
 }
 
 const SNAP = { name: 'Aoife', done: ['m0', 'm1', 'm5'], rank: 'Technician', when: '2027-01-11', moments: [{ title: 'Kept going on The square, the short way', line: 'Passed it on try 7.', why: 'I nearly gave up on this one.' }], goals: [{ text: 'Try five times before I ask for help', how: 'met' as const }], drives: [{ kind: 'rover', time: 31.4 }] }
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
+const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
 const TEACHER = ['teacher', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 }, drives: { rover: 31.4 }, proof: { lane: 88 }, folder: { 'goal:1790000000000': { text: 'Try five times before I ask for help', a: 'growth', t: 1 }, 'review:1790000000000': { text: 'I counted, and it took seven.', a: 'part', t: 1 }, 'pick:first': { text: 'It was the first time anything I wrote moved.', a: '1', t: 1 }, 'dim:growth': { text: 'I used to delete everything when it went wrong. Now I change one number at a time and write down what happened, and that works better for me.', t: 1 }, 'log:2027-01-11.1': { text: 'Mower square', a: '60', t: 1 } } }
 const only = process.argv[3]?.split(',')

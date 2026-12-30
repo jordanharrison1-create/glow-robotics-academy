@@ -113,6 +113,12 @@ export function dress(g: Geo, finish: Finish, sharp = 0.9, digits = 4): Geo {
   return g
 }
 
+/**
+ * What the robot in the scene has driven through: how much is on it, what colour it is, how high it reaches in scene
+ * units, and how wet it is. One robot at a time is in a place like that, so there is one of these.
+ */
+export const soil = { soilK: { value: 0 }, soilC: { value: new T.Color('#6b5236') }, soilH: { value: 0.4 }, soilW: { value: 0 } }
+
 /** The painted metal itself. `unit` is how many scene units make 10 cm, so scratches are the same size on every robot. */
 export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}, plain = false): T.MeshStandardMaterial | T.MeshLambertMaterial {
   const all = { vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...more } as const
@@ -121,13 +127,14 @@ export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}, 
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grain() }
     s.uniforms.unit = { value: unit }
+    Object.assign(s.uniforms, soil)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 edge; attribute vec3 out_; attribute vec4 surf;
-varying vec3 vEdge; varying vec3 vOut; varying vec4 vSurf; varying vec3 vAt; varying vec3 vFace;`)
+varying vec3 vEdge; varying vec3 vOut; varying vec4 vSurf; varying vec3 vAt; varying vec3 vFace; varying vec3 vUp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vEdge = edge; vOut = normalMatrix * out_; vSurf = surf; vAt = position; vFace = normal;`)
+vEdge = edge; vOut = normalMatrix * out_; vSurf = surf; vAt = position; vFace = normal; vUp = vec3((modelMatrix * vec4(position, 1.)).y, (mat3(modelMatrix) * normal).y, 0.);`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D grain; uniform float unit;
+uniform sampler2D grain; uniform float unit, soilK, soilH, soilW; uniform vec3 soilC; varying vec3 vUp; float muck;
 varying vec3 vEdge; varying vec3 vOut; varying vec4 vSurf; varying vec3 vAt; varying vec3 vFace;
 vec3 gr; float wearK; float rim;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -143,9 +150,14 @@ vec3 gr; float wearK; float rim;`)
   float dirt = vSurf.w * (.34 * (1. - gr.b) + .16 * smoothstep(.16, .03, d));
   diffuseColor.rgb *= 1. - dirt;
   diffuseColor.rgb *= .97 + .06 * gr.r;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .66), wearK);${plain ? ' diffuseColor.rgb *= 1. + rim * .55 + vSurf.y * .25;' : ''} }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(vSurf.x + (.5 - gr.b) * .22 + gr.g * .12, .34, wearK), .06, 1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vSurf.y, .85, wearK);')
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .66), wearK);
+  // Thrown up from the ground: thick low down, in spots higher up, and a film on top
+  muck = 0.;
+  if (soilK > 0.) { vec3 sp = texture2D(grain, uv * 1.6 + .31).rgb; float hi = clamp(vUp.x / soilH, 0., 1.), cover = soilK * (1.75 - hi * 1.15) + max(0., vUp.y) * soilK * .12;
+    muck = clamp(smoothstep(.8 - cover, 1.22 - cover, sp.b * .4 + gr.b * .4 + sp.r * .2) * .85 + soilK * (.34 * (1. - hi) + .26 * max(0., vUp.y)), 0., .94);
+    diffuseColor.rgb = mix(diffuseColor.rgb, soilC * (.72 + .5 * sp.r), muck * (1. - soilW * .6)); diffuseColor.rgb *= 1. - soilW * .28 * soilK; }${plain ? ' diffuseColor.rgb *= 1. + rim * .55 + vSurf.y * .25;' : ''} }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(mix(vSurf.x + (.5 - gr.b) * .22 + gr.g * .12, .34, wearK), mix(.93, .2, soilW), max(muck, soilW * soilK * .75)), .06, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vSurf.y, .85, wearK) * (1. - muck * (1. - soilW));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 o = normalize(vOut); if (dot(o, normal) > .2) normal = normalize(mix(normal, o, rim * .62)); }`)
   }

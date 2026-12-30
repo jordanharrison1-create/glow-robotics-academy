@@ -58,6 +58,10 @@ export function Landing() {
         <Head n="07" kicker="By hand" title="Take the controls">All nine robots drive the way their machines would. Set a time, then let the Academy write the code for the drive you just did, and try to beat yourself with it.</Head>
         <div className="duo"><a className="drive-band" data-rise href="#drive-rover"><img src={asset('art/drive.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>9 robots</b><i>/</i>No account needed</p><h2>Test Drive</h2><p>Twelve gates on the quay. Lift off before the corners.</p><span className="btn go"><Icon id="wheel" size={18} />Drive now</span></div></a>
           <a className="ground-band" data-rise href="#ground"><span className="dots" aria-hidden="true">{Array.from({ length: 100 }, (_, i) => <i key={i} className={[13, 37, 38, 62, 91].includes(i) ? 'n' : ''} />)}</span><p className="kick mono"><b>100 sites</b><i>/</i>Never the same twice</p><h2>Proving Ground</h2><p>One good run could be luck. Send a program to a hundred new places and find out.</p></a></div>
+        <div className="duo even arena-duo">
+          <a className="drive-band" data-rise href="#arena-football"><img src={asset('art/arena-football.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>The Arena</b><i>/</i>No account needed</p><h2>Robot football</h2><p>Play it yourself, or write the brain that plays for you.</p><span className="btn go"><Icon id="play" size={18} />Kick off</span></div></a>
+          <a className="drive-band" data-rise href="#arena-sumo"><img src={asset('art/arena-sumo.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>The Arena</b><i>/</i>First to two</p><h2>Robot sumo</h2><p>Push the other robot out before the ring drops away. Then send your brain to a classmate.</p><span className="btn go"><Icon id="play" size={18} />Step in</span></div></a>
+        </div>
         <div className="reel games3">{GAMES.map(([f, h, t, l]) => <a key={f} href={h}><img src={asset(`art/${f}.webp`)} alt="" loading="lazy" /><span className="u-txt"><b>{t}</b><span>{l}</span><Icon id="arrow" size={22} /></span></a>)}</div>
       </div></section>
 

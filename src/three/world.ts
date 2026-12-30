@@ -7,11 +7,11 @@ import { nightOf, skyDome, wetOf } from './sky.ts'
 import type { Cell, Gate } from '../../engine/drive.ts'
 import { POWER, ROBOT } from '../../engine/sim.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Site } from '../../engine/types.ts'
+import type { Site, SiteKind } from '../../engine/types.ts'
 import { robotOf, twoLegs } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
-import { studio } from './skin.ts'
+import { soil, studio } from './skin.ts'
 import { crown, cutaway, seeThrough, skin, skinOf } from './surface.ts'
 import { Batch, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
@@ -37,6 +37,8 @@ export type Level = 'high' | 'mid' | 'low'
 export type Pose = { x: number; y: number; h: number; d: number; v: number; light: string; screen: string; z?: number; reach?: number; stance?: string; hold?: number; stoop?: number; under?: number; power?: boolean; slip?: number; sliding?: boolean }
 /** Where a rival is, in the simulator's own measure. */
 type Place = { x: number; y: number; h: number; z: number }
+/** What lies on the ground: its colour, the most a robot can pick up, and how quickly in a centimetre. */
+const DIRT: Partial<Record<SiteKind, [string, number, number]>> = { garden: ['#61553f', 0.62, 0.0011], farm: ['#86704c', 0.8, 0.0014], rescue: ['#8d8375', 0.7, 0.0016], wind: ['#77694a', 0.5, 0.001], port: ['#8b8e90', 0.3, 0.0005], plant: ['#96928a', 0.35, 0.0006], street: ['#85827c', 0.32, 0.0006], warehouse: ['#a3a19c', 0.26, 0.0005], factory: ['#8f8c86', 0.26, 0.0005] }
 export type CameraMode = 'site' | 'follow' | 'top' | 'chase' | 'eye' | 'film'
 
 
@@ -360,6 +362,7 @@ export class World {
     if (!low) this.scene.add(new T.HemisphereLight(look.out ? '#dfe9f2' : '#e6e8ea', look.out ? '#8a8a7c' : '#6d6f72', dark ? 0.12 : look.out ? 0.75 : 0.5))
     if (low) this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill))
     this.build(low)
+    if (level === 'high' && !dark) this.surroundings(r)
     this.robot = this.spawn(level === 'low')
     // The robot throws a real shadow where the device can draw one each frame; the soft patch under it stays for contact
     this.casts = !low && !dark
@@ -391,6 +394,22 @@ export class World {
     r.shadowMap.needsUpdate = true
   }
 
+  /**
+   * What the metal gives back is the place it stands in: its sky, walls and trees, taken once from where the robot
+   * starts. A few soft lights are held up for that one picture, as a photographer would, so edges keep their shine.
+   */
+  private surroundings(r: T.WebGLRenderer) {
+    const o = new T.Object3D(), geo = new T.PlaneGeometry(1, 1), out = !!this.lookAt.out, add = (w: number, h: number, x: number, y: number, z: number, k: number, c = '#ffffff') => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide, fog: false })); m.scale.set(w, h, 1); m.position.set(x, y, z); m.lookAt(0, 0, 0); o.add(m) }
+    if (out) { const f = this.lookAt.from; add(1.6, 1.6, f[0] * 0.9, f[1] * 0.9, f[2] * 0.9, 34, this.lookAt.sun) } else { add(5, 2.2, 0, 6, 2, 6); add(1.4, 5, -6, 3, 3, 4.5, '#fff4e4'); add(1.2, 5, 6, 3, -4, 5, '#eef5ff') }
+    const at = new T.Vector3(this.px(this.site.start.x), 0.32, this.pz(this.site.start.y))
+    o.position.set(at.x, 0, at.z)
+    this.scene.add(o)
+    this.dome?.follow(at)
+    const pm = new T.PMREMGenerator(r), t = pm.fromScene(this.scene, 0.012, 0.05, 80, { position: at }).texture
+    pm.dispose(); this.scene.remove(o); geo.dispose(); o.children.forEach((c) => ((c as T.Mesh).material as T.Material).dispose())
+    this.env?.dispose()
+    this.env = this.scene.environment = t
+  }
   private get kind() { return robotOf(this.site) }
   private spawn(low: boolean) { return this.kind === 'rover' ? makeRobot(low) : makeFamily(this.kind, low) }
   /** How things stand before the program runs. */
@@ -870,6 +889,7 @@ export class World {
     this.marks?.reset()
     this.loose?.reset()
     this.ride?.rest()
+    soil.soilK.value = 0
     this.lastV = this.acc = 0
     this.swung = this.site.start.h
     this.tufts?.reset()
@@ -931,9 +951,16 @@ export class World {
         g.root.rotation.y = (-list[i].h * Math.PI) / 180
         // A rival on top of you would only be in the way
         const near = Math.hypot(list[i].x - this.pose.x, list[i].y - this.pose.y, (list[i].z ?? 0) - (this.pose.z ?? 0))
-        if (this.driving && this.kind !== 'arm') { const k = (g.mat.uniforms.k.value = 0.85 * Math.min(1, Math.max(0, (near - 9) / 26)) * Math.min(1, Math.max(0, this.camera.position.distanceTo(g.root.position) - 0.9))); g.root.visible = k > 0.02; g.near.forEach((p) => (p.visible = k > 0.3)) }
+        if (this.driving && this.kind !== 'arm') { const k = (g.mat.uniforms.k.value = 0.85 * Math.min(1, Math.max(0, (near - 9) / 26)) * Math.min(1, Math.max(0, this.camera.position.distanceTo(g.root.position) - 0.9)) * this.uncovered(g.root.position)); g.root.visible = k > 0.02; g.near.forEach((p) => (p.visible = k > 0.3)) }
       }
     })
+  }
+  /** How much of a rival to show when it stands between the camera and the robot: less, the more it covers. */
+  private uncovered(p: T.Vector3) {
+    const c = this.camera.position, r = this.robot.root.position, tall = STAND[this.kind] / 2, d = c.distanceTo(r), n = c.distanceTo(p)
+    if (n > d + 0.1) return 1
+    const a = new T.Vector3(p.x, p.y + tall, p.z).sub(c).normalize(), b = new T.Vector3(r.x, r.y + tall, r.z).sub(c).normalize(), apart = Math.acos(Math.min(1, a.dot(b))) * n
+    return 0.05 + 0.95 * Math.min(1, Math.max(0, (apart - 0.3 - tall * 0.3) / 0.6))
   }
   resize(w: number, h: number) {
     if (!w || !h) return
@@ -1290,6 +1317,25 @@ export class World {
   private turned = 0
   private w = 0
   /** Legs, rotors, arms and passers-by. */
+  /** Told when a foot comes down, 0 to 1 for how heavy it is. */
+  onStep?: (heavy: number) => void
+  private footfall(x: number, z: number, v: number) {
+    const dog = this.kind === 'dog', g = this.site.kind, D = DIRT[g]
+    this.onStep?.(dog ? 0.25 : this.kind === 'worker' ? 0.95 : 0.6)
+    if (this.still || this.level === 'low') return
+    if (this.kind === 'worker' && (this.mode === 'chase' || this.mode === 'film')) this.shake = Math.max(this.shake, 0.16)
+    if (this.site.wet) this.fx.burst({ n: dog ? 4 : 9, at: [x, 0.03, z], spread: 0.1, up: 0.9, out: 0.55, colour: '#e6eff4', life: 0.32, size: 0.02, fall: 5 })
+    else if (D) this.fx.burst({ n: dog ? 2 : 5, at: [x, 0.02, z], spread: 0.1, up: 0.25, out: 0.3 + v * 0.12, colour: D[0], life: 0.55, size: 0.05, fall: 0.15, grow: 0.16 })
+  }
+  /** The ground ends up on the robot, a little with every metre. It starts each run clean. */
+  private soil(dt: number, busy: boolean) {
+    const D = DIRT[this.site.kind], wet = !!this.site.wet
+    if (!D && !wet) return
+    if (busy && this.kind !== 'drone' && this.kind !== 'arm') soil.soilK.value = Math.min(wet ? 1 : D![1], soil.soilK.value + (Math.abs(this.pose.v) * dt * (wet ? 0.004 : D![2])) / 1)
+    soil.soilH.value = STAND[this.kind] * (this.kind === 'worker' || this.kind === 'humanoid' ? 0.5 : 1)
+    soil.soilW.value = wet ? 0.85 : 0
+    soil.soilC.value.set(wet ? '#4a4844' : D![0])
+  }
   private act(dt: number, busy: boolean) {
     const p = this.pose, s = this.site
     this.w = dt ? (busy ? (p.h - this.turned) / dt : 0) : this.w
@@ -1307,7 +1353,8 @@ export class World {
       }
     }
     const t = this.still ? 0 : this.time, d = Math.max(dt, 0.0001), at = (q: { x: number; y: number; h: number }): [number, number, number] => [this.px(q.x), this.pz(q.y), (-q.h * Math.PI) / 180]
-    this.robot.tick?.({ dt: d, t, busy, v: busy ? p.v : 0, w: this.w, z: p.z ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? 0, held: this.stoop, at: at(p), ground: under(p) })
+    this.robot.tick?.({ dt: d, t, busy, v: busy ? p.v : 0, w: this.w, z: p.z ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? 0, held: this.stoop, at: at(p), ground: under(p), land: (fx, fz, v) => this.footfall(fx, fz, v) })
+    this.soil(dt, busy)
     // A rival walks, flies and rolls as well as the robot it is a picture of
     if (this.kind !== 'arm') for (const g of this.ghosts) {
       if (!g.root.visible || !g.now) { g.was = null; continue }
@@ -1357,6 +1404,7 @@ export class World {
         }
       }
     })
+    soil.soilK.value = 0
     this.fx.dispose()
     this.robot.dispose()
     this.env?.dispose()

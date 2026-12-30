@@ -217,3 +217,18 @@ Jordan's word "movement" means how the robots move in the missions, Test Drive a
 - Wheeled robots: `Ride` springs settle once and do not bounce. Rough ground is half as rough as it was. Brushes and blades run up and run down.
 - A rival in Test Drive or a comparison run is ticked like the real robot, so it walks, rolls and flies too.
 - `Motion.at` gives the place and heading. Without it (the turntable) the motion is worked out from the speeds.
+
+## The Arena and what the robots pick up (round twenty-three)
+
+- `#arena`, `#arena-football`, `#arena-sumo`, and `#arena-<game>-<code>` to meet a classmate's brain. Page: `src/student/Arena.tsx`. Hall: `src/three/arena.ts`. Rules, brains and codes: `engine/arena.ts`, tests in `tests/arena.test.ts`.
+- `Match` is a fixed-step simulation (50 a second) with no 3D in it, so the same seed always gives the same match. The page draws between two steps. After a goal time slows for a moment on screen only.
+- Every robot plays on nearly the same motors (`TUNE`), so driving decides. In sumo a robot hit from the side or behind has 22% of its grip for 0.4 s. The ring starts to close after 14 s, so a round always ends.
+- A brain is up to five lines and an "otherwise". The first true line decides, which is why order matters. The rivals (`FOES`) are brains in the same language, slowed by `pace` and `slow`. If you change the physics, run the tests: they check that each rival is harder than the last and that the first brain beats the Rookie but not the Champion.
+- "Play 20" runs whole matches in small bites in the page. "Which line was in charge" comes from the match just watched.
+- A code is the brain in base 32 with a check letter. Nothing is sent to a server. Changing the order of `PLAYERS`, `TOOLS` or a range in `FEELS` breaks old codes.
+- By hand, the stick means a direction on the screen, not a wheel. `byStick` turns it into wheels. In sumo, pulling back reverses.
+- Wins are kept as `goal:arena:<game>:<rival>:<hand|brain>`. Badge: `arena`.
+- Dirt: `soil` in `skin.ts` is shared by all robot paint, set by `World` from `DIRT` (colour, most, how fast) and wiped at the start of each run. In rain it is wet and shiny.
+- Reflections: on fast devices `World.surroundings()` takes one picture of the place from where the robot starts, with soft lights held up, and the robot reflects that.
+- Feet: `Feet.land` tells `Motion.land`, which gives a sound (`footfall`), dust or a splash, and a small shake for X-01.
+- A rival between the camera and the robot fades (`uncovered`).

@@ -37,7 +37,7 @@ export function skyDome(l: Look, o: { night: boolean; wet: boolean; land: 'hills
             : 'float n1=(70.+g*46.), id=floor(a*n1), f=fract(a*n1), k1=fract(sin(id*12.98+g*7.)*4375.5), k2=fract(sin(id*78.2+g)*2731.); float gap=step(.06,f)*step(f,.94); rise=.012+gap*(.02+k1*k1*k1*(.07-g*.03)+(k2<.55?(.5-abs(f-.5))*.022:0.)); if(k2>.93&&abs(f-.5)<.07) rise+=.05; win=step(.5,texture2D(grit,vec2(floor(a*n1*9.)*.0137,floor(v.y*340.)*.031)).g)*step(.2,fract(a*n1*9.))*step(.35,fract(v.y*340.))*gap;'}
           rise-=.034; float edge=smoothstep(rise+.0016,rise-.0016,v.y);
           vec3 far=mix(low,${o.night ? 'low*.35' : o.land === 'hills' ? 'vec3(.17,.24,.17)' : 'vec3(.3,.34,.39)'},${o.night ? '.8' : o.wet ? '.3+g*.2' : '.34+g*.3'});
-          ${o.night ? 'far+=win*vec3(.5,.36,.14)*step(.62,texture2D(grit,vec2(a*31.,v.y*9.)).g);' : 'far*=1.-win*.13;'}
+          ${o.night ? 'far+=win*vec3(.5,.36,.14)*step(.62,texture2D(grit,vec2(a*31.,v.y*9.)).g);' : 'far*=1.-win*.05;'}
           far=mix(far,low,smoothstep(.012,-.05,v.y)*.92);
           c=mix(c,far,edge);
         }

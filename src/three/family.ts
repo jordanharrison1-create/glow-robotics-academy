@@ -101,6 +101,7 @@ function dog(k: Kit) {
   return (s: Motion) => {
     const jump = b.move(s.dt, s), ground = (px: number, pz: number) => { const [r, f] = b.into(px, pz); return s.ground(r, -f) }
     if (jump) { p.rest(); p.high.x = TALL; feet.stand(b, ground); p.land.x = feet.list.reduce((n, f) => n + f.y / 4, 0) }
+    feet.land = s.land
     feet.step(s.dt, b, ground, s.stance === 'climb' ? 0.2 : s.stance === 'crouch' ? 0.05 : 0.085)
     const f = feet.list, go = Math.min(1, Math.hypot(b.fore, b.side) / 0.5), base = f.map((g) => (g.q < 0 ? g.y : ground(g.x, g.z)))
     // The body follows the ground its feet are on, sits back to pull away, dips to stop, and leans into a bend
@@ -143,6 +144,7 @@ function walker(k: Kit, x: Figure, S: number, wide: number) {
   return (s: Motion) => {
     const flat = (px: number, pz: number) => { const [r, f] = b.into(px, pz); return s.ground(r, -f) }
     if (b.move(s.dt, s)) { p.rest(); p.high.x = HIP; feet.stand(b, flat) }
+    feet.land = s.land
     feet.step(s.dt, b, flat)
     const f = feet.list, v = Math.hypot(b.fore, b.side), go = Math.min(1, v / 0.8), step = Math.min(1, v / 0.8 + Math.abs(b.w) * 0.4)
     carry = ease(carry, s.hold > 0 ? 1 : 0, s.dt, 6)

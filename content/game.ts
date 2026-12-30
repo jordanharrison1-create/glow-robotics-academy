@@ -76,6 +76,7 @@ export const BADGES: Badge[] = [
   { id: 'copilot', name: 'Co-pilot', line: 'Drove four robots with rules you wrote', have: (p) => Object.keys(p.done).filter((k) => /^goal:\w+:rule$/.test(k)).length >= 4 },
   { id: 'steady', name: 'Steady Hands', line: 'Finished six courses without touching anything', have: (p) => Object.keys(p.done).filter((k) => /^goal:\w+:clean$/.test(k)).length >= 6 },
   { id: 'duel', name: 'Hands Against Code', line: 'Beat six of your own programs by hand', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('goal:race:')).length >= 6 },
+  { id: 'arena', name: 'Champion', line: 'Beat the Champion at football and sumo with brains you wrote', have: (p) => ['football', 'sumo'].every((g) => p.done[`goal:arena:${g}:champ:brain`]) },
   { id: 'mechanic', name: 'Inside Out', line: 'Found the parts of all nine robots', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('parts:')).length >= 9 },
   { id: 'tester', name: 'Fair Test', line: 'Finished all four experiments', have: (p) => Object.keys(p.done).filter((k) => k.startsWith('exp:')).length >= 4 },
   { id: 'inquiry', name: 'Case Heard', line: 'Closed The Inquiry', have: (p) => !!p.done['inq:corridor'] },

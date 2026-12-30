@@ -59,6 +59,8 @@ export class Feet {
   private last = 0
   private reach: number
   walk: Walk
+  /** Told about each foot as it comes down, and how fast the body was going. */
+  land?: (x: number, z: number, v: number) => void
   constructor(at: [number, number, number][], walk: Walk) {
     this.walk = walk
     this.list = at.map(([r, f, o]) => ({ r, f, o, x: 0, z: 0, y: 0, a: 0, q: -1, down: 1, from: [0, 0, 0, 0] }))
@@ -103,7 +105,7 @@ export class Feet {
       g.a = g.from[3] + da * e
       const step = Math.abs(ty - g.from[2]), up = lift * Math.min(1, 0.35 + m * 0.75) + step * 0.35
       g.y = Math.max(g.from[2] + (ty - g.from[2]) * Math.min(1, e * (ty > g.from[2] ? 1.7 : 0.8 + e * 0.2)) + Math.max(0, rise) * up, g.q < 0.98 ? ground(g.x, g.z) : ty)
-      if (g.q >= 1) { g.q = -1; g.down = 0; g.x = tx; g.z = tz; g.y = ty; g.a = a }
+      if (g.q >= 1) { g.q = -1; g.down = 0; g.x = tx; g.z = tz; g.y = ty; g.a = a; if (moving) this.land?.(tx, tz, v) }
     }
   }
 }

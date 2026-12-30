@@ -61,6 +61,25 @@ const VOICE: Record<string, Voice> = {
   drone: { wave: 'sawtooth', low: 168, high: 214, cut: 900, vol: 0.013 }, cleaner: { wave: 'triangle', low: 236, high: 262, cut: 700, vol: 0.02 }, arm: { wave: 'sawtooth', low: 118, high: 240, cut: 620, vol: 0.013 },
   dog: { wave: 'sawtooth', low: 120, high: 190, cut: 380, vol: 0.006, step: 8 }, humanoid: { wave: 'sawtooth', low: 104, high: 160, cut: 340, vol: 0.005, step: 11 }, worker: { wave: 'sawtooth', low: 84, high: 128, cut: 300, vol: 0.007, step: 11 },
 }
+let footAt = 0
+/** One foot coming down. `heavy` is 0 to 1; with no volume it only keeps the time. */
+export function footfall(heavy: number, vol = 1) {
+  footAt = performance.now()
+  noise(0.05 + heavy * 0.05, 820 - heavy * 480, (0.022 + heavy * 0.036) * vol)
+  if (heavy > 0.6 && settings.get().sound && ctx) tone([74, 52], 0.07, 0.03 * vol)
+}
+/** A hall full of people, for a goal or a near thing. */
+export function cheer(k: number) {
+  if (!settings.get().sound || !ctx) return
+  try {
+    const len = 0.7 + k * 1.7, b = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate), d = b.getChannelData(0)
+    for (let i = 0; i < d.length; i++) { const t = i / d.length; d[i] = (Math.random() * 2 - 1) * Math.min(1, t * 9) * (1 - t) ** 1.6 }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.7; g.gain.value = 0.05 + k * 0.09
+    f.frequency.setValueAtTime(620, ctx.currentTime); f.frequency.linearRampToValueAtTime(980, ctx.currentTime + len * 0.25); f.frequency.linearRampToValueAtTime(560, ctx.currentTime + len)
+    s.connect(f).connect(g).connect(ctx.destination); s.start()
+  } catch { /* no sound on this device */ }
+}
 let hum: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode; kind: string } | null = null
 let gone = 0, stepAt = 0
 /** Called every frame with the speed in cm/s. `up` is true while a robot is off the ground. */
@@ -71,7 +90,7 @@ export function motor(speed: number, kind = 'rover', up = false) {
     if (hum) hum.g.gain.value = 0
     return
   }
-  if (k.step && v && (gone += Math.abs(speed) * dt) > k.step) { gone = 0; noise(0.06, kind === 'dog' ? 700 : 380, kind === 'worker' ? 0.05 : 0.03) }
+  if (k.step && v && now - footAt > 1500 && (gone += Math.abs(speed) * dt) > k.step) { gone = 0; noise(0.06, kind === 'dog' ? 700 : 380, kind === 'worker' ? 0.05 : 0.03) }
   const on = kind === 'drone' ? up : v > 0
   try {
     if (!hum) {

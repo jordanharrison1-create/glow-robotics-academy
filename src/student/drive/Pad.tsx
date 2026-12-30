@@ -4,7 +4,7 @@ import type { RobotKind } from '../../../engine/types.ts'
 import { settings } from '../../store.ts'
 import { Icon } from '../../ui/icons.tsx'
 import { cx } from '../../ui/ui.tsx'
-import { buttonsFor, type Controls } from './controls.ts'
+import { buttonsFor, type Button, type Controls } from './controls.ts'
 
 const R = 50
 
@@ -45,7 +45,7 @@ function Thumb({ c, which, label }: { c: Controls; which: 'pad' | 'pad2'; label:
   )
 }
 
-export function Pad({ c, kind, look }: { c: Controls; kind: RobotKind; look: (dx: number, dy: number, held: boolean) => void }) {
+export function Pad({ c, kind, look, buttons }: { c: Controls; kind: RobotKind; /** Other buttons than the robot's own. */ buttons?: Button[]; look: (dx: number, dy: number, held: boolean) => void }) {
   const s = settings.use((x) => x), two = s.sticks === 'two', drag = useRef<{ id: number; x: number; y: number } | null>(null)
   const hold = (k: string) => ({
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); c.used = 'touch'; c.touch.add(k); c.buzz(12); e.currentTarget.classList.add('on') },
@@ -53,7 +53,7 @@ export function Pad({ c, kind, look }: { c: Controls; kind: RobotKind; look: (dx
     onPointerCancel: (e: React.PointerEvent) => { c.touch.delete(k); e.currentTarget.classList.remove('on') },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   })
-  const btns = buttonsFor(kind, two, POWER[kind].name)
+  const btns = buttons ?? buttonsFor(kind, two, POWER[kind].name)
   return (
     <div className={cx('pad', two && 'two', s.thumb === 'right' && 'flip')}>
       {/* Anywhere that is not a stick or a button turns the camera while it is held */}
