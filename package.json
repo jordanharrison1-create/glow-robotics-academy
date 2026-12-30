@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:server": "DEV_LOGIN=1 node --watch server/index.ts",
     "build": "npm run typecheck && vite build && node scripts/precache.ts",
-    "build:preview": "npm run typecheck && vite build --mode preview --outDir dist-preview",
+    "build:preview": "npm run typecheck && vite build --mode preview --outDir dist-preview && node scripts/preview-packs.ts",
     "start": "node --disable-warning=ExperimentalWarning server/index.ts",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.server.json",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.ts server/test/*.test.ts",

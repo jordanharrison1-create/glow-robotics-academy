@@ -1,3 +1,4 @@
+import { pack } from './pack.ts'
 import * as T from 'three'
 
 // Properly modelled things: containers, beds, furniture, vehicles, houses. Each is one mesh with one picture that already
@@ -22,7 +23,7 @@ export function prop(name: PropName): Promise<Prop | null> {
     p = (async () => {
       const art = new Image()
       art.src = `${BASE}art/world/props/${name}.webp`
-      const [raw] = await Promise.all([fetch(`${BASE}art/world/props/${name}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))), art.decode()])
+      const [raw] = await Promise.all([pack(`props/${name}`), art.decode()])
       const n = new Uint32Array(raw, 0, 1)[0], { v, t, r, lo, hi, a } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as { v: number; t: number; r: number; lo: number[]; hi: number[]; a: number }
       let o = 4 + n
       const p16 = new Int16Array(raw, o, v * 3), pos = new Float32Array(v * 3), shape = new T.BufferGeometry()

@@ -1,3 +1,4 @@
+import { pack } from './pack.ts'
 import * as T from 'three'
 
 // Realistic people: a body, clothes, hair and face with one photograph each (scripts/people makes them, the credits are in
@@ -23,7 +24,7 @@ export function folk(who: Who): Promise<Folk | null> {
     p = (async () => {
       const art = new Image()
       art.src = `${BASE}art/world/people/${who}.webp`
-      const [raw] = await Promise.all([fetch(`${BASE}art/world/people/${who}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))), art.decode()])
+      const [raw] = await Promise.all([pack(`people/${who}`), art.decode()])
       const n = new Uint32Array(raw, 0, 1)[0], { v, t, r, at } = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as { v: number; t: number; r: number; at: Places }
       let o = 4 + n
       const cut = <A>(make: (at: number) => A, bytes: number) => { const a = make(o); o += bytes; return a }
