@@ -10,6 +10,6 @@ export const DOORS: { id: Door; hash: string; name: string; art: RobotKind; titl
 ]
 /** The three ways in, as cards for the front page. */
 export function Doors() {
-  return <div className="doors">{DOORS.map((d) => <a key={d.id} href={`#${d.hash}`} data-rise><img src={asset(`art/unit/${d.art}-s.webp`)} alt="" loading="lazy" /><span><b>{d.name}</b><small>{{ student: 'Class code and first name', teacher: 'School Google or Microsoft', parent: 'The code from school' }[d.id]}</small></span><Icon id="arrow" size={22} /></a>)}</div>
+  return <div className="doors">{DOORS.map((d) => <a key={d.id} href={`#${d.hash}`} data-rise><i className="pic"><img src={asset(`art/unit/${d.art}-s.webp`)} alt="" loading="lazy" /></i><span><b>{d.name}</b><small>{{ student: 'Class code and first name', teacher: 'School Google or Microsoft', parent: 'The family code from school' }[d.id]}</small></span><i className="go"><Icon id="arrow" size={24} /></i></a>)}</div>
 }
 

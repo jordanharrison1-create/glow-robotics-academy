@@ -3,7 +3,7 @@ import { Icon } from '../ui/icons.tsx'
 import { moving } from '../ui/motion.ts'
 import { HeroRobot } from './HeroRobot.tsx'
 import { settings } from '../store.ts'
-import { asset, By, cx } from '../ui/ui.tsx'
+import { asset, cx } from '../ui/ui.tsx'
 
 /** The opening screen: a working drawing that turns, and builds itself into the real robot. */
 export function Hero() {
@@ -21,7 +21,6 @@ export function Hero() {
           <p className="slashes" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</p>
         </div>
       </div>
-      <div className="hero-by"><By>Where Creativity Meets Coding</By></div>
     </section>
   )
 }

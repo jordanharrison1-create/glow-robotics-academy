@@ -6,7 +6,7 @@ import { Icon } from '../ui/icons.tsx'
 import { BADGES, RANKS } from '../../content/game.ts'
 import { Doors } from '../ui/Doors.tsx'
 import { Journey } from './Journey.tsx'
-import { asset, Medal } from '../ui/ui.tsx'
+import { asset, By, Medal } from '../ui/ui.tsx'
 import { FilmSlot, Head, Unit, UnitCards } from '../ui/unit.tsx'
 import { Near } from '../ui/Near.tsx'
 import { Anatomy, Hero } from './Hero.tsx'
@@ -30,7 +30,8 @@ export function Landing() {
   return (
     <div className="home">
       <Hero />
-      <section className="ways" aria-label="Sign in"><div className="wrap"><Doors /></div></section>
+      <section className="ways" aria-labelledby="ways-h"><div className="wrap"><h2 id="ways-h">Sign in</h2><Doors /></div></section>
+      <div className="hero-by"><By>Where Creativity Meets Coding</By></div>
       <Anatomy />
 
       <section className="band"><div className="wrap">
