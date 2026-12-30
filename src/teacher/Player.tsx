@@ -11,6 +11,8 @@ import { useRun } from '../lab/useRun.ts'
 import { toneOf } from '../ui/tone.ts'
 import { Icon } from '../ui/icons.tsx'
 import { liveCount } from '../api/live.ts'
+import { ExitBoard, FixCard, starter } from './Quick.tsx'
+import { useClass } from './data.ts'
 import { LiveButtons, useLive, VoteBoard } from './LiveControls.tsx'
 import { asset, cx, Seg } from '../ui/ui.tsx'
 
@@ -24,6 +26,7 @@ export function Player({ id }: { id: string }) {
   const [left, setLeft] = useState<number>(TIMES[i][2] * 60)
   const [run, setRun] = useState(true)
   const [notes, setNotes] = useState(true)
+  const [seen, setSeen] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
   const [k, name, min] = TIMES[i]
   const live = useLive(id, k)
@@ -33,7 +36,7 @@ export function Player({ id }: { id: string }) {
     const t = setInterval(() => setLeft(Math.round((end - Date.now()) / 1000)), 500)
     return () => clearInterval(t)
   }, [run, i]) // eslint-disable-line react-hooks/exhaustive-deps
-  const to = (n: number) => { if (n < 0 || n >= TIMES.length) return; setI(n); setLeft(TIMES[n][2] * 60); setAnswer(null) }
+  const to = (n: number) => { if (n < 0 || n >= TIMES.length) return; setI(n); setLeft(TIMES[n][2] * 60); setAnswer(null); setSeen(false) }
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,textarea,.blocks')) return; if (e.key === 'ArrowRight') to(i + 1); if (e.key === 'ArrowLeft') to(i - 1) }
     addEventListener('keydown', f)
@@ -41,6 +44,7 @@ export function Player({ id }: { id: string }) {
   })
   const board = k === 'share' ? l.share.ask : k === 'main' ? l.main.steps : null
   const next = MODULES[m.n + 1]
+  const { pupils } = useClass(), list = pupils ?? [], first = k === 'hook' ? starter(list, MODULES[m.n - 1]) : null
   return (
     <div className="player">
       <div className="player-top">
@@ -54,6 +58,7 @@ export function Player({ id }: { id: string }) {
             <p className="say">{k === 'hook' ? l.hook.say : k === 'predict' ? l.predict.say : k === 'main' ? l.main.say : k === 'share' ? l.share.say : l.reflect.say}</p>
             {openNext(id, k) && <p className="open-next"><Icon id="eye" size={26} />{openNext(id, k)}</p>}
             {board && !(k === 'share' && live.on?.vote) && <ol className="board-list">{board.map((x) => <li key={x}>{x}</li>)}</ol>}
+            {k === 'reflect' && (seen ? <ExitBoard list={list} m={m} names={false} big /> : list.some((s) => s.p.quiz[`exit:${id}`]) && <button className="btn main vote-go" onClick={() => setSeen(true)}><Icon id="chart" size={18} />Show what the class said</button>)}
             {k === 'share' && <VoteBoard l={live} m={id} />}
             {live.err && <p className="note warn" role="alert">{live.err}</p>}
             {live.on && k !== 'share' && live.c.here > 0 && <div className="live-done"><span className="vote-bar"><i style={{ width: `${(live.c.done / live.c.here) * 100}%` }} /></span><b>{live.c.done} of {live.c.here} have finished this step</b></div>}
@@ -62,6 +67,7 @@ export function Player({ id }: { id: string }) {
           {notes && (
             <aside className="notes" aria-label="Teacher notes">
               <h2>Your notes</h2>
+              {first && <FixCard m={first.m} n="Last week's mix-up" />}
               {k === 'hook' && <div className="brief"><h3>If you only read one thing</h3><p>{l.brief}</p></div>}
               {!live.on && live.id && <div><h3>New: go live</h3><p>Press Go live and every student's screen follows this lesson. Eyes up pauses all of them while you talk.</p></div>}
               {live.on && live.demo && <div><h3>See what students see</h3><p>Open <a href="#home">the student side</a> in this demo. Your lesson stays live.</p></div>}
@@ -74,6 +80,7 @@ export function Player({ id }: { id: string }) {
               {k === 'main' && !l.answers.length && <div><h3>Answers</h3><p>There is no single answer here. Check that the plan names a user, a need and a test.</p></div>}
               {k === 'share' && <div><h3>What good answers sound like</h3>{l.share.ask.map((q, n) => <details key={q}><summary>{q}</summary><p>{l.share.listen[n]}</p></details>)}</div>}
               {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
+              {k === 'reflect' && <div><h3>Quick check first</h3><p>One question, on their own, no talking. Then show the answers and ask someone who changed their mind to say why.</p><h3 style={{ marginTop: 10 }}>If many get it wrong</h3><p>Leave it. A three-minute fix is ready for the start of the next class, with groups.</p></div>}
               {k === 'reflect' && <div><h3>Before the bell</h3><p>Students press Save to my portfolio. You can read their reflections on the class page. {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
               {(id === 'm0' || id === 'm11') && k === 'hook' && <div><h3>Before and after</h3><p>{id === 'm0' ? 'Ask students to do Before you start at the top of their Course list. It takes five minutes and works well as homework.' : 'Students can now repeat the ten questions from week one. The class page shows the growth.'}</p></div>}
               <div><h3>No Wi-Fi?</h3><p>Use <a href={`#teacher-print-offline-${id}`}>{l.offline.title}</a> instead. It needs: {l.offline.need.toLowerCase()}.</p></div>

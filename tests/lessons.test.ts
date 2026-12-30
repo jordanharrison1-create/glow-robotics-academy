@@ -17,7 +17,7 @@ for (const l of LESSONS)
     for (const s of m.stages) if (s.k === 'level') assert.ok(l.answers.includes(s.id), `${s.id} has no answer button`)
     // "Open ..." names the step that live lessons send students to
     for (const [k] of TIMES) {
-      const to = /^Open (Warm-up|Explore|Investigate|Interview|Real world)/.exec(openNext(l.id, k))?.[1]
+      const to = /^Open (Warm-up|Explore|Investigate|Interview|Real world|Quick check)/.exec(openNext(l.id, k))?.[1]
       if (to) assert.equal(STAGE_NAME[m.stages[stageOf(m, k)].k], to, `${l.id} ${k}`)
     }
   })

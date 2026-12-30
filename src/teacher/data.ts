@@ -11,6 +11,7 @@ import { emptyProgress, type Progress } from '../../engine/progress.ts'
 import { teacher, useBackend, type ClassInfo } from '../api/client.ts'
 import { getRoster } from '../api/sync.ts'
 import { BANK } from '../../content/recall.ts'
+import { EXITS } from '../../content/exit.ts'
 import { countBlocks } from '../../engine/program.ts'
 import { parsePython } from '../../engine/python.ts'
 import { makeStore } from '../store.ts'
@@ -50,6 +51,11 @@ function demoPupils(): Pupil[] {
       if (s.k === 'reflect') p.reflect[m.id] = { text: 'This is a sample reflection. In a real class you would read the student\'s own words here.', t }
     }))
     BANK.filter((q) => q.m < reach).forEach((q, k) => { if ((k + i) % 2 === 0) p.quiz[q.id] = { ok: r() > (q.id === 'd3' || q.id === 'e3' ? 0.65 : 0.2), t: now } })
+    MODULES.filter((m) => m.n < reach).forEach((m) => {
+      const e = EXITS[m.id], easy = m.id === 'm3' || m.id === 'm4' ? 0.5 : 0.78, ok = r() < easy, bad = e.options.map((_, k) => k).filter((k) => k !== e.answer), t = now - (reach - m.n) * 7 * 864e5
+      p.quiz[`exit:${m.id}`] = { ok, t, a: ok ? e.answer : bad[r() < 0.75 ? 0 : 1], c: r() < 0.25 ? 0 : r() < 0.6 ? 1 : 2 }
+      if (!ok) p.quiz[`exit2:${m.id}`] = { ok: r() < 0.55, t }
+    })
     if (i % 5 !== 2) {
       const t = now - 40 * 864e5, say = 'Sample text. In a real class this is where the student writes, in their own words, what changed for them and what happened that shows it, with one example from the missions.'
       p.folder = { 'goal:1': { text: 'Try five times before I ask for help', a: 'growth', t }, ...(i % 2 ? { 'review:1': { text: 'Sample review of the goal by the student.', a: 'met', t } } : {}), ...(i % 3 ? { 'dim:growth': { text: say, t }, 'dim:learner': { text: say, t } } : {}), ...(i % 4 === 1 ? { overall: { text: say, t }, 'pick:first': { text: 'Sample reason for choosing this one.', a: '1', t } } : {}) }

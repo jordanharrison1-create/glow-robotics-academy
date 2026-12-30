@@ -31,6 +31,8 @@ const READERS: Reader[] = [
     ['Live lessons', 'Student screens follow yours. Eyes up pauses all of them, and the class can vote.'],
     ['Class replay', 'Every student\'s answer runs at the same time on the board, ready to talk about.'],
     ['Who needs you', 'The class page shows who is stuck, on what, and what they tried.'],
+    ['What to fix, and how', 'One question ends each lesson. You see the mix-up behind each wrong answer, a three-minute fix, and groups for next week.'],
+    ['Help and stretch', 'Every lesson has a nudge for students who are stuck, more for those who are flying, and a task for another subject.'],
   ], links: [['Teach a lesson now', '#teacher-play-m5'], ['Try the ten-minute training', '#teacher-training']], pic: ['class', 'The class page, with each student\'s progress through the twelve lessons. The names are made up.'] },
   { id: 'it', name: 'IT and data protection', lead: 'A website, a first name and a class code. That is the whole footprint.', points: [
     ['Nothing to install', 'It runs in a current browser on phones, tablets, Chromebooks and laptops.'],

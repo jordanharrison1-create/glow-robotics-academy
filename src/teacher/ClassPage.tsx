@@ -11,6 +11,7 @@ import { toast } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Sheet, Stars } from '../ui/ui.tsx'
+import { ExitBoard } from './Quick.tsx'
 import { CodeSheet } from './Replay.tsx'
 import { ago, caseCount, part, recallGaps, slips, starCount, stuckOn, useClass, xpOf, type Pupil } from './data.ts'
 
@@ -35,6 +36,8 @@ function StepGrid({ list, at, set }: { list: Pupil[]; at: number; set: (n: numbe
           return <td key={i}>{id && (s.p.best[id] || s.p.last[id]) ? <button className={c} aria-label={`${say}. See the code`} onClick={() => setCode({ s, id })}>{inner}</button> : <span className={c}><span aria-hidden="true">{inner}</span><span className="sr">{say}</span></span>}</td>
         })}</tr>)}
       </tbody></table></div>
+      <div className="row spread sec"><h2>Quick check</h2><a className="btn sm" href={`#teacher-groups-${m.id}`}><Icon id="users" size={16} />Groups from this lesson</a></div>
+      <ExitBoard list={list} m={m} />
     </div>
   )
 }
@@ -51,7 +54,7 @@ export function ClassPage() {
     <div className="wrap">
       <div className="row spread" style={{ marginBottom: 16 }}>
         <h1>{cls.name}</h1>
-        <div className="row">{!demo && classes.length > 1 && <select aria-label="Class" value={cls.id} onChange={(e) => setActiveClass(e.target.value)} style={{ width: 'auto' }}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}<span className="pill mono">{cls.code}</span><a className="btn sm main" href="#teacher-replay"><Icon id="play" size={16} />Class replay</a><a className="btn sm" href="#teacher-setup">Set-up</a></div>
+        <div className="row">{!demo && classes.length > 1 && <select aria-label="Class" value={cls.id} onChange={(e) => setActiveClass(e.target.value)} style={{ width: 'auto' }}>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}<span className="pill mono">{cls.code}</span><a className="btn sm" href="#teacher-groups"><Icon id="users" size={16} />Groups</a><a className="btn sm main" href="#teacher-replay"><Icon id="play" size={16} />Class replay</a><a className="btn sm" href="#teacher-setup">Set-up</a></div>
       </div>
       {err && <p className="note warn">{err}</p>}
       {!pupils ? <p className="mute">Loading</p> : !list.length ? <div className="card"><h2>No data yet</h2><p className="mute">Nobody has joined this class. Results show here once students start work.</p><a className="btn main" style={{ justifySelf: 'start' }} href="#teacher-print-poster">Open the join poster</a></div> : (

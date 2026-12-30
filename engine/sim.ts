@@ -44,7 +44,7 @@ export type Ev = {
 export type Sample = { t: number; x: number; y: number; h: number; d: number; v: number; c: Colour; id: string; z?: number; hold?: number; st?: string }
 export type Thing = Item & { z: number }
 export type Status = 'running' | 'done' | 'timeout' | 'water' | 'edge' | 'error'
-export type SimOptions = { real?: boolean; seed?: number; maxTime?: number }
+export type SimOptions = { real?: boolean; seed?: number; maxTime?: number; /** How well the brakes hold, 1 on a dry floor. Experiments use it. */ hold?: number }
 type Val = number | string | boolean
 
 export class RobotError extends Error {
@@ -134,6 +134,8 @@ export class Sim {
   bumping = false
   private pressed = false
   events: Ev[] = []
+  /** Called as each command starts, before it does anything. */
+  watch: (() => void) | null = null
   trace: Sample[] = []
   log: string[] = []
   visited = new Set<string>()
@@ -143,6 +145,7 @@ export class Sim {
   mown = 0
   maxTime: number
   private real: boolean
+  private hold: number
   private rand: () => number
   private cmd: Cmd | null = null
   private go = 0
@@ -182,6 +185,7 @@ export class Sim {
       this.swing()
     }
     this.real = !!opt.real
+    this.hold = opt.hold ?? 1
     this.rand = rng(opt.seed ?? 1)
     this.maxTime = opt.maxTime ?? 120
     this.hasWater = site.zones.some((z) => z.role === 'water')
@@ -318,6 +322,10 @@ export class Sim {
   get coverage() {
     return this.lawnTotal ? (this.mown / this.lawnTotal) * 100 : 0
   }
+  /** What each name in the program holds now. */
+  names(): Record<string, number | string> {
+    return Object.fromEntries([...this.vars].map(([k, v]) => [k, typeof v === 'boolean' ? String(v) : typeof v === 'number' ? Math.round(v * 100) / 100 : v]))
+  }
   inZone(name: string) {
     return this.site.zones.some((z) => z.name === name && inside(z, this.x, this.y))
   }
@@ -346,6 +354,7 @@ export class Sim {
   private *exec(s: Stmt, locals: Map<string, Val> | null): Generator<void, Signal> {
     this.active = s.id
     this.started++
+    this.watch?.()
     switch (s.t) {
       case 'drive': {
         this.ready(s)
@@ -730,7 +739,7 @@ export class Sim {
       }
     } else {
       const target = c?.k === 'brake' ? 0 : this.go * this.pace
-      const rate = (Math.abs(target) < Math.abs(this.v) || target * this.v < 0 ? BRAKE : ACCEL) * DT
+      const rate = (Math.abs(target) < Math.abs(this.v) || target * this.v < 0 ? BRAKE * this.hold : ACCEL) * DT
       this.v = Math.abs(target - this.v) <= rate ? target : this.v + (target > this.v ? rate : -rate)
       if (this.v !== 0) this.advance(this.v * DT)
       if (c?.k === 'wait' && (c.rem -= DT) <= 1e-9) this.cmd = null

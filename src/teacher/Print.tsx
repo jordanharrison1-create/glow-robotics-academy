@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator'
 import { JC_CODING, LC_NOTE, TY_DIMENSIONS } from '../../content/curriculum.ts'
 import { DESCRIPTOR as D } from '../../content/descriptor.ts'
 import { LEGO_LINE, LESSONS, lessonById, openNext, TIMES } from '../../content/lessons.ts'
+import { LADDER } from '../../content/ladder.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { toneOf } from '../ui/tone.ts'
 import { asset, cx, Logo, PrintButton } from '../ui/ui.tsx'
@@ -78,6 +79,7 @@ function LessonDoc({ k, id }: { k: string; id: string }) {
       <p>Lesson {m.n + 1} of 12. 40 minutes</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.goal}</p><p><b>If you only read one thing:</b> {l.brief}</p><hr />
       <table style={{ minWidth: 560 }}><thead><tr><th>Time</th><th>Say</th><th>Students do or see</th></tr></thead><tbody>{TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{n}</b><br />{min} min</td><td>{l[p].say}{openNext(id, p) && <><br /><i>{openNext(id, p)}</i></>}</td><td>{p === 'hook' ? l.hook.do : p === 'predict' ? l.predict.see : p === 'main' ? <><p>{l.main.see}</p><ol>{l.main.steps.map((s) => <li key={s}>{s}</li>)}</ol></> : p === 'share' ? <ul>{l.share.ask.map((s) => <li key={s}>{s}</li>)}</ul> : 'Write two or three sentences and save them to the portfolio.'}</td></tr>)}</tbody></table>
       <h2>What good answers sound like</h2><ol>{l.share.listen.map((x) => <li key={x}>{x}</li>)}</ol><p><b>Short of time?</b> {l.short}</p>
+      <h2>Help, and more</h2><p><b>If they are stuck:</b> {LADDER[id].support.join(' ')}</p><p><b>Everybody, by the end:</b> {LADDER[id].core}</p><p><b>If they are flying:</b> {LADDER[id].stretch.join(' ')}</p><p><b>For the {LADDER[id].link.subject} teacher:</b> {LADDER[id].link.line}. {LADDER[id].link.task}</p>
       <h2>If something goes wrong</h2><ul>{l.problems.map((p) => <li key={p.what}><b>{p.what}.</b> {p.fix}</li>)}</ul>
       <h2>Words</h2><p>{l.words.map(([w, d]) => `${w}: ${d}`).join(' ')}</p>
       <small>TY: {l.ty.join(', ')}. Junior Cycle Coding: {l.jc.join(', ')}.</small>

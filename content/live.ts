@@ -25,9 +25,9 @@ export function cleanLive(x: unknown): Live | null {
 export function stageOf(m: Module, k: Part): number {
   const first = (...kinds: string[]) => m.stages.findIndex((s) => kinds.includes(s.k))
   const n = k === 'hook' ? first('recall', 'level')
-    : k === 'predict' ? first('idea', 'predict', 'watch', 'build', 'meet', 'plan', 'present', 'case')
+    : k === 'predict' ? first('idea', 'trace', 'predict', 'watch', 'build', 'meet', 'plan', 'present', 'case')
     : k === 'main' ? m.stages.findIndex((s, i) => (s.k === 'level' || s.k === 'case' || s.k === 'openrun' || s.k === 'boss') && !(m.n === 0 && i === 0))
-    : k === 'share' ? first('world') : first('reflect')
+    : k === 'share' ? first('world') : first('exit')
   return Math.max(0, n)
 }
 export function guide(l: Live) {

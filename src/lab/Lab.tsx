@@ -315,6 +315,7 @@ function Hints({ level, onClose, onEasier, nudge, quiet }: { level: Level; onClo
       <p className="note">Using a hint never costs XP.</p>
       <ol className="hints">{level.hints.slice(0, n).map((h, i) => <li key={i}><b>{names[i]}</b>{h}</li>)}</ol>
       {n < 3 && <button className="btn quiet wide" onClick={() => setN(n + 1)}>Show {names[n].toLowerCase()}</button>}
+      <a className="btn ghost wide" href={`#handbook-m${Math.min(11, level.module)}`}><Icon id="book" size={18} />Read about it in the handbook</a>
       {onEasier && (n >= 2 || nudge) && <button className="btn ghost wide" onClick={onEasier}>Start from a partly built program</button>}
     </Sheet>
   )

@@ -23,6 +23,9 @@ const ModulePage = lazy(() => import('./student/ModulePage.tsx').then((m) => ({ 
 const Lab = lazy(() => import('./lab/Lab.tsx').then((m) => ({ default: m.Lab })))
 const Jobs = lazy(() => import('./student/Jobs.tsx').then((m) => ({ default: m.Jobs })))
 const Robots = lazy(() => import('./student/Robots.tsx').then((m) => ({ default: m.Robots })))
+const Handbook = lazy(() => import('./student/Handbook.tsx').then((m) => ({ default: m.Handbook })))
+const Experiments = lazy(() => import('./student/Experiments.tsx').then((m) => ({ default: m.Experiments })))
+const Inquiry = lazy(() => import('./student/Inquiry.tsx').then((m) => ({ default: m.Inquiry })))
 const PyPath = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyPath })))
 const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyStepPage })))
 const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default: m.Studio })))
@@ -62,6 +65,9 @@ function route(h: string): Page {
   const mod = m && moduleById(m[1])
   if (mod) return { el: <ModulePage m={mod} at={+m[2] - 1} />, title: mod.title, tab: 'home', area: 'student', lab: true }
   if (h === 'check') return { el: <Check />, title: 'Before and after', tab: 'home', area: 'student' }
+  if (h === 'handbook' || h.startsWith('handbook-')) return { el: <Handbook key={h} at={h.slice(9)} />, title: 'Handbook', tab: 'home', area: 'student' }
+  if (h === 'experiments' || h.startsWith('experiments-')) return { el: <Experiments key={h} at={h.slice(12)} />, title: 'Experiments', tab: 'home', area: 'student' }
+  if (h === 'inquiry') return { el: <Inquiry />, title: 'The Inquiry', tab: 'debug', area: 'student' }
   if (h === 'python') return { el: <PyPath />, title: 'Python path', tab: 'home', area: 'student' }
   const step = PY_LEVELS.find((x) => `level-${x.id}` === h)
   if (step) return { el: <PyStepPage key={h} id={step.id} />, title: step.title, tab: 'home', area: 'student', lab: true }
@@ -98,7 +104,7 @@ function route(h: string): Page {
   if (h === 'speed') return { el: <Speed />, title: 'Speed test', area: 'site' }
   if (h === 'schools') return { el: <Schools />, title: 'For schools', area: 'site' }
   if (INFO.includes(h)) return { el: <Info key={h} page={h} />, title: 'About', area: 'site' }
-  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h.startsWith('teacher-setup') ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
+  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h.startsWith('teacher-groups') || h.startsWith('teacher-setup') ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
   return { el: <Missions />, title: 'Missions', tab: 'home', area: 'student' }
 }
 

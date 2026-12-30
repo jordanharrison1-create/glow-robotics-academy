@@ -51,6 +51,14 @@ Warm-up (`content/recall.ts`), Explore (`content/ideas.ts`), the predict, watch 
 - **TY module descriptor** (`content/descriptor.ts`): our wording, under the usual headings. Not an NCCA document.
 - **Real world pages** quote course and industry facts checked in December 2026. Check them each summer.
 
+## Teaching tools (round twenty)
+- **Step through** (`engine/trace.ts`, `content/traces.ts`, `src/student/Trace.tsx`): the stage `trace` in m3, m6 and m8. Questions are made from the real run, so they can't be wrong. Why: tracing before writing (Raspberry Pi Foundation pedagogy summary on code tracing).
+- **Quick check** (`content/exit.ts`, stage `exit`): one question before each reflection. Each wrong answer names a mix-up. Saved as `quiz['exit:mN']` with the option and how sure they were. Teachers get `ExitBoard`, a three-minute `FixCard`, "Start with this" on Today, and `#teacher-groups`. The board never shows why someone is in a group.
+- **Handbook** (`content/handbook.ts`, `#handbook`): one page an idea. `tests/handbook.test.ts` runs every program in it.
+- **Experiments** (`content/experiments.ts`, `#experiments`): every dot is a run the student made. `SimOptions.hold` is how well the brakes hold (1 is normal; experiments use less so the distances can be seen). Saved in `folder`: `expd:id` results and guess, `exp:id` sentence and claim.
+- **The Inquiry** (`content/inquiry.ts`, `#inquiry`, `#teacher-inquiry`): two changes, each safe alone, never tested together. `tests/inquiry.test.ts` fails if the story and the simulator stop agreeing, so run it after any change to braking or sensors.
+- **Help, core, stretch and another subject** (`content/ladder.ts`): on the lesson page and the printed plan.
+
 ## Driving and playing (the games overhaul)
 - **Abilities.** `POWER` in `engine/sim.ts`: each robot has one, spent from a battery that braking and sliding refill. Cells (`CELLS`) lie off the quickest line and refill it too. The rover and mower have a handbrake, the delivery robot has a bell.
 - **Conditions.** `courseFor('rover:rain')` in `content/drive.ts`. Mirror, night, rain (half the grip), gale. Medals kept under the same key. The family view leaves out keys with a colon.

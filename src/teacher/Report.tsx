@@ -22,7 +22,7 @@ const CAN: [string, (id: string) => boolean][] = [
 ]
 function ReportPaper({ s, cls }: { s: Pupil; cls: ClassInfo }) {
   const p = s.p, passed = Object.keys(p.done).filter((k) => k.startsWith('l:')).map((k) => k.slice(2))
-  const can = CAN.filter(([, f]) => passed.some(f)), q = Object.entries(p.quiz).filter(([k]) => !isCheck(k)).map(([, x]) => x), both = checkCount(p, 'end') === CHECK.length && checkCount(p, 'start') === CHECK.length
+  const can = CAN.filter(([, f]) => passed.some(f)), q = Object.entries(p.quiz).filter(([k]) => !isCheck(k) && !k.startsWith('exit')).map(([, x]) => x), both = checkCount(p, 'end') === CHECK.length && checkCount(p, 'start') === CHECK.length
   const notes = MODULES.filter((m) => p.reflect[m.id]).slice(-2)
   const hard = Object.entries(p.tries).filter(([k, n]) => p.done[`l:${k}`] && n >= 4 && findLevel(k)).sort((a, b) => b[1] - a[1])[0]
   const all = evidence(p), sites = Math.max(0, ...Object.values(p.proof))

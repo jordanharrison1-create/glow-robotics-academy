@@ -13,7 +13,7 @@ test('every part of every lesson points students at a real step, and never backw
       assert.ok(g.stage >= last, `${m.id} ${k} goes back from ${last} to ${g.stage}`)
       last = g.stage
     }
-    assert.equal(m.stages[stageOf(m, 'reflect')].k, 'reflect')
+    assert.equal(m.stages[stageOf(m, 'reflect')].k, 'exit')
     assert.equal(m.stages[stageOf(m, 'share')].k, 'world')
     assert.ok(voteOf(m.id).options.length > 1)
   }

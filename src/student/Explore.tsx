@@ -65,7 +65,7 @@ export function IdeaBench({ d, python, onDone, doneLabel = 'Next' }: { d: Idea; 
   )
 }
 /** The finished path, with a robot that quickly drives along it whenever something changes. */
-function Ghost({ sim, label }: { sim: Sim; label: string }) {
+export function Ghost({ sim, label }: { sim: Sim; label: string }) {
   const map = useRef<MapHandle>(null)
   const calm = !settings.use((s) => s.motion)
   useEffect(() => {

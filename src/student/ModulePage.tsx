@@ -19,7 +19,11 @@ import { BenchView } from './BenchView.tsx'
 import { caseById, CaseView } from './Case.tsx'
 import { IdeaView, RealWorldView, Recall } from './Explore.tsx'
 import { PredictRound } from './Predict.tsx'
+import { ExitCheck } from './ExitCheck.tsx'
 import { Meet } from './Meet.tsx'
+import { TraceView } from './Trace.tsx'
+import { pageFor } from '../../content/handbook.ts'
+import { TRACES } from '../../content/traces.ts'
 import { OpenRun, PlanForm, Present } from './Project.tsx'
 import { useOpenTo } from './Missions.tsx'
 
@@ -53,6 +57,8 @@ function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: ()
   if (s.k === 'recall') return <Recall m={m} onDone={() => { completeStage(k, XP.recall); next() }} />
   if (s.k === 'idea') return <IdeaView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
   if (s.k === 'world') return <RealWorldView m={m} onDone={() => { completeStage(k, XP.world); next() }} />
+  if (s.k === 'trace') return <TraceView t={TRACES[m.id]} onDone={() => { completeStage(k, XP.trace); next() }} />
+  if (s.k === 'exit') return <ExitCheck m={m} onDone={() => { completeStage(k, XP.exit); next() }} />
   if (s.k === 'build') return <Build onDone={() => { completeStage(k, XP.build); next() }} />
   if (s.k === 'passport') return <Passport onDone={() => { completeStage(k, XP.passport); next() }} />
   if (s.k === 'meet') return <Meet onDone={() => { completeStage(k, XP.meet); next() }} />
@@ -190,6 +196,7 @@ function Finish({ m }: { m: Module }) {
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
       {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
+      <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#handbook-${m.id}`}><div className="row spread"><div><h3>Handbook: {pageFor(m.id)!.name}</h3><p className="mute">{pageFor(m.id)!.line}</p></div><Icon id="book" size={24} /></div></a>
       {full && <FolderBand />}
       <div className="row">{left.length > 0 && <a className="btn main" href={`#${m.id}-${left[0] + 1}`}>Carry on<Icon id="next" size={18} /></a>}{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}<a className="btn" href="#home">Missions</a></div>
     </div></div>

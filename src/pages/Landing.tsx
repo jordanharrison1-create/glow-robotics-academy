@@ -64,6 +64,10 @@ export function Landing() {
       <section className="band alt"><div className="wrap">
         <Head n="08" kicker="Debugging" title="Went wrong? Wind it back.">Any run that fails can be dragged back to the second it went wrong. The robot, the readings and the block that was running all go back with it.</Head>
         <a className="shot-wide" data-rise href="#case-c13"><img src={asset('art/ui-rewind.webp')} alt="The delivery robot about to meet someone crossing the road, with a slider for moving through the run" loading="lazy" /><span className="btn main slant">Solve a case<Icon id="arrow" size={22} /></span></a>
+        <div className="think two-up" style={{ marginTop: 18 }}>
+          <a href="#inquiry" className="dark" data-rise><img src={asset('art/unit/courier.webp')} alt="" loading="lazy" /><div><p className="kick mono">For a whole class</p><h3>The Inquiry</h3><p>A delivery robot hit somebody. Five students each know part of the story. They question each other, check the evidence and fix it.</p></div></a>
+          <a href="#experiments-brake" data-rise><svg viewBox="0 0 200 90" aria-hidden="true"><path d="M8 82H194M8 8V82" /><path className="c" pathLength="1" d="M12 80C70 78 130 60 190 12" />{[[12, 80], [48, 77], [84, 69], [120, 56], [156, 37], [190, 12]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="4.500" />)}</svg><div><p className="kick mono">Real results, real graphs</p><h3>Experiments</h3><p>Double the speed. How much further before it stops?</p></div></a>
+        </div>
       </div></section>
 
       <section className="band jy-band"><div className="wrap">

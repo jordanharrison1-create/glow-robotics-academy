@@ -81,6 +81,14 @@ export function Missions() {
         </ol>
       </section>
       <div className="sec"><FolderBand /></div>
+      <section className="sec">
+        <div className="sec-head"><h2>Think like an engineer</h2></div>
+        <div className="think">
+          <a href="#inquiry" className="dark"><img src={asset('art/unit/courier.webp')} alt="" loading="lazy" /><div><p className="kick mono">{p.done['inq:corridor'] ? 'Closed' : 'One class, or on your own'}</p><h3>The Inquiry</h3><p>A robot hit somebody. It was doing what it was told. Find out why.</p></div></a>
+          <a href="#experiments"><svg viewBox="0 0 200 90" aria-hidden="true"><path d="M8 82H194M8 8V82" /><path className="c" pathLength="1" d="M12 80C70 78 130 60 190 12" />{[[12, 80], [48, 77], [84, 69], [120, 56], [156, 37], [190, 12]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="4.500" />)}</svg><div><p className="kick mono">{Object.keys(p.done).filter((k) => k.startsWith('exp:')).length} of 4 finished</p><h3>Experiments</h3><p>If you double the speed, how much further does it take to stop?</p></div></a>
+          <a href="#handbook"><Icon id="book" size={44} /><div><p className="kick mono">12 ideas, one page each</p><h3>Handbook</h3><p>Stuck, or missed a class? Every idea in the course, said another way.</p></div></a>
+        </div>
+      </section>
       <div className="duo sec">
         <a className="drive-band" href="#drive"><img src={asset('art/drive.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>{Object.keys(p.drives).filter((k) => !k.includes(':')).length} of 9</b><i>/</i>By hand</p><h2>Test Drive</h2><p>Take the controls of all nine robots. Then turn your drive into code and beat it.</p><span className="btn go"><Icon id="wheel" size={18} />Drive</span></div></a>
         <a className="ground-band" href="#ground"><span className="dots" aria-hidden="true">{Array.from({ length: 100 }, (_, i) => <i key={i} className={[13, 37, 38, 62, 91].includes(i) ? 'n' : ''} />)}</span><p className="kick mono"><b>{Object.keys(p.proof).length} of 8</b><i>/</i>Never the same twice</p><h2>Proving Ground</h2><p>Your program against 100 sites it has never seen. How many will it get through?</p><span className="btn dark">Put it to the test</span></a>

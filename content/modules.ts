@@ -10,6 +10,8 @@ export type Stage =
   | { k: 'predict'; site: Site; code: string; ask: string; learn: string }
   | { k: 'watch'; site: Site; code: string; ask: string; questions: Question[]; python?: boolean; key?: string; maxTime?: number; speed?: number }
   | { k: 'recall' }
+  | { k: 'trace' }
+  | { k: 'exit' }
   | { k: 'idea' }
   | { k: 'world' }
   | { k: 'build' }
@@ -84,7 +86,7 @@ const COURSE: Module[] = [
     n: 3, id: 'm3', title: 'Robot Mower 1: The Square', site: 'garden', idea: 'Loops', minutes: 40,
     hook: 'A robot mower does the same thing hundreds of times. Nobody writes that out by hand.',
     stages: [
-      { k: 'predict', site: S.mower1, code: 'for i in range(2):\n    robot.drive(60)\n    robot.turn(90)', ask: 'The two blocks inside the repeat run twice. Where does the robot stop?', learn: 'Repeat runs everything inside it, in order, then goes back to the top of the loop.' },
+      { k: 'trace' },
       { k: 'level', id: 'm3-long', role: 'Change' },
       { k: 'level', id: 'm3-repeat', role: 'Make' },
       reflect('You wrote the same square twice: once the long way and once with a loop. Which would you rather fix if the lawn got bigger, and why?', 'With the long version I would have to', 'The loop means', 'A loop is not worth it when'),
@@ -129,13 +131,7 @@ const COURSE: Module[] = [
     n: 6, id: 'm6', title: 'Decide', site: 'rescue', idea: 'If, else', minutes: 40,
     hook: 'A building has partly collapsed. The map is wrong. The robot has to work it out for itself.',
     stages: [
-      {
-        k: 'watch', site: S.junction('right'), code: 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()\nrobot.turn(-90)\nif robot.distance() < 40:\n    robot.light("red")\nelse:\n    robot.light("green")', ask: 'The robot reaches a junction and looks left. Watch the light.',
-        questions: [
-          { q: 'Why did the light turn green?', options: ['The way on the left was clear', 'The way on the left was blocked', 'It always turns green'], answer: 0, why: 'The distance was more than 40, so the robot skipped the first part and ran the else part.' },
-          { q: 'In a building where the left is blocked, what would the same program do?', options: ['Green light', 'Red light', 'Nothing'], answer: 1, why: 'Same program, different building, different result. That is a decision.' },
-        ],
-      },
+      { k: 'trace' },
       { k: 'level', id: 'm6-look', role: 'Change' },
       { k: 'level', id: 'm6-dog', role: 'Make' },
       reflect('Rescue teams really do use robots like this. What decision would you never leave to the robot alone?', 'I would let the robot decide', 'A person should decide', 'The risk is'),
@@ -156,14 +152,7 @@ const COURSE: Module[] = [
     n: 8, id: 'm8', title: 'A New Language', site: 'warehouse', idea: 'Variables and Python', minutes: 40,
     hook: 'You have been writing Python all along. You just could not see it yet.',
     stages: [
-      {
-        k: 'watch', python: true, site: S.whFirst, code: 'step = 10\n\nfor i in range(4):\n    robot.drive(step)\n    step += 5', ask: 'Read the Python, then run it. Each highlighted line is the one running now.',
-        questions: [
-          { q: 'What is "step"?', options: ['A command for the robot', 'A name for a number that can change', 'A type of loop'], answer: 1, why: 'It is a variable. It starts at 10 and the last line adds 5 each time round.' },
-          { q: 'How far did the robot drive altogether?', options: ['40 cm', '60 cm', '70 cm'], answer: 2, why: '10 + 15 + 20 + 25 = 70.' },
-          { q: 'How does Python know which lines are inside the loop?', options: ['The spaces at the start of the line', 'The colour', 'The brackets'], answer: 0, why: 'Four spaces mean "inside the line above that ends with a colon". Blocks show the same thing with a gap.' },
-        ],
-      },
+      { k: 'trace' },
       { k: 'level', id: 'm8-edit', role: 'Change' },
       { k: 'level', id: 'm8-stack', role: 'Make' },
       reflect('Blocks or Python: which did you prefer today, and what is the other one better at?', 'Blocks are better for', 'Python is better for', 'The hardest part of Python was'),
@@ -208,21 +197,21 @@ const COURSE: Module[] = [
     badge: { id: 'showcase', name: 'Showcase', line: 'Presented a robot project' },
   },
 ]
-/** Every module opens with a warm-up and a hands-on idea, and ends by looking at the world outside.
+/** Every module opens with a warm-up and a hands-on idea. It ends with the world outside, a quick check and a look back.
  *  The very first one starts with the robot, because nothing beats making it move. */
 export const MODULES: Module[] = COURSE.map((m) => {
   const main = m.stages.slice(0, -1), last = m.stages[m.stages.length - 1]
-  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : main.splice(0, 1)), ...(IDEAS[m.id] && !main.some((s) => s.k === 'idea') ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, last] }
+  return { ...m, stages: [...(m.n ? [{ k: 'recall' } as const] : main.splice(0, 1)), ...(IDEAS[m.id] && !main.some((s) => s.k === 'idea') ? [{ k: 'idea' } as const] : []), ...main, { k: 'world' } as const, { k: 'exit' } as const, last] }
 })
 export const moduleById = (id: string) => MODULES.find((m) => m.id === id)
 // Named, not numbered, so adding one never moves the saved progress of the others
-const EXTRA = new Set<Stage['k']>(['recall', 'idea', 'world', 'meet'])
+const EXTRA = new Set<Stage['k']>(['recall', 'idea', 'world', 'meet', 'exit'])
 const named = (s: Stage) => EXTRA.has(s.k) || (s.k === 'watch' && !!s.key)
 export const stageKey = (m: Module, i: number) => {
   const s = m.stages[i]
-  return s.k === 'level' ? `l:${s.id}` : s.k === 'case' ? `case:${s.id}` : s.k === 'boss' ? 'l:boss' : s.k === 'watch' && s.key ? s.key : EXTRA.has(s.k) ? `${m.id}:${s.k}` : `${m.id}:${m.stages.slice(0, i).filter((x) => !named(x)).length}`
+  return s.k === 'level' ? `l:${s.id}` : s.k === 'case' ? `case:${s.id}` : s.k === 'boss' ? 'l:boss' : s.k === 'watch' && s.key ? s.key : s.k === 'trace' ? `${m.id}:trace` : EXTRA.has(s.k) ? `${m.id}:${s.k}` : `${m.id}:${m.stages.slice(0, i).filter((x) => !named(x)).length}`
 }
-export const STAGE_NAME: Record<Stage['k'], string> = { recall: 'Warm-up', idea: 'Explore', world: 'Real world', level: 'Code', predict: 'Predict', watch: 'Investigate', build: 'Build', passport: 'Passport', case: 'Case', meet: 'Interview', plan: 'Plan', openrun: 'Test', present: 'Present', boss: 'Boss', reflect: 'Reflect' }
+export const STAGE_NAME: Record<Stage['k'], string> = { recall: 'Warm-up', trace: 'Step through', exit: 'Quick check', idea: 'Explore', world: 'Real world', level: 'Code', predict: 'Predict', watch: 'Investigate', build: 'Build', passport: 'Passport', case: 'Case', meet: 'Interview', plan: 'Plan', openrun: 'Test', present: 'Present', boss: 'Boss', reflect: 'Reflect' }
 
 export const PARTS = [
   { id: 'hub', name: 'Hub', job: 'Runs your program and tells every other part what to do.', ask: 'The robot needs something to run the program. Which part?' },

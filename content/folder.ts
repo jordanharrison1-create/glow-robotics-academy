@@ -1,6 +1,7 @@
 import type { Progress } from '../engine/progress.ts'
 import { CASES } from './cases.ts'
 import { courseOf, MEDALS } from './drive.ts'
+import { EXPERIMENTS, unpack } from './experiments.ts'
 import { findLevel } from './find.ts'
 import { moduleDone, modulesDone } from './game.ts'
 import { trial, GROUND_SITES } from './ground.ts'
@@ -55,6 +56,8 @@ export function evidence(p: Progress): Evidence[] {
     const g = trial(k), s = p.done[`ground:${k}`]
     if (g && s) add({ key: `proof.${k}`, t: s.t, title: `${g.title}: ${n} of ${GROUND_SITES} sites`, line: 'Tested one program in places it had never seen.', dims: ['learner', 'growth'], kind: 'proof', run: run(`g-${k}`), big: n >= 85 ? 8 : 4 })
   }
+  for (const e of EXPERIMENTS) { const n = p.folder[`exp:${e.id}`], s = p.done[`exp:${e.id}`]; if (n?.text && s) add({ key: `exp.${e.id}`, t: s.t, title: `Experiment: ${e.title}`, line: `${unpack(p.folder[`expd:${e.id}`]?.text).length} results. Finding: ${e.claims[e.best].toLowerCase()}.`, dims: ['learner', 'growth'], kind: 'proof', big: 7 }) }
+  if (p.done['inq:corridor']) add({ key: 'inquiry', t: p.done['inq:corridor'].t, title: 'The Inquiry', line: 'Worked out why a robot hit somebody, fixed it, and said what had to change.', dims: ['civic', 'learner', 'career'], kind: 'people', big: 9 })
   for (const { m, key } of stageOf('world')) if (p.done[key] && WORLD[m.id]) add({ key: `world.${m.id}`, t: p.done[key].t, title: WORLD[m.id].title, line: m.id === 'm11' ? 'Looked at where this could go after school.' : `Looked at the work of ${/^[aeiou]/i.test(WORLD[m.id].role) ? 'an' : 'a'} ${WORLD[m.id].role.toLowerCase()} and how people get into it.`, dims: ['career'], kind: 'world' })
   for (const { key } of stageOf('meet')) if (p.done[key]) add({ key: 'meet', t: p.done[key].t, title: 'Interviewed a user', line: 'Asked questions until the real need came out.', dims: ['civic'], kind: 'people', big: 3 })
   for (const { key } of stageOf('plan')) if (p.done[key] && p.plan) add({ key: 'plan', t: p.done[key].t, title: 'Designed a robot for a real need', line: p.plan.user ? `For: ${p.plan.user}` : 'A team project.', dims: ['civic', 'career'], kind: 'people', big: 9 })

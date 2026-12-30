@@ -1,3 +1,5 @@
+import { LADDER } from '../../content/ladder.ts'
+import { InquiryGuide } from '../student/Inquiry.tsx'
 import { lazy, useState, type ReactNode } from 'react'
 import { moduleDone } from '../../content/game.ts'
 import { sayDate } from '../../content/calendar.ts'
@@ -15,6 +17,7 @@ import { FilmSlot } from '../ui/unit.tsx'
 import { Answer, Player } from './Player.tsx'
 import { SignIn } from '../pages/SignIn.tsx'
 import { ClassPage, StudentPage } from './ClassPage.tsx'
+import { FixCard, Groups, starter } from './Quick.tsx'
 import { NewClass, planFor, Setup } from './Setup.tsx'
 import { currentModule, demoOn, isLive, part, stuckOn, suggest, useClass, useDemo } from './data.ts'
 const Print = lazy(() => import('./Print.tsx').then((m) => ({ default: m.Print })))
@@ -46,6 +49,8 @@ export function Teacher({ at }: { at: string }) {
     if (kind === 'answer' && findLevel(id)) return <Answer id={id} />
     if (kind === 'class') return <ClassPage />
     if (kind === 'student') return <StudentPage id={id} />
+    if (kind === 'inquiry') return <InquiryGuide />
+    if (kind === 'groups') return <Groups key={id} id={id} />
     if (kind === 'replay') return <Replay id={id} />
     if (kind === 'report') return <Report id={id} />
     if (kind === 'folder') return <StudentFolder id={id} />
@@ -88,7 +93,7 @@ function Today() {
   const l = LESSONS[m.n], due = cls && planFor(cls.settings)[m.n]?.date
   const stuck = list.map((s) => ({ s, on: stuckOn(s.p)[0] })).filter((x) => x.on)
   const done = list.filter((s) => moduleDone(s.p, m.id))
-  const tips = suggest(list, m)
+  const tips = suggest(list, m), first = starter(list, MODULES[m.n - 1])
   const start = async () => {
     if (cls && !demo && cls.settings.pace === 'together' && cls.settings.open < m.n) await updateClass(cls.id, { settings: { open: m.n } }).catch(() => null)
     go(`teacher-play-${m.id}`)
@@ -112,9 +117,10 @@ function Today() {
               {stuck.length ? <ul className="plain">{stuck.slice(0, 5).map(({ s, on }) => <li key={s.id}><a href={`#teacher-student-${s.id}`}>{s.name}</a><span className="mute">{on.title}, {on.n} tries</span></li>)}</ul> : <p className="mute">Nobody looks stuck.</p>}</>}
         </div>
       </div>
+      {first && <section className="sec"><h2>Start with this</h2><div className="two even"><FixCard m={first.m} n={`Before ${m.title}`} /><div className="card"><h3>Why</h3><p><b className="mono big-n">{first.r.n - first.r.right}</b> of {first.r.n} missed the quick check in {first.m.title}. Most of them think this: <b>{first.w.think.toLowerCase()}</b>.</p>{first.r.fixed > 0 && <p className="mute">{first.r.fixed} got it on a second go.</p>}<div className="row"><a className="btn main" href={`#teacher-groups-${first.m.id}`}><Icon id="users" size={18} />Groups for this class</a></div></div></div></section>}
       {tips.length > 0 && <section className="sec"><h2>Worth doing next</h2><div className="cards">{tips.map((t) => <div key={t.text} className="card"><p>{t.text}</p><a className="btn sm" style={{ justifySelf: 'start' }} href={t.href}>{t.link}</a></div>)}</div></section>}
       <section className="sec quick">
-        {([['year', 'folder', 'End of the year', 'Folders, interview sheets, reports and a helper for your school\'s credits'], ['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
+        {([['inquiry', 'users', 'The Inquiry', 'A robot hit somebody. Five roles, one hearing and a fix, in one class'], ['year', 'folder', 'End of the year', 'Folders, interview sheets, reports and a helper for your school\'s credits'], ['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
         <a data-rise href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
       </section>
       <section className="sec"><div className="sec-head"><h2>From us to you</h2></div><FilmSlot id="teachers" wide /></section>
@@ -130,6 +136,10 @@ function Lessons() {
   return <div className="wrap"><h1>Lessons</h1><p className="mute" style={{ margin: '8px 0 20px', maxWidth: '62ch' }}>Twelve classes of 40 minutes. Nothing to prepare and no coding knowledge needed. With only 10 weeks, teach 1 with 2, and 11 with 12.</p><LessonList pupils={pupils ?? []} /></div>
 }
 
+function Ladder({ id }: { id: string }) {
+  const r = LADDER[id]
+  return <div className="rungs"><div><b>If they are stuck</b><ul>{r.support.map((x) => <li key={x}>{x}</li>)}</ul></div><div className="now"><b>Everybody, by the end</b><p>{r.core}</p></div><div><b>If they are flying</b><ul>{r.stretch.map((x) => <li key={x}>{x}</li>)}</ul></div><div><b>For the {r.link.subject} teacher</b><p>{r.link.line}. {r.link.task}</p></div><p className="row"><a className="btn sm" href={`#handbook-${id}`}><Icon id="book" size={16} />One-page explanation</a></p></div>
+}
 function LessonPage({ id }: { id: string }) {
   const m = moduleById(id)!, l = lessonById(id)!
   return (
@@ -137,10 +147,11 @@ function LessonPage({ id }: { id: string }) {
       <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>40 minutes. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
       <div className="two even sec brief-row"><div className="card tone c-lime"><h2>If you only read one thing</h2><p>{l.brief}</p></div><div className="card"><h2>Short of time?</h2><p>{l.short}</p></div></div>
       <div className="two sec">
-        <div className="card">
+        <div className="stack"><div className="card">
           <h2>The 40 minutes</h2>
           <ul className="plan-line">{TIMES.map(([k, n, min]) => <li key={k}><b className="mono">{min} min</b><span><b>{n}</b><br />“{l[k].say}”</span></li>)}</ul>
         </div>
+        <div className="card"><h2>Help, and more</h2><Ladder id={id} /></div></div>
         <div className="stack">
           <div className="card"><h3>Three words to know</h3><dl className="words">{l.words.map(([w, d]) => <div key={w}><dt>{w}</dt><dd>{d}</dd></div>)}</dl></div>
           <div className="card"><h3>If something goes wrong</h3>{l.problems.map((p) => <details key={p.what}><summary>{p.what}</summary><p className="mute">{p.fix}</p></details>)}</div>

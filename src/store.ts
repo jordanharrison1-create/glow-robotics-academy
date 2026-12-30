@@ -172,7 +172,7 @@ export const saveNote = (k: string, text: string, a?: string) => change((p) => {
   return active({ ...p, folder: { ...p.folder, [k]: next } })
 })
 export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
-export const answerQuiz = (id: string, ok: boolean) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now() } } }))
+export const answerQuiz = (id: string, ok: boolean, more: { a?: number; c?: number } = {}) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now(), ...more } } }))
 export const saveDaily = (day: string, score: number) =>
   change((p) => (p.daily[day] !== undefined ? p : active(withXp({ ...p, daily: { ...p.daily, [day]: score } }, `daily:${day}`, Math.round(score / 20)), 'daily')))
 export const patchProgress = (f: Partial<Progress>) => change((p) => active({ ...p, ...f }))
