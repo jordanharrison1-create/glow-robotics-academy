@@ -53,6 +53,7 @@ const GREENS = ['#51643f', '#5f7547', '#6f8650', '#82985c', '#94a768']
 /** Name: colour, roughness, metalness. */
 export const PAINT: Record<string, [string, number, number?, object?]> = {
   c0: ['#a5463a', 0.6, 0.1], c1: ['#4d6f82', 0.6, 0.1], c2: ['#e0a526', 0.6, 0.1], c3: ['#353a42', 0.6, 0.1], c4: ['#dfe0de', 0.6, 0.1],
+  auto0: ['#8e2f27', 0.22, 0.35], auto1: ['#33566b', 0.22, 0.4], auto2: ['#2b2f35', 0.2, 0.5], auto3: ['#c9ccce', 0.24, 0.5],
   core: ['#3f4f33', 1], leaf: ['#667653', 1], leaf2: ['#7f9655', 1], soil: ['#594838', 1], hay: ['#b9a578', 1], hay2: ['#a59266', 1], barn: ['#6d5148', 0.9], barn2: ['#5d443c', 0.9], roof: ['#43474c', 0.7, 0.2], white: ['#eeeeeb', 0.6], pane: ['#d3dfe3', 0.2, 0.1, { transparent: true, opacity: 0.5 }],
   sheet: ['#f4f5f4', 0.85], blanket: ['#7d95a0', 0.95], blanket2: ['#a3abad', 0.95], rail: ['#b6babd', 0.3, 0.7], unit: ['#d9dcdc', 0.6], unit2: ['#8d959b', 0.55], top: ['#f0f0ee', 0.5], curtain: ['#b9c6c9', 0.95], door: ['#8c9297', 0.7],
   render: ['#e6dfd2', 0.95], slab2: ['#bdbfbf', 0.95], window: ['#3f4c56', 0.12, 0.4], sky: ['#dfe9ee', 0.4, 0, { emissive: '#dfe9ee', emissiveIntensity: 0.6 }], lit2: ['#f3dfb4', 0.4, 0, { emissive: '#f0c987', emissiveIntensity: 0.6 }],

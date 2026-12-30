@@ -6,7 +6,7 @@ import type { SiteKind } from '../../engine/types.ts'
 
 export type Side = 'back' | 'front' | 'left' | 'right'
 /** Rooms that get tall painted walls and a ceiling. */
-export const ROOMS: Partial<Record<SiteKind, number>> = { warehouse: 2.9, factory: 2.7, home: 2.1, hospital: 2.1 }
+export const ROOMS: Partial<Record<SiteKind, number>> = { warehouse: 2.9, factory: 3.9, home: 2.1, hospital: 2.1 }
 
 function paper(w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
   const c = document.createElement('canvas')

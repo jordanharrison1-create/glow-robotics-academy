@@ -102,7 +102,7 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
     for (let i = 0; i < n; i++) { const xx = x - w / 2 + ((i + 0.5) * w) / n; b.box('unitD', w / n - 0.03, h * 0.66, 0.02, xx, h * 0.45, z + d / 2 - 0.004); b.box('rail', 0.2, 0.016, 0.03, xx, h * 0.72, z + d / 2 + 0.014) }
     b.box('rubC', w, 0.08, d * 0.8, x, 0.04, z - 0.01)
   } else if (o.kind === 'car') {
-    const long = w > d, L = long ? w : d, S = long ? d : w, c = ['c0', 'c1', 'c3', 'c4'][Math.floor(R() * 4)]
+    const long = w > d, L = long ? w : d, S = long ? d : w, c = ['auto0', 'auto1', 'auto2', 'auto3'][Math.floor(R() * 4)]
     // Side view drawn as an outline, then given the width of the car
     const side = (m: string, pts: [number, number][], wide: number, bevel: number) => {
       const p = new T.Shape()
@@ -157,70 +157,6 @@ export function item(i: Item, mat: Mat): T.Group {
     put(c, box(s * 0.2, s * 0.81, s * 1.01, 0, s * 0.4, 0, 0.004))
   }
   return g
-}
-
-/** A person walking, or someone on a bike. They turn to face the way they go. */
-export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number, z: number) => void] {
-  const g = new T.Group(), h = o.tall * U, bike = o.name === 'cyclist'
-  const coat = mat(bike ? '#fcbf1a' : '#59646e'), leg = mat('#2c3037'), skin = mat('#c98f6b'), dark = mat('#1b222e'), pale = mat('#f3f5f8')
-  const mesh = (p: T.Object3D, m: T.Material, q: T.BufferGeometry) => { const k = new T.Mesh(q, m); k.castShadow = true; p.add(k); return k }
-  const top = new T.Group()
-  g.add(top)
-  const S = h / 1.85
-  mesh(top, coat, new T.CylinderGeometry(0.15 * S, 0.2 * S, 0.62 * S, 20).scale(1, 1, 0.7).translate(0, 1.16 * S, 0))
-  mesh(top, coat, new T.SphereGeometry(0.15 * S, 20, 10, 0, PI * 2, 0, PI / 2).scale(1.05, 0.5, 0.75).translate(0, 1.46 * S, 0))
-  mesh(top, skin, new T.CylinderGeometry(0.05 * S, 0.055 * S, 0.1 * S, 12).translate(0, 1.56 * S, 0))
-  mesh(top, skin, new T.SphereGeometry(0.105 * S, 20, 16).scale(0.88, 1.12, 0.95).translate(0, 1.7 * S, 0))
-  mesh(top, bike ? pale : dark, new T.SphereGeometry(0.115 * S, 20, 12, 0, PI * 2, 0, PI * 0.52).scale(0.92, 1.08, 1.02).translate(0, 1.725 * S, 0.012 * S))
-  if (!bike) mesh(top, dark, new RoundedBoxGeometry(0.24 * S, 0.34 * S, 0.12 * S, 2, 0.04).translate(0, 1.24 * S, 0.17 * S))
-  const limb = (x: number, y: number, len: number, r: number, m: T.Material, end: T.Material) => {
-    const k = new T.Group()
-    k.position.set(x * S, y * S, 0)
-    mesh(k, m, new T.CylinderGeometry(r * S, r * 0.72 * S, len * S, 12).translate(0, (-len / 2) * S, 0))
-    mesh(k, end, end === dark ? new RoundedBoxGeometry(0.09 * S, 0.07 * S, 0.2 * S, 2, 0.025 * S).translate(0, -len * S, -0.045 * S) : new T.SphereGeometry(r * 0.85 * S, 10, 8).translate(0, -len * S, 0))
-    g.add(k)
-    return k
-  }
-  const legs = [-1, 1].map((i) => limb(i * 0.085, 0.9, 0.86, 0.075, leg, dark)), arms = [-1, 1].map((i) => limb(i * 0.2, 1.44, 0.52, 0.05, coat, skin))
-  const wheels: T.Object3D[] = []
-  if (bike) {
-    for (const e of [-1, 1]) {
-      const w = new T.Group()
-      w.position.set(0, 0.32 * S, e * 0.42 * S)
-      mesh(w, dark, new T.TorusGeometry(0.29 * S, 0.026 * S, 8, 36).rotateY(PI / 2))
-      mesh(w, pale, mergeGeometries([0, 1, 2, 3].map((k) => new T.BoxGeometry(0.008, 0.56 * S, 0.008).rotateX((k * PI) / 4))))
-      g.add(w)
-      wheels.push(w)
-    }
-    const bar = (a: [number, number], b: [number, number]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); mesh(g, mat('#3a3f46'), new T.CylinderGeometry(0.02 * S, 0.02 * S, L * S, 8).rotateX(Math.atan2(b[0] - a[0], b[1] - a[1])).translate(0, ((a[1] + b[1]) / 2) * S, ((a[0] + b[0]) / 2) * S)) }
-    bar([0.42, 0.32], [0.18, 0.78]); bar([-0.42, 0.32], [-0.3, 0.92]); bar([0.18, 0.78], [-0.3, 0.8]); bar([0.05, 0.34], [0.2, 0.8]); bar([0.05, 0.34], [-0.32, 0.78]); bar([0.05, 0.34], [0.42, 0.32])
-    mesh(g, dark, new T.BoxGeometry(0.4 * S, 0.03 * S, 0.03 * S).translate(0, 0.95 * S, -0.3 * S))
-    mesh(g, dark, new RoundedBoxGeometry(0.1 * S, 0.04 * S, 0.2 * S, 2, 0.015).translate(0, 0.84 * S, 0.18 * S))
-    top.rotation.x = -0.32
-    top.position.set(0, -0.06 * S, 0.32 * S)
-    arms.forEach((a) => { a.position.z = -0.12 * S; a.position.y = 1.3 * S; a.rotation.x = 0.75 })
-    legs.forEach((l) => (l.position.z = 0.14 * S))
-  }
-  let lx = NaN, lz = 0, p = 0, amp = 0, face = o.move && o.move.dx > 0 ? -PI / 2 : PI / 2
-  return [g, (dt, x, z) => {
-    if (Number.isNaN(lx)) { lx = x; lz = z }
-    const dx = x - lx, dz = z - lz, d = Math.hypot(dx, dz)
-    lx = x
-    lz = z
-    g.position.set(x, 0, z)
-    const go = d > 0.0005 && d < 1
-    if (go) face = Math.atan2(-dx, -dz)
-    let turn = face - g.rotation.y
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn))
-    g.rotation.y += turn * Math.min(1, dt * 9)
-    p += d * (bike ? 2.2 : 4.4)
-    amp += ((go ? 1 : 0) - amp) * Math.min(1, dt * 8)
-    if (bike) { legs.forEach((l, i) => (l.rotation.x = 0.35 + Math.sin(p * 2 + i * PI) * 0.35)); wheels.forEach((w) => (w.rotation.x -= d / 0.3)) } else {
-      legs.forEach((l, i) => (l.rotation.x = Math.sin(p + i * PI) * 0.52 * amp))
-      arms.forEach((l, i) => { l.rotation.x = Math.sin(p + (1 - i) * PI) * 0.42 * amp; l.rotation.z = (i ? 1 : -1) * 0.07 })
-      g.position.y = Math.abs(Math.cos(p)) * 0.02 * amp
-    }
-  }]
 }
 
 const tree = ({ b, R }: Set, x: number, z: number, k: number) => {

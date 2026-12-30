@@ -15,7 +15,7 @@ export function skinOf(k: string): Skin {
   if (/^(c\d$|hull|crane|warn|edge|stripe|tub)/.test(k)) return 'paint'
   if (/^(wall|cap|rub|slab|coping|tar|slab2|render|roof|pot|soil)/.test(k)) return 'stone'
   if (/^(sofa|curt|cushion|blanket|sheet|hay)/.test(k)) return 'cloth'
-  if (/^(lit|cool|pane|sky|window|far|white|hedge|leaf|core)/.test(k)) return 'none'
+  if (/^(lit|cool|pane|auto|sky|window|far|white|hedge|leaf|core)/.test(k)) return 'none'
   return 'grain'
 }
 
@@ -71,7 +71,7 @@ export function skin<M extends T.Material>(mat: M, what: Skin, fine: boolean): M
 const SHADE = [
   'sT=.9+sB.r*.2+(sF.g-.5)*.05; sH=sF.r;',
   // Cardboard: faint ridges, softer in patches
-  'sT=.86+sB.r*.24+(sF.b-.5)*.1+(sF.g-.5)*.05; sH=sF.b;',
+  'sT=.86+sB.r*.24+(sF.b-.5)*.035+(sF.g-.5)*.05; sH=sF.b*.4;',
   // Brick in courses, each a slightly different fired colour
   `vec2 q=sU/vec2(.2,.068); float row=floor(q.y); q.x+=mod(row,2.)*.5; vec2 id=vec2(floor(q.x),row), f=fract(q);
    vec2 w=fwidth(q); float m=smoothstep(0.,.05+w.x,min(f.x,1.-f.x))*smoothstep(0.,.14+w.y,min(f.y,1.-f.y));
@@ -82,8 +82,8 @@ const SHADE = [
   // Metal: brushed, with dull patches
   'float g=texture2D(grit,vec2(sU.x*.5,sU.y*3.2)).b; sT=.88+sB.r*.16+(g-.5)*.1; sH=.5;',
   // Painted steel: rain marks that run down, and chips low on the side
-  `float g=texture2D(grit,vec2(sU.x*1.9,sU.y*.16)).b, chip=smoothstep(.7,.76,sF.r+(.16-min(sP.y,.32))*.3)*step(sA.y,.6);
-   sT=(.86+sB.r*.14+(g-.5)*(sA.y<.6?.26:.04))*(1.-chip*mix(.42,.13,smoothstep(.25,.6,diffuseColor.g))); sH=1.-chip;`,
+  `float g=texture2D(grit,vec2(sU.x*5.3,sU.y*.12)).b, chip=smoothstep(.74,.79,texture2D(grit,sU*4.1).r+(.14-min(sP.y,.3))*.32)*step(sA.y,.6)*smoothstep(.12,.3,sF.g);
+   sT=.88+sB.r*.15+(sA.y<.6?(smoothstep(.55,.9,g)*-.11):(sF.r-.5)*.08); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.075,.04),chip*.75); sH=1.-chip;`,
   // Concrete, plaster and rock
   'sT=.8+sB.r*.3+(sF.r-.5)*.22+(sF.g-.5)*.09; sH=sF.r*.7+sF.g*.3;',
   'sT=.86+sB.r*.18+(sF.g-.5)*.12; sH=sF.g;',

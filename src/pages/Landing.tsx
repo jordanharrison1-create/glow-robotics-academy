@@ -14,6 +14,7 @@ const IdeaBench = lazy(() => import('../student/Explore.tsx').then((m) => ({ def
 const Workshop = lazy(() => import('../student/Workshop.tsx').then((m) => ({ default: m.Workshop })))
 const Reel = lazy(() => import('./Reel.tsx').then((m) => ({ default: m.Reel })))
 const PLACES: [SiteKind, string][] = [['wind', 'Inspect a turbine from the air'], ['plant', 'Climb, crouch and patrol'], ['factory', 'Sort and stack without a mistake'], ['home', 'Fetch the right box for someone'], ['street', 'Cross when nobody is in the way'], ['hospital', 'Bring medicine to the right bed'], ['port', 'Line up under the crane'], ['farm', 'Walk the rows, find the dry patch'], ['warehouse', 'Deliver a crate and stop in time'], ['garden', 'Mow a lawn round a pool'], ['rescue', 'Search a building nobody can enter'], ['track', 'Prove it before it goes out']]
+const GAMES: [string, string, string, string][] = [['game-street', '#drive-courier', 'Streets that move', 'People, bikes and traffic, and none of them wait'], ['game-night', '#drive-rover:night', 'After dark, in the rain', 'Run the same course at night, in the wet or mirrored'], ['game-dog', '#drive-dog', 'Hand over to your code', 'Write rules for a co-pilot, then see who drives better']]
 const TY = [['Personal growth', 'Students fail safely, fix it and see their own progress.'], ['Being a learner', 'They set goals, look back at them and build a folder for the end of the year.'], ['Civic and community engagement', 'The final project starts with somebody else\'s problem.'], ['Career exploration', 'Every module shows who does this work and how they got there.']]
 
 /** Loads its content only when it is about to be seen. */
@@ -68,11 +69,12 @@ export function Landing() {
         <Head n="07" kicker="By hand" title="Take the controls">All nine robots drive the way their machines would. Set a time, then let the Academy write the code for the drive you just did, and try to beat yourself with it.</Head>
         <div className="duo"><a className="drive-band" data-rise href="#drive-rover"><img src={asset('art/drive.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>9 robots</b><i>/</i>No account needed</p><h2>Test Drive</h2><p>Twelve gates on the quay. Lift off before the corners.</p><span className="btn go"><Icon id="wheel" size={18} />Drive now</span></div></a>
           <a className="ground-band" data-rise href="#ground"><span className="dots" aria-hidden="true">{Array.from({ length: 100 }, (_, i) => <i key={i} className={[13, 37, 38, 62, 91].includes(i) ? 'n' : ''} />)}</span><p className="kick mono"><b>100 sites</b><i>/</i>Never the same twice</p><h2>Proving Ground</h2><p>One good run could be luck. Send a program to a hundred new places and find out.</p></a></div>
+        <div className="reel games3">{GAMES.map(([f, h, t, l]) => <a key={f} href={h}><img src={asset(`art/${f}.webp`)} alt="" loading="lazy" /><span className="u-txt"><b>{t}</b><span>{l}</span><Icon id="arrow" size={22} /></span></a>)}</div>
       </div></section>
 
       <section className="band alt"><div className="wrap">
         <Head n="08" kicker="Debugging" title="Went wrong? Wind it back.">Any run that fails can be dragged back to the second it went wrong. The robot, the readings and the block that was running all go back with it.</Head>
-        <a className="shot-wide" data-rise href="#case-c9"><img src={asset('art/ui-rewind.webp')} alt="The robotic quadruped stopped in front of a low pipe, with a slider for moving through the run" loading="lazy" /><span className="btn main slant">Solve a case<Icon id="arrow" size={22} /></span></a>
+        <a className="shot-wide" data-rise href="#case-c13"><img src={asset('art/ui-rewind.webp')} alt="The delivery robot about to meet someone crossing the road, with a slider for moving through the run" loading="lazy" /><span className="btn main slant">Solve a case<Icon id="arrow" size={22} /></span></a>
       </div></section>
 
       <section className="band jy-band"><div className="wrap">

@@ -16,7 +16,8 @@ import { crown, cutaway, seeThrough, skin, skinOf } from './surface.ts'
 import { Batch, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
 import { makeFamily, STAND } from './family.ts'
-import { item, moving } from './places.ts'
+import { moving } from './people.ts'
+import { item } from './places.ts'
 import { obstacle, surround, type Set as Dress } from './dress.ts'
 import { Particles, type Burst } from './fx.ts'
 import { markersFor, plants, water as ripple, type Marker, type Mover } from './life.ts'
@@ -528,7 +529,7 @@ export class World {
 
     this.solids = s.obstacles
     this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
-    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7) => this.mat(low, c, r)); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
+    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
     // Driven courses are seen from low down and from every side, so the place carries on past the barriers
     if (s.rail && (s.kind === 'port' || s.kind === 'street')) {
       const port = s.kind === 'port', step = port ? 2.7 : 2.1

@@ -13,5 +13,5 @@ const p={...w.pose,x:+x,y:+y,h:+h,z:+(z||0),d:60};w.setPose(p);if(q.has('sun')||
 w.markers.forEach((m:any)=>m.mesh.visible=false);w.trail.visible=false;if(w.drop)w.drop.visible=false;w.fx.clear()
 const px=w.px(+x),pz=w.pz(+y),r=(+a*Math.PI)/180
 w.aim=()=>{w.lookTo.set(px+(+(sh||0)),+ly,pz);w.eyeTo.set(px+(+(sh||0))+Math.sin(r)*+d,+up,pz+Math.cos(r)*+d);w.scene.fog.near=14;w.scene.fog.far=34}
-for(let i=0;i<4;i++){w.render(performance.now()+i*90)};w.eye.copy(w.eyeTo);w.look.copy(w.lookTo);w.render(performance.now()+4000);w.beam.visible=q.has('beam');w.renderer.render(w.scene,w.camera)}
+for(let i=0;i<4;i++){w.render(performance.now()+i*90)};w.eye.copy(w.eyeTo);w.look.copy(w.lookTo);w.render(performance.now()+4000);w.beam.visible=q.has('beam');w.paint()}
 document.title='done'

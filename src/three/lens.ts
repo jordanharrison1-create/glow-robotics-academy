@@ -30,7 +30,7 @@ export class Lens {
     this.up = make({ map: { value: null }, px: { value: new T.Vector2() } }, `varying vec2 v; uniform sampler2D map; uniform vec2 px;
       vec3 s(float x,float y){ return texture2D(map,v+px*vec2(x,y)).rgb; }
       void main(){ gl_FragColor=vec4((s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.)+2.*(s(0.,-1.)+s(-1.,0.)+s(1.,0.)+s(0.,1.))+4.*s(0.,0.))/16.,1.); }`, { blending: T.AdditiveBlending, transparent: true })
-    this.out = make({ map: { value: null }, glow: { value: null }, power: { value: night ? 0.5 : 0.32 }, edge: { value: night ? 0.42 : 0.24 }, shape: { value: 1 } }, `varying vec2 v; uniform sampler2D map,glow; uniform float power,edge,shape;
+    this.out = make({ map: { value: null }, glow: { value: null }, power: { value: night ? 0.38 : 0.32 }, edge: { value: night ? 0.42 : 0.24 }, shape: { value: 1 } }, `varying vec2 v; uniform sampler2D map,glow; uniform float power,edge,shape;
       void main(){
         vec3 c=texture2D(map,v).rgb+texture2D(glow,v).rgb*power;
         float l=dot(c,vec3(.2126,.7152,.0722));
