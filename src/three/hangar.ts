@@ -25,7 +25,7 @@ const SHOW: Record<RobotKind, [number, (t: number) => Partial<Act>]> = {
   cleaner: [6, (t) => ({ v: 20, w: 30 * Math.sin(t) })],
 }
 /** Size on screen: how far back the camera stands and where it looks. */
-const VIEW: Record<RobotKind, [number, number, number]> = { rover: [2, 0.17, 1], drone: [2.5, 0.36, 1], dog: [3, 0.36, 1], humanoid: [5.6, 0.92, 1.15], arm: [9.6, 1.4, 2.2], courier: [3, 0.42, 1], cleaner: [2, 0.1, 1], mower: [2.1, 0.17, 1], worker: [6.1, 1.0, 1.15] }
+const VIEW: Record<RobotKind, [number, number, number]> = { rover: [2, 0.17, 1], drone: [2.5, 0.36, 1], dog: [3, 0.36, 1], humanoid: [5.6, 0.92, 1.15], arm: [11.4, 1.4, 2.2], courier: [3, 0.42, 1], cleaner: [2, 0.1, 1], mower: [2.1, 0.17, 1], worker: [6.1, 1.0, 1.15] }
 
 export class Hangar {
   private renderer: T.WebGLRenderer

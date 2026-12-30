@@ -26,7 +26,8 @@ Set by the owner on 29 December 2026, from their own robot artwork, working draw
 - `public/art/unit`, `draw` and `bust*` are the owner's images, cut out of their sheets. Originals are kept with the project files, not here.
 - `m0` to `m11`, places, `part-*`, `team` and `studio` are pictures of our own 3D scenes. `scripts/pictures` has the pages and the camera list that made them: run `npm run dev`, then `bash scripts/pictures/covers.sh 2`.
 - `ui-*` and `role-*` are screenshots of the site. Take new ones when those screens change.
-- The nine 3D robots are in `src/three/units.ts`, built to match the owner's drawings. Places are in `places.ts` and `dress.ts`.
+- The nine 3D robots are built to match the owner's pictures: `rolling.ts` (rover, courier, mower, cleaner), `field.ts` (drone, dog), `robotarm.ts`, `exo.ts` (factory humanoid) and `home.ts` (home humanoid). `figure.ts` holds the shared tools for making parts, and `skin.ts` the surfaces: panel lines, bolts, wear and decals are drawn in code, so there is nothing to download. In a part, `trim` is the colour a student can repaint and `solid` never changes.
+- Places are in `places.ts` and `dress.ts`, people in `people.ts`, sky and distance in `sky.ts`. `lens.ts` adds glow, vignette and grading, on high quality only. Low quality drops small parts and uses lighter surfaces. `levelNow()` in `store.ts` is the only place that decides the quality.
 
 ### Recordings by Jordan and Chris
 `content/videos.ts` lists all 18, and `docs/SHOT_LIST.md` has an outline for each. Put the file in `public/video` and set `src`. Until then the page shows a labelled frame.
@@ -151,7 +152,13 @@ Seven robots, all our own designs: rover, quadcopter, robot dog, factory arm, hu
 
 ## Opening scene
 
-The front page (`src/pages/Spin.tsx`) plays 48 ready-made frames of the rover coming apart, then the other six robots come in for a team picture. Fresh robot artwork goes through `scripts/art3d/feather.py` once, so shadows fade out instead of stopping at the edge.
+`src/pages/HeroRobot.tsx` and `src/three/draft.ts`: the factory humanoid is a working drawing, notes and measurements come and go, then the real parts fly in one at a time in a random order until it wakes. With motion off or no 3D it is a still picture. `ink.ts` holds the drawing materials, shared with the workshop.
+
+## The workshop
+
+`src/student/Workshop.tsx` with `src/three/inspect.ts`, on every robot's page and on the front page. A slider takes the robot apart, a tap names a part and says what it does, and Real or Drawing sweeps across it. `insides.ts` adds batteries and boards. Names and jobs are in `content/parts.ts`: a new part in a robot needs an entry there, and `tests/parts.test.ts` fails without one. Find the Part asks three by name and three by job, and saves stars under `parts:<kind>`. The part list gives the same game without 3D or a pointer.
+
+Every 3D view below the first screen loads only when it is near (`src/ui/Near.tsx`). Two at once froze the robot pages for about four seconds on a slow machine.
 
 ## Rewind
 
