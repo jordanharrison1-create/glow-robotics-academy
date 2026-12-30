@@ -10,7 +10,7 @@ export type Me =
   | { user: { kind: 'teacher'; id: string; name: string; email: string | null; status: 'pending' | 'approved' | 'denied'; admin: boolean; school: string | null } }
   | { user: { kind: 'student'; id: string; name: string; classId: string }; class: { name: string; settings: ClassSettings }; comeback: string; family: string | null; nudge: { text: string; t: number } | null }
   | { user: { kind: 'family' } }
-export type Kid = { id: string; name: string; class: string; done: string[]; rank: string; badges: string[]; drives: { kind: string; time: number }[]; start: string; days: number[] }
+export type Kid = { id: string; name: string; class: string; done: string[]; rank: string; badges: string[]; grades?: Record<string, number>; drives: { kind: string; time: number }[]; start: string; days: number[] }
 export type RosterEntry = { id: string; name: string; comeback: string; family: string | null; account: boolean; lastSeen: number | null; state: unknown }
 export type LeagueRow = { id: string; who: number; name: string; time: number; blocks: number; bumps: number; me: boolean; reacts: Record<string, number>; mine: string | null }
 export type Backend = { status: 'checking' | 'demo' | 'online' | 'offline'; config: { google: boolean; microsoft: boolean; devLogin: boolean } | null; me: Me | null; classes: ClassInfo[]; activeClass: string | null; saved: boolean }

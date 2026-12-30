@@ -1,7 +1,5 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { BADGES } from '../content/game.ts'
 import { parsePython } from '../engine/python.ts'
 import { toPython } from '../engine/python.ts'
 import { moveTo } from '../src/editor/ops.ts'
@@ -19,9 +17,4 @@ test('a loop cannot be dropped inside itself, and nothing is ever lost', () => {
   assert.equal(moveTo(p, loop.id, { at: 'in', id: loop.id }), p)
   assert.equal(moveTo(p, loop.id, { at: 'after', id: loop.body[0].id }), p)
   assert.equal(moveTo(p, p.main[0].id, { at: 'after', id: p.main[0].id }), p)
-})
-test('every badge has a sign of its own', () => {
-  const src = readFileSync(new URL('../src/ui/ui.tsx', import.meta.url), 'utf8'), map = src.slice(src.indexOf('const EMBLEM'), src.indexOf('const RARE')), signs = BADGES.map((b) => map.match(new RegExp(`'?${b.id}'?: '(\\w+)'`))?.[1])
-  BADGES.forEach((b, i) => assert.ok(signs[i], b.id))
-  assert.equal(new Set(signs).size, signs.length)
 })

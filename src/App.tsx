@@ -15,7 +15,7 @@ import { Icon } from './ui/icons.tsx'
 import { listenLive, liveNow } from './api/live.ts'
 import { CountUp } from './ui/CountUp.tsx'
 import { flyXp } from './ui/motion.ts'
-import { By, Logo, Toasts } from './ui/ui.tsx'
+import { By, Logo, Shield, Toasts } from './ui/ui.tsx'
 
 // The first download holds only the home pages. The editor, the 3D robot and the teacher side each
 // load when someone opens them.
@@ -179,7 +179,7 @@ function Level() {
   const was = useRef(xp)
   const [bump, setBump] = useState(0)
   useEffect(() => { const d = xp - was.current; was.current = xp; if (d > 0 && d < 400) { flyXp(d); const t = setTimeout(() => setBump((n) => n + 1), 1350); return () => clearTimeout(t) } }, [xp])
-  return <a className="lv" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP${s ? `, ${s} day streak` : ''}`}>{s > 1 && <><Icon id="flame" size={18} />{s}</>}<Icon id="bolt" size={18} /><span key={bump} className={bump ? 'xp-n bump' : 'xp-n'}><CountUp to={xp} ms={1500} /></span></a>
+  return <a className="lv" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP${s ? `, ${s} day streak` : ''}`}>{s > 1 && <><Icon id="flame" size={18} />{s}</>}<Shield n={r.level} size={34} /><span key={bump} className={bump ? 'xp-n bump' : 'xp-n'}><CountUp to={xp} ms={1500} /></span></a>
 }
 function Foot() {
   return (

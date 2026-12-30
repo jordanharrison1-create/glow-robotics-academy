@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { moduleDone, XP } from '../../content/game.ts'
+import { BADGES, gradeName, gradeOf, lookOf, moduleDone, XP } from '../../content/game.ts'
 import { level, programOf } from '../../content/levels.ts'
 import { MODULES, PARTS, stageKey, STAGE_NAME, type Module, type PartId, type Question, type Stage } from '../../content/modules.ts'
 import { toPython } from '../../engine/python.ts'
@@ -188,11 +188,12 @@ function Finish({ m }: { m: Module }) {
   const full = moduleDone(p, m.id)
   const left = m.stages.map((_, i) => i).filter((i) => !p.done[stageKey(m, i)])
   const nextM = MODULES[m.n + 1]
+  const bdg = BADGES.find((b) => b.id === m.badge.id)!, grade = gradeOf(bdg, p)
   const stars = m.stages.reduce((a, s) => a + (s.k === 'level' ? (p.done[`l:${s.id}`]?.stars ?? 0) : 0), 0), max = m.stages.filter((s) => s.k === 'level').length * 3
   useEffect(() => { document.querySelector('main')?.scrollTo?.(0, 0) }, [])
   return (
     <div className={cx('flood end', `c-${toneOf(m.n)}`)}>{full && <img src={asset(`art/${m.id}.webp`)} alt="" className="end-art" />}<div className="wrap narrow intro">
-      <div className="row won-medal"><Medal id={m.badge.id} size={148} off={!full} /><div><p className="note">{full ? 'Badge earned' : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{m.badge.line}</p></div></div>
+      <div className="row won-medal"><Medal id={m.badge.id} size={176} look={lookOf(bdg, grade)} off={!full} /><div><p className="note">{full ? `${gradeName(bdg, grade)} badge` : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{full && bdg.tiers[grade] ? `For ${gradeName(bdg, grade + 1).toLowerCase()}: ${bdg.tiers[grade].line[0].toLowerCase()}${bdg.tiers[grade].line.slice(1)}. You have ${bdg.tiers[grade].got(p)} of ${bdg.tiers[grade].need} stars.` : m.badge.line}</p></div></div>
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
       {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}

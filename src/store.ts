@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { cleanProgress, emptyProgress, type Best, type Progress } from '../engine/progress.ts'
 import { countBlocks } from '../engine/program.ts'
 import type { Program } from '../engine/types.ts'
-import { BADGES, dayKey, FINISHES, ROBOT_PARTS, questsFor, rankOf, streak, totalXp, XP } from '../content/game.ts'
+import { BADGES, dayKey, FINISHES, gradeName, gradeOf, lookOf, ROBOT_PARTS, questsFor, rankOf, streak, totalXp, XP } from '../content/game.ts'
 
 // Everything the student has done, kept on this device first. api/sync.ts copies it to the school's
 // server when there is one. Settings stay on the device and are never uploaded.
@@ -56,11 +56,11 @@ export const levelNow = (guess: () => 'low' | 'mid' | 'high') => { const q = set
 export const setSettings = (p: Partial<Settings>) => settings.set({ ...settings.get(), ...p })
 
 // ---------- celebrations and small messages ----------
-export type Toast = { id: number; title: string; line: string; kind: 'badge' | 'rank' | 'quest' | 'info' }
+export type Toast = { id: number; title: string; line: string; kind: 'badge' | 'rank' | 'quest' | 'info'; badge?: { id: string; look: 1 | 2 | 3 } }
 export const toasts = makeStore<Toast[]>([])
 let tid = 0
-export function toast(title: string, line = '', kind: Toast['kind'] = 'info') {
-  const t = { id: ++tid, title, line, kind }
+export function toast(title: string, line = '', kind: Toast['kind'] = 'info', badge?: Toast['badge']) {
+  const t: Toast = { id: ++tid, title, line, kind, badge }
   toasts.set([...toasts.get(), t].slice(-3))
   setTimeout(() => toasts.set(toasts.get().filter((x) => x.id !== t.id)), 5200)
 }
@@ -80,7 +80,7 @@ function change(f: (p: Progress) => Progress) {
     }
   }
   progress.set(b)
-  for (const x of BADGES) if (!x.have(a) && x.have(b)) toast(`Badge: ${x.name}`, x.line, 'badge')
+  for (const x of BADGES) { const was = gradeOf(x, a), now = gradeOf(x, b); if (now > was) toast(was ? `${x.name} is now ${gradeName(x, now).toLowerCase()}` : `Badge: ${x.name}`, x.tiers[now - 1].line, 'badge', { id: x.id, look: lookOf(x, now) }) }
   const r0 = rankOf(totalXp(a)), r1 = rankOf(totalXp(b))
   if (r1.level > r0.level) {
     const won = [...FINISHES, ...ROBOT_PARTS].filter((x) => x.rank > r0.level && x.rank <= r1.level).map((x) => x.name)

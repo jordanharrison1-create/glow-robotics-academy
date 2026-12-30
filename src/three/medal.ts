@@ -1,10 +1,10 @@
 import * as T from 'three'
+import { badge, drop, type Grade } from './badge.ts'
 import { studio } from './skin.ts'
 
-// A badge as an object: a machined plate with a bevel, the emblem cut into the front and the owner's rank and the
-// academy's name engraved on the back. It is thrown with a finger, keeps turning and settles with a face to you.
+// A badge in the hand: the same object its picture was taken from, with its name engraved on the back. It is thrown with
+// a finger, keeps turning and settles with a face to you.
 
-const OCT = [[34, 4], [86, 4], [116, 34], [116, 86], [86, 116], [34, 116], [4, 86], [4, 34]]
 const N = 512, S = N / 120
 type Face = (g: CanvasRenderingContext2D, what: 'colour' | 'height' | 'shine') => void
 const sheet = (f: Face, what: 'colour' | 'height' | 'shine') => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true })!; g.scale(S, S); g.lineCap = g.lineJoin = 'round'; f(g, what); return c }
@@ -19,57 +19,46 @@ function relief(c: HTMLCanvasElement) {
   return new T.CanvasTexture(c)
 }
 export type MedalView = { dispose(): void; turn(by: number): void }
-export function medal(box: HTMLElement, o: { emblem: string; rare: boolean; name: string; by: string }): MedalView {
+export function medal(box: HTMLElement, o: { id: string; look: Grade; name: string; by: string }): MedalView {
   const canvas = document.createElement('canvas'), r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   canvas.setAttribute('aria-hidden', 'true')
   r.toneMapping = T.NeutralToneMapping
   r.setPixelRatio(Math.min(2, devicePixelRatio))
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, 0.1, 20), env = studio(r), g = new T.Group()
+  r.shadowMap.enabled = true
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, 0.1, 20), env = studio(r), g = new T.Group(), body = badge(o.id, o.look)
   scene.environment = env
-  scene.environmentIntensity = o.rare ? 0.85 : 1.15
-  cam.position.z = 5.4
+  scene.environmentIntensity = 0.95
+  cam.position.z = 6.2
   const key = new T.DirectionalLight('#fff3dc', 2.4)
   key.position.set(-2, 3, 4)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.normalBias = 0.015
+  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6 })
+  body.traverse((m) => { if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = !(m.material as T.Material).transparent })
   scene.add(g, key)
-  const steel = o.rare ? '#2a2f36' : '#eceeef', ink = '#22262d', gold = '#fcbf1a'
-  const plate: Face = (c, w) => { c.fillStyle = w === 'height' ? '#999' : w === 'shine' ? '#4a4a4a' : steel; c.fillRect(0, 0, 120, 120); if (w !== 'height') for (let i = 0; i < 900; i++) { const y = Math.random() * 120, x = Math.random() * 120; c.strokeStyle = w === 'shine' ? `rgba(${Math.random() < 0.5 ? '30,30,30' : '150,150,150'},.12)` : `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.035)`; c.lineWidth = 0.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 14 + Math.random() * 40, y); c.stroke() } }
-  const edge: Face = (c, w) => { c.strokeStyle = w === 'height' ? '#333' : w === 'shine' ? '#999' : o.rare ? gold : '#7d838a'; c.lineWidth = 1.4; c.stroke(new Path2D('M37.5 12h45L108 37.500v45L82.500 108h-45L12 82.500v-45z')) }
-  const front: Face = (c, w) => {
-    plate(c, w); edge(c, w)
-    for (const [x, y] of [[25, 25], [95, 25], [25, 95], [95, 95]]) { c.fillStyle = w === 'height' ? '#eee' : w === 'shine' ? '#333' : '#b9bdc1'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.strokeStyle = w === 'height' ? '#222' : '#4b5159'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x - 2.2, y + 2.2); c.lineTo(x + 2.2, y - 2.2); c.stroke() }
-    c.fillStyle = w === 'height' ? '#3a3a3a' : w === 'shine' ? '#8c8c8c' : o.rare ? gold : ink; c.beginPath(); c.arc(60, 56, 31, 0, 7); c.fill()
-    c.strokeStyle = w === 'height' ? '#e0e0e0' : w === 'shine' ? '#3c3c3c' : o.rare ? '#8a6a12' : '#9aa0a6'; c.lineWidth = 1.2
-    for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12; c.beginPath(); c.moveTo(60 + Math.sin(a) * 27, 56 - Math.cos(a) * 27); c.lineTo(60 + Math.sin(a) * 29.8, 56 - Math.cos(a) * 29.8); c.stroke() }
-    c.save(); c.translate(37.2, 33.2); c.scale(1.9, 1.9); c.strokeStyle = w === 'height' ? '#fff' : w === 'shine' ? '#2c2c2c' : o.rare ? '#17191d' : gold; c.lineWidth = 1.9; c.stroke(new Path2D(o.emblem)); c.restore()
-    c.fillStyle = w === 'height' ? '#e6e6e6' : w === 'shine' ? '#2c2c2c' : gold; c.fill(new Path2D('M47 101l6-8h6l-6 8zM57 101l6-8h6l-6 8zM67 101l6-8h6l-6 8z'))
-  }
   const back: Face = (c, w) => {
-    plate(c, w); edge(c, w)
-    c.fillStyle = w === 'height' ? '#2a2a2a' : w === 'shine' ? '#aaa' : o.rare ? gold : '#3b4149'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    const words = o.name.toUpperCase().split(' '), rows: string[] = []
-    for (const q of words) if (rows.length && `${rows[rows.length - 1]} ${q}`.length <= 12) rows[rows.length - 1] += ` ${q}`; else rows.push(q)
-    const size = Math.min(12, 118 / Math.max(...rows.map((q) => q.length)))
+    c.fillStyle = w === 'height' ? '#999' : w === 'shine' ? '#5a5a5a' : ['#d8dcdf', '#f0bb4c', '#2f353c'][o.look - 1]; c.fillRect(0, 0, 120, 120)
+    if (w !== 'height') for (let i = 0; i < 900; i++) { const y = Math.random() * 120, x = Math.random() * 120; c.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},.05)`; c.lineWidth = 0.3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 14 + Math.random() * 40, y); c.stroke() }
+    c.strokeStyle = c.fillStyle = w === 'height' ? '#2a2a2a' : w === 'shine' ? '#aaa' : o.look === 3 ? '#fcbf1a' : '#2b3037'
+    c.lineWidth = 1.2; c.beginPath(); c.arc(60, 60, 55, 0, 7); c.stroke()
+    c.textAlign = 'center'; c.textBaseline = 'middle'
+    const rows: string[] = []
+    for (const q of o.name.toUpperCase().split(' ')) if (rows.length && `${rows[rows.length - 1]} ${q}`.length <= 12) rows[rows.length - 1] += ` ${q}`; else rows.push(q)
+    const size = Math.min(12, 112 / Math.max(...rows.map((q) => q.length)))
     c.font = `700 ${size}px Goldman, Barlow, sans-serif`
-    rows.forEach((q, i) => c.fillText(q, 60, 52 + (i - (rows.length - 1) / 2) * size * 1.15))
-    c.font = '600 5.4px Barlow, sans-serif'
-    c.fillText('ROBOTICS & CODING ACADEMY', 60, 22); c.fillText(o.by, 60, 92)
-    c.fillRect(48, 82, 24, 0.9)
+    rows.forEach((q, i) => c.fillText(q, 60, 57 + (i - (rows.length - 1) / 2) * size * 1.15))
+    c.font = '600 5px Barlow, sans-serif'
+    c.fillText('ROBOTICS & CODING', 60, 24); c.fillText('ACADEMY', 60, 30); c.fillText(o.by, 60, 96)
+    c.fillRect(48, 86, 24, 0.9)
   }
-  const face = (f: Face) => {
-    const map = new T.CanvasTexture(sheet(f, 'colour')), roughnessMap = new T.CanvasTexture(sheet(f, 'shine'))
-    map.colorSpace = T.SRGBColorSpace
-    map.anisotropy = roughnessMap.anisotropy = 8
-    return new T.MeshPhysicalMaterial({ map, roughnessMap, normalMap: relief(sheet(f, 'height')), normalScale: new T.Vector2(1.3, 1.3), roughness: 1, metalness: o.rare ? 0.75 : 0.9, clearcoat: 0.35, clearcoatRoughness: 0.2 })
-  }
-  const shape = new T.Shape(OCT.map(([x, y]) => new T.Vector2((x - 60) / 60, (60 - y) / 60)))
-  const body = new T.Mesh(new T.ExtrudeGeometry(shape, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 4 }).translate(0, 0, -0.05), new T.MeshStandardMaterial({ color: o.rare ? gold : '#c4c8cb', roughness: 0.2, metalness: 1 }))
-  const flat = new T.ShapeGeometry(shape), p = flat.attributes.position, uv = flat.attributes.uv
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2 + 0.5, p.getY(i) / 2 + 0.5)
-  const f = new T.Mesh(flat, face(front)), b = new T.Mesh(flat, face(back))
-  f.position.z = 0.0865
-  b.position.z = -0.0865
+  const map = new T.CanvasTexture(sheet(back, 'colour')), roughnessMap = new T.CanvasTexture(sheet(back, 'shine')), normalMap = relief(sheet(back, 'height'))
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = roughnessMap.anisotropy = 8
+  const b = new T.Mesh(new T.CircleGeometry(0.8, 64), new T.MeshPhysicalMaterial({ map, roughnessMap, normalMap, normalScale: new T.Vector2(1.3, 1.3), roughness: 1, metalness: 0.85, clearcoat: 0.35, clearcoatRoughness: 0.2 }))
+  b.position.z = -0.166
   b.rotation.y = Math.PI
-  g.add(body, f, b)
+  g.add(body, b)
   box.prepend(canvas)
 
   let ry = -9.6, rx = 0.5, vy = 13, vx = 0, down = false, lx = 0, ly = 0, lt = 0, raf = 0, last = performance.now(), idle = 0
@@ -112,8 +101,7 @@ export function medal(box: HTMLElement, o: { emblem: string; rare: boolean; name
     turn: (by) => { side = Math.abs(Math.round(ry / Math.PI)) % 2 ? 0 : Math.PI; vy += by * 9 },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect(); canvas.remove(); env.dispose()
-      for (const m of [f.material, b.material]) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose() }
-      body.geometry.dispose(); body.material.dispose(); flat.dispose(); r.dispose(); r.forceContextLoss()
+      map.dispose(); normalMap.dispose(); roughnessMap.dispose(); drop(g); r.dispose(); r.forceContextLoss()
     },
   }
 }

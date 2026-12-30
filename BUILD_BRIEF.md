@@ -255,3 +255,9 @@ Jordan, 30 December, 18:27: "Let's now work on everything else having the same g
 - **Checking**: `scripts/pictures/people.html` (the line-up), `props.html` (any thing), and `c.html?l=mid|high&t=...` for a place; it prints draws and triangles.
 - **Credits**: `public/art/world/CREDITS.txt`. Everything downloaded is CC0.
 
+## Ranks and badges (round twenty-six)
+
+- `src/three/badge.ts` builds every badge and rank shield as a 3D object: a frame (outline and enamel by family, metal by grade) and a small sculpted thing from `SUBJECTS`. The pictures in `public/art/badge` are taken of those objects, and `medal.ts` builds the same object live when a student opens a badge.
+- To add a badge: a line in `BADGES` (`content/game.ts`), a sculpture in `SUBJECTS`, its family in `src/three/families.ts` if it is not a course badge. Then, with `npx vite --port 5199` running: `node scripts/pictures/badges.cjs /tmp/shots id:0 id:1 id:2 id:3` and `python3 scripts/pictures/badges.py /tmp/shots public/art/badge`. Grade 0 is the drawing shown until it is won; ranks are `rank:1` and `rank:-1` for the drawing.
+- Grades: steel, gold, black. Each tier in `BADGES` has its own line, count and mark. Nothing is saved for a grade: it is worked out from the progress, like the badge itself. Badges with one tier are black from the start. A streak badge counts the best streak ever, so it is not lost.
+- `nearly()` finds the badges closest to being won; `opens()` says what a rank gives. Every rank from 2 to 10 opens a colour or a part.

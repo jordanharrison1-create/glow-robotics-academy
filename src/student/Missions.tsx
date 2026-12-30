@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BADGES, dayKey, moduleDone, modulesDone, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
+import { BADGES, dayKey, moduleDone, modulesDone, nearly, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
 import { CHECK, checkCount, endOpen } from '../../content/check.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import { MODULES, stageKey, type Module } from '../../content/modules.ts'
@@ -10,7 +10,7 @@ import { useProgress } from '../store.ts'
 import { FolderBand } from './FolderBand.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
-import { asset, Bar, cx, Hex, Medal, Ring, Segments } from '../ui/ui.tsx'
+import { asset, Bar, cx, Ring, Segments, Shield } from '../ui/ui.tsx'
 import { FilmSlot, UnitCards } from '../ui/unit.tsx'
 
 export const nextStage = (p: Progress, m: Module) => { const i = m.stages.findIndex((_, k) => !p.done[stageKey(m, k)]); return i < 0 ? 0 : i }
@@ -20,6 +20,7 @@ export function useOpenTo() {
 }
 // Counted by hand so this page doesn't load every job. tests/structure checks it.
 export const JOB_COUNT = 46
+import { Near } from './Near.tsx'
 export const CASE_COUNT = 14
 const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$)/.test(k)
 
@@ -32,12 +33,12 @@ export function Missions() {
   const counts = p.counts[day] ?? {}
   const st = streak(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
-  const got = BADGES.filter((b) => b.have(p)), quests = questsFor(day)
+  const got = BADGES.filter((b) => b.have(p)), quests = questsFor(day), near = nearly(p, 3)
   return (
     <div className="wrap deck">
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
       <a className="status" href="#portfolio">
-        <Hex tone="amber" size={64}>{r.level}</Hex>
+        <Shield n={r.level} size={84} />
         <span className="st-main"><span className="row spread"><b>{r.name}</b><span className="mono">{xp} XP{r.to ? ` of ${r.to}` : ''}</span></span><Segments part={r.part} /><small>{r.to ? `${r.to - xp} XP to ${rankOf(r.to).name}` : 'Top rank reached'}</small></span>
         <span className="st-stat"><Icon id="flame" size={22} /><b>{st}</b><small>day{st === 1 ? '' : 's'} in a row</small></span>
         <span className="st-stat"><Icon id="star" size={22} /><b>{got.length}</b><small>of {BADGES.length} badges</small></span>
@@ -62,8 +63,8 @@ export function Missions() {
           <ul className="quests">{quests.map((q) => { const n = Math.min(q.need, counts[q.count] ?? 0); return <li key={q.id} className={n >= q.need ? 'done' : ''}><Ring part={n / q.need} /><span>{q.text}</span><span className="mono">{n >= q.need ? 'Done' : `+${q.xp} XP`}</span></li> })}</ul>
         </div>
         <a className="card next-badges" href="#portfolio">
-          <h3>Next badges</h3>
-          <div>{BADGES.filter((b) => !b.have(p)).slice(0, 3).map((b) => <span key={b.id}><Medal id={b.id} size={76} off /><b>{b.name}</b><small>{b.line}</small></span>)}{got.length === BADGES.length && <p>You have every badge there is.</p>}</div>
+          <h3>Nearly there</h3>
+          {near.length ? <Near list={near} /> : <p>You have every badge there is, in every grade.</p>}
         </a>
         <FilmSlot id={(next ?? MODULES[11]).id} />
       </div>

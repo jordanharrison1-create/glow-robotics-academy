@@ -1,6 +1,6 @@
 import { findLevel } from '../../content/find.ts'
 import { useMemo, useState } from 'react'
-import { BADGES, FINISHES, moduleDone, modulesDone, rankOf, RANKS, ROBOT_PARTS, totalXp } from '../../content/game.ts'
+import { BADGES, FINISHES, gradeName, gradeOf, lookOf, moduleDone, nearly, modulesDone, rankOf, RANKS, ROBOT_PARTS, totalXp } from '../../content/game.ts'
 import { CASES } from '../../content/cases.ts'
 import { MODULES } from '../../content/modules.ts'
 import { parsePython } from '../../engine/python.ts'
@@ -12,17 +12,22 @@ import { ls, patchProgress, useProgress } from '../store.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { FilmSlot } from '../ui/unit.tsx'
-import { asset, Bar, By, Hex, Logo, Medal, MedalSheet, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
+import { asset, Bar, By, Logo, Medal, MedalSheet, RankCards, Shield, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { BenchView } from './BenchView.tsx'
 import { FolderBand } from './FolderBand.tsx'
 import { PlanCard } from './Project.tsx'
+import { Near } from './Near.tsx'
+import { familyOf, type Family } from '../three/families.ts'
+
+const SETS: [Family, string, string][] = [['course', 'The course', 'One for each module'], ['craft', 'Craft', 'How you work'], ['drive', 'Behind the wheel', 'Test Drive and the Arena'], ['lab', 'The lab', 'Testing and evidence']]
 export function Portfolio() {
   const p = useProgress((x) => x)
   const me = useBackend(student)
   const xp = totalXp(p), r = rankOf(xp)
   const [golden, setGolden] = useState<string | null>(null)
   const [medal, setMedal] = useState<(typeof BADGES)[number] | null>(null)
+  const near = nearly(p, 4).filter((x) => x.part > 0)
   const bests = Object.entries(p.best).filter(([id]) => findLevel(id)).sort((a, b) => b[1].stars - a[1].stars || b[1].t - a[1].t)
   const notes = MODULES.filter((m) => p.reflect[m.id])
   return (
@@ -32,16 +37,19 @@ export function Portfolio() {
       <div className="two" style={{ marginTop: 16 }}>
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">
-          <div className="row"><Hex tone="coral" size={62}>{r.level}</Hex><div className="grow"><h2>{r.name}</h2><small className="mono"><CountUp start={0} to={xp} /> XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
+          <div className="row"><Shield n={r.level} size={78} /><div className="grow"><h2>{r.name}</h2><small className="mono"><CountUp start={0} to={xp} /> XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
           <h3>Finish</h3><div className="picks">{FINISHES.map((f) => <button key={f.id} className="swatch" disabled={r.level < f.rank} aria-pressed={p.look.finish === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, finish: f.id, t: Date.now() } })}><i style={{ background: f.hex }} />{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
           <h3>Add-on</h3><div className="picks">{ROBOT_PARTS.map((f) => <button key={f.id} disabled={r.level < f.rank} aria-pressed={p.look.part === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, part: f.id, t: Date.now() } })}>{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
         </div>
       </div>
       <section className="sec trophies">
-        <div className="row spread"><h2>Achievements</h2><span className="mono">{BADGES.filter((b) => b.have(p)).length} of {BADGES.length} badges</span></div>
-        <ol className="ladder">{RANKS.map((x, k) => <li key={x} className={cx(k + 1 < r.level && 'got', k + 1 === r.level && 'here')}><b className="mono">{String(k + 1).padStart(2, '0')}</b>{x}</li>)}</ol>
-        <div className="badges">{BADGES.map((b) => { const h = b.have(p); return <button key={b.id} data-rise={h ? 'mint' : ''} onClick={() => setMedal(b)}><Medal id={b.id} off={!h} size={104} /><b>{b.name}</b><small>{b.line}</small>{!h && <span className="sr">Not earned yet</span>}</button> })}</div>
-        {medal && <MedalSheet b={medal} have={medal.have(p)} onClose={() => setMedal(null)} />}
+        <div className="row spread"><h2>Ranks</h2><span className="mono">{r.to ? `${r.to - xp} XP to ${RANKS[r.level]}` : 'Top rank'}</span></div>
+        <RankCards level={r.level} xp={xp} />
+        {near.length > 0 && <><h2>Nearly there</h2><Near list={near} onPick={setMedal} /></>}
+        <div className="row spread"><h2>Badges</h2><span className="mono">{BADGES.filter((b) => b.have(p)).length} of {BADGES.length} won</span></div>
+        {SETS.map(([fam, name, line]) => <div key={fam} className="badge-set"><h3>{name}<small>{line}</small></h3>
+          <div className="badges">{BADGES.filter((b) => familyOf(b.id) === fam).map((b) => { const g = gradeOf(b, p), next = b.tiers[g]; return <button key={b.id} data-rise={g ? 'mint' : ''} onClick={() => setMedal(b)}><Medal id={b.id} look={lookOf(b, g)} off={!g} size={132} /><b>{b.name}</b><small>{g ? `${gradeName(b, g)}${next ? `. Next: ${gradeName(b, g + 1).toLowerCase()}` : ''}` : b.line}</small>{!g && <span className="sr">Not won yet</span>}</button> })}</div></div>)}
+        {medal && <MedalSheet b={medal} p={p} onClose={() => setMedal(null)} />}
       </section>
       {modulesDone(p) >= 12 && <section className="sec"><FilmSlot id="finish" wide /></section>}
       <section className="sec"><h2>Golden Runs</h2>

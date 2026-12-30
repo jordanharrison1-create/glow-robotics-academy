@@ -3,7 +3,7 @@ import { planDates, sayDate } from '../../content/calendar.ts'
 import { courseOf } from '../../content/drive.ts'
 import { openSnap, TALK, talkFor, type Snap } from '../../content/family.ts'
 import { HOW } from '../../content/folder.ts'
-import { BADGES, dayKey } from '../../content/game.ts'
+import { BADGES, dayKey, lookOf } from '../../content/game.ts'
 import { MODULES } from '../../content/modules.ts'
 import { api, family, useBackend, type Kid } from '../api/client.ts'
 import { signOut } from '../api/sync.ts'
@@ -13,7 +13,7 @@ import { asset, cx, Medal, PrintButton } from '../ui/ui.tsx'
 // For parents and guardians. Three ways to arrive: signed in with a family code, with a page a student made
 // and sent, or with neither, when it explains the course.
 
-const SAMPLE: Kid = { id: 'sample', name: 'Aoife', class: 'TY Tuesday', done: ['m0', 'm1', 'm2', 'm3', 'm4'], rank: 'Engineer', badges: MODULES.slice(0, 5).map((m) => m.badge.id).concat('comeback'), drives: [{ kind: 'rover', time: 41.2 }, { kind: 'drone', time: 58.6 }], start: '', days: [] }
+const SAMPLE: Kid = { id: 'sample', name: 'Aoife', class: 'TY Tuesday', done: ['m0', 'm1', 'm2', 'm3', 'm4'], rank: 'Engineer', badges: MODULES.slice(0, 5).map((m) => m.badge.id).concat('comeback'), grades: { 'first-run': 3, engineer: 2, 'on-the-mark': 2 }, drives: [{ kind: 'rover', time: 41.2 }, { kind: 'drone', time: 58.6 }], start: '', days: [] }
 
 export function Family({ code }: { code: string }) {
   const signedIn = useBackend(family)
@@ -54,7 +54,7 @@ function Page({ s, bad, kid }: { s: Snap | null; bad?: boolean; kid?: Kid }) {
         </div></section>
 
       {kid && <section className="sec"><h2>The course so far</h2><ol className="fam-road">{MODULES.map((m) => { const d = kid.done.includes(m.id), here = m === next; return <li key={m.id} className={cx(d && 'done', here && 'here')}><i>{d ? <Icon id="check" size={16} /> : m.n + 1}</i><b>{m.title}</b>{here && <small>{due ? `Next, ${sayDate(due)}` : 'Next'}</small>}<span className="sr">{d ? 'Finished' : ''}</span></li> })}</ol>
-        {kid.badges.length > 0 && <ul className="fam-medals">{BADGES.filter((b) => kid.badges.includes(b.id)).map((b) => <li key={b.id}><Medal id={b.id} size={92} /><b>{b.name}</b><small>{b.line}</small></li>)}</ul>}</section>}
+        {kid.badges.length > 0 && <ul className="fam-medals">{BADGES.filter((b) => kid.badges.includes(b.id)).map((b) => <li key={b.id}><Medal id={b.id} look={lookOf(b, kid.grades?.[b.id] ?? 1)} size={120} /><b>{b.name}</b><small>{b.tiers[Math.max(1, kid.grades?.[b.id] ?? 1) - 1].line}</small></li>)}</ul>}</section>}
 
       <section className="sec"><h2>Ask them this</h2><p className="lead">{s ? 'These go with what they did most recently.' : 'You do not need to know any code. You need to be curious.'}</p>
         <ol className="talk-cards">{talk.map((t) => <li key={t.id} className="card" data-rise><small className="mono">{t.title}</small><h3>{t.ask}</h3><p><b>Listen for:</b> {t.listen}</p></li>)}</ol>

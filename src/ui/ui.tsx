@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon, iconPath } from './icons.tsx'
+import { Icon } from './icons.tsx'
 import { BARS, BOX, WORD } from './wordmark.ts'
 import { toasts } from '../store.ts'
 import { moving } from './motion.ts'
-import { BADGES } from '../../content/game.ts'
+import { gradeName, gradeOf, lookOf, opens, RANK_XP, RANKS, type Badge } from '../../content/game.ts'
+import type { Progress } from '../../engine/progress.ts'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
@@ -57,46 +58,55 @@ export function Hex({ children, tone = 'teal', size = 56, off }: { children: Rea
     </span>
   )
 }
-const EMBLEM: Record<string, string> = { 'first-run': 'play', pilot: 'wheel', weather: 'rain', copilot: 'gear', duel: 'ghost', arena: 'trophy', steady: 'hand', mechanic: 'cube', proven: 'shield', tester: 'chart', inquiry: 'speaker', engineer: 'wrench', planner: 'route', loop: 'loop', 'on-the-mark': 'target', sensor: 'signal', decider: 'branch', detective: 'bug', python: 'code', autonomy: 'chip', designer: 'users', showcase: 'flag', comeback: 'undo', perfect: 'star', stretch: 'layers', streak5: 'flame', closer: 'check', fluent: 'book', blackout: 'bolt' }
-const RARE = ['arena', 'comeback', 'perfect', 'closer', 'fluent', 'blackout', 'showcase']
-/** One badge: a machined plate with four screws, an emblem cut into it and the academy's bars. Locked ones are still only a drawing. */
-export function Medal({ id, size = 84, off }: { id: string; size?: number; off?: boolean }) {
-  const u = useId().replace(/\W/g, ''), rare = RARE.includes(id), ticks = Array.from({ length: 24 }, (_, i) => i * 15)
-  return (
-    <span className={cx('medal', off && 'off', rare && 'rare')} style={{ width: size, height: size }}>
-      <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden="true">
-        {!off && <defs><linearGradient id={`a${u}`} x2=".7" y2="1"><stop stopColor={rare ? '#3a4048' : '#f7f7f5'} /><stop offset=".5" stopColor={rare ? '#22262d' : '#d9dadb'} /><stop offset="1" stopColor={rare ? '#15181c' : '#b9bcc0'} /></linearGradient></defs>}
-        <path className="m-rim" d="M34 4h52l30 30v52l-30 30H34L4 86V34z" fill={off ? 'none' : `url(#a${u})`} />
-        <path className="m-in" d="M37.500 12h45L108 37.500v45L82.500 108h-45L12 82.500v-45z" />
-        {([[25, 25], [95, 25], [25, 95], [95, 95]] as const).map(([x, y]) => <g key={`${x}${y}`} className="m-bolt"><circle cx={x} cy={y} r="3.6" /><path d={`M${x - 2} ${y + 2}l4-4`} /></g>)}
-        <circle className="m-ring" cx="60" cy="56" r="31" />
-        {ticks.map((a) => <path key={a} className="m-tick" d="M60 21v3.500" transform={`rotate(${a} 60 56)`} />)}
-        <g transform="translate(37.200 33.200) scale(1.900)" className="m-sign"><path d={iconPath(EMBLEM[id] ?? 'star')} /></g>
-        <path className="m-bars" d="M47 101l6-8h6l-6 8zM57 101l6-8h6l-6 8zM67 101l6-8h6l-6 8z" />
-      </svg>
-    </span>
-  )
+const mask = (f: string): CSSProperties => ({ maskImage: `url(${asset(f)})`, WebkitMaskImage: `url(${asset(f)})` })
+/** One badge as a finished piece of metal: look is steel (1), gold (2) or black (3). One not won yet is still only a drawing. */
+export function Medal({ id, size = 84, look = 1, off }: { id: string; size?: number; look?: 1 | 2 | 3; off?: boolean }) {
+  return <span className={cx('medal', off && 'off')} style={{ width: size, height: size, ...(off ? mask(`art/badge/${id}-line.webp`) : {}) }} aria-hidden="true">{!off && <img src={asset(`art/badge/${id}-${look}.webp`)} alt="" width={300} height={300} loading="lazy" />}</span>
 }
-/** A medal held up to the light. It leans towards a finger or the pointer. */
-export function MedalSheet({ b, have, onClose }: { b: { id: string; name: string; line: string }; have: boolean; onClose: () => void }) {
+/** A rank's shield. */
+export const Shield = ({ n, size = 64, off }: { n: number; size?: number; off?: boolean }) => <Medal id={off ? `rank-${n}` : 'rank'} look={n as 1} size={size} off={off} />
+/** A badge held up to the light, with what each grade asks for. */
+export function MedalSheet({ b, p, onClose }: { b: Badge; p: Progress; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null), view = useRef<{ dispose(): void; turn(by: number): void } | null>(null), [real, setReal] = useState(false)
+  const grade = gradeOf(b, p), look = lookOf(b, grade), have = grade > 0
   // A badge you have is a piece of metal you can throw round. One you have not is still a drawing.
   useEffect(() => {
     if (!have || !moving()) return
     let gone = false
     void Promise.all([import('../three/medal.ts'), document.fonts?.load('700 20px Goldman')]).then(([m]) => {
       if (gone || !box.current) return
-      view.current = m.medal(box.current, { emblem: iconPath(EMBLEM[b.id] ?? 'star'), rare: RARE.includes(b.id), name: b.name, by: 'GLOW GROUP' })
+      view.current = m.medal(box.current, { id: b.id, look, name: b.name, by: 'GLOW GROUP' })
       setReal(true)
     }).catch(() => null)
     return () => { gone = true; view.current?.dispose(); view.current = null }
-  }, [b.id, b.name, have])
+  }, [b.id, b.name, have, look])
   return (
     <Sheet title={b.name} onClose={onClose}>
-      <div className={cx('medal-stage', real && 'real')} ref={box}><Medal id={b.id} size={230} off={!have} /></div>
+      <div className={cx('medal-stage', real && 'real')} ref={box}><Medal id={b.id} size={230} look={look} off={!have} /></div>
       {real && <button className="btn ghost sm medal-turn" onClick={() => view.current?.turn(1)}><Icon id="loop" size={16} />Turn it over</button>}
-      <p style={{ textAlign: 'center' }}><b>{have ? 'Earned' : 'Not earned yet'}.</b> {b.line}.</p>
+      <ol className="tiers">{b.tiers.map((t, i) => { const got = Math.min(t.need, t.got(p)), won = i < grade; return (
+        <li key={i}><Medal id={b.id} size={64} look={lookOf(b, i + 1)} off={!won} /><div><b>{gradeName(b, i + 1)}</b><span>{t.line}</span>{i === grade && t.need > 1 && <Bar part={got / t.need} label={`Progress to ${gradeName(b, i + 1)}`} />}</div><span className="mono">{won ? <Icon id="check" size={20} /> : i === grade ? `${got} of ${t.need}` : ''}</span>{won && <span className="sr">Won</span>}</li>
+      ) })}</ol>
     </Sheet>
+  )
+}
+const HOST = ['rover', 'mower', 'courier', 'drone', 'cleaner', 'arm', 'dog', 'humanoid', 'worker', 'exo']
+/** The ten ranks as cards, each with its own robot. With no level given they are all shown lit, for the front page. */
+export function RankCards({ level, xp = 0 }: { level?: number; xp?: number }) {
+  const row = useRef<HTMLOListElement>(null)
+  useEffect(() => { const r = row.current, here = r?.querySelector<HTMLElement>('.here'); if (r && here) r.scrollLeft = here.offsetLeft - (r.clientWidth - here.clientWidth) / 2 }, [level])
+  return (
+    <ol className="ranks" ref={row} tabIndex={0} aria-label="The ten ranks">{RANKS.map((name, i) => {
+      const n = i + 1, shut = level !== undefined && n > level, here = n === level, gift = opens(n)
+      return (
+        <li key={name} className={cx('rank', `band-${n > 9 ? 4 : Math.ceil(n / 3)}`, shut && 'shut', here && 'here')}>
+          <b className="rk-n mono" aria-hidden="true">{String(n).padStart(2, '0')}</b>
+          <img className="rk-bot" src={asset(`art/unit/${HOST[i]}-${shut ? 'line' : 's'}.webp`)} alt="" loading="lazy" />
+          <Shield n={n} size={104} off={shut} />
+          <div className="rk-txt"><b>{name}</b><span className="mono">{here ? `${xp} XP, you are here` : n === 1 ? 'Where everyone starts' : `${RANK_XP[i].toLocaleString('en-IE')} XP`}</span><small>{gift.join('. ') || 'Your first robot'}</small></div>
+        </li>
+      )
+    })}</ol>
   )
 }
 export function Bar({ part, label }: { part: number; label: string }) {
@@ -117,7 +127,6 @@ export function Switch({ on, onChange, label, line }: { on: boolean; onChange: (
     </button>
   )
 }
-const medalOf = (t: { kind?: string; title: string }) => (t.kind === 'badge' ? BADGES.find((b) => t.title === `Badge: ${b.name}`)?.id : undefined)
 export function Toasts() {
   const list = toasts.use((t) => t)
   const rank = list.find((t) => t.kind === 'rank')
@@ -126,7 +135,7 @@ export function Toasts() {
       <div className="toasts" role="status" aria-live="polite">
         {list.filter((t) => t.kind !== 'rank').map((t) => (
           <div key={t.id} className={`toast k-${t.kind}`}>
-            {medalOf(t) ? <Medal id={medalOf(t)!} size={66} /> : <Hex size={40} tone={t.kind === 'quest' ? 'amber' : 'teal'}><Icon id={t.kind === 'quest' ? 'check' : 'star'} size={16} /></Hex>}
+            {t.badge ? <Medal id={t.badge.id} look={t.badge.look} size={84} /> : <Hex size={40} tone={t.kind === 'quest' ? 'amber' : 'teal'}><Icon id={t.kind === 'quest' ? 'check' : 'star'} size={16} /></Hex>}
             <div><b>{t.title}</b>{t.line && <small>{t.line}</small>}</div>
           </div>
         ))}
@@ -135,7 +144,6 @@ export function Toasts() {
     </>
   )
 }
-const HOST = ['rover', 'mower', 'courier', 'drone', 'cleaner', 'arm', 'dog', 'humanoid', 'worker', 'exo']
 /** A new rank gets a moment of its own: one of the units is drawn, then lit. A tap closes it. */
 function RankUp({ title, line }: { title: string; line: string }) {
   const [, n, name] = /^Rank (\d+): (.*)$/.exec(title) ?? [null, '1', title]
@@ -145,7 +153,7 @@ function RankUp({ title, line }: { title: string; line: string }) {
       <i className="ru-bars" aria-hidden="true"><i /><i /><i /></i>
       <b className="ru-n" aria-hidden="true">{n.padStart(2, '0')}</b>
       <div className="ru-bot" aria-hidden="true">{host !== 'exo' && <img className="ru-line" src={asset(`art/unit/${host}-line.webp`)} alt="" />}<img className="ru-full" src={asset(`art/unit/${host}.webp`)} alt="" /><i className="ru-scan" /></div>
-      <div className="ru-txt"><p className="mono">New rank <i>/</i> {n} of 10</p><h2>{name}</h2><span className="cells" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={cx(i < +n && 'on')} style={{ animationDelay: `${0.9 + i * 0.06}s` }} />)}</span><small>{line}</small></div>
+      <div className="ru-txt"><Shield n={Math.min(10, Math.max(1, +n))} size={150} /><p className="mono">New rank <i>/</i> {n} of 10</p><h2>{name}</h2><span className="cells" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={cx(i < +n && 'on')} style={{ animationDelay: `${0.9 + i * 0.06}s` }} />)}</span><small>{line}</small></div>
     </div>
   )
 }

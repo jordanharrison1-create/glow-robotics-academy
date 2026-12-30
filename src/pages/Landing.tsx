@@ -3,10 +3,10 @@ import { IDEAS } from '../../content/ideas.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import type { RobotKind, SiteKind } from '../../engine/types.ts'
 import { Icon } from '../ui/icons.tsx'
-import { BADGES, RANKS } from '../../content/game.ts'
+import { BADGES, gradeName, lookOf } from '../../content/game.ts'
 import { Doors } from '../ui/Doors.tsx'
 import { Journey } from './Journey.tsx'
-import { asset, By, Medal } from '../ui/ui.tsx'
+import { asset, By, Medal, RankCards } from '../ui/ui.tsx'
 import { FilmSlot, Head, Unit, UnitCards } from '../ui/unit.tsx'
 import { Near } from '../ui/Near.tsx'
 import { Anatomy, Hero } from './Hero.tsx'
@@ -24,7 +24,8 @@ function Bench() {
 }
 
 const STEPS: [string, string, string][] = [['5 min', 'Hook', 'Two warm-up questions, then a robot run to open'], ['7 min', 'Predict', 'Play with the idea, then guess before anything moves'], ['17 min', 'Main task', 'Change a program, then write one'], ['6 min', 'Share', 'Compare answers and talk about the real world'], ['5 min', 'Reflect', 'A few sentences for the portfolio']]
-const SHOW = ['first-run', 'loop', 'sensor', 'detective', 'python', 'autonomy', 'streak5', 'closer', 'perfect', 'blackout', 'comeback', 'pilot']
+const SHOW: [string, number][] = [['on-the-mark', 2], ['sensor', 1], ['detective', 3], ['python', 1], ['autonomy', 2], ['streak5', 1], ['pilot', 3], ['weather', 1], ['arena', 3], ['steady', 2], ['tester', 3], ['blackout', 2]]
+const GRADE = BADGES.find((b) => b.id === 'perfect')!
 
 export function Landing() {
   return (
@@ -81,9 +82,11 @@ export function Landing() {
       </section>
 
       <section className="band dark"><div className="wrap">
-        <Head n="10" kicker="Achievements" title={`Ten ranks. ${BADGES.length} badges.`}>Students earn XP for finishing, fixing and explaining. Daily quests, a weekly league and new parts for their robots keep them coming back.</Head>
-        <ol className="ladder" data-rise>{RANKS.map((r, i) => <li key={r}><b className="mono">{String(i + 1).padStart(2, '0')}</b><span>{r}</span></li>)}</ol>
-        <div className="medal-row">{SHOW.map((id) => { const b = BADGES.find((x) => x.id === id)!; return <figure key={id} data-rise><Medal id={id} size={104} /><figcaption><b>{b.name}</b><small>{b.line}</small></figcaption></figure> })}</div>
+        <Head n="10" kicker="Achievements" title={`Ten ranks. ${BADGES.length} badges.`}>Students earn XP for finishing, fixing and explaining. Every rank has its own robot and opens something new for theirs.</Head>
+        <div data-rise><RankCards /></div>
+        <div className="grades"><div><h3 className="display big">Win it. Then make it better.</h3><p>Most badges come in three grades. Steel says you can do it. Black says you can do it every time.</p></div>
+          <ol>{GRADE.tiers.map((t, i) => <li key={i} data-rise><Medal id={GRADE.id} look={lookOf(GRADE, i + 1)} size={170} /><b>{gradeName(GRADE, i + 1)}</b><small>{t.line}</small></li>)}</ol></div>
+        <div className="medal-row">{SHOW.map(([id, g]) => { const b = BADGES.find((x) => x.id === id)!; return <figure key={id} data-rise><Medal id={id} look={lookOf(b, g)} size={150} /><figcaption><b>{b.name}</b><small>{b.line}</small></figcaption></figure> })}</div>
         <img className="ghost-draw" src={asset('art/draw/worker-rear.webp')} alt="" loading="lazy" />
       </div></section>
 

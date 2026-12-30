@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { goodDate } from '../content/calendar.ts'
-import { BADGES, moduleDone, rankOf, totalXp } from '../content/game.ts'
+import { BADGES, gradeOf, moduleDone, rankOf, totalXp } from '../content/game.ts'
 import { leagueMission, validWeek, weekOf } from '../content/daily.ts'
 import { MODULES, stageKey } from '../content/modules.ts'
 import { quote } from '../content/pricing.ts'
@@ -44,7 +44,7 @@ function changeSettings(s: Settings, x: unknown): Settings {
 function familyView(r: { id: string; name: string; class: string; settings: string; progress: string | null }) {
   const p = progressOf(r.progress), s = settingsOf(r.settings), done = MODULES.filter((m) => moduleDone(p, m.id))
   return {
-    id: r.id, name: r.name, class: r.class, done: done.map((m) => m.id), rank: rankOf(totalXp(p)).name, badges: BADGES.filter((b) => b.have(p)).map((b) => b.id),
+    id: r.id, name: r.name, class: r.class, done: done.map((m) => m.id), rank: rankOf(totalXp(p)).name, badges: BADGES.filter((b) => b.have(p)).map((b) => b.id), grades: Object.fromEntries(BADGES.map((b) => [b.id, gradeOf(b, p)] as const).filter(([, g]) => g)),
     drives: Object.entries(p.drives).filter(([k]) => !k.includes(':')).map(([kind, time]) => ({ kind, time })), start: s.start, days: s.days,
   }
 }
