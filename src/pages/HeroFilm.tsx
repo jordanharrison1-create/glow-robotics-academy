@@ -31,9 +31,11 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
   useEffect(() => {
     if (!on) return
     const el = box.current!, svg = el.querySelector<SVGSVGElement>('.hr-lines')!, tag = el.querySelector<HTMLElement>('.hr-part')!, bar = el.querySelector<HTMLElement>('.hr-bar')!
-    const reel = el.querySelector<HTMLElement>('.hf-reel')!, [loop, build] = [...reel.querySelectorAll('video')]
+    // Android's in-app browser fills a video with a grey play symbol until its first frame has been drawn. So the drawing
+    // is a picture that lies over both films, and it lifts only when a film is seen to be moving.
+    const reel = el.querySelector<HTMLElement>('.hf-reel')!, [loop, build] = [...reel.querySelectorAll('video')], paper = reel.querySelector('img')!
     const wmark = svg.querySelector<SVGGElement>('.hr-wide')!, hmark = svg.querySelector<SVGGElement>('.hr-tall')!
-    let dead = false, raf = 0, last = 0, clock = 0, since = 0, next = 0.35, order = 0, landed = 0, turns = 0, seen = true, now: Stage = 'drawing', ready = false, asked = false
+    let dead = false, raf = 0, last = 0, clock = 0, since = 0, next = 0.35, order = 0, landed = 0, turns = 0, seen = true, now: Stage = 'drawing', ready = false, can = false, asked = false
     const slots: Slot[] = [...el.querySelectorAll<HTMLElement>('.hr-note')].map((n, i) => ({ side: n.classList.contains('r') ? 1 : -1, el: n, line: svg.querySelectorAll('polyline')[i], dot: svg.querySelectorAll<SVGGElement>('.hf-mark')[i], id: '', until: 0, from: 0 }))
     const go = (s: Stage) => { now = s; since = 0; setStage(s); el.dataset.at = s }
     // The film's place in the box, worked out again whenever the box changes size
@@ -85,9 +87,10 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
       last = t
       if (!ready || asked) return
       clock += dt; since += dt
-      if (now === 'drawing' && since > HOLD) { landed = 0; go('building'); void play(build) }
+      if (now === 'drawing' && since > HOLD && can) { landed = 0; go('building'); void play(build) }
       if (now === 'building') {
         const at = build.currentTime
+        if (at > 0.08 && !build.paused) reel.classList.add('runs')
         while (landed < LANDS.length && at >= LANDS[landed][0]) {
           const id = LANDS[landed++][1]
           label(id, 1.5, true)
@@ -98,30 +101,32 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
         if (at > LIT) { tag.textContent = ''; next = clock + 1.4; turns = 0; go('live') }
       }
       if (now === 'erasing') el.style.setProperty('--built', Math.max(0, 1 - since / 1.1).toFixed(3))
-      if (now === 'erasing' && since > 1.15) { reel.classList.remove('wipe'); el.style.setProperty('--built', '0'); next = clock + 0.2; go('drawing') }
+      if (now === 'live' && build.ended && loop.currentTime > 0.08) reel.classList.add('done')
+      if (now === 'erasing' && since > 1.15) { reel.classList.remove('wipe', 'done'); build.currentTime = 0; el.style.setProperty('--built', '0'); next = clock + 0.2; go('drawing') }
       labels()
     }
     const wake = () => {
-      if (seen && !document.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); if (ready && !asked && now !== 'drawing' && now !== 'erasing') void play(reel.classList.contains('done') ? loop : build) }
+      if (seen && !document.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); if (ready && !asked && now !== 'drawing' && now !== 'erasing') void play(build.ended ? loop : build) }
       else if ((!seen || document.hidden) && raf) { cancelAnimationFrame(raf); raf = 0; build.pause(); loop.pause() }
     }
-    const ended = () => { loop.currentTime = 0; void loop.play().then(() => setTimeout(() => !dead && reel.classList.add('done'), 60), () => null) }
+    const ended = () => { loop.currentTime = 0; void play(loop) }
     const turned = () => {
       if (++turns < LOOPS) { void play(loop); return }
       // Wipe back to the drawing and build it again
-      const back = () => { if (dead) return; reel.classList.remove('done'); reel.classList.add('wipe'); bar.style.setProperty('--k', '0'); go('erasing') }
-      build.addEventListener('seeked', back, { once: true }); build.currentTime = 0
+      reel.classList.remove('runs'); reel.classList.add('wipe'); bar.style.setProperty('--k', '0'); go('erasing')
     }
     const start = () => { if (dead || ready) return; ready = true; setLive(true); size(); go('drawing') }
-    const bad = () => { if (!dead && !ready) onFail() }
-    build.addEventListener('canplaythrough', start, { once: true }); build.addEventListener('ended', ended); loop.addEventListener('ended', turned); build.addEventListener('error', bad)
+    void paper.decode().catch(() => null).then(() => setTimeout(start, 1500))
+    const loaded = () => { can = true }
+    const bad = () => { if (!dead && !can) onFail() }
+    build.addEventListener('canplaythrough', loaded, { once: true }); build.addEventListener('ended', ended); loop.addEventListener('ended', turned); build.addEventListener('error', bad)
     // The sharp copy only where the screen can show it
     size()
     const big = W * k * Math.min(3, devicePixelRatio) > 760 && settings.get().quality !== 'low' ? '' : '-s'
     // Let the words arrive first
-    const wait = setTimeout(() => { build.src = asset(`film/build${big}.mp4`); loop.src = asset(`film/alive${big}.mp4`); build.load(); loop.load() }, 250), late = setTimeout(() => { if (!ready && build.readyState < 2 && build.networkState === 3) bad() }, 9000)
+    const wait = setTimeout(() => { build.src = asset(`film/build${big}.mp4`); loop.src = asset(`film/alive${big}.mp4`); build.load(); loop.load() }, 250), late = setTimeout(() => { if (!can && build.readyState < 2 && build.networkState === 3) bad() }, 9000)
     // iPhones may not load a film until it is asked to play
-    const nudge = setTimeout(() => { if (!dead && !ready) void build.play().then(() => { if (dead || ready) return; build.pause(); build.currentTime = 0; start() }, (e: Error) => { if (!dead && !ready && e.name === 'NotAllowedError') { start(); asked = true; el.classList.add('hf-stop') } }) }, 3500)
+    const nudge = setTimeout(() => { if (!dead && !can) void build.play().then(() => { if (dead || can) return; build.pause(); build.currentTime = 0; can = true }, (e: Error) => { if (!dead && !can && e.name === 'NotAllowedError') { can = true; asked = true; el.classList.add('hf-stop') } }) }, 3500)
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake() })
     io.observe(el)
     const ro = new ResizeObserver(() => { slots.forEach(hide); size() })
@@ -138,7 +143,7 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
     if (location.search.includes('hr')) (window as unknown as { hf: unknown }).hf = { build, loop, stage: () => now }
     return () => {
       dead = true; clearTimeout(wait); clearTimeout(late); clearTimeout(nudge); cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); el.removeEventListener('click', tap); document.removeEventListener('visibilitychange', wake)
-      build.removeEventListener('ended', ended); loop.removeEventListener('ended', turned); build.removeEventListener('error', bad); build.removeEventListener('canplaythrough', start)
+      build.removeEventListener('ended', ended); loop.removeEventListener('ended', turned); build.removeEventListener('error', bad); build.removeEventListener('canplaythrough', loaded)
       for (const v of [build, loop]) { v.pause(); v.removeAttribute('src'); v.load() }
       el.style.removeProperty('--built'); setLive(false)
     }
@@ -146,7 +151,7 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
   return (
     <div className={cx('hr hf', live && 'live', !on && 'still')} ref={box}>
       <div className="hr-pic"><img src={asset('film/drawing.webp')} width={W} height={H} alt="A working drawing of the X-01 factory robot, which is built into the finished machine one part at a time" fetchPriority="high" />{!on && <img className="hr-real" src={asset('film/robot.webp')} width={W} height={H} alt="" />}</div>
-      <div className="hf-reel" aria-hidden="true">{on && <><video muted playsInline preload="none" tabIndex={-1} /><video muted playsInline preload="none" tabIndex={-1} /></>}<i className="hf-wipe" /></div>
+      <div className="hf-reel" aria-hidden="true">{on && <><video muted playsInline preload="none" tabIndex={-1} poster={asset('film/robot.webp')} /><video muted playsInline preload="none" tabIndex={-1} poster={asset('film/drawing.webp')} /><img src={asset('film/drawing.webp')} alt="" /></>}<i className="hf-wipe" /></div>
       <svg className="hr-lines" aria-hidden="true"><g className="hr-tall" /><g className="hr-wide" />{[0, 1, 2, 3, 4, 5].map((i) => <polyline key={i} pathLength={1} />)}{[0, 1, 2, 3, 4, 5].map((i) => <g key={i} className="hf-mark"><path /><circle className="hf-ping" r={4} /><circle r={3.6} /></g>)}</svg>
       {['l s1', 'r s1', 'l s2', 'r s2', 'l s3', 'r s3'].map((c) => <p key={c} className={`hr-note ${c}`} aria-hidden="true"><b /><span /></p>)}
       <p className="hr-say mono" aria-hidden="true"><b>X-01</b><span>{SAY[stage]}</span><i className="hr-part" /><i className="hr-bar" /></p>

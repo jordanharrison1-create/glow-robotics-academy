@@ -58,6 +58,8 @@ async function film() {
   await go(p, '')
   await p.waitForSelector('.hf.live .hr-note.on b', { timeout: 15000 })
   say(await p.evaluate(() => [...document.querySelectorAll('.hr-note.on')].every((n) => !!n.textContent && !!n.getBoundingClientRect().width)), 'labels flash over the drawing before it is built')
+  // Android's in-app browser shows a grey play symbol in a film that has not started, so the drawing has to cover it
+  say(await p.evaluate(() => { const i = document.querySelector('.hf-reel img')!, v = document.querySelectorAll<HTMLVideoElement>('.hf-reel video'); return getComputedStyle(i).opacity === '1' && [...v].every((x) => /webp$/.test(x.poster)) }), 'the drawing covers the film until it moves')
   await p.waitForSelector('.hf[data-at="live"] .hf-reel.done', { timeout: 40000 })
   await p.waitForFunction(() => { const v = document.querySelector<HTMLVideoElement>('.hf-reel video')!; return !v.paused && v.currentTime > 0.5 }, null, { timeout: 15000 })
   say(true, 'the film builds the robot, then the finished robot keeps moving')
