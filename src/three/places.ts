@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Item, Obstacle } from '../../engine/types.ts'
 import type { Set } from './dress.ts'
-import { foliage } from './batch.ts'
+import { growTree } from './batch.ts'
 import { FLOOR, U } from './units.ts'
 import { glow, monitor, motes, smoke } from './life.ts'
 
@@ -121,9 +121,8 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
     for (let i = 0; i < 2; i++) b.box('wood', w, d / 5, 0.03, x, h * 0.86 + i * 0.1, z - d / 2 + 0.02)
     for (const e of [-1, 1]) b.box('steel2', 0.04, h, d * 0.9, x + e * w * 0.4, h * 0.32, z, 0, 0.01)
   } else if (o.kind === 'tree') {
-    b.put('trunk', new T.CylinderGeometry(0.06, 0.1, h * 0.5, 9).translate(x, h * 0.25, z))
     b.rod('slab2', w * 0.52, 0.05, x, 0.025, z, 'y', 24)
-    foliage(b, R, x, h * 0.72, z, 0.48, h * 0.24, 0.48, low ? 80 : 240, 0.1)
+    growTree(b, R, x, z, h, 0.5)
   } else return false
   void low
   return true
@@ -159,10 +158,7 @@ export function item(i: Item, mat: Mat): T.Group {
   return g
 }
 
-const tree = ({ b, R }: Set, x: number, z: number, k: number) => {
-  b.put('trunk', new T.CylinderGeometry(0.05 * k, 0.08 * k, 0.8 * k, 7).translate(x, 0.4 * k, z))
-  foliage(b, R, x, 1.25 * k, z, 0.55 * k, 0.5 * k, 0.55 * k, 170, 0.11 * k)
-}
+const tree = ({ b, R }: Set, x: number, z: number, k: number) => growTree(b, R, x, z, 1.75 * k, 0.6 * k)
 export function placeSurround(s: Set) {
   const { site, b, W, H, R, low, add, life } = s, back = -H / 2
   if (site.kind === 'wind') {
@@ -228,14 +224,24 @@ export function placeSurround(s: Set) {
     b.box('white', W, 0.12, 0.03, 0, 0.06, back + 0.015)
     for (const e of [-1, 1]) b.box('white', 0.03, 0.12, H, e * (W / 2 - 0.015), 0.06, 0)
     const wx = -W * 0.24
-    b.box('sky', 1.3, 0.72, 0.02, wx, 0.86, back + 0.012)
-    for (const [w, h, x, y] of [[1.42, 0.05, 0, 0.37], [1.42, 0.05, 0, -0.37], [0.05, 0.78, -0.68, 0], [0.05, 0.78, 0.68, 0], [0.03, 0.72, 0, 0]]) b.box('white', w, h, 0.05, wx + x, 0.86 + y, back + 0.025)
-    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) b.box(i % 2 ? 'curtA' : 'curtB', 0.075, 0.95, 0.05, wx + e * (0.76 + i * 0.07), 0.82, back + 0.05)
+    b.prop('windowset', wx, 0, back + 0.14, 2.1, 1.3, 0.26, 0, '#ffffff')
+    { const q = b.aside
+    q.box('sky', 1.3, 0.72, 0.02, wx, 0.86, back + 0.012)
+    for (const [w, h, x, y] of [[1.42, 0.05, 0, 0.37], [1.42, 0.05, 0, -0.37], [0.05, 0.78, -0.68, 0], [0.05, 0.78, 0.68, 0], [0.03, 0.72, 0, 0]]) q.box('white', w, h, 0.05, wx + x, 0.86 + y, back + 0.025)
+    for (const e of [-1, 1]) for (let i = 0; i < 4; i++) q.box(i % 2 ? 'curtA' : 'curtB', 0.075, 0.95, 0.05, wx + e * (0.76 + i * 0.07), 0.82, back + 0.05)
+    }
     // Shelf, books and pictures
     const sx = W * 0.26
-    b.box('wood2', 1.2, 0.035, 0.2, sx, 0.72, back + 0.11)
-    b.box('wood2', 1.2, 0.035, 0.2, sx, 1.06, back + 0.11)
-    for (let k = 0; k < 2; k++) { let x = sx - 0.55; while (x < sx + 0.4) { const w = 0.03 + R() * 0.045, h = 0.16 + R() * 0.1; if (R() > 0.2) b.box(['c0', 'c1', 'c2', 'c3', 'c4'][Math.floor(R() * 5)], w - 0.004, h, 0.13, x + w / 2, 0.74 + k * 0.34 + h / 2, back + 0.1); x += w } }
+    b.prop('shelf', sx, 0, back + 0.17, 1.0, 1.2, 0.32)
+    for (const [dx, y] of [[-0.3, 0.92], [0.03, 0.64], [0.33, 0.92], [-0.32, 0.36]]) b.prop('books', sx + dx, y, back + 0.17, 0.26, 0.17, 0.13)
+    b.prop('vase', sx + 0.33, 0.64, back + 0.17, 0.09, 0.19, 0.09); b.prop('sprig', sx - 0.32, 0.64, back + 0.18, 0.16, 0.2, 0.16)
+    b.prop('frame1', sx - 1.05, 0.88, back + 0.02, 0.5, 0.34, 0.03); b.prop('frame2', wx - 1.45, 0.72, back + 0.02, 0.34, 0.46, 0.03)
+    b.prop('palm', wx - 1.45, 0, back + 0.35, 0.42, 0.95, 0.42)
+    { const q = b.aside
+    q.box('wood2', 1.2, 0.035, 0.2, sx, 0.72, back + 0.11)
+    q.box('wood2', 1.2, 0.035, 0.2, sx, 1.06, back + 0.11)
+    for (let k = 0; k < 2; k++) { let x = sx - 0.55; while (x < sx + 0.4) { const w = 0.03 + R() * 0.045, h = 0.16 + R() * 0.1; if (R() > 0.2) q.box(['c0', 'c1', 'c2', 'c3', 'c4'][Math.floor(R() * 5)], w - 0.004, h, 0.13, x + w / 2, 0.74 + k * 0.34 + h / 2, back + 0.1); x += w } }
+    }
     const lamp = glow('#ffd9a0', 1.6, 0.5)
     lamp.position.set(W / 2 - 0.35, 1.12, back + 0.35)
     add(lamp)
@@ -245,17 +251,19 @@ export function placeSurround(s: Set) {
   }
   if (site.kind === 'street') {
     // A terrace of town houses, each with its own door
-    const n = Math.max(4, Math.round((W + 2.4) / 1.5)), w = (W + 2.4) / n, z = back - 0.95
+    const n = Math.max(4, Math.round((W + 2.4) / 1.5)), w = (W + 2.4) / n, z = back - 0.95, q = b.aside
     for (let i = 0; i < n; i++) {
       const x = -W / 2 - 1.2 + (i + 0.5) * w, h = 2.05 + (i % 3) * 0.14
-      b.box(['brickA', 'render', 'brickB', 'c4'][i % 4], w - 0.02, h, 1.2, x, h / 2, z)
-      b.box('roof', w, 0.08, 1.3, x, h + 0.03, z)
-      b.box('brickB', 0.24, 0.32, 0.3, x + w * 0.36, h + 0.2, z)
-      b.box('white', 0.4, 0.8, 0.03, x - w * 0.24, 0.4, z + 0.61)
-      b.box(['c1', 'c0', 'c2', 'c3'][i % 4], 0.32, 0.68, 0.045, x - w * 0.24, 0.35, z + 0.61)
-      b.put('white', new T.CylinderGeometry(0.2, 0.2, 0.03, 20, 1, false, -PI / 2, PI).rotateX(PI / 2).translate(x - w * 0.24, 0.8, z + 0.61))
-      b.box('rail', 0.03, 0.03, 0.06, x - w * 0.24 + 0.1, 0.36, z + 0.635)
-      for (const [dx, y] of [[0.2, 0.56], [-0.24, 1.4], [0.2, 1.4]]) { b.box('white', 0.36, 0.52, 0.03, x + dx * w, y, z + 0.605); b.box(R() > 0.6 ? 'lit2' : 'window', 0.3, 0.46, 0.04, x + dx * w, y, z + 0.607); b.box('white', 0.3, 0.02, 0.05, x + dx * w, y, z + 0.61); b.box('white', 0.42, 0.035, 0.09, x + dx * w, y - 0.28, z + 0.63) }
+      const one = i % 2 === 0
+      b.prop(one ? 'terrace1' : 'terrace2', x, 0, z - 0.45, w + 0.005, h * 1.42 + 0.1, 2.1, 0, one ? ['#ffffff', '#d8c9c0', '#f3e0cf'][(i >> 1) % 3] : ['#ffffff', '#cfd9da', '#ead9b8', '#d9b9a5'][(i >> 1) % 4])
+      q.box(['brickA', 'render', 'brickB', 'c4'][i % 4], w - 0.02, h, 1.2, x, h / 2, z)
+      q.box('roof', w, 0.08, 1.3, x, h + 0.03, z)
+      q.box('brickB', 0.24, 0.32, 0.3, x + w * 0.36, h + 0.2, z)
+      q.box('white', 0.4, 0.8, 0.03, x - w * 0.24, 0.4, z + 0.61)
+      q.box(['c1', 'c0', 'c2', 'c3'][i % 4], 0.32, 0.68, 0.045, x - w * 0.24, 0.35, z + 0.61)
+      q.put('white', new T.CylinderGeometry(0.2, 0.2, 0.03, 20, 1, false, -PI / 2, PI).rotateX(PI / 2).translate(x - w * 0.24, 0.8, z + 0.61))
+      q.box('rail', 0.03, 0.03, 0.06, x - w * 0.24 + 0.1, 0.36, z + 0.635)
+      for (const [dx, y] of [[0.2, 0.56], [-0.24, 1.4], [0.2, 1.4]]) { q.box('white', 0.36, 0.52, 0.03, x + dx * w, y, z + 0.605); q.box(R() > 0.6 ? 'lit2' : 'window', 0.3, 0.46, 0.04, x + dx * w, y, z + 0.607); q.box('white', 0.3, 0.02, 0.05, x + dx * w, y, z + 0.61); q.box('white', 0.42, 0.035, 0.09, x + dx * w, y - 0.28, z + 0.63) }
     }
     b.box('slab2', W + 3, 0.05, 0.34, 0, 0.0, back - 0.17)
     for (const x of [-W / 2 - 0.35, W / 2 + 0.35]) {

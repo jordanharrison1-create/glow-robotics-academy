@@ -3,10 +3,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Obstacle } from '../../engine/types.ts'
 import { U } from './units.ts'
+import { dress, folk, restOf, type Folk, type Who } from './folk.ts'
 
 // People on foot and on bikes, built from smooth cross-sections like a tailor's dummy with clothes on. Sizes are in
 // metres for somebody 1.85 m tall, facing -Z, and the whole figure is scaled to the height the simulator gives it.
-// Each joint is one mesh with its colours in the corners, so a person costs eleven draws.
+// Each joint is one mesh with its colours in the corners, so a person costs eleven draws. This drawn figure is the stand-in:
+// it gives way to a realistic person (folk.ts), who hangs on the same joints and moves the same way.
 
 const PI = Math.PI
 type Mat = (colour: string, rough?: number, x?: object) => T.Material
@@ -38,7 +40,7 @@ const ball = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1
 const bar = (a: number[], b: number[], r: number, seg = 8) => { const p = new T.Vector3(...a), d = new T.Vector3(...b).sub(p); return new T.CylinderGeometry(r, r, d.length(), seg).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())).translate(p.x + d.x / 2, p.y + d.y / 2, p.z + d.z / 2) }
 
 const COATS = [['#33475b', '#22262d'], ['#5d6b57', '#2b2f35'], ['#7a3b34', '#25282e'], ['#8a8f96', '#2a3240'], ['#b08d57', '#30343b']], SKIN = ['#d6a27e', '#8d5a3c', '#c08a63', '#5d3a28', '#e0b594'], HAIR = ['#4a3020', '#120f0e', '#1d1511', '#17120f', '#7a4d26']
-const THIGH = 0.43, SHIN = 0.42, ARM = 0.285, FORE = 0.26
+const WALKERS: Who[] = ['jacket', 'tee', 'vest', 'suit', 'shirt']
 
 /** Two-part limb: angles that put its end at (z ahead, y down). `side` 1 bends like a knee, -1 like an elbow. */
 function reach(ahead: number, down: number, a: number, b: number, side: 1 | -1): [number, number] {
@@ -47,12 +49,14 @@ function reach(ahead: number, down: number, a: number, b: number, side: 1 | -1):
 }
 
 /** A person walking, or someone on a bike. They turn to face the way they go. */
-export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number, z: number) => void] {
+export function moving(o: Obstacle, mat: Mat, opt: { who?: Who; real?: boolean; turn?: number; ready?: () => void } = {}): [T.Group, (dt: number, x: number, z: number) => void] {
   const g = new T.Group(), S = (o.tall * U) / 1.85, bike = o.name === 'cyclist', man = new T.Group(), n = Math.abs(Math.round(o.x * 7 + o.y * 3 + (o.move?.wait ?? 0) * 5)) % 5
+  let THIGH = 0.43, SHIN = 0.42, ARM = 0.285, FORE = 0.26, HANG = 0.02, SPREAD = 0.09
   man.scale.setScalar(S)
   g.add(man)
   const cloth = mat('#ffffff', 0.82, { vertexColors: true }), shine = mat('#ffffff', 0.35, { vertexColors: true })
   const [coat, leg] = bike ? ['#e5b413', '#23272e'] : COATS[n], face = SKIN[(n * 3 + 1) % 5], hair = HAIR[(n * 3 + 1) % 5], shoe = bike ? '#2b2f36' : ['#e7e6e2', '#3a2c22', '#23262b'][n % 3], sole = '#d9d8d3'
+  let soft = true
   const put = (to: T.Object3D, m: T.Material, list: [string, ...T.BufferGeometry[]][]) => {
     const all: T.BufferGeometry[] = []
     for (const [c, ...l] of list) for (const q of l) {
@@ -63,12 +67,15 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
     const mesh = new T.Mesh(mergeGeometries(all), m)
     mesh.castShadow = true
     to.add(mesh)
+    if (soft) drawn.push(mesh)
     all.forEach((q) => q.dispose())
   }
   const joint = (p: T.Object3D, x: number, y: number, z: number) => { const j = new T.Group(); j.position.set(x, y, z); p.add(j); return j }
 
   // ---- body, from the hips up ----
-  const HIP = bike ? 1.0 : 0.9, back = bike ? 0.2 : 0, body = joint(man, 0, HIP, back), dark = new T.Color(coat).multiplyScalar(0.62).getStyle()
+  let HIP = bike ? 1.0 : 0.9
+  const drawn: T.Object3D[] = []
+  const back = bike ? 0.2 : 0, body = joint(man, 0, HIP, back), dark = new T.Color(coat).multiplyScalar(0.62).getStyle()
   put(body, cloth, [
     [coat, skinOf([[-0.115, 0.176, 0.134], [-0.11, 0.184, 0.142], [-0.02, 0.182, 0.136], [0.05, 0.172, 0.124], [0.15, 0.158, 0.113], [0.28, 0.172, 0.121, -0.004], [0.4, 0.194, 0.122, 0.002], [0.48, 0.196, 0.108, 0.008], [0.53, 0.165, 0.094, 0.012], [0.565, 0.108, 0.082, 0.014], [0.6, 0.068, 0.066, 0.01], [0.604, 0.054, 0.054, 0.01]], 2.3, 26)],
     // Zip, seams, pockets and the hem
@@ -94,10 +101,15 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
     ['#1a1512', ...[-1, 1].map((e) => ball(0.0075, e * 0.029, 0.141, -0.0885, 1.2, 0.8, 0.6)), ...[-1, 1].map((e) => block(0.03, 0.006, 0.008, e * 0.03, 0.161, -0.0915, 0.003))],
     [hair, cap],
   ])
-  if (bike) put(head, shine, [
+  soft = false
+  const hat = bike ? new T.Group() : null
+  if (hat) head.add(hat)
+  if (hat) put(hat, shine, [
     ['#eceeef', skinOf([[0.172, 0.094, 0.13, 0.004], [0.18, 0.1, 0.138, 0.004], [0.225, 0.097, 0.136, 0.004], [0.265, 0.077, 0.112, 0.006], [0.288, 0.045, 0.07, 0.01], [0.295, 0.012, 0.02, 0.01]], 2.1, 26)],
     ['#1c2026', ...[-0.05, -0.018, 0.018, 0.05].map((x) => skinOf([[0.268 - Math.abs(x) * 0.4, 0.007, 0.03, -0.07, x], [0.297 - Math.abs(x) * 0.5, 0.007, 0.05, 0.005, x]], 2, 8)), bar([-0.072, 0.17, 0], [-0.03, 0.02, -0.04], 0.004), bar([0.072, 0.17, 0], [0.03, 0.02, -0.04], 0.004)],
   ])
+
+  soft = true
 
   // ---- arms and legs ----
   const arms = [-1, 1].map((e) => {
@@ -120,6 +132,17 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
     return { t, s, f, e }
   })
 
+  soft = false
+
+  /** Both hands on the bars: `wide` and `up` say where the shoulders are on the body. */
+  function hold(wide: number, up: number, lean = 0, grip = [0.4, 1.04, 0.06]) {
+    for (const { a, f, e } of arms) {
+      const y = HIP + Math.cos(0.72) * up + Math.sin(0.72) * lean, z = back - Math.sin(0.72) * up + Math.cos(0.72) * lean, [p, q] = reach(grip[0] + z, y - grip[1], ARM, FORE + grip[2], -1)
+      a.position.set(e * wide, y, z)
+      a.rotation.set(p, 0, e * 0.06); f.rotation.x = q
+    }
+  }
+
   // ---- the bike ----
   const wheels: T.Object3D[] = [], BB = [0.3, 0.02], WR = 0.335
   let crank: T.Group | null = null
@@ -141,15 +164,36 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
     put(crank, shine, [['#2a2e33', new T.TorusGeometry(0.09, 0.009, 6, 28).rotateY(PI / 2).translate(0.045, 0, 0)], ['#9aa0a6', bar([0.06, 0, 0], [0.075, 0.165, 0], 0.011), bar([-0.06, 0, 0], [-0.075, -0.165, 0], 0.011)]])
     body.rotation.x = -0.72
     head.rotation.x = 0.55
-    for (const { a, f: fore, e } of arms) {
-      const y = HIP + Math.cos(0.72) * 0.49, z = back - Math.sin(0.72) * 0.49
-      a.position.set(e * 0.19, y, z)
-      const [p, q] = reach(0.4 + z, y - 1.04, ARM, FORE + 0.06, -1)
-      a.rotation.set(p, 0, e * 0.06); fore.rotation.x = q
-    }
+    hold(0.19, 0.49)
   } else for (const { a, e } of arms) a.position.set(e * 0.19, 0.455, 0.008)
 
-  let lx = NaN, lz = 0, p = n, amp = 0, way = o.move && o.move.dx > 0 ? -PI / 2 : PI / 2
+  /** The realistic person takes over the joints, which move to where theirs are. */
+  function become(f: Folk) {
+    const at = (j: Parameters<typeof restOf>[1]) => restOf(f.at, j), hip = at('body'), len = (a: T.Vector3, b: T.Vector3) => a.distanceTo(b), v = (q: number[]) => new T.Vector3(...q), thigh = at('thighR')
+    THIGH = len(thigh, at('shinR')); SHIN = len(at('shinR'), at('footR')); ARM = len(at('armR'), at('foreR')); FORE = len(at('foreR'), v(f.at.wristR)); HANG = 0; SPREAD = 0.02
+    if (!bike) HIP = hip.y
+    body.position.y = HIP
+    head.position.copy(at('head').sub(hip))
+    for (const { a, f: fore, e } of arms) {
+      const [up, low] = e < 0 ? (['armL', 'foreL'] as const) : (['armR', 'foreR'] as const)
+      if (!bike) a.position.copy(at(up).sub(hip))
+      fore.position.copy(at(low).sub(at(up)))
+    }
+    for (const { t, s, f: foot, e } of legs) {
+      const [a, b, c] = e < 0 ? (['thighL', 'shinL', 'footL'] as const) : (['thighR', 'shinR', 'footR'] as const)
+      t.position.set(at(a).x, HIP, back); s.position.copy(at(b).sub(at(a))); foot.position.copy(at(c).sub(at(b)))
+    }
+    if (bike) { const q = at('armR').sub(hip); hold(Math.abs(q.x), q.y, q.z, [0.33, 1.03, 0]); hat!.position.set(0, -0.066, -0.022); hat!.scale.set(1.1, 1.14, 1.13) }
+    for (const d of drawn) { d.removeFromParent(); (d as T.Mesh).geometry.dispose() }
+    const map = new T.Texture(f.art)
+    map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true
+    const [l, r] = arms, [tl, tr] = legs
+    dress(f, man, { body, head, armL: l.a, foreL: l.f, armR: r.a, foreR: r.f, thighL: tl.t, shinL: tl.s, footL: tl.f, thighR: tr.t, shinR: tr.s, footR: tr.f }, mat('#ffffff', 0.82, { map, alphaTest: 0.45, side: T.DoubleSide }))
+  }
+  if (opt.real) void folk(opt.who ?? (bike ? 'rider' : WALKERS[n])).then((f) => { if (f) { become(f); opt.ready?.() } })
+
+  let lx = NaN, lz = 0, p = n, amp = 0, way = opt.turn ?? (o.move && o.move.dx > 0 ? -PI / 2 : PI / 2)
+  if (opt.turn != null) g.rotation.y = opt.turn
   return [g, (dt, x, z) => {
     if (Number.isNaN(lx)) { lx = x; lz = z }
     const dx = x - lx, dz = z - lz, d = Math.hypot(dx, dz), go = d > 0.0005 && d < 1
@@ -166,7 +210,7 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
       crank!.rotation.x = -p
       for (const { t, s, f, e } of legs) {
         // The pedals sit at opposite ends of the crank
-        const a = -p + (e > 0 ? 0 : PI), y = BB[0] + Math.cos(a) * 0.165 + 0.085, q = BB[1] + Math.sin(a) * 0.165 + 0.05, [k, m] = reach(back - q, HIP - 0.02 - y, THIGH, SHIN, 1)
+        const a = -p + (e > 0 ? 0 : PI), y = BB[0] + Math.cos(a) * 0.165 + 0.085, q = BB[1] + Math.sin(a) * 0.165 + 0.05, [k, m] = reach(back - q, HIP - HANG - y, THIGH, SHIN, 1)
         t.rotation.x = k; s.rotation.x = m; f.rotation.x = -k - m - 0.12
       }
       return
@@ -177,7 +221,7 @@ export function moving(o: Obstacle, mat: Mat): [T.Group, (dt: number, x: number,
       const u = p + i * PI, a = (Math.sin(u) * 0.46 + 0.06) * amp, k = -(0.1 + 0.95 * Math.max(0, Math.cos(u)) ** 1.6) * amp - 0.02
       t.rotation.x = a; s.rotation.x = k; f.rotation.x = -(a + k) * 0.75 - Math.max(0, -Math.sin(u) - 0.5) * 0.5 * amp
     })
-    arms.forEach(({ a, f, e }, i) => { const u = Math.sin(p + (1 - i) * PI); a.rotation.set(u * 0.4 * amp + 0.03, 0, e * 0.09); f.rotation.x = 0.22 + Math.max(0, u) * 0.4 * amp })
+    arms.forEach(({ a, f, e }, i) => { const u = Math.sin(p + (1 - i) * PI); a.rotation.set(u * 0.4 * amp + 0.03, 0, e * SPREAD); f.rotation.x = 0.22 + Math.max(0, u) * 0.4 * amp })
     body.rotation.set(-0.045 * amp, Math.sin(p) * 0.07 * amp, 0)
     head.rotation.set(0.04 * amp, -Math.sin(p) * 0.06 * amp + calm * Math.sin(performance.now() * 0.0005 + n) * 0.35, 0)
     man.position.y = (-0.012 + Math.abs(Math.cos(p)) * 0.022) * S * amp

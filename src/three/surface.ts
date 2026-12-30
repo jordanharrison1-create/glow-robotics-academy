@@ -1,22 +1,98 @@
 import * as T from 'three'
 
-// What makes a painted box read as cardboard, brick, steel or concrete: grain, mortar, brushing, wear near the
-// ground and a slightly uneven shine. It is worked out from where a point is in the room, so nothing needs its own
-// texture file, and one small picture of noise (made here) serves every material.
+// What makes a painted box read as cardboard, brick, steel or concrete. Every surface is a photograph of the real thing
+// (scripts/surfaces.py makes the sheets, public/art/world/CREDITS.txt says whose they are), laid on by where a point is in
+// the room, so nothing needs unwrapping. The photograph only says how much lighter, darker or warmer each spot is than the
+// rest: the paint still chooses the colour. A second sheet holds the bumps and how dull each spot is, for fast devices.
+// Until the sheets arrive, and on the slowest devices, things keep their plain paint.
 
-export type Skin = 'grain' | 'card' | 'brick' | 'wood' | 'steel' | 'paint' | 'stone' | 'cloth' | 'ground' | 'fields' | 'none'
-const KIND: Record<Exclude<Skin, 'none'>, number> = { grain: 0, card: 1, brick: 2, wood: 3, steel: 4, paint: 5, stone: 6, cloth: 7, ground: 8, fields: 9 }
+export type Skin = keyof typeof KINDS | 'none'
+type Kind = {
+  /** Which photograph, by its place in the sheet, and how wide one copy of it is in the scene. */
+  at: number; wide: number
+  /** How strongly the photograph colours the paint, and how deep its bumps are. */
+  tint?: number; deep?: number
+  /** Each thing takes its own piece of the photograph, turned to run along it, and has its own shade. */
+  own?: boolean
+  /** What time does to corners. */
+  edge?: 'paint' | 'bare' | 'card' | 'wood' | 'stone'
+  /** Open ground, which has to go on for ever without showing its repeat. */
+  open?: boolean
+  /** Spreads the shine: how far the photograph's dull and bright spots move it. */
+  dull?: number
+}
+const KINDS = {
+  grain: { at: 1, wide: 1.1, tint: 0.12, deep: 0.1, dull: 0.2 }, card: { at: 17, wide: 0.62, own: true, edge: 'card', tint: 0.8, deep: 0.5 },
+  brick: { at: 2, wide: 0.72, deep: 1.1 }, oldbrick: { at: 3, wide: 1.15, deep: 1.2 }, slates: { at: 3, wide: 0.95, tint: 1.3, deep: 1.6 },
+  wood: { at: 4, wide: 0.62, own: true, edge: 'wood', tint: 1.5, deep: 0.8 }, boards: { at: 5, wide: 0.86, tint: 0.9, deep: 0.7 }, bark: { at: 11, wide: 0.42, deep: 1.4 },
+  steel: { at: 7, wide: 0.5, own: true, edge: 'bare', tint: 0.65, deep: 0.35, dull: 0.8 }, paint: { at: 8, wide: 0.95, own: true, edge: 'paint', dull: 0.7 },
+  stone: { at: 0, wide: 1.3, tint: 0.5, deep: 0.9, edge: 'stone' }, concrete: { at: 1, wide: 1.2, tint: 1.2, deep: 0.8, edge: 'stone' }, cast: { at: 13, wide: 1.5, deep: 1 }, rock: { at: 12, wide: 0.8, own: true, tint: 1.3, deep: 1.5 },
+  cloth: { at: 6, wide: 0.34, deep: 0.9 }, linen: { at: 19, wide: 0.4, tint: 1.4, deep: 1 }, straw: { at: 16, wide: 0.7, tint: 0.9, deep: 1.2 },
+  asphalt: { at: 18, wide: 0.42, tint: 0.55, deep: 0.7, open: true }, earth: { at: 9, wide: 1.4, deep: 1, open: true }, ground: { at: 1, wide: 2.2, tint: 1.1, deep: 0.5, open: true }, fields: { at: 16, wide: 0.75, tint: 0.85, deep: 0.8, open: true },
+  // The floor of a site, which has its lines and zones painted on it
+  slabfloor: { at: 1, wide: 1.9, tint: 0.9, deep: 0.6, open: true, dull: 0.5 }, plate: { at: 7, wide: 1.4, tint: 0.8, deep: 0.5, dull: 0.6 }, boardfloor: { at: 14, wide: 1.5, tint: 1.2, deep: 0.8, dull: 0.5 }, vinyl: { at: 1, wide: 2.6, tint: 0.28, deep: 0.12, open: true, dull: 0.2 },
+  paving: { at: 15, wide: 1.25, tint: 1.4, deep: 1.3 }, yard: { at: 9, wide: 1.1, tint: 0.9, deep: 1, open: true }, debris: { at: 12, wide: 1.2, tint: 0.9, deep: 1.1, open: true }, lawn: { at: 16, wide: 0.6, tint: 0.8, deep: 0.8, open: true },
+} satisfies Record<string, Kind>
+const LAYERS = 20, COLS = 4
+
 /** What each paint in PAINT is made of. Anything that glows or can be seen through is left alone. */
 export function skinOf(k: string): Skin {
   if (/^(card|tape)/.test(k)) return 'card'
+  if (k === 'brickB') return 'oldbrick'
   if (/^brick/.test(k)) return 'brick'
-  if (/^(wood|fence|trunk|barn)/.test(k)) return 'wood'
-  if (/^(steel|deck|rail$|pipe|tank|beam)/.test(k)) return 'steel'
-  if (/^(c\d$|hull|crane|warn|edge|stripe|tub)/.test(k)) return 'paint'
-  if (/^(wall|cap|rub|slab|coping|tar|slab2|render|roof|pot|soil)/.test(k)) return 'stone'
-  if (/^(sofa|curt|cushion|blanket|sheet|hay)/.test(k)) return 'cloth'
+  if (/^(fence|barn)/.test(k)) return 'boards'
+  if (k === 'trunk') return 'bark'
+  if (/^wood/.test(k)) return 'wood'
+  if (/^(steel|deck|rail$|pipe|tank)/.test(k)) return 'steel'
+  if (/^(c\d$|hull|crane|warn|edge|stripe|tub|beam)/.test(k)) return 'paint'
+  if (/^rub/.test(k)) return 'rock'
+  if (k === 'roof') return 'slates'
+  if (k === 'soil') return 'earth'
+  if (k === 'wall') return 'cast'
+  if (/^(slab|cap|coping)/.test(k)) return 'concrete'
+  if (/^(tar|render|pot)/.test(k)) return 'stone'
+  if (/^hay/.test(k)) return 'straw'
+  if (/^(sheet|curt|blanket)/.test(k)) return 'linen'
+  if (/^(sofa|cushion)/.test(k)) return 'cloth'
   if (/^(lit|cool|pane|auto|sky|window|far|white|hedge|leaf|core)/.test(k)) return 'none'
   return 'grain'
+}
+
+// ---------- the sheets ----------
+const blank = (v: number[]) => { const d = new Uint8Array(LAYERS * 4); for (let i = 0; i < LAYERS; i++) d.set(v, i * 4); const t = new T.DataArrayTexture(d, 1, 1, LAYERS); t.needsUpdate = true; return t }
+const sheet = { col: { value: null as T.DataArrayTexture | null }, rel: { value: null as T.DataArrayTexture | null } }
+const asked = new Map<string, Promise<void>>(), heard = new Set<() => void>()
+/** Calls back when a sheet arrives, for scenes that only draw when something changes. Returns the way to stop. */
+export const onSurface = (f: () => void) => { heard.add(f); return () => void heard.delete(f) }
+/** True once every sheet that has been asked for is here. */
+export const surfaced = () => pending === 0
+let pending = 0
+const BASE = (import.meta as unknown as { env?: { BASE_URL: string } }).env?.BASE_URL ?? ''
+function fetchSheet(file: string, to: { value: T.DataArrayTexture | null }) {
+  if (asked.has(file) || typeof document === 'undefined') return
+  pending++
+  asked.set(file, (async () => {
+    const im = new Image()
+    im.src = `${BASE}art/world/${file}.webp`
+    await im.decode()
+    const n = im.width / COLS, c = document.createElement('canvas'), d = new Uint8Array(n * n * 4 * LAYERS)
+    c.width = c.height = n
+    const g = c.getContext('2d', { willReadFrequently: true })!
+    for (let i = 0; i < LAYERS; i++) {
+      g.drawImage(im, (i % COLS) * n, Math.floor(i / COLS) * n, n, n, 0, 0, n, n)
+      d.set(g.getImageData(0, 0, n, n).data, i * n * n * 4)
+      // A little at a time, so that a game already running never stutters
+      if (i % 3 === 2) await new Promise((r) => setTimeout(r))
+    }
+    const t = new T.DataArrayTexture(d, n, n, LAYERS)
+    t.wrapS = t.wrapT = T.RepeatWrapping
+    t.minFilter = T.LinearMipmapLinearFilter
+    t.magFilter = T.LinearFilter
+    t.generateMipmaps = true
+    t.anisotropy = n > 300 ? 8 : 4
+    t.needsUpdate = true
+    to.value = t
+  })().catch(() => undefined).then(() => { pending--; heard.forEach((f) => f()) }))
 }
 
 let noise: T.DataTexture | null = null
@@ -44,60 +120,62 @@ export function noiseMap() {
   return noise
 }
 
-/** Adds the surface to a material whose mesh is already placed in the world. `fine` also bends the light over the bumps. */
+/** Adds the surface to a material whose mesh is already placed in the world. `fine` also takes the bumps and the shine. */
 export function skin<M extends T.Material>(mat: M, what: Skin, fine: boolean): M {
   if (what === 'none') return mat
-  const n = KIND[what]
+  const k: Kind = KINDS[what], f = (n: number) => n.toFixed(3), mixed = what === 'lawn'
+  sheet.col.value ??= blank([128, 128, 128, 255])
+  sheet.rel.value ??= blank([128, 128, 128, 255])
+  fetchSheet(fine ? 'surface' : 'surface-s', sheet.col)
+  if (fine) fetchSheet('relief', sheet.rel)
   mat.onBeforeCompile = (s) => {
-    s.uniforms.grit = { value: noiseMap() }
-    s.vertexShader = `varying vec3 sP; varying vec3 sN;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n sP=(modelMatrix*vec4(transformed,1.)).xyz; sN=mat3(modelMatrix)*objectNormal;')
-    s.fragmentShader = `varying vec3 sP; varying vec3 sN; uniform sampler2D grit; float sH=.5;\n${s.fragmentShader}`
+    Object.assign(s.uniforms, { grit: { value: noiseMap() }, sCol: sheet.col, sRel: sheet.rel })
+    s.vertexShader = `varying vec3 sP,sN; varying vec4 sE; varying vec2 sL; attribute vec4 rim; attribute vec2 lie;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n sP=(modelMatrix*vec4(transformed,1.)).xyz; sN=mat3(modelMatrix)*objectNormal; sE=rim; sL=lie;')
+    s.fragmentShader = `varying vec3 sP,sN; varying vec4 sE; varying vec2 sL; uniform sampler2D grit; uniform sampler2DArray sCol,sRel; vec3 sR=vec3(.5); float sBare=0.; int sAt=${k.at};\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 sA=abs(sN); vec2 sU=sA.y>.7?sP.xz:sA.x>sA.z?sP.zy:sP.xy;
-        ${n >= 8 ? 'vec3 sF=texture2D(grit,sU*1.7).rgb;' : 'vec3 sB=texture2D(grit,sU*.31).rgb, sF=texture2D(grit,sU*2.3).rgb;'}
-        float sT=1.;
-        ${SHADE[n]}
-        ${n > 6 ? '' : 'if(sA.y<.6) sT*=mix(.7,1.,smoothstep(0.,.34,sP.y+sB.r*.12-.06));'}
-        diffuseColor.rgb*=sT;`)
-      .replace('#include <roughnessmap_fragment>', n >= 8 ? '#include <roughnessmap_fragment>' : `#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(sB.r-.5)*${n === 4 || n === 5 ? '.55' : '.3'},.08,1.);`)
+        vec3 sA=abs(sN); int sF=sA.y>max(sA.x,sA.z)?1:sA.x>sA.z?0:2; vec2 sU=sF==1?sP.xz:sF==0?sP.zy:sP.xy;
+        vec3 sB=texture2D(grit,sU*.31).rgb;
+        vec2 sV=sU;
+        ${k.own ? `bool sW=sF==1?sL.x<.5:sF==0?sL.x>1.5:sL.x<.5; if(sW) sV=sV.yx; sV+=fract(sL.y*vec2(7.31,13.7))*9.;` : 'const bool sW=false;'}
+        ${mixed ? `if(diffuseColor.g<=diffuseColor.r*1.02) { sAt=15; sV*=${f(KINDS.lawn.wide / 1.25)}; }` : ''}
+        vec2 sT=vec2(sV.x,-sV.y)/${f(k.wide)};
+        vec3 sC=texture(sCol,vec3(sT,sAt)).rgb;
+        ${k.open ? `vec2 sT2=mat2(.8,.6,-.6,.8)*sT*.37+.31; float sM=smoothstep(.35,.65,texture2D(grit,sU*.11).r); sC=mix(sC,texture(sCol,vec3(sT2,sAt)).rgb,${mixed ? '(sAt==15?0.:1.)*' : ''}(.25+sM*.4));` : ''}
+        sC=mix(vec3(1.),pow(sC*1.992,vec3(2.2)),${f(k.tint ?? 1)});
+        float sD=.88+sB.r*.24;
+        ${k.open ? 'sD*=.84+texture2D(grit,sU*.055).r*.32;' : ''}
+        ${k.own ? 'sD*=.92+.16*fract(sL.y*31.7);' : ''}
+        ${what === 'fields' ? FIELDS : ''}
+        ${what === 'straw' ? 'sC=vec3(dot(sC,vec3(.3,.59,.11)));' : ''}
+        diffuseColor.rgb*=max(sC,0.)*sD;
+        ${k.edge ? `if(sE.z>0.){ float e=min(min(sE.x,sE.z-sE.x),min(sE.y,sE.w-sE.y)), g=texture2D(grit,sU*3.7).r, h=texture2D(grit,sU*11.).g; ${EDGE[k.edge]} }` : ''}
+        ${what === 'cloth' || what === 'linen' || k.open ? '' : 'if(sA.y<.6) diffuseColor.rgb*=mix(vec3(.6,.58,.55),vec3(1.),smoothstep(-.02,.3,sP.y+(sB.r-.5)*.26));'}`)
+      .replace('#include <roughnessmap_fragment>', fine ? `#include <roughnessmap_fragment>
+        sR=texture(sRel,vec3(sT,sAt)).rgb; roughnessFactor=clamp(roughnessFactor+(sR.b-${f(DULL[k.at])})*${f(k.dull ?? 0.4)}+sBare*.12,.08,1.);` : '#include <roughnessmap_fragment>')
     if (fine) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec3 a=dFdx(-vViewPosition), b=dFdy(-vViewPosition), r1=cross(b,normal), r2=cross(normal,a); float t=dot(a,r1); vec3 g=sign(t)*(dFdx(sH)*r1+dFdy(sH)*r2);
-          normal=normalize(abs(t)*normal-g*${BUMP[n]}); }`)
+        { vec2 b=(sR.rg-.502)*${f((k.deep ?? 1) * 1.7)}; if(sW) b=b.yx; vec3 w=sF==1?vec3(b.x,0.,b.y):sF==0?vec3(0.,b.y,b.x):vec3(b,0.); normal=normalize(normal+mat3(viewMatrix)*w); }`)
   }
-  mat.customProgramCacheKey = () => `skin${n}${fine ? 'f' : ''}`
+  mat.customProgramCacheKey = () => `skin-${what}${fine ? 'f' : ''}`
   return mat
 }
-/** How each surface changes the colour (sT) and how high it stands (sH). sB is broad noise, sF fine: r clouds, g speckle, b streaks. */
-const SHADE = [
-  'sT=.9+sB.r*.2+(sF.g-.5)*.05; sH=sF.r;',
-  // Cardboard: faint ridges, softer in patches
-  'sT=.86+sB.r*.24+(sF.b-.5)*.035+(sF.g-.5)*.05; sH=sF.b*.4;',
-  // Brick in courses, each a slightly different fired colour
-  `vec2 q=sU/vec2(.2,.068); float row=floor(q.y); q.x+=mod(row,2.)*.5; vec2 id=vec2(floor(q.x),row), f=fract(q);
-   vec2 w=fwidth(q); float m=smoothstep(0.,.05+w.x,min(f.x,1.-f.x))*smoothstep(0.,.14+w.y,min(f.y,1.-f.y));
-   float each=fract(sin(dot(id,vec2(12.98,78.23)))*4375.5); m=mix(m,.86,clamp(w.y*1.4-.35,0.,1.));
-   sT=mix(1.5,.78+each*.36+(sF.r-.5)*.3,m); sH=m*.9+sF.r*.1;`,
-  // Timber: long grain, up the face
-  'float g=texture2D(grit,vec2(sU.x*2.6,sU.y*.34)).b; sT=.76+g*.36+sB.r*.12; sH=g;',
-  // Metal: brushed, with dull patches
-  'float g=texture2D(grit,vec2(sU.x*.5,sU.y*3.2)).b; sT=.88+sB.r*.16+(g-.5)*.1; sH=.5;',
-  // Painted steel: rain marks that run down, and chips low on the side
-  `float g=texture2D(grit,vec2(sU.x*5.3,sU.y*.12)).b, chip=smoothstep(.74,.79,texture2D(grit,sU*4.1).r+(.14-min(sP.y,.3))*.32)*step(sA.y,.6)*smoothstep(.12,.3,sF.g);
-   sT=.88+sB.r*.15+(sA.y<.6?(smoothstep(.55,.9,g)*-.11):(sF.r-.5)*.08); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.075,.04),chip*.75); sH=1.-chip;`,
-  // Concrete, plaster and rock
-  'sT=.8+sB.r*.3+(sF.r-.5)*.22+(sF.g-.5)*.09; sH=sF.r*.7+sF.g*.3;',
-  'sT=.86+sB.r*.18+(sF.g-.5)*.12; sH=sF.g;',
-  // Open ground: drifts of lighter and darker over metres, with fine grit close up
-  'float far=texture2D(grit,sU*.055).r; sT=.8+far*.36+(sF.g-.5)*.1; sH=.5;',
-  // Farmland: a patchwork of fields with hedges between them, once clear of where the robot works
-  `float far=texture2D(grit,sU*.055).r; sT=.8+far*.36+(sF.g-.5)*.1; sH=.5;
+/** The average dullness of each photograph, so that a surface keeps the shine its paint was given. */
+const DULL = [0.91, 0.68, 0.98, 0.93, 0.73, 0.51, 0.63, 0.47, 0.38, 0.88, 0.81, 0.9, 0.52, 0.87, 0.44, 0.51, 0.87, 0.84, 0.8, 0.66]
+/** What wear does near a corner. e is how far away the corner is, g soft noise and h fine speckle. */
+const EDGE = {
+  // Paint goes first where things are knocked: a pale line, then bare steel, with dirt lodged behind it
+  paint: `float w=(1.-smoothstep(.002,.006+g*g*.022,e))*step(.045,min(sE.z,sE.w)), q=smoothstep(.62,.72,g+(h-.5)*.2)*(1.-smoothstep(.002,.009,e))*step(.07,min(sE.z,sE.w)); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.22*(1.-smoothstep(.0,.09,e))*(.4+g)),diffuseColor.rgb*1.3+.03,w*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.17,.15)*(.6+h*.7),q); sBare=q;`,
+  bare: 'float w=1.-smoothstep(.001,.005+g*g*.014,e); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.16*(1.-smoothstep(.0,.07,e))),diffuseColor.rgb*1.45+.04,w*.6);',
+  card: 'float w=1.-smoothstep(.001,.004+g*g*.03,e); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.14*(1.-smoothstep(.0,.08,e))),diffuseColor.rgb*1.28+.03,w*.55*(.5+h));',
+  wood: 'float w=1.-smoothstep(.001,.004+g*g*.02,e); diffuseColor.rgb*=1.-.3*(1.-smoothstep(.0,.03,e))*(1.-w)+w*.12;',
+  stone: 'float w=1.-smoothstep(.002,.006+g*g*.03,e); diffuseColor.rgb*=1.+w*.16-.12*(1.-smoothstep(.0,.06,e))*(1.-w);',
+}
+/** Farmland: a patchwork of fields with hedges between them, once clear of where the robot works. */
+const FIELDS = `float far=texture2D(grit,sU*.055).r;
    vec2 q=mat2(.86,.5,-.5,.86)*sU+vec2(far*.8); q.y/=4.6; float row=floor(q.y); q.x=q.x/(5.2+2.*fract(sin(row*7.3)*43.))+row*.37; vec2 id=vec2(floor(q.x),row),f=fract(q),w=fwidth(q);
    float each=fract(sin(dot(id,vec2(12.98,78.23)))*4375.5), e=min(min(f.x,1.-f.x)*5.2,min(f.y,1.-f.y)*4.6), on=smoothstep(8.,9.5,length(sU));
    vec3 crop=each<.18?vec3(1.62,1.34,.95):each<.36?vec3(.72,.86,.7):each<.6?vec3(1.12,1.2,.86):each<.8?vec3(.92,1.02,.8):vec3(1.3,1.32,1.);
    float lines=.96+.06*sin((each<.5?f.x*5.2:f.y*4.6)*9.)*(1.-clamp(max(w.x,w.y)*14.,0.,1.));
-   diffuseColor.rgb*=mix(vec3(1.),crop*lines*mix(.34+far*.2,1.,smoothstep(.1,.2+max(w.x,w.y)*4.,e)),on);`,
-]
-const BUMP = ['.003', '.0025', '.006', '.004', '.0', '.0012', '.008', '.003', '.0', '.0']
+   diffuseColor.rgb*=mix(vec3(1.),crop*lines*mix(.34+far*.2,1.,smoothstep(.1,.2+max(w.x,w.y)*4.,e)),on);`
 
 let leafMap: T.CanvasTexture | null = null
 /** One spray of leaves, drawn pale so each clump can take its own green. */
@@ -126,6 +204,13 @@ function leaves() {
   leafMap = new T.CanvasTexture(c)
   leafMap.colorSpace = T.SRGBColorSpace
   leafMap.anisotropy = 4
+  // The real spray takes over when it arrives
+  if (typeof document !== 'undefined' && typeof Image !== 'undefined') {
+    const im = new Image(), t = leafMap
+    im.src = `${BASE}art/world/leaves.webp`
+    pending++
+    im.decode().then(() => { t.dispose(); t.image = im as unknown as HTMLCanvasElement; t.needsUpdate = true }).catch(() => undefined).then(() => { pending--; heard.forEach((f) => f()) })
+  }
   return leafMap
 }
 

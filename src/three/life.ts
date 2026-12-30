@@ -73,16 +73,19 @@ export function water(w: number, d: number, deep = '#3f6473', pale = '#a9c4ce'):
 }
 
 /** Blades or leaves planted on a grid. Those on cut grass shrink away. */
-export function plants(list: { x: number; z: number; cell: number }[], tall: number, colours: string[], wide = 0.012): { mesh: T.InstancedMesh; tick: Mover; near: (x: number, z: number, r: number) => void; cut: (lawn: Uint8Array) => void; reset: () => void } {
-  const pos: number[] = []
-  for (let i = 0; i < 4; i++) {
-    const a = i * 1.7, x = Math.cos(a) * wide, z = Math.sin(a) * wide, lx = Math.cos(a + 1) * tall * 0.3, lz = Math.sin(a + 1) * tall * 0.3
-    pos.push(-x + lx * 0.3, 0, -z + lz * 0.3, x + lx * 0.3, 0, z + lz * 0.3, lx, tall * (0.7 + (i % 3) * 0.15), lz)
+export function plants(list: { x: number; z: number; cell: number }[], tall: number, colours: string[], wide = 0.012, blades = 7): { mesh: T.InstancedMesh; tick: Mover; near: (x: number, z: number, r: number) => void; cut: (lawn: Uint8Array) => void; reset: () => void } {
+  // A tuft is a few narrow blades that each start in their own spot, arch over and thin to a point, dark at the root
+  const pos: number[] = [], nor: number[] = [], col: number[] = []
+  for (let i = 0; i < blades; i++) {
+    const a = i * 2.4, out = wide * (1.2 + ((i * 7) % 5) * 0.55), x = Math.cos(a * 1.7) * out, z = Math.sin(a * 1.7) * out, h = tall * (0.62 + ((i * 13) % 8) * 0.055), lean = tall * (0.12 + ((i * 5) % 6) * 0.09), dx = Math.cos(a), dz = Math.sin(a), w = wide * 0.42, px = -dz * w, pz = dx * w, warm = (i % 5) * 0.03
+    const at = (t: number, s: number, k: number) => { pos.push(x + dx * lean * t * t + px * s, h * (t - 0.12 * t * t * t), z + dz * lean * t * t + pz * s); nor.push(dx * 0.35 + px * s * 14, 1, dz * 0.35 + pz * s * 14); col.push(k + warm, k, k * 0.8) }
+    at(0, -1, 0.42); at(0, 1, 0.42); at(0.5, 0.82, 0.86); at(0, -1, 0.42); at(0.5, 0.82, 0.86); at(0.5, -0.82, 0.86); at(0.5, -0.82, 0.86); at(0.5, 0.82, 0.86); at(1, 0, 1.3)
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
+  g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const u = { value: 0 }, by = { value: new T.Vector3() }
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = u

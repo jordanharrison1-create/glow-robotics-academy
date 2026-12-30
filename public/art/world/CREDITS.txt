@@ -1,0 +1,15 @@
+Pictures and models used for the places in the 3D missions
+
+Robots, containers, cartons, pallets, beds, vehicles, houses, windows, sofa, table, kitchen,
+cupboards, hay bales, tanks, barn, tubs, rubble and leaves: modelled for this academy (scripts/props).
+
+People: made with MakeHuman's base figure, targets, skins, hair and clothes (CC0, makehumancommunity.org),
+posed, thinned and packed for this academy (scripts/people). Shirt marks were painted out.
+
+Furniture, plants, books, vase and picture frames: Poly Haven (CC0, polyhaven.com).
+The pictures in the frames are our own.
+
+Surface pictures (ground, wood, metal, concrete, brick, cloth): Texture Haven / Poly Haven and
+CC0 Textures / ambientCG (CC0), reworked by scripts/surfaces.py.
+
+CC0 asks for no credit. This list is here so anyone can check where a thing came from.

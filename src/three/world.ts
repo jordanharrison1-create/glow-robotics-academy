@@ -12,14 +12,16 @@ import { robotOf, twoLegs } from '../../engine/types.ts'
 import type { Gap } from '../../engine/judge.ts'
 import { rng, hashText } from '../../engine/maths.ts'
 import { soil, studio } from './skin.ts'
-import { crown, cutaway, seeThrough, skin, skinOf } from './surface.ts'
-import { Batch, foliage, PAINT } from './batch.ts'
+import { crown, cutaway, onSurface, seeThrough, skin, skinOf, type Skin } from './surface.ts'
+import { Batch, cartons, foliage, PAINT } from './batch.ts'
 import type { Obstacle } from '../../engine/types.ts'
 import { makeFamily, STAND } from './family.ts'
 import { Loose } from './loose.ts'
 import { Ride } from './ride.ts'
 import { air, clouded, hologram, Mirror, shiny, type Air } from './shine.ts'
 import { moving } from './people.ts'
+import { furnish } from './props.ts'
+import type { Who } from './folk.ts'
 import { item } from './places.ts'
 import { obstacle, surround, type Set as Dress } from './dress.ts'
 import { Particles, type Burst } from './fx.ts'
@@ -49,6 +51,13 @@ export function webglWorks() {
   } catch {
     return false
   }
+}
+/** Who stands where, just outside each place: who, across, back or front, which way they look, and a little of their own. */
+const WATCHING: Partial<Record<Site['kind'], (W: number, H: number) => [Who, number, number, number, number][]>> = {
+  port: (W, H) => [['works', W * 0.31, -H / 2 - 0.22, Math.PI - 0.3, 1], ['vest', W * 0.31 + 0.62, -H / 2 - 0.2, Math.PI + 0.7, 2]],
+  farm: (W, H) => [['works', W * 0.06, -H / 2 - 0.8, Math.PI - 0.2, 1]],
+  wind: (W, H) => [['vest', W / 2 + 0.55, -H / 2 + 0.35, Math.PI + 0.7, 2]],
+  street: (W, H) => [['suit', -W * 0.36, -H / 2 - 0.2, Math.PI + 0.5, 3], ['tee', -W * 0.36 + 0.6, -H / 2 - 0.16, Math.PI - 0.8, 1], ['shirt', W * 0.4, -H / 2 - 0.18, Math.PI + 0.3, 2]],
 }
 /** A sensible first guess. The frame timer below corrects it. */
 export function guessLevel(): Level {
@@ -234,6 +243,9 @@ function floorCanvas(site: Site, low: boolean) {
   return c
 }
 
+/** What each floor is made of. */
+const FLOORS: Partial<Record<SiteKind, Skin>> = { garden: 'lawn', farm: 'yard', wind: 'lawn', street: 'paving', home: 'boardfloor', hospital: 'vinyl', plant: 'plate', rescue: 'debris' }
+
 /** What each floor gives back, on devices fast enough to draw it. */
 function shineOf(s: Site): Parameters<typeof shiny>[2] | null {
   if (s.wet) return { gloss: 0.55, pools: 0.8, wet: true }
@@ -392,6 +404,8 @@ export class World {
     this.pose = this.rest()
     this.reset()
     r.shadowMap.needsUpdate = true
+    // The photographs arrive a moment later
+    this.deaf = onSurface(() => { if (this.started) this.paint() })
   }
 
   /**
@@ -445,6 +459,7 @@ export class World {
     const dark = !!s.dark
     const R = rng(hashText(s.kind))
     const b = new Batch()
+    b.real = this.level !== 'low'
     b.lush = this.level === 'mid' ? 0.6 : 1
     const mats: typeof PAINT = {
       ...PAINT,
@@ -468,7 +483,7 @@ export class World {
     const set: Dress = { site: s, b, W, H, R, low, add: (o) => this.scene.add(o), life: (m) => { this.movers.push(m); m(4, 0) } }
 
     // Ground around the site, then the site's own floor
-    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), skin(this.mat(low, night ? '#26332b' : look.ground, 0.95), this.level === 'low' || !look.out ? 'none' : ['garden', 'farm', 'wind'].includes(s.kind) ? 'fields' : 'ground', false))
+    const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), skin(this.mat(low, night ? '#26332b' : look.ground, 0.95), this.level === 'low' || !look.out ? 'none' : ['garden', 'farm', 'wind'].includes(s.kind) ? 'fields' : s.kind === 'street' ? 'asphalt' : 'ground', !low))
     clouded(ground.material as T.Material, this.air)
     ground.position.y = s.walled ? -0.002 : look.out ? -0.004 : -0.5
     ground.receiveShadow = true
@@ -477,7 +492,7 @@ export class World {
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = low ? 2 : 8
     const fm = this.mat(low, s.wet ? '#a3a8ad' : s.kind === 'hospital' ? '#e2e6e8' : '#ffffff', s.wet ? 0.16 : look.out ? 1 : s.kind === 'hospital' || s.kind === 'track' ? 0.32 : 0.5, 0.04, { map: tex, ...(low || s.kind === 'track' ? {} : { bumpMap: tex, bumpScale: s.kind === 'home' ? 1.6 : 0.7 }) })
-    if (this.level !== 'low' && !look.out) skin(fm, 'grain', false)
+    if (this.level !== 'low' && s.kind !== 'track') skin(fm, s.floor === 'green' ? 'lawn' : FLOORS[s.kind] ?? 'slabfloor', !low)
     clouded(fm, this.air)
     const shine = this.level === 'high' ? shineOf(s) : null
     if (shine) { shiny(fm, this.air, shine); if (look.out) shiny(ground.material as T.Material, this.air, shine); this.mirror = new Mirror(this.air) }
@@ -518,7 +533,7 @@ export class World {
     if (s.kind === 'garden' || s.kind === 'wind') {
       if (this.level !== 'low') {
         // Real blades of grass, planted only where there is lawn
-        const step = Math.max(low ? 2.9 : 1.75, Math.sqrt((s.w * s.h) / (low ? 4000 : 9000))), list: { x: number; z: number; cell: number }[] = []
+        const step = Math.max(low ? 2.9 : 1.75, Math.sqrt((s.w * s.h) / (low ? 4000 : 10000))), list: { x: number; z: number; cell: number }[] = []
         const over = (z: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 0) => x > z.x - pad && y > z.y - pad && x < z.x + z.w + pad && y < z.y + z.h + pad
         for (let y = 1.5; y < s.h - 1; y += step) for (let x = 1.5; x < s.w - 1; x += step) {
           const px = x + (R() - 0.5) * step, py = y + (R() - 0.5) * step
@@ -527,7 +542,7 @@ export class World {
           if (!green || s.obstacles.some((o) => over(o, px, py, 1))) continue
           list.push({ x: this.px(px), z: this.pz(py), cell: Math.floor(py) * s.w + Math.floor(px) })
         }
-        this.tufts = plants(list, 0.075, dark ? ['#2f5a2c', '#386a34'] : ['#526340', '#5e704a', '#48583a', '#6d7f57'])
+        this.tufts = plants(list, 0.075, dark ? ['#2f5a2c', '#386a34'] : ['#526340', '#5e704a', '#48583a', '#6d7f57'], 0.0085, low ? 5 : 8)
         this.scene.add(this.tufts.mesh)
         this.movers.push(this.tufts.tick)
       }
@@ -586,7 +601,14 @@ export class World {
 
     this.solids = s.obstacles
     this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
-    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
+    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x), { real: this.level !== 'low', ready: () => { if (this.started && !this.over) this.paint() } }); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
+    // Somebody to watch: people who stand clear of where the robot can go
+    if (this.level !== 'low' && !dark) for (const [who, x, z, turn, k] of WATCHING[s.kind]?.(W, H) ?? []) {
+      const [g, f] = moving({ x: k, y: 0, w: 1, h: 1, tall: 1.8 / U + k, name: 'person', kind: 'person' } as Obstacle, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x), { who, real: true, turn, ready: () => { if (this.started && !this.over) this.paint() } })
+      f(0, x, z)
+      this.scene.add(g)
+      this.movers.push((_, dt) => f(dt, x, z))
+    }
     // Driven courses are seen from low down and from every side, so the place carries on past the barriers
     if (s.rail && (s.kind === 'port' || s.kind === 'street')) {
       const port = s.kind === 'port', step = port ? 2.7 : 2.1
@@ -601,6 +623,8 @@ export class World {
       if (o.move) continue
       const w = o.w * U, d = o.h * U, h = o.tall * U, x = this.px(o.x + o.w / 2), z = this.pz(o.y + o.h / 2)
       if (obstacle(set, o, x, z, w, d, h)) continue
+      if (o.kind === 'rubble') set.b.prop('rubble', x, 0, z, w * 1.02, h * 1.08, d * 1.02)
+      const b = ['crate', 'plant', 'rubble'].includes(o.kind) ? set.b.aside : set.b
       if (o.kind === 'rack') this.rack(b, x, z, w, d, h, R)
       else if (o.kind === 'crate') {
         b.box(`card${Math.floor(R() * 3)}`, w, h, d, x, h / 2, z, 0, 0.02)
@@ -617,7 +641,12 @@ export class World {
           b.box('cap', w, 0.012, d, x, h + 0.004, z)
           if (w > 1.2 && d > 1.2) {
             // Fallen masonry on top of the big blocks, so they read as a damaged building
-            for (let i = 0; i < 12; i++) b.box(['rubA', 'rubB', 'rubC'][i % 3], 0.1 + R() * 0.32, 0.06 + R() * 0.16, 0.1 + R() * 0.24, x + (R() - 0.5) * w * 0.8, h + 0.06, z + (R() - 0.5) * d * 0.8, R() * 3)
+            for (let i = 0; i < 16; i++) {
+              const [ww, hh, dd, xx, zz, a] = [0.1 + R() * 0.32, 0.06 + R() * 0.16, 0.1 + R() * 0.24, x + (R() - 0.5) * w * 0.8, z + (R() - 0.5) * d * 0.8, R() * 3]
+              b.aside.box(['rubA', 'rubB', 'rubC'][i % 3], ww, hh, dd, xx, h + 0.06, zz, a)
+              b.prop('lump', xx, h - 0.01, zz, ww * 1.2, hh * 1.1, dd * 1.2, a, ['#c9c4bd', '#b8745c', '#8f918f'][i % 3])
+            }
+            b.prop('rubble', x + w * 0.12, h - 0.02, z - d * 0.1, Math.min(w, d) * 0.62, 0.34, Math.min(w, d) * 0.62, 1)
           }
         }
       } else if (o.kind === 'rubble') {
@@ -641,12 +670,28 @@ export class World {
         for (const i of [-1, 1]) for (const j of [-1, 1]) b.box('frame', 0.02, 0.1, 0.02, x + i * w * 0.34, 0.05, z + j * d * 0.4)
       }
     }
-    for (const [k, l] of b.geos) {
-      const [c, ro, me = 0, x = {}] = mats[k]
-      const m = new T.Mesh(mergeGeometries(l), seeThrough(clouded(skin(this.mat(low, c, ro, me, x), this.level === 'low' ? 'none' : skinOf(k), !low), this.air), this.cutaway))
-      m.castShadow = m.receiveShadow = true
-      this.scene.add(m)
-      l.forEach((g) => g.dispose())
+    const gather = (b: Batch, to: T.Object3D) => {
+      for (const [k, l] of b.geos) {
+        const [c, ro, me = 0, x = {}] = mats[k]
+        const m = new T.Mesh(mergeGeometries(l), seeThrough(clouded(skin(this.mat(low, c, ro, me, x), this.level === 'low' ? 'none' : skinOf(k), !low), this.air), this.cutaway))
+        m.castShadow = m.receiveShadow = true
+        to.add(m)
+        l.forEach((g) => g.dispose())
+      }
+    }
+    gather(b, this.scene)
+    if (b.props.length) {
+      // Plain shapes stand in for the modelled things until every one of them is here
+      const stand = new T.Group()
+      gather(b.aside, stand)
+      this.scene.add(stand)
+      void furnish(b.props, (x) => this.mat(low, '#ffffff', 1, 1, x), (m) => seeThrough(clouded(m, this.air), this.cutaway)).then((all) => {
+        if (!all || this.over) return
+        stand.removeFromParent()
+        stand.traverse((o) => { if (o instanceof T.Mesh) { o.geometry.dispose(); (o.material as T.Material).dispose() } })
+        this.scene.add(...all)
+        if (this.started) this.paint()
+      })
     }
     if (b.leaves.length) {
       const c = crown(b.leaves, !low)
@@ -714,7 +759,10 @@ export class World {
         for (let i = 0; i < bays * 2; i++) {
           if (R() < 0.12) continue
           const bh = lh * (0.42 + R() * 0.36)
-          b.box(R() > 0.74 ? 'tub' : `card${Math.floor(R() * 3)}`, bw * (0.36 + R() * 0.08), bh, dd * 0.74, x - w / 2 + bw * (0.25 + i * 0.5), y + 0.032 + bh / 2, zz + (R() - 0.5) * 0.04)
+          const tub = R() > 0.74, ww = bw * (0.36 + R() * 0.08), xx = x - w / 2 + bw * (0.25 + i * 0.5), z2 = zz + (R() - 0.5) * 0.04
+          ;b.aside.box(tub ? 'tub' : `card${Math.floor(R() * 3)}`, ww, bh, dd * 0.74, xx, y + 0.032 + bh / 2, z2)
+          if (tub) b.prop('tub', xx, y + 0.032, z2, ww, bh, dd * 0.74, 0, ['#3d6f8f', '#4a525b', '#e0a526', '#9aa2a8'][Math.floor(R() * 4)])
+          else cartons(b, R, xx, y + 0.032, z2, ww, bh, dd * 0.74, false)
         }
       }
     }
@@ -973,6 +1021,8 @@ export class World {
     this.mirror?.size(w, h, this.ratio)
     if (this.started) this.paint()
   }
+  private deaf: () => void = () => {}
+  private over = false
   private proved = false
   /** Some phones refuse one of the dearer pictures. Ask once, and go without it rather than show a fault. */
   private paint() {
@@ -1396,6 +1446,8 @@ export class World {
   }
   dispose() {
     this.scene.traverse((o) => {
+      if (o instanceof T.SkinnedMesh) o.skeleton.dispose()
+      if (o instanceof T.InstancedMesh) o.dispose()
       if (o instanceof T.Mesh) {
         o.geometry.dispose()
         for (const m of [o.material].flat() as (T.Material & { map?: T.Texture | null })[]) {
@@ -1406,6 +1458,7 @@ export class World {
     })
     soil.soilK.value = 0
     this.fx.dispose()
+    this.over = true; this.deaf()
     this.robot.dispose()
     this.env?.dispose()
     this.lens?.dispose()

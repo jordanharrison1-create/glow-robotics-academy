@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Obstacle, Site } from '../../engine/types.ts'
-import { foliage, type Batch } from './batch.ts'
+import { cartons, growTree, type Batch } from './batch.ts'
 import { glow, monitor, motes, plants, smoke, water, type Mover } from './life.ts'
 import { placeObstacle, placeSurround } from './places.ts'
 import { U } from './units.ts'
@@ -13,6 +13,36 @@ const lam = (color: string, x: object = {}) => new T.MeshLambertMaterial({ color
 
 /** Draws an obstacle kind this file knows about. Returns false for the others. */
 export function obstacle(s: Set, o: Obstacle, x: number, z: number, w: number, d: number, h: number) {
+  return drawn(s.b.real && stock(s, o, x, z, w, d, h) ? { ...s, b: s.b.aside } : s, o, x, z, w, d, h)
+}
+const HALF = Math.PI / 2
+const STEEL = ['#a5463a', '#3f6f8c', '#e0a526', '#4a525b', '#e4e5e2', '#4f7a5c', '#b9622f'], RENDER = ['#ffffff', '#efe2c6', '#dfe5e6', '#e9d3bf'], AUTO = ['#8e2f27', '#33566b', '#2b2f35', '#c9ccce', '#eef0f0', '#5c6d61']
+const BRICK = ['#ffffff', '#e9d2c2', '#cfd4d6', '#f6e3cd']
+const pick = <A>(l: A[], R: () => number) => l[Math.floor(R() * l.length)]
+/** The modelled version of an obstacle, if there is one. */
+function stock({ b, R, site }: Set, o: Obstacle, x: number, z: number, w: number, d: number, h: number): boolean {
+  const street = site.kind === 'street'
+  const long = w > d, L = long ? w : d, S = long ? d : w, turn = long ? 0 : HALF, at = (k: number) => [x + (long ? k : 0), z + (long ? 0 : k)] as const
+  if (o.kind === 'container') {
+    const up = Math.max(1, Math.round(h / (S * 1.02))), n = Math.max(1, Math.round(L / S / 2.6))
+    for (let k = 0; k < up; k++) for (let i = 0; i < n; i++) { const [a, c] = at(-L / 2 + ((i + 0.5) * L) / n); b.prop('container', a, (k * h) / up, c, long ? L / n - 0.01 : w, h / up, long ? d : L / n - 0.01, turn + (R() > 0.5 ? Math.PI : 0), pick(STEEL, R)) }
+  } else if (o.kind === 'crate') cartons(b, R, x, 0, z, w, h, d)
+  else if (o.kind === 'bed') b.prop('bed', x, 0, z, w, h * 1.12, d, long ? HALF : 0, pick(['#ffffff', '#cfe0c9', '#e6d3c2'], R))
+  else if (o.kind === 'cabinet') b.prop('cabinet2', x, 0, z, w, h * 1.16, d, long ? (z > 0 ? Math.PI : 0) : x > 0 ? -HALF : HALF)
+  else if (o.kind === 'sofa') b.prop('sofa', x, 0, z, w, h * 1.12, d, turn, pick(['#ffffff', '#b9c4c6', '#cdbfae'], R))
+  else if (o.kind === 'table') b.prop('table', x, 0, z, w, h * 1.43, d, turn)
+  else if (o.kind === 'kitchen') b.prop('kitchen', x, 0, z, w, h * 1.3, d, turn)
+  else if (o.kind === 'bale') b.prop('bale', x, 0, z, w, h, d, Math.floor(R() * 4) * HALF, pick(['#ffffff', '#f3e7d2'], R))
+  else if (o.kind === 'tank') { const n = Math.max(1, Math.round(L / S)); for (let i = 0; i < n; i++) { const [a, c] = at(-L / 2 + ((i + 0.5) * L) / n); b.prop('tank', a, 0, c, Math.min(S, L / n), h, Math.min(S, L / n), long ? (z > 0 ? Math.PI : 0) : x > 0 ? -HALF : HALF, pick(['#ffffff', '#dfe6ea', '#f3eee2'], R)) } } else if (o.kind === 'car') b.prop(R() > 0.66 ? 'van' : 'car', x, 0, z, w, h, d, turn + (R() > 0.5 ? Math.PI : 0), pick(AUTO, R))
+  else if (o.kind === 'bench') b.prop('bench', x, 0, z, w, h, d, turn)
+  else if (o.kind === 'house' && street) b.prop('porch', x, 0, z, w + 0.06, 2.25, d + 0.1, 0, pick(BRICK, R))
+  else if (o.kind === 'house') b.prop('house', x, 0, z, w + 0.04, h, d + 0.1, 0, pick(RENDER, R))
+  else if (o.kind === 'plant') b.prop(R() > 0.5 ? 'plant' : 'palm', x, 0, z, w * 1.1, h, d * 1.1, R() * 6)
+  else return false
+  return true
+}
+/** The same obstacles as plain shapes. */
+function drawn(s: Set, o: Obstacle, x: number, z: number, w: number, d: number, h: number) {
   if (placeObstacle(s, o, x, z, w, d, h)) return true
   const { b, R, low, add, life } = s
   if (o.kind === 'container') {
@@ -41,7 +71,7 @@ export function obstacle(s: Set, o: Obstacle, x: number, z: number, w: number, d
     b.box('soil', w, 0.05, d, x, 0.025, z, 0, 0.02)
     const cell = low ? 0.13 : 0.085, list: { x: number; z: number; cell: number }[] = []
     for (let i = cell / 2; i < w; i += cell) for (let j = cell / 2; j < d; j += cell) list.push({ x: x - w / 2 + i + (R() - 0.5) * 0.04, z: z - d / 2 + j + (R() - 0.5) * 0.04, cell: -1 })
-    const p = plants(list, h, ['#64803f', '#7a9350', '#546d36', '#8ea364'], 0.035)
+    const p = plants(list, h, ['#64803f', '#7a9350', '#546d36', '#8ea364'], 0.03, 6)
     p.mesh.castShadow = !low
     add(p.mesh)
     life(p.tick)
@@ -149,12 +179,16 @@ export function surround(s: Set) {
   if (site.kind === 'farm') {
     // Barn, polytunnel, fence and a wind turbine on the hill
     const bx = -W * 0.28, bz = back - 1.7
-    b.box('barn', 2.6, 1.3, 1.6, bx, 0.65, bz)
-    for (let i = 0; i < 9; i++) b.box('barn2', 0.03, 1.3, 0.02, bx - 1.2 + i * 0.3, 0.65, bz + 0.81)
-    for (const e of [-1, 1]) b.put('roof', new T.BoxGeometry(2.8, 0.06, 1.05).rotateX(e * 0.6).translate(bx, 1.55, bz + e * 0.42))
-    b.box('white', 0.86, 0.9, 0.03, bx, 0.45, bz + 0.82)
-    b.box('barn2', 0.76, 0.84, 0.035, bx, 0.42, bz + 0.825)
-    for (const e of [-1, 1]) b.put('white', new T.BoxGeometry(0.05, 1.06, 0.04).rotateZ(e * 0.73).translate(bx, 0.44, bz + 0.845))
+    b.prop('barn', bx, 0, bz - 0.15, 3.3, 1.8, 2.1, 0, '#ffffff')
+    { const q = b.aside
+    q.box('barn', 2.6, 1.3, 1.6, bx, 0.65, bz)
+    for (let i = 0; i < 9; i++) q.box('barn2', 0.03, 1.3, 0.02, bx - 1.2 + i * 0.3, 0.65, bz + 0.81)
+    for (const e of [-1, 1]) q.put('roof', new T.BoxGeometry(2.8, 0.06, 1.05).rotateX(e * 0.6).translate(bx, 1.55, bz + e * 0.42))
+    q.box('white', 0.86, 0.9, 0.03, bx, 0.45, bz + 0.82)
+    q.box('barn2', 0.76, 0.84, 0.035, bx, 0.42, bz + 0.825)
+    for (const e of [-1, 1]) q.put('white', new T.BoxGeometry(0.05, 1.06, 0.04).rotateZ(e * 0.73).translate(bx, 0.44, bz + 0.845))
+    }
+    b.prop('bale', bx + 2.2, 0, bz + 0.2, 0.7, 0.7, 0.7); b.prop('bale', bx + 2.75, 0, bz - 0.1, 0.7, 0.7, 0.7, Math.PI / 2)
     const tx = W * 0.26
     b.put('pane', new T.CylinderGeometry(0.62, 0.62, 2.8, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(0).translate(tx, 0, back - 1.5))
     for (let i = 0; i <= 5; i++) b.put('white', new T.TorusGeometry(0.63, 0.018, 6, 18, Math.PI).rotateY(Math.PI / 2).translate(tx - 1.4 + i * 0.56, 0, back - 1.5))
@@ -213,7 +247,7 @@ export function surround(s: Set) {
     b.box('hull2', 9.1, 0.42, 2.05, 0.6, 0.32, sz)
     b.box('white', 1, 1.5, 1.5, 4.4, 1.25, sz)
     for (let k = 0; k < 3; k++) b.box('pane', 1.02, 0.12, 1.3, 4.4, 1 + k * 0.4, sz)
-    for (let i = 0; i < 8; i++) for (let k = 0; k < 1 + Math.floor(R() * 3); k++) for (const j of [-0.5, 0.05, 0.6]) b.box(`c${Math.floor(R() * 5)}`, 0.86, 0.36, 0.5, -3.2 + i * 0.9, 0.72 + k * 0.38, sz + j)
+    for (let i = 0; i < 8; i++) for (let k = 0; k < 1 + Math.floor(R() * 3); k++) for (const j of [-0.5, 0.05, 0.6]) { b.aside.box(`c${Math.floor(R() * 5)}`, 0.86, 0.36, 0.5, -3.2 + i * 0.9, 0.72 + k * 0.38, sz + j); b.prop('container0', -3.2 + i * 0.9, 0.54 + k * 0.37, sz + j, 0.87, 0.365, 0.52, 0, pick(STEEL, R)) }
     // Gantry crane; its trolley carries a container across
     const cx = -W * 0.16
     for (const e of [-1, 1]) { b.box('crane', 0.12, 3.3, 0.12, cx + e * 0.75, 1.65, back - 0.75); b.box('crane', 0.12, 3.3, 0.12, cx + e * 0.75, 1.65, back - 0.05) }
@@ -234,10 +268,7 @@ export function surround(s: Set) {
     }
   }
 }
-function tree({ b, R }: Set, x: number, z: number, k: number) {
-  b.put('trunk', new T.CylinderGeometry(0.05 * k, 0.08 * k, 0.8 * k, 7).translate(x, 0.4 * k, z))
-  foliage(b, R, x, 1.25 * k, z, 0.55 * k, 0.5 * k, 0.55 * k, 170, 0.11 * k)
-}
+const tree = ({ b, R }: Set, x: number, z: number, k: number) => growTree(b, R, x, z, 1.75 * k, 0.6 * k)
 function drone() {
   const g = new T.Group(), dark = lam('#1b222e'), shell = lam('#e9edf2'), blur = new T.MeshBasicMaterial({ color: '#cfe0f5', transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide })
   g.add(new T.Mesh(new T.BoxGeometry(0.16, 0.05, 0.2), shell))

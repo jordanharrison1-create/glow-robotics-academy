@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Leaf } from './surface.ts'
+import type { Placed } from './props.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 /** Gathers simple shapes by material, so a whole site is drawn in a handful of calls. */
@@ -7,8 +8,25 @@ export class Batch {
   geos = new Map<string, T.BufferGeometry[]>()
   /** Drawn as sprays of real leaves, all together. */
   leaves: Leaf[] = []
+  private count = 0.31
+  /** Properly modelled things to fetch, and the plain shapes that stand in for them until they come. */
+  real = false
+  props: Placed[] = []
+  spare: Batch | null = null
+  get aside(): Batch { if (!this.real) return this; if (!this.spare) { this.spare = new Batch(); this.spare.lush = this.lush } return this.spare }
+  /** Puts a modelled thing in a space: the middle of its base, then its width, height and depth. `turn` faces it away from +Z. */
+  prop(name: string, x: number, y: number, z: number, w: number, h: number, d: number, turn = 0, tint = '#ffffff') { if (this.real) this.props.push({ name, x, y, z, w, h, d, turn, tint }) }
   put(m: string, g: T.BufferGeometry) {
-    const n = g.index ? g.toNonIndexed() : g
+    const n = g.index ? g.toNonIndexed() : g, k = n.getAttribute('position').count, uv = n.getAttribute('uv'), size = g.userData.size as [number, number, number] | undefined
+    // Which way it is longest, a number of its own, and how far each corner is from the edges of its face: see surface.ts
+    n.computeBoundingBox()
+    const d = n.boundingBox!.getSize(new T.Vector3()), long = d.y >= d.x && d.y >= d.z ? 1 : d.x >= d.z ? 0 : 2, lie = new Float32Array(k * 2), rim = new Float32Array(k * 4), seed = (this.count = (this.count * 0.618034 + 0.137) % 1)
+    for (let i = 0; i < k; i++) {
+      lie[i * 2] = long; lie[i * 2 + 1] = seed
+      if (size && uv) { const f = Math.floor((i / k) * 6), w = f < 2 ? size[2] : size[0], h = f === 2 || f === 3 ? size[2] : size[1]; rim.set([uv.getX(i) * w, uv.getY(i) * h, w, h], i * 4) }
+    }
+    n.setAttribute('lie', new T.BufferAttribute(lie, 2))
+    n.setAttribute('rim', new T.BufferAttribute(rim, 4))
     n.deleteAttribute('uv')
     const l = this.geos.get(m)
     if (l) l.push(n)
@@ -18,6 +36,7 @@ export class Batch {
   lush = 1
   box(m: string, w: number, h: number, d: number, x: number, y: number, z: number, rot = 0, r = 0) {
     const g: T.BufferGeometry = r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d)
+    g.userData.size = [w, h, d]
     if (rot) g.rotateY(rot)
     this.put(m, g.translate(x, y, z))
   }
@@ -28,6 +47,13 @@ export class Batch {
     this.put(m, g.translate(x, y, z))
   }
 }
+/** Cartons on a pallet, or straight on whatever is under them. */
+export function cartons(b: Batch, R: () => number, x: number, y: number, z: number, w: number, h: number, d: number, pallet = true) {
+  const base = pallet && h > 0.3 ? 0.07 : 0, nx = Math.max(1, Math.round(w / 0.42)), nz = Math.max(1, Math.round(d / 0.42)), ny = Math.max(1, Math.round((h - base) / 0.4)), hh = (h - base) / ny
+  if (base) b.prop('pallet', x, y, z, w, base, d)
+  for (let k = 0; k < ny; k++) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.prop('crate', x - w / 2 + ((i + 0.5) * w) / nx + (R() - 0.5) * 0.008, y + base + k * hh, z - d / 2 + ((j + 0.5) * d) / nz + (R() - 0.5) * 0.008, w / nx - 0.012, hh - 0.003, d / nz - 0.012, Math.floor(R() * 4) * (Math.PI / 2), BOARD[Math.floor(R() * 4)])
+}
+const BOARD = ['#ffffff', '#efe4d6', '#d9cdbd', '#fff3e2']
 /** Leaves: a loose cloud of sprays inside an oval, or over the faces of a clipped box for a hedge. A dark core stops you seeing through. */
 export function foliage(b: Batch, R: () => number, x: number, y: number, z: number, rx: number, ry: number, rz: number, n: number, size: number, clipped = false) {
   if (!clipped) b.put('core', new T.IcosahedronGeometry(1, 1).scale(rx * 0.74, ry * 0.74, rz * 0.74).translate(x, y, z))
@@ -49,7 +75,22 @@ export function foliage(b: Batch, R: () => number, x: number, y: number, z: numb
     b.leaves.push({ x: x + px * rx, y: y + py * ry, z: z + pz * rz, r: size * (b.lush < 1 ? 1.22 : 1) * (1.15 + R() * 0.75), nx, ny, nz, c: GREENS[Math.min(4, Math.floor((py * 0.5 + 0.5) * 2.4 + R() * 2.6))], sway: clipped ? 0.004 : 0.012 })
   }
 }
-const GREENS = ['#51643f', '#5f7547', '#6f8650', '#82985c', '#94a768']
+/** A tree as they grow: a trunk that leans and splits, limbs that reach out and up, and leaves gathered round the end of each. */
+export function growTree(b: Batch, R: () => number, x: number, z: number, h: number, wide: number) {
+  const limb = (a: T.Vector3, c: T.Vector3, r0: number, r1: number) => { const d = c.clone().sub(a), g = new T.CylinderGeometry(r1, r0, d.length(), 8, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize())); b.put('trunk', g.translate(a.x + d.x / 2, a.y + d.y / 2, a.z + d.z / 2)) }
+  const r = h * 0.034, V = (px: number, py: number, pz: number) => new T.Vector3(x + px, py, z + pz), knee = V((R() - 0.5) * 0.05, h * 0.24, (R() - 0.5) * 0.05), fork = V((R() - 0.5) * 0.1, h * 0.42, (R() - 0.5) * 0.1), top = V((R() - 0.5) * 0.12, h * 0.8, (R() - 0.5) * 0.12)
+  // It flares where it meets the ground
+  b.put('trunk', new T.CylinderGeometry(r * 1.02, r * 1.75, h * 0.07, 9, 1, true).translate(x, h * 0.03, z))
+  limb(V(0, h * 0.05, 0), knee, r * 1.05, r * 0.9); limb(knee, fork, r * 0.92, r * 0.74); limb(fork, top, r * 0.66, r * 0.2)
+  const n = 6, turn = R() * 6, clump = (p: T.Vector3, k: number) => foliage(b, R, p.x, p.y, p.z, wide * k, wide * k * 0.72, wide * k, 60, 0.115)
+  clump(top, 0.56)
+  for (let i = 0; i < n; i++) {
+    const a = turn + i * 2.4, up = 0.5 + (i / n) * 0.27 + R() * 0.04, out = wide * (0.62 - (i / n) * 0.18 + R() * 0.12), from = fork.clone().lerp(top, (i / n) * 0.6 - 0.12), end = V(Math.cos(a) * out, h * up, Math.sin(a) * out)
+    limb(from, end, r * 0.42, r * 0.12)
+    clump(end, 0.42 + R() * 0.12)
+  }
+}
+const GREENS = ['#4a5a3c', '#586a44', '#687b4c', '#7b8d58', '#8f9d66']
 /** Name: colour, roughness, metalness. */
 export const PAINT: Record<string, [string, number, number?, object?]> = {
   c0: ['#a5463a', 0.6, 0.1], c1: ['#4d6f82', 0.6, 0.1], c2: ['#e0a526', 0.6, 0.1], c3: ['#353a42', 0.6, 0.1], c4: ['#dfe0de', 0.6, 0.1],
