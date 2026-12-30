@@ -454,7 +454,7 @@ async function sync() {
   const words = 'one two three four five six seven eight nine'
   // The connection drops
   await ctx.setOffline(true)
-  await reflect(a, 'm0-7', `first ${words}`)
+  await reflect(a, 'm0-8', `first ${words}`)
   await a.waitForTimeout(2200)
   say(await a.evaluate(() => localStorage['glow-dirty'] === '1'), 'work done offline is marked as unsaved')
   await go(a, 'home')
@@ -469,14 +469,14 @@ async function sync() {
   // The server fails once, with no change of connection
   let fails = 1
   await a.route('**/api/progress', (r: any) => (r.request().method() === 'PUT' && fails-- > 0 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue()))
-  await reflect(a, 'm1-6', `second ${words}`)
+  await reflect(a, 'm1-7', `second ${words}`)
   await a.waitForTimeout(8500)
   say((await stored(a)).m1?.text.startsWith('second'), 'a failed save tries again without being asked')
   // Two tabs of one student, both offline
   const b = await ctx.newPage()
   await go(b, 'home')
   await ctx.setOffline(true)
-  await reflect(a, 'm2-8', `third ${words}`)
+  await reflect(a, 'm2-9', `third ${words}`)
   await reflect(b, `m3-${MODULES[3].stages.length}`, `fourth ${words}`)
   const m3 = await b.evaluate(() => Object.keys(JSON.parse(localStorage['glow-progress']).reflect).join())
   say(['m0', 'm1', 'm2', 'm3'].every((x) => m3.includes(x)), 'two tabs do not overwrite each other', m3)
@@ -491,7 +491,7 @@ async function sync() {
   await b.reload()
   await b.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 8000 })
   await a.waitForTimeout(1500)
-  await reflect(a, 'm0-7', `ben ${words}`)
+  await reflect(a, 'm0-8', `ben ${words}`)
   await a.waitForTimeout(3000)
   const ben = await stored(b)
   say(ben.m0?.text.startsWith('ben') && Object.keys(ben).length === 1, 'a second student never picks up the first one\'s work', Object.keys(ben).join())
