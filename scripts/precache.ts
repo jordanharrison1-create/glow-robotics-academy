@@ -12,7 +12,8 @@ const keep = files.filter((f) => !f.endsWith('sw.js') && !f.endsWith('.mp4') && 
 const print = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 8)
 // Code, main fonts and icons at once. Pictures, printed pages and spare fonts later.
 const isCore = (f: string) => /\.(js|css|webmanifest|png)$/.test(f) || /(goldman|barlow|jetbrains-mono)-latin-[^e]/.test(f)
-const core = keep.filter(isCore), rest = keep.filter((f) => !isCore(f))
+// People and furniture are saved the first time a place shows them. Until then that place has its drawn stand-ins.
+const core = keep.filter(isCore), rest = keep.filter((f) => !isCore(f) && !/^\/art\/world\/(people|props)\//.test(f))
 const version = createHash('sha256').update(files.map((f) => f + createHash('sha256').update(readFileSync(f)).digest('hex')).join()).digest('hex').slice(0, 10)
 const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).replace('CORE = {}', `CORE = ${JSON.stringify(Object.fromEntries([['/', print('dist/index.html')], ...core.map((f) => [f, print(`dist${f}`)])]))}`).replace('REST = {}', `REST = ${JSON.stringify(Object.fromEntries(rest.map((f) => [f, print(`dist${f}`)])))}`)
 writeFileSync('dist/sw.js', sw)

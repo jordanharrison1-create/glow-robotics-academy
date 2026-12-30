@@ -241,3 +241,17 @@ Jordan, 2026-12-30: make the robots hyper realistic, and the factory humanoid mu
 - `ride.ts`: every wheel follows the ground on its own spring. A wheel with `userData.link` swings its suspension arm, and `root.userData.whip` is an aerial that leans and quivers. Robots that turn their own wheels list them in `axles`.
 - The arm's hoses are worked out again each frame as its joints move (`flex` in `robotarm.ts`).
 - Pages in `scripts/pictures` need `<base href="/">`, or the robots can't find their pictures and come out plain. `c.ts` waits for them.
+
+## Everything round the robots (round twenty-five)
+
+Jordan, 30 December, 18:27: "Let's now work on everything else having the same graphical level as the robots". All of this is picture only. What is solid, and where, still comes from the simulator.
+
+- **Surfaces** (`src/three/surface.ts`, made by `scripts/surfaces.py`): photographs of real ground, wood, metal, concrete, brick and cloth, with relief on fast devices. The drawn ones are the stand-in.
+- **People** (`src/three/folk.ts`, `people.ts`, made by `scripts/people`): seven people with real clothes, hair and faces, each about 150 KB. They hang on the joints `people.ts` already moved. Skin is only sent where it shows. The street has people standing and watching (`WATCHING` in `world.ts`), but nowhere that a full-size person would make everything near look like a toy.
+- **Things** (`src/three/props.ts`, made by `scripts/props`): each is one mesh and one picture that holds colour, wear and soft shade. Every copy in a place is drawn in one go and stretched to the size the simulator gave it. The picture's see-through channel says where a colour tints it. `batch.prop(...)` places one, `batch.aside` holds the drawn stand-in, and `furnish` swaps them together. To make or change one: `python scripts/props/models.py <name>` with a Python that has `bpy`, and the photographs in `/tmp/tx`.
+- **Carried things** (`item` in `places.ts`) and **loose things** (`loose.ts`) use the same props.
+- **Arena crowd**: `public/art/world/crowd.webp`, seven people sitting, clapping or up with their arms in the air, made from the same people by `scripts/pictures/crowd.cjs`. The shader picks what each does from how the match is going, and gives the same shirt many colours.
+- **Levels**: low has none of this and keeps the drawn places. Mid has all of it with plain light. High adds relief, mirror and lens.
+- **Checking**: `scripts/pictures/people.html` (the line-up), `props.html` (any thing), and `c.html?l=mid|high&t=...` for a place; it prints draws and triangles.
+- **Credits**: `public/art/world/CREDITS.txt`. Everything downloaded is CC0.
+

@@ -387,9 +387,9 @@ def porch():
     wall('w',W,H,[(-.22,.12,1.0,1.95),(.56,.78,.3,1.15)],y,deep=.14); box('frame',1.0,.07,.06,-.22,y+.09,2.01); [box('frame',.05,.07,1.9,-.22+q,y+.09,.12) for q in(-.475,.475)]; door(-.22,.9,1.88,y,z=.12,deep=.12); window(.56,.78,.3,1.15,y,glass='g1',bars=(0,2),deep=.1)
     decal('g1',.5,.3,-.22,y+.085,1.72); [box('frame',.54,.02,.025,-.22,y+.08,z) for z in(1.56,1.86)]; [box('frame',.025,.02,.33,-.22+q,y+.08,1.55) for q in(-.26,.26)]
     for s_ in(-1,1): n0=len(parts); wall('w',D,H,[(0,.8,.5,1.0)],-W/2,deep=.12); window(0,.8,.5,1.0,-W/2,glass='g2',bars=(1,1),deep=.1); [o.data.transform(Matrix.Rotation(s_*pi/2,4,'Z')) for o in parts[n0:]]
-    obj(mesh([(-W/2,D/2,0),(W/2,D/2,0),(W/2,D/2,H),(-W/2,D/2,H)],[(1,0,3,2)]),'w')
+    n0=len(parts); wall('w',W,H,[(-.3,.7,.5,1.0)],-D/2,deep=.12); window(-.3,.7,.5,1.0,-D/2,glass='g2',bars=(1,1),deep=.1); [o.data.transform(Matrix.Rotation(pi,4,'Z')) for o in parts[n0:]]
     # gable to the front
-    R=.62; prism('w',[(-W/2,H),(W/2,H),(0,H+R)],y,y+.1,'y'); a=math.atan2(R,W/2); n=7
+    R=.62; prism('w',[(-W/2,H),(W/2,H),(0,H+R)],y,y+.1,'y'); prism('w',[(-W/2,H),(W/2,H),(0,H+R)],D/2-.1,D/2,'y'); a=math.atan2(R,W/2); n=7
     for s_ in(-1,1):
         for i in range(n):
             t0,t1=i/n,(i+1.25)/n; X=lambda t:s_*(W/2+.13)*(1-t); Z=lambda t:H-.1+(R+.1)*t; off=.5*(i%2)
@@ -397,8 +397,9 @@ def porch():
                 y0,y1=np.clip([y-.14+(j+off)*.28,y-.14+(j+1+off)*.28-.008],y-.14,D/2)
                 if y1-y0<.03: continue
                 q=[(X(t0),y0,Z(t0)+.05),(X(t0),y1,Z(t0)+.05),(X(t1),y1,Z(t1)+.02),(X(t1),y0,Z(t1)+.02)]; obj(mesh(q+[(p_[0],p_[1],p_[2]-.03) for p_ in q[:2]],[(0,1,2,3) if s_>0 else (3,2,1,0),(4,5,1,0) if s_>0 else (0,1,5,4)]),'slate')
-        q=[(s_*(W/2+.13),H-.13),(0,H+R-.03),(0,H+R+.06),(s_*(W/2+.13),H-.03)]; prism('frame',q,y-.15,y-.11,'y')
-    rod('lead',.03,(0,y-.14,H+R+.05),(0,D/2,H+R+.05),8); box('step',1.35,.34,.12,-.22,y-.14,0,bevel=.012); box('mat',.7,.2,.014,-.22,y-.14,.12,bevel=.004)
+        u=[(s_*(W/2+.13),y-.13,H-.085),(s_*(W/2+.13),D/2+.09,H-.085),(0,D/2+.09,H+R+.015),(0,y-.13,H+R+.015)]; obj(mesh(u+u,[(0,1,2,3),(7,6,5,4)]),'slate')
+        q=[(s_*(W/2+.13),H-.13),(0,H+R-.03),(0,H+R+.06),(s_*(W/2+.13),H-.03)]; prism('frame',q,y-.15,y-.11,'y'); prism('frame',q,D/2+.07,D/2+.11,'y')
+    rod('lead',.03,(0,y-.14,H+R+.05),(0,D/2+.1,H+R+.05),8); box('step',1.35,.34,.12,-.22,y-.14,0,bevel=.012); box('mat',.7,.2,.014,-.22,y-.14,.12,bevel=.004)
     box('iron',.09,.09,.02,.3,y-.09,1.98); box('glow',.07,.07,.13,.3,y-.09,1.84,bevel=.01); box('iron',.1,.1,.03,.3,y-.09,1.81,bevel=.006); rod('iron',.012,(.3,y,2.02),(.3,y-.09,2.02),6); decal('no',.11,.11,.3,y-.004,1.6); rod('pot',.12,(.56,y-.16,0),(.56,y-.16,.24),14,.15) if 0 else None
     finish('porch',1024,80,far=.6)
 def view(w,h):

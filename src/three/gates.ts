@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Gate } from '../../engine/drive.ts'
 import { U } from './units.ts'
 
@@ -6,7 +7,7 @@ import { U } from './units.ts'
 // The next one is yellow with a slow light running round it, the one after is pale, and passed ones fold away.
 
 const YELLOW = new T.Color('#fcbf1a'), PALE = new T.Color('#c9ced3'), WHITE = new T.Color('#ffffff')
-type One = { g: T.Group; frame: T.MeshBasicMaterial; pane: T.ShaderMaterial; u: { t: { value: number }; c: { value: T.Color }; k: { value: number } }; flash: number; gone: number; dot: T.Mesh | null }
+type One = { g: T.Group; frame: T.MeshBasicMaterial; pane: T.ShaderMaterial; u: { t: { value: number }; c: { value: T.Color }; k: { value: number } }; flash: number; gone: number; dot: T.Mesh | null; solid: T.Mesh[] }
 
 export class Gates {
   root = new T.Group()
@@ -32,6 +33,7 @@ export class Gates {
           : 'varying vec2 v; uniform float t,k; uniform vec3 c; void main(){ float e=abs(v.x-.5)*2.; float a=pow(e,5.)*.5+pow(1.-v.y,3.)*.28+smoothstep(.05,.0,abs(fract(v.y-t*.5)-.5))*.16; gl_FragColor=vec4(c,a*k); }',
       })
       let dot: T.Mesh | null = null
+      const solid: T.Mesh[] = []
       if (air) {
         g.add(new T.Mesh(new T.TorusGeometry(w, 0.03, 10, 48), frame), new T.Mesh(new T.CircleGeometry(w, 40), pane))
         // A thin line to the ground, so the height can be judged
@@ -39,18 +41,25 @@ export class Gates {
         dot = new T.Mesh(new T.RingGeometry(0.1, 0.15, 28).rotateX(-Math.PI / 2).translate(0, 0.03 - q.z! * U, 0), frame)
         g.add(pole, dot)
       } else {
-        for (const e of [-1, 1]) {
-          g.add(new T.Mesh(new T.BoxGeometry(0.05, h, 0.05).translate(e * w, h / 2, 0), frame))
-          const foot = new T.Mesh(new T.CylinderGeometry(0.1, 0.13, 0.05, 6).translate(e * w, 0.025, 0), new T.MeshStandardMaterial({ color: '#2a2e34', roughness: 0.6 }))
-          foot.castShadow = true
-          g.add(foot)
-          // Angled top corners, like the panels in the drawings
-          const c = new T.Mesh(new T.BoxGeometry(0.05, 0.22, 0.05), frame)
-          c.position.set(e * (w - 0.07), h + 0.06, 0)
-          c.rotation.z = e * 0.7
-          g.add(c)
+        // An aluminium frame with a lit strip let into both faces, on a bolted plate with a ballast block
+        const body: T.BufferGeometry[] = [], lit: T.BufferGeometry[] = [], block: T.BufferGeometry[] = []
+        const bar = (l: number, x: number, y: number, turn: number) => {
+          const put = (q: T.BufferGeometry) => q.rotateZ(turn).translate(x, y, 0)
+          for (const s of [-1, 1]) body.push(put(new T.BoxGeometry(0.018, l, 0.075).translate(s * 0.034, 0, 0)))
+          body.push(put(new T.BoxGeometry(0.056, l, 0.034)))
+          lit.push(put(new T.BoxGeometry(0.044, l * 0.985, 0.056)))
         }
-        g.add(new T.Mesh(new T.BoxGeometry((w - 0.14) * 2, 0.05, 0.05).translate(0, h + 0.13, 0), frame), new T.Mesh(new T.PlaneGeometry(w * 2 - 0.05, h + 0.1).translate(0, (h + 0.1) / 2, 0), pane))
+        for (const e of [-1, 1]) {
+          bar(h, e * w, h / 2, 0); bar(0.2, e * (w - 0.066), h + 0.062, e * 0.7)
+          body.push(new T.BoxGeometry(0.27, 0.012, 0.27).translate(e * w, 0.006, 0), new T.BoxGeometry(0.1, 0.05, 0.1).translate(e * w, 0.035, 0), new T.BoxGeometry(0.095, 0.03, 0.085).translate(e * w, h - 0.01, 0))
+          for (const a of [-1, 1]) for (const c of [-1, 1]) body.push(new T.CylinderGeometry(0.011, 0.011, 0.012, 6).translate(e * w + a * 0.11, 0.017, c * 0.11))
+          block.push(new T.CylinderGeometry(0.075, 0.095, 0.075, 20, 1).translate(e * w, 0.05, 0.0))
+        }
+        bar((w - 0.12) * 2, 0, h + 0.13, Math.PI / 2)
+        const steel = new T.Mesh(mergeGeometries(body)!, new T.MeshStandardMaterial({ color: '#565d65', roughness: 0.42, metalness: 0.65 })), weight = new T.Mesh(mergeGeometries(block)!, new T.MeshStandardMaterial({ color: '#2a2d31', roughness: 0.85 }))
+        steel.castShadow = weight.castShadow = true
+        solid.push(steel, weight)
+        g.add(steel, weight, new T.Mesh(mergeGeometries(lit)!, frame), new T.Mesh(new T.PlaneGeometry(w * 2 - 0.05, h + 0.1).translate(0, (h + 0.1) / 2, 0), pane))
       }
       if (i === gates.length - 1 && !air) {
         // The finish: a chequered board over the last gate
@@ -65,7 +74,7 @@ export class Gates {
         for (const e of [0, Math.PI]) g.add(new T.Mesh(new T.PlaneGeometry(w * 1.7, w * 0.425).translate(0, h + 0.16 + w * 0.24, 0.03).rotateY(e), new T.MeshBasicMaterial({ map: t, toneMapped: false })))
       }
       this.root.add(g)
-      return { g, frame, pane, u, flash: 0, gone: 0, dot }
+      return { g, frame, pane, u, flash: 0, gone: 0, dot, solid }
     })
     this.reset()
   }
@@ -79,7 +88,7 @@ export class Gates {
   }
   reset(next = 0) {
     this.next = next
-    this.all.forEach((o, i) => { o.flash = 0; o.gone = i < next ? 1 : 0; o.g.visible = i >= next; o.g.scale.setScalar(1) })
+    this.all.forEach((o, i) => { o.flash = 0; o.gone = i < next ? 1 : 0; o.g.visible = i >= next; for (const q of o.solid) q.visible = true; o.g.scale.setScalar(1) })
   }
   at(i: number) { return this.all[i]?.g.position ?? null }
   tick(t: number, dt: number) {
@@ -92,6 +101,8 @@ export class Gates {
         o.u.k.value = o.flash * 2.4
         o.frame.color.copy(WHITE)
         o.frame.opacity = 1 - o.gone
+        // The frame drops out of sight at once, and only its light flies outwards
+        for (const q of o.solid) q.visible = false
         o.g.scale.setScalar(1 + o.gone * 0.35)
         o.g.visible = o.gone < 1
         return
