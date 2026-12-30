@@ -271,7 +271,7 @@ export class Arena {
     patch.position.y = 0.008
     root.add(patch)
     this.scene.add(root)
-    return { root, body, ride: ['rover', 'courier', 'mower'].includes(kind) ? new Ride(body.root, body.wheels, 'track') : null, ring, kind, was: { x: 0, y: 0, h: 0, v: 0 }, fall: 0, vy: 0, tilt: 0, push: 0 }
+    return { root, body, ride: ['rover', 'courier', 'mower'].includes(kind) ? new Ride(body.root, body.axles ?? body.wheels, 'track') : null, ring, kind, was: { x: 0, y: 0, h: 0, v: 0 }, fall: 0, vy: 0, tilt: 0, push: 0 }
   }
   private softT: T.Texture | null = null
   private soft() { return (this.softT ??= canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 6, 64, 64, 62); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.5, 'rgba(0,0,0,.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128) })) }

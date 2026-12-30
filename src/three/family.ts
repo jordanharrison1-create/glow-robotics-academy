@@ -241,7 +241,10 @@ const roll = (w: T.Group, side: number, s: Motion, track: number, r: number) => 
 function courier(k: Kit) {
   const x = makeVan(k.low), { body: _, ...w } = x.joints
   mount(k, x, MM)
-  const wheels = Object.entries(w)
+  const wheels = Object.entries(w).filter(([n]) => n.startsWith('wheel'))
+  for (const [n, g] of wheels) g.userData.link = { g: w[n.replace('wheel', 'link')], side: n.endsWith('R') ? 1 : -1, reach: 0.07 }
+  k.root.userData.whip = w.whip
+  k.root.userData.axles = wheels.map(([, g]) => g)
   return (s: Motion) => {
     // The drawing's right is the robot's left, the faster side in a right turn
     for (const [n, g] of wheels) roll(g, n.endsWith('R') ? 1 : -1, s, 0.18, VAN.y)
@@ -263,7 +266,9 @@ function cleaner(k: Kit) {
   }
 }
 function mower(k: Kit) {
-  const x = makeMow(k.low), { wheelR, wheelL, blade } = x.joints
+  const x = makeMow(k.low), { wheelR, wheelL, blade, whip } = x.joints
+  k.root.userData.whip = whip
+  k.root.userData.axles = [wheelR, wheelL]
   let on = 0
   mount(k, x, MM)
   return (s: Motion) => {
@@ -284,7 +289,7 @@ const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
   const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind], WEARS[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
   return {
-    root: k.root, parts: noParts(), wheels: [], tick,
+    root: k.root, parts: noParts(), wheels: [], axles: k.root.userData.axles, tick,
     setFinish: (hex) => void k.m.accent.color.set(!hex || hex === ORIGINAL ? paint : hex),
     setExtra: () => {},
     setLight(c) {

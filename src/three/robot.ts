@@ -11,6 +11,8 @@ export type RobotModel = {
   parts: Record<PartId, T.Group>
   /** Left and right in turn, front to back. */
   wheels: T.Group[]
+  /** The same for a robot that turns its own wheels, for the springs. They are in its drawing's units and direction. */
+  axles?: T.Object3D[]
   setFinish(hex: string): void
   setExtra(id: string): void
   setLight(colour: string): void
@@ -57,6 +59,8 @@ export function makeRobot(low = false): RobotModel {
     ;(f === 'Front' ? parts.wheels : parts.caster).add(g)
     return g
   }))
+  wheels.forEach((g, i) => { const e = i % 2 ? 'L' : 'R'; g.userData.link = { g: j[`arm${i < 2 ? 'Front' : 'Rear'}${e}`], side: e === 'R' ? 1 : -1, reach: 0.07 } })
+  root.userData.whip = j.whip
   const extras: Record<string, T.Object3D> = {}
   for (const id of ['beacon', 'bars', 'mast']) { const g = place(new T.Group(), j[id]); g.visible = false; root.add(g); extras[id] = g }
   const cv = document.createElement('canvas')

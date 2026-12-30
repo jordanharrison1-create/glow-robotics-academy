@@ -35,12 +35,21 @@ export class Ride {
   private roll = new Spring(2.2, 0.68)
   private heave = new Spring(3, 0.7)
   private rough: number
-  private wheels: { g: T.Object3D; x: number; y: number; z: number }[]
+  private wheels: { g: T.Object3D; x: number; y: number; z: number; k: number }[]
+  // An aerial is light and stiff: it leans back as the robot pulls away and quivers for a moment after a jolt
+  private whipF = new Spring(4.6, 0.13)
+  private whipS = new Spring(4.6, 0.13)
+  private whip?: T.Object3D
   private root: T.Object3D
   constructor(root: T.Object3D, wheels: T.Object3D[], kind: SiteKind) {
     this.root = root
     this.rough = ROUGH[kind] ?? 0
-    this.wheels = wheels.map((g) => ({ g, x: g.position.x, y: g.position.y, z: g.position.z }))
+    this.wheels = wheels.map((g) => {
+      // One that belongs to a robot drawn facing the other way, in smaller units, says so by the size of what it hangs from
+      const k = g.parent && g.parent.scale.x < 0.1 ? -g.parent.scale.x : 1
+      return { g, x: g.position.x * k, y: g.position.y, z: g.position.z * k, k: Math.abs(k) }
+    })
+    this.whip = root.userData.whip
   }
   /** Speeding up and slowing down in cm/s², turning speed in degrees a second, forward speed in cm/s. */
   tick(dt: number, x: number, z: number, turn: number, acc: number, spin: number, v: number) {
@@ -56,9 +65,15 @@ export class Ride {
     this.root.rotation.z = r
     this.root.position.y = h
     // The wheels stay on the ground while the body moves over them, as far as the springs allow
-    this.wheels.forEach((w, i) => (w.g.position.y = w.y + lim(high[i] - (h - w.z * p + w.x * r), 0.035)))
+    this.wheels.forEach((w, i) => {
+      const up = lim(high[i] - (h - w.z * p + w.x * r), 0.035), link = w.g.userData.link as { g: T.Object3D; side: number; reach: number } | undefined
+      w.g.position.y = w.y + up / w.k
+      // and the arm that carries each one swings with it
+      if (link) link.g.rotation.z = Math.atan(up / link.reach) * link.side
+    })
+    if (this.whip) this.whip.rotation.set(-lim(this.whipF.step(lim(acc * 0.00045, 0.09), dt), 0.2), 0, -lim(this.whipS.step(lim(spin * v * 0.000014, 0.08), dt), 0.2))
   }
   /** A knock from the front, or anything else that jolts the body. */
-  jolt(k: number, side = 0) { this.pitch.v -= k * 1.1; this.heave.v += k * 0.14; this.roll.v += side * k }
-  rest() { for (const s of [this.pitch, this.roll, this.heave]) s.rest(); this.wheels.forEach((w) => (w.g.position.y = w.y)); this.root.rotation.x = this.root.rotation.z = 0 }
+  jolt(k: number, side = 0) { this.pitch.v -= k * 1.1; this.heave.v += k * 0.14; this.roll.v += side * k; this.whipF.v -= k * 2.4; this.whipS.v += side * k * 2 }
+  rest() { for (const s of [this.pitch, this.roll, this.heave, this.whipF, this.whipS]) s.rest(); this.wheels.forEach((w) => { w.g.position.y = w.y; w.g.userData.link?.g.rotation.set(0, 0, 0) }); this.whip?.rotation.set(0, 0, 0); this.root.rotation.x = this.root.rotation.z = 0 }
 }

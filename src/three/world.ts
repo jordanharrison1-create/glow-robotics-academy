@@ -371,7 +371,7 @@ export class World {
     this.robot.setFinish(opt.finish ?? ORIGINAL)
     this.robot.setExtra(opt.part ?? 'none')
     this.robot.root.rotation.order = 'YXZ'
-    if (['rover', 'courier', 'mower'].includes(this.kind)) this.ride = new Ride(this.robot.root, this.robot.wheels, site.kind)
+    if (['rover', 'courier', 'mower'].includes(this.kind)) this.ride = new Ride(this.robot.root, this.robot.axles ?? this.robot.wheels, site.kind)
     this.scene.add(this.robot.root)
     this.blob = this.makeBlob()
     ;[this.beam, this.beamMat] = this.makeBeam()

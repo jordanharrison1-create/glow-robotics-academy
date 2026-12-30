@@ -60,6 +60,8 @@ export const CRAWLER = looks({ file: 'rover', k: 1.79, s: 3, w: 1920, h: 717, fr
 export function makeRover(low = false): Figure {
   const f = figure(HUES, low, 'paint', 28, CRAWLER), { joint, make } = f, K = 1.79
   for (const j of ['frame', 'hub', 'motors', 'distance', 'colour', 'bumper', 'beacon', 'bars', 'mast']) joint(j, null, [0, 0, 0])
+  joint('whip', 'hub', [62 * K, 294, (965 - 1082) * K])
+  for (const [k, z] of [['Front', 1], ['Rear', -1]] as const) for (const [e, s] of [['R', 1], ['L', -1]] as const) joint(`arm${k}${e}`, 'motors', [94 * s, 161, ROVER.z * z * 0.52])
   const { x: WX, y: R, z: WZ } = ROVER, S = (l: number[][]): P2[] => l.map(([x, y]) => [(965 - x) * K, (932.9 - y) * K]), h3 = (x: number, y: number, w: number): V => [w * K, (932.9 - y) * K, (965 - x) * K]
   const plate = (l: number[][], a: number, b: number, bevel: number) => cutX(S(l), a * K, b * K, bevel), slab = (l: number[][], w: number, bevel: number) => flank(S(l), -w * K, w * K, bevel, true), both = (l: number[][]) => hull(l.flatMap(([x, y, w]) => [h3(x, y, w), h3(x, y, -w)]))
   make('frame', 'Chassis', 'frame', [
@@ -87,12 +89,12 @@ export function makeRover(low = false): Figure {
     ['black', ...wear('S', twin(cutX(S([[967, 771], [981, 750.5], [987, 747.5], [1054, 747.5], [1061, 750.5], [1071, 767], [1070, 772], [1053, 772], [1047, 760.5], [990, 760.5], [984, 772]]), 34 * K, 46 * K, 4)))],
     ['black', ...[991, 1048].map((x) => rod(h3(x, 754, -36), h3(x, 754, 36), 10, 10))],
   ], [0, 1, 0])
-  make('aerial', 'Beacon', 'hub', beacon(62 * K, 294, 388, (965 - 1082) * K, 11), [0, 1, 0])
+  make('aerial', 'Beacon', 'whip', beacon(62 * K, 294, 388, (965 - 1082) * K, 11), [0, 1, 0])
 
   // ---------- running gear ----------
   for (const j of [1, -1]) {
     const z = WZ * j, s = j > 0 ? 'Front' : 'Rear', o = f.pair
-    o(`arm${s}`, `${s} suspension`, 'motors', [
+    o(`arm${s}`, `${s} suspension`, `arm${s}`, [
       ['mid', hull([[84, 176, z * 0.52], [104, 176, z * 0.52], [84, 146, z * 0.52], [104, 146, z * 0.52], [132, 112, z * 0.94], [150, 112, z * 0.94], [132, 84, z * 0.94], [150, 84, z * 0.94], [134, 106, z * 1.05], [148, 106, z * 1.05]])],
       ...spring([96, 214, z * 0.72], [138, 116, z * 0.99], 13, low), ['metal', cyl(20, 44, WX - 48, R, z, 'x', 18)], ['dark', cyl(28, 20, WX - 58, R, z, 'x', 18)],
     ], [1, 0, 0])
@@ -156,12 +158,14 @@ export function makeVan(low = false): Figure {
   ], [0, 0, 1])
   make('rear', 'Power system', 'body', [['dark', ...wear('R', [hull([[38, 783], [43, 788], [43, 822], [38, 831]].flatMap(([w, y]) => [w, -w].flatMap((q) => [at(908, y, q), at(921 - (y - 783) * 0.11, y, q * 0.98)])))])]], [0, 0, -1])
   const az = (795.5 - 889) * K, ay = (922.5 - 760) * K, tall = (922.5 - 682) * K
-  make('aerial', 'Antenna and beacon', 'body', [...beacon(111, ay, tall, az, 8.5), ['dark', cutX([[az - 8, tall - 14], [az - 62, tall - 32], [az - 80, tall - 38], [az - 80, tall - 58], [az - 8, tall - 72]], 109, 113, 0.8)], ['white', ...[-1, 1].flatMap((e) => [0, 1].map((i) => box(1, 6, 26, 111 + e * 2.4, tall - 38 - i * 13, az - 38 + i * 3)))]], [0, 1, 0])
+  joint('whip', 'body', [111, ay, az])
+  make('aerial', 'Antenna and beacon', 'whip', [...beacon(111, ay, tall, az, 8.5), ['dark', cutX([[az - 8, tall - 14], [az - 62, tall - 32], [az - 80, tall - 38], [az - 80, tall - 58], [az - 8, tall - 72]], 109, 113, 0.8)], ['white', ...[-1, 1].flatMap((e) => [0, 1].map((i) => box(1, 6, 26, 111 + e * 2.4, tall - 38 - i * 13, az - 38 + i * 3)))]], [0, 1, 0])
   for (const [k, j] of [['F', 1], ['M', 0], ['B', -1]] as const) {
     const z = VAN.z * j
     joint(`wheel${k}R`, null, [VAN.x, VAN.y, z]); joint(`wheel${k}L`, null, [-VAN.x, VAN.y, z])
     pair(`wheel${k}`, 'All-terrain wheel', `wheel${k}`, wheelOf(tyre([VAN.x, VAN.y, z], VAN.y, 98, 'paint', low ? 12 : 18, low), [VAN.x, VAN.y, z], 40.5 / VAN.y, 'paint'), [1, 0, 0])
-    pair(`link${k}`, 'Suspension', 'body', [['mid', hull([[84, 160, z - 40], [100, 160, z - 40], [84, 132, z - 40], [100, 132, z - 40], [140, 120, z + 12], [156, 120, z + 12], [140, 92, z + 12], [156, 92, z + 12], [140, 120, z - 12], [156, 92, z - 12]])], ...spring([118, 226, z], [144, 122, z], 13, low), ['steel', cyl(17, 40, 146, VAN.y, z, 'x', 16)]], [1, 0, 0])
+    joint(`link${k}R`, 'body', [92, 146, z - 40]); joint(`link${k}L`, 'body', [-92, 146, z - 40])
+    pair(`link${k}`, 'Suspension', `link${k}`, [['mid', hull([[84, 160, z - 40], [100, 160, z - 40], [84, 132, z - 40], [100, 132, z - 40], [140, 120, z + 12], [156, 120, z + 12], [140, 92, z + 12], [156, 92, z + 12], [140, 120, z - 12], [156, 92, z - 12]])], ...spring([118, 226, z], [144, 122, z], 13, low), ['steel', cyl(17, 40, 146, VAN.y, z, 'x', 16)]], [1, 0, 0])
   }
   return f
 }
@@ -212,7 +216,8 @@ export function makeMow(low = false): Figure {
   make('lidar', 'Navigation sensor unit', 'body', [
     ['black', lt([[0, 0], [62, 0], [62, 12], [58, 14], [58, 20], [61, 21], [60, 27], [53, 32], [0, 34]])], ['lamp', lt([[58, 14], [60.5, 14.6], [60.5, 19.4], [58, 20]])], ['mid', lt([[0, 32], [44, 33], [44, 36], [41, 37], [0, 37.5]])],
   ], [0, 1, 0])
-  make('aerial', 'Status beacon', 'body', beacon(113, Y(609), Y(578), Z(1089), 8.5), [0, 1, 0])
+  joint('whip', 'body', [113, Y(609), Z(1089)])
+  make('aerial', 'Status beacon', 'whip', beacon(113, Y(609), Y(578), Z(1089), 8.5), [0, 1, 0])
   make('cutter', 'Cutting deck', 'blade', [['metal', box(280, 3, 26, 0, 20, 70)], ['steel', cyl(24, 10, 0, 24, 70, 'y', 16)]], [0, -1, 0])
   joint('wheelR', null, [MOW.x, MOW.y, MOW.z]); joint('wheelL', null, [-MOW.x, MOW.y, MOW.z])
   pair('wheel', 'Drive system', 'wheel', wheelOf(tyre([MOW.x, MOW.y, MOW.z], MOW.y, 74, 'paint', low ? 16 : 24, low), [MOW.x, MOW.y, MOW.z], 60 / MOW.y), [1, 0, 0])
