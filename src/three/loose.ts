@@ -4,6 +4,7 @@ import { BODY } from '../../engine/sim.ts'
 import { body, settle, standing, type Block, type Body, type Shape, type Clatter } from '../../engine/bodies.ts'
 import { hashText, rng } from '../../engine/maths.ts'
 import type { RobotKind, Site } from '../../engine/types.ts'
+import { furnish } from './props.ts'
 import { STAND } from './family.ts'
 import { U } from './units.ts'
 
@@ -21,6 +22,8 @@ const KIT: Partial<Record<Site['kind'], Kind[][]>> = {
   plant: [['cone', 'cone'], ['drum', 'drum', 'drum'], ['carton', 'carton']], garden: [['ball'], ['pot', 'pot', 'pot'], ['ball', 'pot']], home: [['block', 'block', 'block'], ['ball'], ['block', 'block']],
   factory: [['cone', 'cone'], ['carton', 'carton'], ['can', 'can']], warehouse: [['cone', 'cone'], ['carton', 'carton', 'carton'], ['drum']],
 }
+/** Which modelled thing it is, how big, and how far its foot is below its middle. */
+const REAL: Record<Kind, [string, number, number, number, number]> = { cone: ['cone', 0.2, 0.345, 0.2, -0.069], carton: ['crate', 0.3, 0.23, 0.24, -0.115], drum: ['drum', 0.23, 0.32, 0.23, -0.16], ball: ['football', 0.2, 0.2, 0.2, -0.1], pot: ['pot', 0.19, 0.27, 0.19, -0.075], block: ['toyblock', 0.15, 0.15, 0.15, -0.075], can: ['can', 0.1, 0.17, 0.1, -0.085] }
 const paint = (g: T.BufferGeometry, c: string) => { const k = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g }
 const join = (...l: T.BufferGeometry[]) => mergeGeometries(l)!
 function shapeOf(k: Kind): T.BufferGeometry {
@@ -51,7 +54,7 @@ export class Loose {
   private left = 0
   private kind: RobotKind
   private o = new T.Object3D()
-  constructor(site: Site, kind: RobotKind, gates: { x: number; y: number; r: number }[], cells: { x: number; y: number }[], few: boolean) {
+  constructor(site: Site, kind: RobotKind, gates: { x: number; y: number; r: number }[], cells: { x: number; y: number }[], few: boolean, real = false) {
     this.kind = kind
     const R = rng(hashText(`${site.id}-loose`)), X = (x: number) => (x - site.w / 2) * U, Z = (y: number) => (y - site.h / 2) * U
     this.walls = site.obstacles.filter((o) => !o.move && o.under === undefined).map((o) => ({ x0: X(o.x), x1: X(o.x + o.w), z0: Z(o.y), z1: Z(o.y + o.h), top: o.tall * U }))
@@ -80,6 +83,15 @@ export class Loose {
       const mine = this.list.filter((q) => q.k === k), m = new T.InstancedMesh(shapeOf(k), new T.MeshStandardMaterial({ vertexColors: true, roughness: k === 'can' || k === 'drum' ? 0.35 : 0.72, metalness: k === 'can' ? 0.7 : k === 'drum' ? 0.35 : 0 }), mine.length)
       mine.forEach((q, i) => (q.n = i)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false
       this.meshes.set(k, m); this.root.add(m)
+      // The modelled one takes its place as soon as it is here, and moves the same way
+      const [name, w, h, d, base] = REAL[k]
+      if (real) void furnish(mine.map((_, i) => ({ name, x: 0, y: base, z: 0, w, h, d, turn: 0, tint: k === 'drum' ? ['#2f6f94', '#b8432f', '#5d6670'][i % 3] : k === 'block' ? ['#c4402f', '#2f6f94', '#e0a526', '#4f8a4c'][i % 4] : '#ffffff' })), (x) => new T.MeshStandardMaterial(x)).then((l) => {
+        if (!l) return
+        const q = l[0] as T.InstancedMesh, at = new T.Matrix4()
+        q.getMatrixAt(0, at)
+        m.geometry.dispose(); (m.material as T.Material).dispose()
+        m.geometry = q.geometry.applyMatrix4(at); m.material = q.material as T.MeshStandardMaterial
+      })
     }
     this.draw(true)
   }

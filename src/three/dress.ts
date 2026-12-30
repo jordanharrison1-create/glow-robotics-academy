@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { furnish } from './props.ts'
 import type { Obstacle, Site } from '../../engine/types.ts'
 import { cartons, growTree, type Batch } from './batch.ts'
 import { glow, monitor, motes, plants, smoke, water, type Mover } from './life.ts'
@@ -130,6 +131,16 @@ export function surround(s: Set) {
       }
       mesh.instanceMatrix.needsUpdate = true
     })
+    if (b.real) {
+      // Real cartons and kit boxes take over from the plain ones
+      const m = new T.Matrix4()
+      void furnish(Array.from({ length: n }, (_, i) => ({ name: i % 3 ? 'crate' : 'tub', x: 0, y: 1.355, z: back + 0.2, w: 0.27, h: 0.21, d: 0.23, turn: 0, tint: i % 3 ? '#ffffff' : ['#3d6d8c', '#e0a526', '#59626c'][(i / 3) % 3] })), (x) => (low ? lam('#ffffff', x) : new T.MeshStandardMaterial(x))).then((l) => {
+        if (!l) return
+        mesh.visible = false
+        l.forEach((q) => { q.castShadow = false; q.frustumCulled = false; add(q) })
+        life((t) => l.forEach((q, k) => { const a = q as T.InstancedMesh; for (let j = 0; j < a.count; j++) { const i = k ? j + Math.floor(j / 2) + 1 : j * 3; a.getMatrixAt(j, m); m.elements[12] = ((t * 0.32 + (i * (W + 0.6)) / n) % (W + 0.6)) - (W + 0.6) / 2; a.setMatrixAt(j, m) } a.instanceMatrix.needsUpdate = true }))
+      })
+    }
     if (!low) {
       const d = drone()
       add(d.g)

@@ -15,5 +15,5 @@ who.forEach((w, i) => {
   const n = +(q.get('step') ?? 0) * 60 + 1; for (let j = 0; j < n; j++) f(1 / 60, 0, -(j * +(q.get('v') ?? 1.3)) / 60)
   g.position.set(0, 0, 0); g.rotation.y = +(q.get('turn') ?? 0)
 })
-const cam = new T.PerspectiveCamera(20, W / H, 0.1, 50); cam.position.set(0, 1.5, -(+(q.get('far') ?? 12))); cam.lookAt(+(q.get('x') ?? 0), +(q.get('y') ?? 0.95), 0)
+const cam = new T.PerspectiveCamera(20, W / H, 0.1, 50); cam.position.set(+(q.get('x') ?? 0), 1.5, -(+(q.get('far') ?? 12))); cam.lookAt(+(q.get('x') ?? 0), +(q.get('y') ?? 0.95), 0)
 const id = setInterval(() => { if (!gathered()) return; clearInterval(id); setTimeout(() => { r.render(s, cam); document.title = 'done' }, 100) }, 100)

@@ -16,7 +16,7 @@ const core = keep.filter(isCore), rest = keep.filter((f) => !isCore(f))
 const version = createHash('sha256').update(files.map((f) => f + createHash('sha256').update(readFileSync(f)).digest('hex')).join()).digest('hex').slice(0, 10)
 const sw = readFileSync('dist/sw.js', 'utf8').replace("'dev'", `'${version}'`).replace('CORE = {}', `CORE = ${JSON.stringify(Object.fromEntries([['/', print('dist/index.html')], ...core.map((f) => [f, print(`dist${f}`)])]))}`).replace('REST = {}', `REST = ${JSON.stringify(Object.fromEntries(rest.map((f) => [f, print(`dist${f}`)])))}`)
 writeFileSync('dist/sw.js', sw)
-for (const f of files) if (/\.(js|css|html|webmanifest|svg)$/.test(f)) { const b = readFileSync(f); writeFileSync(`${f}.br`, brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } })) }
+for (const f of files) if (/\.(js|css|html|webmanifest|svg|bin)$/.test(f)) { const b = readFileSync(f); writeFileSync(`${f}.br`, brotliCompressSync(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: b.length } })) }
 
 // iPads that stop at iPadOS 15 cannot read these, and would show no robot at all.
 for (const f of files) if (/\.js$/.test(f)) {

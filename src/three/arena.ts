@@ -32,6 +32,10 @@ function pitchArt(low: boolean) {
     for (let i = 0; i < (low ? 4000 : 26000); i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.09)'; g.fillRect(Math.random() * W, Math.random() * H, 2, 2) }
     g.translate(W / 2, H / 2); g.scale(k, k)
     for (let x = -160; x < 160; x += 40) { g.fillStyle = (x / 40) % 2 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,.07)'; g.fillRect(x, -100, 40, 200) }
+    // The joins between the sheets, and the shine rubbed off where most of the play is
+    g.fillStyle = 'rgba(0,0,0,.4)'; for (let x = -160; x <= 160; x += 40) g.fillRect(x - 0.12, -100, 0.24, 200); g.fillRect(-190, -40.1, 380, 0.2); g.fillRect(-190, 39.9, 380, 0.2)
+    for (let i = 0; i < 90; i++) { const x = (Math.random() - 0.5) * 320, y = (Math.random() - 0.5) * 190, r = 8 + Math.random() * 40, q = g.createRadialGradient(x, y, 0, x, y, r), c = Math.random() < 0.5 ? '205,212,220' : '8,10,13'; q.addColorStop(0, `rgba(${c},${0.02 + Math.random() * 0.05})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) }
+    for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(215,222,230,${0.03 + Math.random() * 0.08})`; g.lineWidth = 0.12 + Math.random() * 0.2; const x = (Math.random() - 0.5) * 320, y = (Math.random() - 0.5) * 190, a = Math.random() * 7, l = 2 + Math.random() * 14; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + 0.3) * l * 2, y + Math.sin(a + 0.3) * l * 2); g.stroke() }
     // Scuffs, where wheels have been
     for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(12,14,17,${0.08 + Math.random() * 0.16})`; g.lineWidth = 0.8 + Math.random() * 1.6; g.beginPath(); g.arc((Math.random() - 0.5) * 300, (Math.random() - 0.5) * 180, 10 + Math.random() * 40, Math.random() * 6, Math.random() * 6 + 0.7); g.stroke() }
     const line = (c: string, w: number, f: () => void) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f(); g.stroke() }
@@ -63,9 +67,13 @@ function ballArt() {
     g.putImageData(im, 0, 0)
   })
 }
-/** Somebody in the stand, seen in the half dark: shoulders, a chest and arms held in. */
-const person = (low: boolean) => { const g = new T.LatheGeometry([[0, 0.5], [0.05, 0.5], [0.075, 0.455], [0.17, 0.41], [0.19, 0.34], [0.17, 0.2], [0.18, 0], [0, 0]].map(([x, y]) => new T.Vector2(x, y)), low ? 7 : 12); g.scale(1.12, 1, 0.68); g.computeVertexNormals(); return g }
-const head = (low: boolean) => new T.SphereGeometry(0.088, low ? 6 : 12, low ? 5 : 9).scale(0.86, 1.14, 0.96).translate(0, 0.585, 0)
+const FANS = 7 // people across the crowd picture, and three things they do down it
+/** A moulded seat on its rail. */
+const seat = () => {
+  const p = [[0.17, 0.2], [0.15, 0.235], [-0.02, 0.215], [-0.09, 0.24], [-0.125, 0.34], [-0.155, 0.56], [-0.14, 0.585]].map(([z, y]) => new T.Vector2(z, y)), n = 4, v: number[] = [], ix: number[] = []
+  p.forEach((q, i) => { for (let j = 0; j <= n; j++) { const t = (j / n) * 2 - 1, c = Math.abs(t) ** 3 * 0.03; v.push(t * 0.18, q.y + (i < 4 ? c : 0), q.x + (i >= 3 ? c : 0)) } if (i) for (let j = 0; j < n; j++) { const k = i * (n + 1) + j; ix.push(k, k - n - 1, k + 1, k + 1, k - n - 1, k - n) } })
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); return g
+}
 const chevrons = () => { const t = canvas(256, 32, (g) => { g.fillStyle = '#15181c'; g.fillRect(0, 0, 256, 32); g.fillStyle = '#fff'; for (let x = 0; x < 256; x += 32) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x + 10, 4); g.lineTo(x + 22, 16); g.lineTo(x + 10, 28); g.lineTo(x, 28); g.lineTo(x + 12, 16); g.fill() } }); t.wrapS = T.RepeatWrapping; return t }
 
 export class Arena {
@@ -204,12 +212,20 @@ export class Arena {
     this.put(new T.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), (this.low ? this.mat('#20242a', 0.7) : shiny(this.mat('#1d2126', 0.4, 0.2), this.air, { gloss: 0.4, pools: 0 })))
     this.floor = this.put(new T.CylinderGeometry(0.02, 0.02, 0.01), this.mat('#000000'), 0, -1)
     // The ring is a middle and nine steel hoops around it. The hoops go down one after another
-    const n = 9, step = (RING.r - RING.small) / n, black = this.mat('#2a2f36', 0.42, 0.55)
+    const n = 9, step = (RING.r - RING.small) / n
+    // Rolled steel that has been driven over for a season
+    const worn = (rx: number, ry: number) => { const t = canvas(512, 256, (g) => {
+      g.fillStyle = '#c4c8cc'; g.fillRect(0, 0, 512, 256)
+      for (let i = 0; i < 2600; i++) { const v = Math.random() < 0.5 ? '255,255,255' : '20,24,30'; g.fillStyle = `rgba(${v},${Math.random() * 0.07})`; g.fillRect(Math.random() * 512, Math.random() * 256, 20 + Math.random() * 160, 0.6 + Math.random()) }
+      for (let i = 0; i < 26; i++) { const x = Math.random() * 512, y = Math.random() * 256, r = 14 + Math.random() * 60, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(30,34,40,${Math.random() * 0.3})`); q.addColorStop(1, 'rgba(30,34,40,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) }
+      for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(250,252,255,${0.15 + Math.random() * 0.4})`; g.lineWidth = 0.4 + Math.random() * 0.8; const x = Math.random() * 512, y = Math.random() * 256, a = Math.random() * 7, l = 6 + Math.random() * 40; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke() }
+    }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); return t }
+    const plate = worn(2, 2), hoopT = worn(6, 0.5), black = this.mat('#3a4048', 0.42, 0.55, { map: plate })
     this.put(new T.CylinderGeometry(RING.small * U - 0.006, RING.small * U - 0.006, DECK, 72), black, 0, DECK / 2, 0, this.scene, true)
     this.put(new T.RingGeometry(RING.small * U * 0.55, RING.small * U * 0.62, 6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#fcbf1a' }), 0, DECK + 0.004)
     for (let i = 0; i < n; i++) {
       const a = (RING.small + step * i) * U + 0.006, b = (RING.small + step * (i + 1)) * U - 0.006, v = (x: number, y: number) => new T.Vector2(x, y)
-      const m = this.put(new T.LatheGeometry([v(a, -DECK), v(a, -0.006), v(a + 0.006, 0), v(b - 0.006, 0), v(b, -0.006), v(b, -DECK)].reverse(), this.low ? 64 : 120), this.mat(i % 2 ? '#30363e' : '#2a2f36', 0.42, 0.55, { emissive: '#ff3a26', emissiveIntensity: 0, side: T.DoubleSide }), 0, DECK, 0, this.scene, true)
+      const m = this.put(new T.LatheGeometry([v(a, -DECK), v(a, -0.006), v(a + 0.006, 0), v(b - 0.006, 0), v(b, -0.006), v(b, -DECK)].reverse(), this.low ? 64 : 120), this.mat(i % 2 ? '#434a53' : '#3a4048', 0.42, 0.55, { map: hoopT, emissive: '#ff3a26', emissiveIntensity: 0, side: T.DoubleSide }), 0, DECK, 0, this.scene, true)
       this.rings.push({ m, in: RING.small + step * i, y: 0, v: 0 })
     }
     for (const e of [-1, 1]) this.put(new T.BoxGeometry(0.05, 0.004, 0.62), new T.MeshBasicMaterial({ color: TEAM[e > 0 ? 1 : 0] }), e * 34 * U * 0.62, DECK + 0.003, 0)
@@ -223,22 +239,47 @@ export class Arena {
   }
   private hall() {
     const f = this.game === 'football', X = f ? (FIELD.w / 2) * U + 1.7 : 5.6, Z = f ? (FIELD.h / 2) * U + 1.1 : 5.6, rows = this.low ? 5 : 8
-    const step = this.mat('#23272d', 0.85), front = this.mat('#343a42', 0.6, 0.3), look = ['#1c2026', '#23282f', '#2b3038', '#1a1c20', '#30343a', '#20262e', '#3a3d42']
-    const body = person(this.low), skinC = ['#6d5a4e', '#4c3b32', '#7c6a5d', '#33281f']
-    const move = <M extends T.Material>(m: M) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { cT: this.crowdT, cK: this.crowdK }); s.vertexShader = `uniform float cT,cK;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n { float a=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*437.5); transformed.y+=max(0.,sin(cT*(5.+a*3.)+a*40.))*cK*.32*step(.25,a); transformed.x+=sin(cT*1.3+a*50.)*.02; }`) }; this.mats.push(m); return m }
-    const bm = move(new T.MeshLambertMaterial({ color: '#ffffff' })), hm = move(new T.MeshLambertMaterial({ color: '#ffffff' })), o = new T.Object3D(), col = new T.Color()
+    const step = this.mat('#23272d', 0.85), front = this.mat('#343a42', 0.6, 0.3)
+    // Real people, as pictures: each sits, claps or is up with both arms in the air, going by how the match is
+    const art = new T.TextureLoader().load(`${(import.meta as unknown as { env?: { BASE_URL: string } }).env?.BASE_URL ?? ''}art/world/crowd.webp`)
+    art.colorSpace = T.SRGBColorSpace; art.anisotropy = 4
+    const card = new T.PlaneGeometry(0.55, 1.1).translate(0, 0.55, 0), fans = new T.MeshBasicMaterial({ map: art, alphaTest: 0.5, side: T.DoubleSide }), o = new T.Object3D(), col = new T.Color()
+    fans.onBeforeCompile = (q) => {
+      Object.assign(q.uniforms, { cT: this.crowdT, cK: this.crowdK })
+      q.vertexShader = `uniform float cT,cK; varying float vF,vS;\n${q.vertexShader}`.replace('#include <uv_vertex>', `#include <uv_vertex>\n float fa=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*437.5), fb=fract(fa*91.7); vF=fract(fa*37.1+fb*13.); { float up=step(.22+fb*.75,cK), clap=step(.08+fb*.5,cK)*step(0.,sin(cT*(8.+fb*4.)+fa*40.)); vMapUv=vec2((floor(fa*${FANS}.)+uv.x)/${FANS}.,(uv.y+(up>.5?0.:clap>.5?1.:2.))/3.); vS=abs(floor(fa*7.)-5.)<.5?-1.:uv.y-(up>.5?.45:.28); }`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed.y+=max(0.,sin(cT*(5.+fb*3.)+fa*40.))*cK*.16*step(.22+fb*.75,cK); transformed.x+=sin(cT*(.6+fb)+fa*50.)*.012*uv.y;`)
+      // The same shirt in many colours. Skin, hair and white keep theirs
+      q.fragmentShader = `varying float vF,vS;\n${q.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>\n { vec3 c=diffuseColor.rgb; float w=max(max(c.r,c.g),c.b)+.004, m=max(smoothstep(.02,.2,max(c.g-c.r*.85,c.b-c.r)/w),smoothstep(.5,.62,c.g/w)*smoothstep(.3,.12,c.b/w))*step(0.,vS), a=vF*6.283, g=dot(c,vec3(.35,.5,.15)); vec3 k=vec3(.57735); vec3 t=c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.-cos(a)); t=mix(vec3(g),max(t,0.),.25+.55*fract(vF*7.3)); diffuseColor.rgb=mix(c,t*(.55+.6*fract(vF*3.7)),m); }`)
+    }
+    this.mats.push(fans)
+    const plastic = this.mat('#1c3040', 0.55), nose = this.mat('#6d737a', 0.7), rail = this.mat('#7d858d', 0.35, 0.85), shell = seat()
+    plastic.side = T.DoubleSide
     for (const [nx, nz, len, d] of [[1, 0, Z * 2 + 1, X], [-1, 0, Z * 2 + 1, X], [0, -1, X * 2 + 2, Z], [0, 1, X * 2 + 2, Z]] as const) {
-      const g = new T.Group(), list: [number, number, number][] = []
+      const g = new T.Group(), list: [number, number, number][] = [], chairs: [number, number, number][] = [], gap = this.low ? 0.5 : 0.44, aisle = (x: number) => Math.abs(((x + 60.9) % 4.2) - 2.1) < 0.36
       g.rotation.y = Math.atan2(nx, nz)
       this.put(new T.BoxGeometry(len, 0.5, 0.08), front, 0, 0.25, d, g)
       for (let i = 0; i < rows; i++) {
         const z = d + 0.5 + i * 0.62, y = 0.32 + i * 0.36
         this.put(new T.BoxGeometry(len, y, 0.62), step, 0, y / 2, z, g)
-        for (let x = -len / 2 + 0.4; x < len / 2 - 0.3; x += this.low ? 0.62 : 0.46) if (Math.random() < 0.78) list.push([x + (Math.random() - 0.5) * 0.12, y, z + (Math.random() - 0.5) * 0.1])
+        this.put(new T.BoxGeometry(len, 0.02, 0.05), nose, 0, y + 0.002, z - 0.285, g).receiveShadow = false
+        for (let x = -len / 2 + 0.4; x < len / 2 - 0.3; x += gap) {
+          if (aisle(x)) continue
+          chairs.push([x, y, z + 0.06])
+          if (Math.random() < 0.84) list.push([x + (Math.random() - 0.5) * 0.05, y, z + 0.02 + Math.random() * 0.04])
+        }
+        // Half steps up the aisles
+        for (let x = -len / 2; x < len / 2; x += 0.1) if (i && aisle(x) && !aisle(x - 0.1)) this.put(new T.BoxGeometry(0.66, 0.18, 0.24), step, x + 0.33, y - 0.27, z - 0.42, g)
       }
-      const B = new T.InstancedMesh(body, bm, list.length), H = new T.InstancedMesh(head(this.low), hm, list.length)
-      list.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.y = Math.random() * 0.8 - 0.4; o.scale.setScalar(0.9 + Math.random() * 0.2); o.updateMatrix(); B.setMatrixAt(i, o.matrix); H.setMatrixAt(i, o.matrix); const team = Math.random() < 0.09 ? TEAM[Math.random() < 0.5 ? 1 : 0] : null; B.setColorAt(i, team ? col.set(team).multiplyScalar(0.24) : col.set(look[Math.floor(Math.random() * look.length)])); H.setColorAt(i, col.set(skinC[Math.floor(Math.random() * 4)]).multiplyScalar(0.62)) })
+      const B = new T.InstancedMesh(card, fans, list.length), H = new T.InstancedMesh(shell, plastic, chairs.length)
+      // Further back is further from the lamps
+      list.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.y = Math.PI + Math.random() * 0.4 - 0.2; o.scale.set((Math.random() < 0.5 ? -1 : 1) * (0.94 + Math.random() * 0.12), 0.94 + Math.random() * 0.12, 1); o.updateMatrix(); B.setMatrixAt(i, o.matrix); const t = Math.random(); B.setColorAt(i, col.setRGB(0.5 + t * 0.12, 0.52 + Math.random() * 0.1, 0.6 + (1 - t) * 0.12).multiplyScalar(0.92 - ((z - d) / rows / 0.62) * 0.5)) })
+      o.rotation.y = Math.PI; o.scale.setScalar(1)
+      chairs.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.updateMatrix(); H.setMatrixAt(i, o.matrix); H.setColorAt(i, col.set('#ffffff').multiplyScalar(0.8 + Math.random() * 0.3)) })
       B.frustumCulled = H.frustumCulled = false
+      B.receiveShadow = false; H.receiveShadow = this.level === 'high'
+      // A rail along the front
+      this.put(new T.CylinderGeometry(0.018, 0.018, len, 8).rotateZ(Math.PI / 2), rail, 0, 0.68, d + 0.02, g)
+      for (let x = -len / 2 + 0.2; x < len / 2; x += 1.4) this.put(new T.CylinderGeometry(0.013, 0.013, 0.2, 6), rail, x, 0.59, d + 0.02, g)
       g.add(B, H)
       this.scene.add(g)
       this.stands.push({ g, nx, nz, d })

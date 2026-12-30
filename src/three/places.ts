@@ -1,3 +1,4 @@
+import { furnish } from './props.ts'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -128,8 +129,16 @@ export function placeObstacle({ b, R, low, add, life }: Set, o: Obstacle, x: num
   return true
 }
 
-/** Something a robot can pick up. Its origin is the middle of its base. */
-export function item(i: Item, mat: Mat): T.Group {
+/** Something a robot can pick up. Its origin is the middle of its base. The modelled one takes over from the drawn one when it is here. */
+export function item(i: Item, mat: Mat, ready?: () => void): T.Group {
+  const g = drawnItem(i, mat), s = i.size * U, name = i.look === 'part' ? 'part' : i.look === 'cup' ? 'mug' : i.look === 'medicine' ? 'medkit' : i.look === 'toy' ? (i.name === 'car' ? 'toycar' : i.name === 'ball' ? '' : 'toyblock') : 'parcel'
+  if (ready && name) {
+    const [w, h, d] = { part: [1, 0.98, 1], mug: [1.02, 1, 0.8], medkit: [1, 0.96, 0.8], toycar: [0.76, 0.68, 1.02], parcel: [1, 0.8, 1], toyblock: [0.9, 0.9, 0.9] }[name]!
+    void furnish([{ name, x: 0, y: 0, z: 0, w: w * s, h: h * s, d: d * s, turn: 0, tint: FLOOR[i.colour] }], (x) => mat('#ffffff', 0.6, x)).then((l) => { if (!l) return; for (const o of [...g.children]) { o.removeFromParent(); (o as T.Mesh).geometry.dispose() } g.add(...l); ready() })
+  }
+  return g
+}
+function drawnItem(i: Item, mat: Mat): T.Group {
   const g = new T.Group(), s = i.size * U, c = mat(FLOOR[i.colour], 0.5)
   const put = (m: T.Material, ...l: T.BufferGeometry[]) => { const o = new T.Mesh(l.length > 1 ? mergeGeometries(l.map(flat)) : l[0], m); o.castShadow = true; g.add(o) }
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.012) => new RoundedBoxGeometry(w, h, d, 2, r).translate(x, y, z)
@@ -213,6 +222,13 @@ export function placeSurround(s: Set) {
     mesh.frustumCulled = false
     add(mesh)
     life((t) => { for (let i = 0; i < n; i++) { o.position.set(((t * 0.26 + (i * W) / n) % W) - W / 2, 0.48, back + 0.24); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix) } mesh.instanceMatrix.needsUpdate = true })
+    if (b.real) void furnish(Array.from({ length: n }, (_, i) => ({ name: 'part', x: 0, y: 0.38, z: back + 0.24, w: 0.21, h: 0.2, d: 0.21, turn: 0, tint: ['#dfe0de', '#fcbf1a', '#4d6f82', '#8d959b'][i % 4] })), (x) => (low ? lam('#ffffff', x) : new T.MeshStandardMaterial(x))).then((l) => {
+      if (!l) return
+      const q = l[0] as T.InstancedMesh, m = new T.Matrix4()
+      mesh.visible = false; q.frustumCulled = false
+      add(q)
+      life((t) => { for (let i = 0; i < n; i++) { q.getMatrixAt(i, m); m.elements[12] = ((t * 0.26 + (i * W) / n) % W) - W / 2; q.setMatrixAt(i, m) } q.instanceMatrix.needsUpdate = true })
+    })
     for (const e of [-1, 1]) {
       const [m, f] = monitor(0.5, 0.28, e < 0 ? '#cfeefa' : '#fcbf1a')
       m.position.set(e * W * 0.36, 1.18, back + 0.05)
@@ -254,8 +270,6 @@ export function placeSurround(s: Set) {
     const n = Math.max(4, Math.round((W + 2.4) / 1.5)), w = (W + 2.4) / n, z = back - 0.95, q = b.aside
     for (let i = 0; i < n; i++) {
       const x = -W / 2 - 1.2 + (i + 0.5) * w, h = 2.05 + (i % 3) * 0.14
-      const one = i % 2 === 0
-      b.prop(one ? 'terrace1' : 'terrace2', x, 0, z - 0.45, w + 0.005, h * 1.42 + 0.1, 2.1, 0, one ? ['#ffffff', '#d8c9c0', '#f3e0cf'][(i >> 1) % 3] : ['#ffffff', '#cfd9da', '#ead9b8', '#d9b9a5'][(i >> 1) % 4])
       q.box(['brickA', 'render', 'brickB', 'c4'][i % 4], w - 0.02, h, 1.2, x, h / 2, z)
       q.box('roof', w, 0.08, 1.3, x, h + 0.03, z)
       q.box('brickB', 0.24, 0.32, 0.3, x + w * 0.36, h + 0.2, z)
@@ -265,7 +279,10 @@ export function placeSurround(s: Set) {
       q.box('rail', 0.03, 0.03, 0.06, x - w * 0.24 + 0.1, 0.36, z + 0.635)
       for (const [dx, y] of [[0.2, 0.56], [-0.24, 1.4], [0.2, 1.4]]) { q.box('white', 0.36, 0.52, 0.03, x + dx * w, y, z + 0.605); q.box(R() > 0.6 ? 'lit2' : 'window', 0.3, 0.46, 0.04, x + dx * w, y, z + 0.607); q.box('white', 0.3, 0.02, 0.05, x + dx * w, y, z + 0.61); q.box('white', 0.42, 0.035, 0.09, x + dx * w, y - 0.28, z + 0.63) }
     }
-    b.box('slab2', W + 3, 0.05, 0.34, 0, 0.0, back - 0.17)
+    // The modelled houses are as tall as houses are beside the people who walk past them
+    const m = Math.max(3, Math.round((W + 5) / 2.7)), mw = (W + 5) / m
+    for (let i = 0; i < m; i++) { const one = i % 2 === 0; b.prop(one ? 'terrace1' : 'terrace2', -W / 2 - 2.5 + (i + 0.5) * mw, 0, z + 0.6 - 1.9, mw + 0.005, 5.5 + (i % 3) * 0.12, 3.8, 0, one ? ['#ffffff', '#d8c9c0', '#f3e0cf'][(i >> 1) % 3] : ['#ffffff', '#cfd9da', '#ead9b8', '#d9b9a5'][(i >> 1) % 4]) }
+    b.box('slab2', W + 5, 0.05, 0.34, 0, 0.0, back - 0.17)
     for (const x of [-W / 2 - 0.35, W / 2 + 0.35]) {
       b.rod('steel2', 0.025, 2, x, 1, H * 0.1)
       b.put('lit', new T.CylinderGeometry(0.09, 0.055, 0.17, 6).translate(x, 2.05, H * 0.1))

@@ -265,7 +265,7 @@ def house():
     finish('house',1024,80,far=.9)
 # ---------- furniture and kit ----------
 def sofa():
-    mat('f','#a3a5a6',1,0,1,tex='fabric.boucle',wide=.3,much=.7,dirt=.06,mottle=.06); mat('f2','#b3b5b6',1,0,1,tex='fabric.linen',wide=.3,much=.6,dirt=.05); mat('leg','#6b4a2f',.5,tex='wall.walnut',wide=.5,dirt=.1); mat('c1','#b5873a',1,tex='fabric.linen',wide=.3,much=.6,dirt=.04); mat('c2','#33556b',1,tex='fabric.boucle',wide=.3,much=.6,dirt=.04)
+    mat('f','#a3a5a6',1,0,1,tex='fabric.linen',wide=.3,much=.6,dirt=.05,mottle=.05); mat('f2','#b3b5b6',1,0,1,tex='fabric.linen',wide=.3,much=.6,dirt=.05); mat('leg','#6b4a2f',.5,tex='wall.walnut',wide=.5,dirt=.1); mat('c1','#b5873a',1,tex='fabric.linen',wide=.3,much=.6,dirt=.04); mat('c2','#33556b',1,tex='fabric.boucle',wide=.3,much=.6,dirt=.04)
     W,D=2.3,.92
     soft('f',W-.08,D-.1,.2,0,0,.14,.04,.005,.001,cuts=(12,6,2)); soft('f',W-.1,.2,.62,0,D/2-.13,.14,.07,.01,.001,rot=(-.06,0,0),cuts=(14,3,6))
     for s_ in(-1,1): soft('f',.2,D-.02,.46,s_*(W/2-.1),0,.14,.075,.02,.001,cuts=(4,8,5)); 
@@ -430,6 +430,109 @@ def container0():
     box('p',L-.1,W-.06,H-.1,0,0,.05); [box('d',.03,W-.1,H-.12,s_*(L/2-.04),0,.06) for s_ in(-1,1)]
     for sy in(-1,1): [box('e',L,.05,.12,0,sy*(W/2-.02),z) for z in(0,H-.12)]; [box('e',.12,.05,H,sx*(L/2-.06),sy*(W/2-.02),0) for sx in(-1,1)]
     finish('container0',256,78,far=.4)
+# ---------- things a robot can carry (built one unit across; the paint takes the colour the mission gives it) ----------
+def lathe(m,prof,n=36,x=0,y=0):
+    return sheet(m,[[(x+cos(t)*r,y+sin(t)*r,z) for t in np.linspace(0,6.28318,n+1)] for r,z in prof],smooth=True)
+def mug():
+    mat('g','#e6e6e6',.16,0,1,dirt=.04,mottle=.03); mat('in','#f4f1ea',.2,dirt=.05); mat('tea','#5a3519',.08,mottle=.06); mat('foot','#d9d2c4',.8)
+    lathe('g',[(.0,.012),(.3,.012),(.335,.0),(.355,.03),(.375,.12),(.38,.3),(.385,.9),(.39,.975),(.38,.995)]); lathe('in',[(.38,.995),(.362,.985),(.352,.95),(.348,.8)]); lathe('tea',[(.35,.86),(.2,.858),(.001,.858)])
+    tube('g',[(.36,0,.8),(.45,0,.83),(.56,0,.78),(.61,0,.62),(.6,0,.44),(.52,0,.28),(.43,0,.22),(.36,0,.24)],.052,12); finish('mug',512,84,far=.3)
+def part():
+    """A cast gearbox with a shaft, bolts and ribs."""
+    mat('c','#cfd1d2',.42,.15,1,wear=.012,dirt=.3,mottle=.12); mat('st','#b9bdc1',.25,.9,dirt=.15,wear=.004); mat('bk','#24282d',.6,dirt=.2); lab=text([('GB-04',60),('RATIO 24:1',30),('MADE FOR ROBOTICS LAB',17)],(256,150),(236,236,232,255),'#17191c'); mat('lab','#ffffff',.4,image=lab,dirt=.12)
+    box('c',.92,.92,.34,z=.02,bevel=.045,seg=3); box('c',.92,.92,.44,z=.42,bevel=.045,seg=3); box('bk',.95,.95,.05,z=.365,bevel=.01); box('c',1.0,1.0,.05,z=.335,bevel=.012); box('c',1.0,1.0,.05,z=.405,bevel=.012)
+    for i in range(4):
+        a,b=(1 if i%2 else -1),(1 if i<2 else -1); rod('st',.05,(a*.44,b*.44,.455),(a*.44,b*.44,.51),6,smooth=False); rod('st',.045,(a*.33,b*.33,.86),(a*.33,b*.33,.905),6,smooth=False); rod('bk',.07,(a*.38,b*.38,0),(a*.38,b*.38,.03),12)
+    for k in range(4):
+        R=Matrix.Rotation(k*pi/2,4,'Z')
+        for x in(-.24,-.12,0,.12,.24):
+            if k==0: continue
+            o=box('c',.035,.05,.32,x,-.465,.48,bevel=.01); o.data.transform(R@Matrix.Translation(o.location)); o.location=(0,0,0)
+    decal('lab',.5,.29,0,-.462,.65); rod('c',.3,(0,0,.84),(0,0,.9),32); rod('bk',.2,(0,0,.9),(0,0,.915),28); rod('st',.1,(0,0,.9),(0,0,.98),20); rod('st',.028,(0,-.46,.2),(0,-.5,.2),6,smooth=False)
+    finish('part',1024,80,far=.3)
+def medkit():
+    """A first-aid case with a clasp and a handle."""
+    mat('c','#d9d9d9',.4,0,1,wear=.008,dirt=.16,mottle=.05); mat('w','#f3f4f3',.35,dirt=.1); mat('bk','#2a2e33',.5,dirt=.12); mat('st','#c3c7cb',.25,.9,dirt=.1); im=Image.new('RGBA',(200,200),(246,247,246,255)); d=ImageDraw.Draw(im); d.rectangle([80,30,120,170],fill=(26,122,76)); d.rectangle([30,80,170,120],fill=(26,122,76)); mat('x','#ffffff',.4,image=im,dirt=.06)
+    box('c',.98,.76,.42,z=.02,bevel=.05,seg=3); box('c',.98,.76,.4,z=.46,bevel=.05,seg=3); box('w',.985,.765,.03,z=.438,bevel=.006); box('c',1.0,.79,.03,z=.405,bevel=.01); box('c',1.0,.79,.03,z=.47,bevel=.01)
+    for x in(-.3,.3): box('bk',.13,.035,.16,x,-.395,.37,bevel=.012); box('st',.07,.02,.05,x,-.415,.43,bevel=.006)
+    box('w',.4,.012,.3,0,-.383,.52,bevel=.004); decal('x',.27,.27,0,-.391,.67)
+    tube('bk',[(-.2,0,.85),(-.2,0,.93),(-.15,0,.96),(.15,0,.96),(.2,0,.93),(.2,0,.85)],.028,10); [box('bk',.09,.09,.03,x,0,.85,bevel=.01) for x in(-.2,.2)]
+    for x in(-.4,.4): [rod('bk',.04,(x,y,0),(x,y,.03),10) for y in(-.28,.28)]
+    finish('medkit',1024,80,far=.3)
+def parcel():
+    """A small taped parcel with a coloured band round it."""
+    mat('c','#b28e64',.92,wear=.012,dirt=.16,mottle=.06,lines=[('x',0,.78,2,.004,'z')]); mat('b','#e2e2e2',.35,0,1,dirt=.06,wear=.003); lab=text([('TO:',22),('DOOR 2',50),('ROBOT DELIVERY',22)],(240,160),(246,246,242,255),'#17191c'); mat('lab','#ffffff',.45,image=lab,dirt=.05)
+    box('c',.985,.985,.79,bevel=.018,seg=2); box('b',.2,1.0,.8,.18,0,0,bevel=.012); decal('lab',.42,.28,-.22,-.4945,.48); decal('lab',.42,.28,-.22,.1,.7935,'z'); finish('parcel',512,82,far=.4)
+def toycar():
+    mat('c','#d8d8d8',.22,.1,1,dirt=.06,wear=.004); mat('gl','#1c2630',.08); mat('t','#1b1c1e',.85,dirt=.2); mat('st','#c9cdd1',.25,.85); mat('li','#fff4d8',.2); mat('rl','#b3261e',.25)
+    prism('c',[(-.5,.12),(.5,.12),(.5,.32),(.47,.38),(.2,.41),(-.44,.42),(-.5,.36)],-.33,.33,'x',bevel=.035,seg=3); prism('gl',[(-.38,.4),(.16,.4),(.02,.63),(-.28,.64)],-.27,.27,'x',bevel=.03,seg=2); prism('c',[(-.3,.62),(.03,.61),(0,.655),(-.27,.665)],-.255,.255,'x',bevel=.015,seg=2)
+    for x in(-1,1):
+        for y in(-.3,.3): rod('t',.155,(x*.25,y,.155),(x*.36,y,.155),24); rod('st',.095,(x*.36,y,.155),(x*.368,y,.155),20); [rod('bk' if False else 't',.02,(x*.366,y+cos(a)*.055,.155+sin(a)*.055),(x*.371,y+cos(a)*.055,.155+sin(a)*.055),8) for a in np.linspace(0,6.283,5,False)]
+        box('li',.12,.02,.06,x*.22,.5,.27,bevel=.01); box('rl',.12,.02,.05,x*.22,-.5,.28,bevel=.01)
+    for y in(-.505,.505): box('st',.6,.03,.05,0,y,.14,bevel=.012)
+    for y in(-.12,-.02): box('c',.56,.03,.24,0,y,.4,bevel=.006) if y==-.12 else None
+    for o in parts: o.data.transform(Matrix.Rotation(pi,4,'Z')@Matrix.Translation(o.location)) if o.location.length else o.data.transform(Matrix.Rotation(pi,4,'Z')); o.location=(0,0,0)
+    finish('toycar',512,84,far=.3)
+# ---------- loose things on the driven courses ----------
+def cone():
+    mat('o','#dd4f1c',.5,mottle=.07,dirt=.3,low=.18,wear=.004); mat('w','#e9e9e4',.3,dirt=.22,mottle=.05); mat('b','#26282b',.85,dirt=.3,wear=.004); r=lambda t:.108*(1-t)+.02*t; H=.46
+    box('b',.29,.29,.03,bevel=.012,seg=2); lathe('o',[(.128,.03),(.12,.042),(r(0),.05)],32); z=lambda t:.05+t*H
+    for a,b,m in((0,.3,'o'),(.3,.52,'w'),(.52,.68,'o'),(.68,.84,'w'),(.84,1,'o')): e=.0015 if m=='w' else 0; lathe(m,[(r(a)+e,z(a)),(r(b)+e,z(b))],32)
+    lathe('o',[(r(1),z(1)),(r(1)-.005,z(1)+.004),(r(1)-.008,z(1)-.0),(.009,z(1)-.05)],32); finish('cone',512,82,far=.3)
+def drum():
+    lab=text([('HYDRAULIC OIL',44),('ISO 46   200 L',34),('KEEP UPRIGHT',30)],(420,220),(240,238,230,255),'#1b1e22',align='mid'); mat('p','#d8d8d8',.38,.25,1,wear=.01,dirt=.4,low=.25,mottle=.12); mat('l','#ffffff',.4,image=lab,dirt=.2); mat('st','#9aa0a6',.35,.8,dirt=.3)
+    R=.29; pr=[(R,0),(R+.012,.01),(R+.012,.03),(R,.042)]
+    for c in(.3,.58): pr+=[(R,c-.022),(R+.014,c-.008),(R+.014,c+.008),(R,c+.022)]
+    pr+=[(R,.842),(R+.012,.854),(R+.012,.874),(R,.884),(R-.012,.88),(R-.014,.862),(.0,.862)]; lathe('p',pr,40)
+    for x,y,r in((.15,.1,.04),(-.17,-.08,.022)): rod('st',r,(x,y,.862),(x,y,.878),16)
+    g=[[(cos(t)*(R+.0025)*1,sin(t)*(R+.0025),z) for t in np.linspace(-pi/2-.55,-pi/2+.55,11)] for z in(.335,.545)]; me=mesh([q for r_ in g for q in r_],[(j,j+1,12+j,11+j) for j in range(10)]); u=me.uv_layers.new(name='own'); u.data.foreach_set('uv',[v for j in range(10) for v in(j/10,0,(j+1)/10,0,(j+1)/10,1,j/10,1)]); o=obj(me,'l',smooth=True); finish('drum',1024,80,far=.4)
+def football():
+    g=(1+5**.5)/2; from itertools import product
+    five=[v for a,b in product((-1,1),(-g,g)) for v in((0,a,b),(a,b,0),(b,0,a))]; mat('w','#efeee9',.35,dirt=.22,mottle=.05); mat('k','#1f2226',.35,dirt=.2)
+    bm=bmesh.new(); bmesh.ops.create_icosphere(bm,subdivisions=1,radius=1); 
+    # cut every corner of a twenty-sided solid: five-sided dark panels, six-sided pale ones
+    V=[v.co.normalized() for v in bm.verts]; E=[(e.verts[0].index,e.verts[1].index) for e in bm.edges]; F=[[v.index for v in f.verts] for f in bm.faces]; P={}
+    for a,b in E: P[a,b]=V[a].lerp(V[b],1/3); P[b,a]=V[b].lerp(V[a],1/3)
+    faces=[([P[a,b],P[b,a],P[b,c],P[c,b],P[c,a],P[a,c]],'w') for a,b,c in F]
+    for i,v in enumerate(V):
+        nb=[j for a,j in E if a==i]+[a for a,j in E if j==i]; u=v.orthogonal().normalized(); w=v.cross(u); nb.sort(key=lambda j:math.atan2(V[j].dot(w),V[j].dot(u))); faces.append(([P[i,j] for j in nb],'k'))
+    for pts,m in faces:
+        c=sum(pts,Vector())/len(pts); n=len(pts); L=4; v=[c]; f=[]
+        for k in range(1,L+1):
+            for j in range(n):
+                for q in range(k): v.append(c+((pts[j].lerp(pts[(j+1)%n],q/k))-c)*(k/L))
+        st=lambda k:1+n*k*(k-1)//2
+        for k in range(1,L+1):
+            for j in range(n):
+                for q in range(k):
+                    a=st(k)+j*k+q; b=st(k)+(j*k+q+1)%(n*k); i0=0 if k==1 else st(k-1)+(j*(k-1)+q)%(n*(k-1)); f.append((a,b,i0))
+                    if q and k>1: i1=st(k-1)+(j*(k-1)+q-1)%(n*(k-1)); f.append((a,i0,i1))
+        out=[]
+        for q,p_ in enumerate(v): edge=q>=st(L); out.append(p_.normalized()*(.109 if not edge else .1065)+Vector((0,0,.11)))
+        obj(mesh(out,f),m,smooth=True)
+    finish('football',512,82,far=.05,ao=.8)
+def pot():
+    mat('t','#a35a36',.9,tex='floor.concrete',wide=.3,much=.7,dirt=.25,low=.05,mottle=.12); mat('s','#33271d',1,mottle=.4); mat('l','#5f7f42',.6,mottle=.25,dirt=.05); mat('l2','#7d9a55',.6,mottle=.25,dirt=.05); mat('f','#d9c8e8',.7,mottle=.1); mat('y','#e2b93c',.8)
+    lathe('t',[(.0,.0),(.056,0),(.06,.004),(.078,.115),(.088,.115),(.09,.12),(.09,.15),(.086,.154),(.078,.152),(.076,.13)],30); lathe('s',[(.078,.135),(.04,.143),(.001,.146)],16)
+    for i in range(46):
+        a=i*2.4; r_=.012+.05*((i*7)%11)/11; h=.03+.09*((i*5)%9)/9; c=Vector((cos(a)*r_,sin(a)*r_,.14)); d=Vector((cos(a)*.55,sin(a)*.55,1)).normalized(); w=d.cross(Vector((cos(a),sin(a),0))).normalized()*.013; t=c+d*h; o=t+Vector((cos(a),sin(a),-.25))*.03; m='l' if i%3 else 'l2'; me=mesh([c-w*.3,c+w*.3,t-w,t+w,o],[(0,1,3,2),(2,3,4)]); obj(me,m); obj(mesh([c-w*.3,c+w*.3,t-w,t+w,o],[(2,3,1,0),(4,3,2)]),m)
+    for i in range(7):
+        a=i*2.4+.5; c=Vector((cos(a)*.05*(i%3+1)/3,sin(a)*.05*(i%3+1)/3,.235+.018*(i%3))); rod('l',.0018,(c.x*.6,c.y*.6,.14),c,5); obj(mesh([c+Vector((cos(k)*.017,sin(k)*.017,.004)) for k in np.linspace(0,6.283,8,False)]+[c],[(j,(j+1)%8,8) for j in range(8)]),'f'); soft('y',.008,.008,.006,c.x,c.y,c.z-.001,.003,0,cuts=(2,2,2))
+    finish('pot',512,82,far=.12)
+def can():
+    lab=Image.new('RGBA',(600,220),(184,46,38,255)); d=ImageDraw.Draw(lab); d.rectangle([0,150,600,170],fill=(244,242,236)); d.rectangle([0,178,600,184],fill=(244,242,236)); B='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+    for x in(20,320): d.text((x,34),'FIZZ',font=ImageFont.truetype(B,84),fill=(250,248,242)); d.text((x+4,122),'ORANGE  330 ml',font=ImageFont.truetype(B,18),fill=(250,248,242))
+    mat('l','#ffffff',.25,.35,image=lab,dirt=.12); mat('a','#c9cdd0',.25,.9,dirt=.1); R=.033; n=28
+    g=[[(cos(t)*R,sin(t)*R,z) for t in np.linspace(0,2*pi,n+1)] for z in(.012,.1)]; me=mesh([q for r_ in g for q in r_],[(j,j+1,n+2+j,n+1+j) for j in range(n)]); u=me.uv_layers.new(name='own'); u.data.foreach_set('uv',[v for j in range(n) for v in(j/n,0,(j+1)/n,0,(j+1)/n,1,j/n,1)]); obj(me,'l',smooth=True)
+    lathe('a',[(.0,.006),(.022,.004),(.025,0),(.027,.002),(R,.012)],28); lathe('a',[(R,.1),(.0275,.111),(.0275,.114),(.0262,.115),(.025,.112),(.0,.112)],28); box('a',.012,.02,.0012,0,.002,.1125); finish('can',512,82,far=.04)
+def toyblock():
+    """A beech building block with painted faces and a routed ring."""
+    mat('w','#d8b07c',.6,tex='wall.walnut',wide=.4,much=.5,dirt=.1,wear=.006); mat('p','#e4e4e4',.35,0,1,dirt=.1,mottle=.05,wear=.006)
+    box('w',1,1,1,bevel=.07,seg=3)
+    for k in range(6):
+        R={0:(0,0,0),1:(pi/2,0,0),2:(pi,0,0),3:(-pi/2,0,0),4:(0,pi/2,0),5:(0,-pi/2,0)}[k]; M=Matrix.Translation((0,0,.5))@Matrix.Rotation(R[1],4,'Y')@Matrix.Rotation(R[0],4,'X')
+        o=lathe('p',[(.36,.5),(.36,.507),(.35,.512),(.27,.512),(.26,.505),(.26,.5)],36); o.data.transform(M); o=lathe('p',[(.14,.5),(.14,.507),(.13,.512),(.001,.512)],24); o.data.transform(M)
+    finish('toyblock',512,82,far=.3)
 if __name__=='__main__':
     F={k:v for k,v in globals().items() if callable(v) and getattr(v,'__module__','')=='__main__' and v.__code__.co_argcount==0}
     for n in sys.argv[1:] or F: start(); F[n]()

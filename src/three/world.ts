@@ -54,9 +54,6 @@ export function webglWorks() {
 }
 /** Who stands where, just outside each place: who, across, back or front, which way they look, and a little of their own. */
 const WATCHING: Partial<Record<Site['kind'], (W: number, H: number) => [Who, number, number, number, number][]>> = {
-  port: (W, H) => [['works', W * 0.31, -H / 2 - 0.22, Math.PI - 0.3, 1], ['vest', W * 0.31 + 0.62, -H / 2 - 0.2, Math.PI + 0.7, 2]],
-  farm: (W, H) => [['works', W * 0.06, -H / 2 - 0.8, Math.PI - 0.2, 1]],
-  wind: (W, H) => [['vest', W / 2 + 0.55, -H / 2 + 0.35, Math.PI + 0.7, 2]],
   street: (W, H) => [['suit', -W * 0.36, -H / 2 - 0.2, Math.PI + 0.5, 3], ['tee', -W * 0.36 + 0.6, -H / 2 - 0.16, Math.PI - 0.8, 1], ['shirt', W * 0.4, -H / 2 - 0.18, Math.PI + 0.3, 2]],
 }
 /** A sensible first guess. The frame timer below corrects it. */
@@ -372,7 +369,7 @@ export class World {
     if (level !== 'low' && look.out && !dark && !site.wet) this.air = air(0.5)
     // A little light from all round, so the shaded side of things keeps its colour
     if (!low) this.scene.add(new T.HemisphereLight(look.out ? '#dfe9f2' : '#e6e8ea', look.out ? '#8a8a7c' : '#6d6f72', dark ? 0.12 : look.out ? 0.75 : 0.5))
-    if (low) this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill))
+    if (low) this.scene.add(new T.HemisphereLight(look.out ? '#eef2f5' : '#d5d8dc', '#55585c', dark && !outNight ? 0.7 : look.fill * (level === 'mid' ? 0.66 : 1)))
     this.build(low)
     if (level === 'high' && !dark) this.surroundings(r)
     this.robot = this.spawn(level === 'low')
@@ -533,7 +530,7 @@ export class World {
     if (s.kind === 'garden' || s.kind === 'wind') {
       if (this.level !== 'low') {
         // Real blades of grass, planted only where there is lawn
-        const step = Math.max(low ? 2.9 : 1.75, Math.sqrt((s.w * s.h) / (low ? 4000 : 10000))), list: { x: number; z: number; cell: number }[] = []
+        const step = Math.max(low ? 2 : 1.75, Math.sqrt((s.w * s.h) / (low ? 8000 : 10000))), list: { x: number; z: number; cell: number }[] = []
         const over = (z: { x: number; y: number; w: number; h: number }, x: number, y: number, pad = 0) => x > z.x - pad && y > z.y - pad && x < z.x + z.w + pad && y < z.y + z.h + pad
         for (let y = 1.5; y < s.h - 1; y += step) for (let x = 1.5; x < s.w - 1; x += step) {
           const px = x + (R() - 0.5) * step, py = y + (R() - 0.5) * step
@@ -600,7 +597,7 @@ export class World {
     }
 
     this.solids = s.obstacles
-    this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x)); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
+    this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x), this.level === 'low' ? undefined : () => { if (this.started && !this.over) this.paint() }); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
     this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x), { real: this.level !== 'low', ready: () => { if (this.started && !this.over) this.paint() } }); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
     // Somebody to watch: people who stand clear of where the robot can go
     if (this.level !== 'low' && !dark) for (const [who, x, z, turn, k] of WATCHING[s.kind]?.(W, H) ?? []) {
@@ -635,7 +632,7 @@ export class World {
       } else if (o.kind === 'wall' || o.kind === 'hedge') {
         if (o.kind === 'hedge') {
           b.box('hedge', w - 0.06, h - 0.03, d - 0.06, x, (h - 0.03) / 2, z, 0, 0.04)
-          foliage(b, R, x, h / 2, z, w / 2 - 0.045, h / 2 - 0.03, d / 2 - 0.045, Math.min(low ? 160 : 420, Math.round((w * d + (w + d) * 2 * h) * (low ? 60 : 150))), 0.062, true)
+          foliage(b, R, x, h / 2, z, w / 2 - 0.045, h / 2 - 0.03, d / 2 - 0.045, Math.min(low ? 300 : 420, Math.round((w * d + (w + d) * 2 * h) * (low ? 110 : 150))), 0.062, true)
         } else {
           b.box('wall', w, h, d, x, h / 2, z)
           b.box('cap', w, 0.012, d, x, h + 0.004, z)
@@ -818,7 +815,7 @@ export class World {
     this.cells = cells.length ? new Cells(cells, this.px, this.pz, this.level !== 'high') : null
     if (this.cells) this.scene.add(this.cells.root)
     if (this.loose) this.scene.remove(this.loose.root)
-    this.loose = this.kind === 'arm' || this.kind === 'drone' ? null : new Loose(this.site, this.kind, this.gateList, cells, this.level === 'low')
+    this.loose = this.kind === 'arm' || this.kind === 'drone' ? null : new Loose(this.site, this.kind, this.gateList, cells, this.level === 'low', this.level !== 'low')
     if (this.loose) this.scene.add(this.loose.root)
     if (['rover', 'mower', 'courier'].includes(this.kind)) {
       this.marks = new Marks(this.site.kind === 'garden' ? '#4c5c33' : '#17191d', this.site.wet ? 0.22 : 0.42)

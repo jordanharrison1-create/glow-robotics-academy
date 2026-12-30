@@ -106,7 +106,7 @@ export function moving(o: Obstacle, mat: Mat, opt: { who?: Who; real?: boolean; 
   if (hat) head.add(hat)
   if (hat) put(hat, shine, [
     ['#eceeef', skinOf([[0.172, 0.094, 0.13, 0.004], [0.18, 0.1, 0.138, 0.004], [0.225, 0.097, 0.136, 0.004], [0.265, 0.077, 0.112, 0.006], [0.288, 0.045, 0.07, 0.01], [0.295, 0.012, 0.02, 0.01]], 2.1, 26)],
-    ['#1c2026', ...[-0.05, -0.018, 0.018, 0.05].map((x) => skinOf([[0.268 - Math.abs(x) * 0.4, 0.007, 0.03, -0.07, x], [0.297 - Math.abs(x) * 0.5, 0.007, 0.05, 0.005, x]], 2, 8)), bar([-0.072, 0.17, 0], [-0.03, 0.02, -0.04], 0.004), bar([0.072, 0.17, 0], [0.03, 0.02, -0.04], 0.004)],
+    ['#1c2026', ...[-0.05, -0.018, 0.018, 0.05].map((x) => skinOf([[0.276 - Math.abs(x) * 0.4, 0.007, 0.03, -0.07, x], [0.303 - Math.abs(x) * 0.5, 0.007, 0.05, 0.005, x]], 2, 8)), bar([-0.072, 0.17, 0], [-0.03, 0.02, -0.04], 0.004), bar([0.072, 0.17, 0], [0.03, 0.02, -0.04], 0.004)],
   ])
 
   soft = true
@@ -135,11 +135,11 @@ export function moving(o: Obstacle, mat: Mat, opt: { who?: Who; real?: boolean; 
   soft = false
 
   /** Both hands on the bars: `wide` and `up` say where the shoulders are on the body. */
-  function hold(wide: number, up: number, lean = 0, grip = [0.4, 1.04, 0.06]) {
+  function hold(wide: number, up: number, lean = 0, grip = [0.4, 1.04, 0.06], twist = 0) {
     for (const { a, f, e } of arms) {
       const y = HIP + Math.cos(0.72) * up + Math.sin(0.72) * lean, z = back - Math.sin(0.72) * up + Math.cos(0.72) * lean, [p, q] = reach(grip[0] + z, y - grip[1], ARM, FORE + grip[2], -1)
       a.position.set(e * wide, y, z)
-      a.rotation.set(p, 0, e * 0.06); f.rotation.x = q
+      a.rotation.set(p, 0, e * 0.06); f.rotation.set(q, e * twist, 0)
     }
   }
 
@@ -183,7 +183,7 @@ export function moving(o: Obstacle, mat: Mat, opt: { who?: Who; real?: boolean; 
       const [a, b, c] = e < 0 ? (['thighL', 'shinL', 'footL'] as const) : (['thighR', 'shinR', 'footR'] as const)
       t.position.set(at(a).x, HIP, back); s.position.copy(at(b).sub(at(a))); foot.position.copy(at(c).sub(at(b)))
     }
-    if (bike) { const q = at('armR').sub(hip); hold(Math.abs(q.x), q.y, q.z, [0.33, 1.03, 0]); hat!.position.set(0, -0.066, -0.022); hat!.scale.set(1.1, 1.14, 1.13) }
+    if (bike) { const q = at('armR').sub(hip); hold(Math.abs(q.x), q.y, q.z, [0.37, 1.0, 0.03], 1.25); hat!.position.set(0, -0.066, -0.022); hat!.scale.set(1.1, 1.14, 1.13) }
     for (const d of drawn) { d.removeFromParent(); (d as T.Mesh).geometry.dispose() }
     const map = new T.Texture(f.art)
     map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true
@@ -221,7 +221,7 @@ export function moving(o: Obstacle, mat: Mat, opt: { who?: Who; real?: boolean; 
       const u = p + i * PI, a = (Math.sin(u) * 0.46 + 0.06) * amp, k = -(0.1 + 0.95 * Math.max(0, Math.cos(u)) ** 1.6) * amp - 0.02
       t.rotation.x = a; s.rotation.x = k; f.rotation.x = -(a + k) * 0.75 - Math.max(0, -Math.sin(u) - 0.5) * 0.5 * amp
     })
-    arms.forEach(({ a, f, e }, i) => { const u = Math.sin(p + (1 - i) * PI); a.rotation.set(u * 0.4 * amp + 0.03, 0, e * SPREAD); f.rotation.x = 0.22 + Math.max(0, u) * 0.4 * amp })
+    arms.forEach(({ a, f, e }, i) => { const u = Math.sin(p + (1 - i) * PI); a.rotation.set(u * 0.4 * amp + 0.03, 0, e * SPREAD); f.rotation.x = 0.1 + 0.12 * amp + Math.max(0, u) * 0.4 * amp })
     body.rotation.set(-0.045 * amp, Math.sin(p) * 0.07 * amp, 0)
     head.rotation.set(0.04 * amp, -Math.sin(p) * 0.06 * amp + calm * Math.sin(performance.now() * 0.0005 + n) * 0.35, 0)
     man.position.y = (-0.012 + Math.abs(Math.cos(p)) * 0.022) * S * amp

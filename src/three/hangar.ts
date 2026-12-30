@@ -5,6 +5,7 @@ import { studio } from './skin.ts'
 import { makeRobot, WHEEL, type Motion, type RobotModel } from './robot.ts'
 import { Spring } from './ride.ts'
 import { air, Mirror, shiny } from './shine.ts'
+import { furnish } from './props.ts'
 import { U } from './units.ts'
 
 // One robot at a time on a turntable, running through everything it can do. Drag to turn it round.
@@ -106,6 +107,7 @@ export class Hangar {
     this.box = new T.Mesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), low ? new T.MeshLambertMaterial({ color: '#fcbf1a' }) : new T.MeshStandardMaterial({ color: '#fcbf1a', roughness: 0.5 }))
     this.box.castShadow = !low
     this.stand.add(this.box)
+    if (!low) void furnish([{ name: 'crate', x: 0, y: 0, z: 0, w: 1, h: 1, d: 1, turn: 0, tint: '#ffffff' }], (x) => new T.MeshStandardMaterial(x)).then((l) => { if (!l) return; (this.box.material as T.Material).dispose(); this.box.material = new T.MeshBasicMaterial({ visible: false }); this.box.castShadow = false; l.forEach((o) => { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.box.add(o) }) })
     this.scene.add(this.stand)
     canvas.addEventListener('pointerdown', this.down)
     addEventListener('pointermove', this.move)

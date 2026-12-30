@@ -60,7 +60,7 @@ export function foliage(b: Batch, R: () => number, x: number, y: number, z: numb
   else b.box('core', rx * 1.86, ry * 1.8, rz * 1.86, x, y, z)
   // Enough sprays to cover it, however big it is. `n` only caps it on weaker devices.
   const area = clipped ? 4 * rx * rz + 8 * ry * (rx + rz) : 12.6 * ((rx * ry + ry * rz + rx * rz) / 3)
-  n = Math.min(n * 5, Math.round((area / (size * size)) * (clipped ? 0.5 : 0.45) * b.lush))
+  n = Math.min(n * 5, Math.round((area / (size * size)) * (clipped ? 0.5 * Math.max(b.lush, 0.9) : 0.45 * b.lush)))
   for (let i = 0; i < n; i++) {
     let px, py, pz, nx, ny, nz
     if (clipped) {
