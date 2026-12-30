@@ -2,14 +2,15 @@ import * as T from 'three'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import type { RobotKind } from '../../engine/types.ts'
-import { makeExo } from './exo.ts'
-import { bend, PAINT, UNIT } from './family.ts'
+import { makeWorker } from './worker.ts'
+import { bend, PAINT, UNIT, WEARS } from './family.ts'
 import { DOG, makeDog, makeDrone } from './field.ts'
 import type { Figure, Part } from './figure.ts'
 import { makeHome } from './home.ts'
 import { HOT, INK, inkOf, paperOf, thinOf } from './ink.ts'
 import { ARM, makeArm } from './robotarm.ts'
 import { makeDisc, makeMow, makeRover, makeVan } from './rolling.ts'
+import { onPicture } from './photo.ts'
 import { skin, studio } from './skin.ts'
 import { insides } from './insides.ts'
 import { ORIGINAL } from './robot.ts'
@@ -19,7 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // thing or as its working drawing. A tap finds the part under the finger. Nothing is drawn while it is off screen or
 // while nothing is changing.
 
-const MAKE: Record<RobotKind, (low: boolean) => Figure> = { rover: makeRover, courier: makeVan, mower: makeMow, cleaner: makeDisc, drone: makeDrone, dog: makeDog, arm: makeArm, humanoid: makeHome, worker: (low) => makeExo(true, low) }
+const MAKE: Record<RobotKind, (low: boolean) => Figure> = { rover: makeRover, courier: makeVan, mower: makeMow, cleaner: makeDisc, drone: makeDrone, dog: makeDog, arm: makeArm, humanoid: makeHome, worker: makeWorker }
 /** How far it comes apart, how far round it is turned to begin with, and how much of the size is added by `away`. */
 const LOOK: Record<RobotKind, [spread: number, yaw: number, push: number]> = { rover: [0.62, -0.62, 0.34], courier: [0.55, -0.7, 0.3], mower: [0.5, -0.62, 0.34], cleaner: [0.42, -0.5, 0.3], drone: [0.5, -0.5, 0.22], dog: [0.42, -0.95, 0.2], arm: [0.5, -0.8, 0.12], humanoid: [0.4, -0.5, 0.13], worker: [0.34, -0.45, 0.13] }
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -92,6 +93,7 @@ export class Inspect {
   private ro: ResizeObserver
   private io: IntersectionObserver
   private fresh = true
+  private deaf: () => void
 
   constructor(canvas: HTMLCanvasElement, low: boolean, still: boolean) {
     this.canvas = canvas; this.low = low; this.still = still
@@ -124,6 +126,7 @@ export class Inspect {
     this.ro.observe(canvas.parentElement!)
     this.io = new IntersectionObserver((e) => { this.seen = e[e.length - 1].isIntersecting; this.wake() }, { rootMargin: '60px' })
     this.io.observe(canvas)
+    this.deaf = onPicture(() => this.wake())
   }
 
   show(kind: RobotKind) {
@@ -139,12 +142,11 @@ export class Inspect {
     this.turn.rotation.y = 0
     this.turn.updateMatrixWorld(true)
     const back = x.root.matrixWorld.clone().invert(), parts = [...x.parts.filter((q) => !/^x\d$/.test(q.id)), ...extra]
-    const real = this.low ? skin(unit, {}, true) : skin(unit)
+    const own = WEARS[kind], was = kind === 'rover' ? ORIGINAL : PAINT[kind][0], paint = new T.Color(was), real = skin(unit, {}, this.low, own ? { ...own, paint, was } : undefined)
     real.clippingPlanes = [this.keepReal]
     const lamp = new T.MeshBasicMaterial({ color: kind === 'rover' ? '#eaf4ff' : PAINT[kind][1], toneMapped: false, clippingPlanes: [this.keepReal] })
     const paper = paperOf(this.keepDraw), thinA = thinOf(0.8, 1, this.keepDraw), thinB = thinOf(0.3, 0.7, this.keepReal), inkA = inkOf(this.keepDraw, this.px)
     this.junk.push(real, lamp, paper, thinA, thinB, inkA)
-    const paint = new T.Color(kind === 'rover' ? ORIGINAL : PAINT[kind][0])
     this.pieces = parts.map((p) => {
       // The panels a student can repaint are kept apart in the games. Here they go back on in their first colour.
       if (p.trim) {
@@ -152,15 +154,15 @@ export class Inspect {
         for (let i = 0; i < a.length; i += 3) { a[i] *= paint.r; a[i + 1] *= paint.g; a[i + 2] *= paint.b }
         p.solid = p.solid.getAttribute('position') ? mergeGeometries([p.solid, p.trim]) : p.trim
       }
-      const lines = new LineSegmentsGeometry().setPositions(p.edges), draw = new T.Group(), body = new T.Group(), ink = inkOf(this.keepReal, this.px)
+      const lines = new LineSegmentsGeometry().setPositions(p.edges), light = new LineSegmentsGeometry().setPositions(p.bare.length ? p.bare : [0, 0, 0, 0, 0, 0]), draw = new T.Group(), body = new T.Group(), ink = inkOf(this.keepReal, this.px)
       draw.add(new T.Mesh(p.solid, paper), new T.Mesh(p.solid, inkA), new LineSegments2(lines, thinA))
       const solid = new T.Mesh(p.solid, real)
       solid.castShadow = solid.receiveShadow = !this.low
-      body.add(solid, new T.Mesh(p.solid, ink), new LineSegments2(lines, thinB))
+      body.add(solid, new T.Mesh(p.solid, ink), new LineSegments2(light, thinB))
       for (const g of [p.lamp, p.sign]) if (g) { body.add(new T.Mesh(g, lamp)); this.junk.push(g) }
       body.children.concat(draw.children).forEach((c) => (c.frustumCulled = false))
       p.joint.add(body, draw)
-      this.junk.push(p.solid, lines, ink)
+      this.junk.push(p.solid, lines, light, ink)
       p.solid.computeBoundingBox()
       return { ...p, real: body, draw, ink, go: new T.Vector3(), late: 0, pop: 0, flash: 0, c0: p.mid.clone().applyMatrix4(p.joint.matrixWorld).applyMatrix4(back), c1: new T.Vector3() }
     })
@@ -336,6 +338,7 @@ export class Inspect {
     this.junk = []; this.pieces = []; this.fig = null
   }
   dispose() {
+    this.deaf()
     cancelAnimationFrame(this.raf)
     this.ro.disconnect(); this.io.disconnect()
     removeEventListener('pointermove', this.move)

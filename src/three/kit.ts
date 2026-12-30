@@ -83,13 +83,13 @@ export type Tint = keyof typeof TINT
 type Key = Tint | 'accent' | 'glow' | 'led'
 const INK = new T.Color('#0d0f12'), WHITE = new T.Color('#ffffff')
 
-export function kit(low: boolean, accent: string, glow = '#dff1ff', unit = 0.042) {
+export function kit(low: boolean, accent: string, glow = '#dff1ff', unit = 0.042, photo?: { file: string; metal: boolean }) {
   const mat = (color: string, roughness: number, metalness: number, x: object = {}) => low
     ? new T.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
     : new T.MeshStandardMaterial({ color, roughness, metalness, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...x })
   // White lamps can burn bright. Coloured ones wash out if they do.
   const soft = new T.Color(glow).getHSL({ h: 0, s: 0, l: 0 }).l > 0.85 ? 1.5 : 1.15, hot = soft > 1.4 ? glow : new T.Color(glow).multiplyScalar(0.12).getStyle()
-  const own = [skin(unit, {}, low), skin(unit, { color: accent }, low)]
+  const mine = skin(unit, { color: accent }, low), own = [skin(unit, {}, low, photo ? { ...photo, paint: mine.color, was: accent } : undefined), mine]
   const m = { body: own[0], accent: own[1], glow: mat(hot, 0.3, 0, { emissive: glow, emissiveIntensity: soft }), led: mat(glow, 0.3, 0, { emissive: glow, emissiveIntensity: 1.2 }) }
   const lines = new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42 })
   const pile = new Map<T.Object3D, Partial<Record<keyof typeof m, Geo[]>>>()

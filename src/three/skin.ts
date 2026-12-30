@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Geo } from './kit.ts'
+import { picture, ready } from './photo.ts'
 
 // What the robots are made of. The shapes have no texture coordinates, so the finish is worked out from where each
 // point is on the part: grain and scratches come from one small picture drawn here, and every vertex knows how far it
@@ -119,24 +120,27 @@ export function dress(g: Geo, finish: Finish, sharp = 0.9, digits = 4): Geo {
  */
 export const soil = { soilK: { value: 0 }, soilC: { value: new T.Color('#6b5236') }, soilH: { value: 0.4 }, soilW: { value: 0 } }
 
-/** The painted metal itself. `unit` is how many scene units make 10 cm, so scratches are the same size on every robot. */
-export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}, plain = false): T.MeshStandardMaterial | T.MeshLambertMaterial {
+/** The painted metal itself. `photo` is the picture some of it wears, and the paint its yellow parts are to have. `unit` is how many scene units make 10 cm, so scratches are the same size on every robot. */
+export function skin(unit: number, more: T.MeshStandardMaterialParameters = {}, plain = false, photo?: { file: string; metal: boolean; paint: T.Color; was: string }): T.MeshStandardMaterial | T.MeshLambertMaterial {
   const all = { vertexColors: true, side: T.DoubleSide, shadowSide: T.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...more } as const
   // Slow devices get the same worn paint, without the reflections
+  if (photo) picture(photo.file)
   const m = plain ? new T.MeshLambertMaterial(all) : new T.MeshStandardMaterial(all)
   m.onBeforeCompile = (s) => {
     s.uniforms.grain = { value: grain() }
     s.uniforms.unit = { value: unit }
     Object.assign(s.uniforms, soil)
+    if (photo) Object.assign(s.uniforms, { photo: { value: picture(photo.file) }, got: ready(photo.file), paint: { value: photo.paint }, was: { value: new T.Color(photo.was) }, bare: { value: +photo.metal } })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 edge; attribute vec3 out_; attribute vec4 surf;
+attribute vec3 edge; attribute vec3 out_; attribute vec4 surf;${photo ? ' attribute vec3 pic; varying vec3 vPic;' : ''}
 varying vec3 vEdge; varying vec3 vOut; varying vec4 vSurf; varying vec3 vAt; varying vec3 vFace; varying vec3 vUp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vEdge = edge; vOut = normalMatrix * out_; vSurf = surf; vAt = position; vFace = normal; vUp = vec3((modelMatrix * vec4(position, 1.)).y, (mat3(modelMatrix) * normal).y, 0.);`)
+${photo ? 'vPic = pic;' : ''} vEdge = edge; vOut = normalMatrix * out_; vSurf = surf; vAt = position; vFace = normal; vUp = vec3((modelMatrix * vec4(position, 1.)).y, (mat3(modelMatrix) * normal).y, 0.);`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D grain; uniform float unit, soilK, soilH, soilW; uniform vec3 soilC; varying vec3 vUp; float muck;
 varying vec3 vEdge; varying vec3 vOut; varying vec4 vSurf; varying vec3 vAt; varying vec3 vFace;
-vec3 gr; float wearK; float rim;`)
+#define PHOTO 1.25
+vec3 gr; float wearK; float rim; float onPic = 0.; float shine = 0.;${photo ? ' uniform sampler2D photo; uniform float got, bare; uniform vec3 paint, was; varying vec3 vPic;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 f = abs(vFace); vec3 q = vAt / unit;
   vec2 uv = f.x > f.y && f.x > f.z ? q.zy : f.y > f.z ? q.xz : q.xy;
@@ -151,17 +155,31 @@ vec3 gr; float wearK; float rim;`)
   diffuseColor.rgb *= 1. - dirt;
   diffuseColor.rgb *= .97 + .06 * gr.r;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .66), wearK);
-  // Thrown up from the ground: thick low down, in spots higher up, and a film on top
+${photo ? `  onPic = vPic.z > .5 ? got : 0.;
+  if (onPic > 0.) { vec3 t = texture2D(photo, vPic.xy).rgb; float hi = max(t.r, max(t.g, t.b)), lo = min(t.r, t.b);
+    // Its yellow is the paint a student may change. Everything else is as it was drawn
+    float y = smoothstep(.45, .8, (min(t.r, t.g * 1.35) - t.b) / max(hi, .02)) * smoothstep(.03, .12, hi);
+    vec3 c = mix(t, paint * (t.r / was.r), y * step(.02, distance(paint, was)));
+    shine = smoothstep(.16, .5, hi) * (1. - y) * bare;
+    diffuseColor.rgb = mix(diffuseColor.rgb, c * mix(mix(1., PHOTO, bare), mix(.72, .85, bare), smoothstep(.2, .7, lo)) * (.96 + .08 * gr.r), onPic); wearK *= 1. - onPic; }
+` : ''}  // Thrown up from the ground: thick low down, in spots higher up, and a film on top
   muck = 0.;
   if (soilK > 0.) { vec3 sp = texture2D(grain, uv * 1.6 + .31).rgb; float hi = clamp(vUp.x / soilH, 0., 1.), cover = soilK * (1.75 - hi * 1.15) + max(0., vUp.y) * soilK * .12;
     muck = clamp(smoothstep(.8 - cover, 1.22 - cover, sp.b * .4 + gr.b * .4 + sp.r * .2) * .85 + soilK * (.34 * (1. - hi) + .26 * max(0., vUp.y)), 0., .94);
     diffuseColor.rgb = mix(diffuseColor.rgb, soilC * (.72 + .5 * sp.r), muck * (1. - soilW * .6)); diffuseColor.rgb *= 1. - soilW * .28 * soilK; }${plain ? ' diffuseColor.rgb *= 1. + rim * .55 + vSurf.y * .25;' : ''} }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(mix(vSurf.x + (.5 - gr.b) * .22 + gr.g * .12, .34, wearK), mix(.93, .2, soilW), max(muck, soilW * soilK * .75)), .06, 1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vSurf.y, .85, wearK) * (1. - muck * (1. - soilW));')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(mix(mix(vSurf.x + (.5 - gr.b) * .22 + gr.g * .12, .34, wearK), mix(.93, .2, soilW), max(muck, soilW * soilK * .75)) - shine * .16, .06, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(mix(vSurf.y, .55, shine), .85, wearK) * (1. - muck * (1. - soilW));')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 o = normalize(vOut); if (dot(o, normal) > .2) normal = normalize(mix(normal, o, rim * .62)); }`)
+{ vec3 o = normalize(vOut); if (dot(o, normal) > .2) normal = normalize(mix(normal, o, rim * .62));${photo ? `
+  // Lines drawn on the picture are gaps and lips in the metal, so the light finds them
+  if (onPic > 0.) { vec3 k = vec3(.3, .6, .1); vec2 ux = dFdx(vPic.xy), uy = dFdy(vPic.xy); float h0 = sqrt(dot(texture2D(photo, vPic.xy).rgb, k));
+    vec2 dh = vec2(sqrt(dot(texture2D(photo, vPic.xy + ux).rgb, k)), sqrt(dot(texture2D(photo, vPic.xy + uy).rgb, k))) - h0;
+    vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+    // One dot of the picture, in the units of the scene, is about as deep as a gap goes
+    float dot1 = length(sx) / max(length(ux * vec2(textureSize(photo, 0))), .05);
+    normal = normalize(max(abs(det), 1e-12) * normal - sign(det) * (clamp(dh.x, -.3, .3) * r1 + clamp(dh.y, -.3, .3) * r2) * dot1 * 1.6); }` : ''} }`)
   }
-  m.customProgramCacheKey = () => (plain ? 'skin-plain' : 'skin')
+  m.customProgramCacheKey = () => (plain ? 'skin-plain' : 'skin') + (photo ? '-photo' : '')
   return m
 }
 

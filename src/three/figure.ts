@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { dress, FINISH } from './skin.ts'
 import { cyl, hull, plain, type Geo, type Kit, type P2 } from './kit.ts'
+import { dressIn, type Photo } from './photo.ts'
 
 // The tools for modelling a robot straight off a working drawing. One unit is one pixel of the drawing: x from the
 // centre line, y up from the floor, facing +Z. Parts are named, hang from joints, and know which way they come off.
@@ -12,6 +13,8 @@ export type Part = {
   joint: T.Group
   /** All the shapes, already in the joint's own space, with colours, and with `out_`, the way the outline grows. */
   solid: Geo; trim: Geo | null; lamp: Geo | null; sign: Geo | null; edges: Float32Array
+  /** The edges of the shapes that don't wear a picture, which has its own lines. */
+  bare: Float32Array
   /** Middle of the part in the joint's space, and the way it leaves the body when it comes apart. */
   mid: T.Vector3; away: T.Vector3
 }
@@ -181,8 +184,8 @@ export const lie = (on: Geo, dir: V, v: V, up: number): ((g: Geo) => Geo) => {
   return (g) => g.applyQuaternion(q).translate(p.x, p.y, p.z)
 }
 
-/** Collects parts. `own` names the colour a student may repaint, which is kept as shapes of its own. */
-export function figure(hues: Hues, low = false, own = '', crease = 24) {
+/** Collects parts. `photo` is the picture they wear. `own` names the colour a student may repaint, which is kept as shapes of its own. */
+export function figure(hues: Hues, low = false, own = '', crease = 24, photo?: Photo) {
   const root = new T.Group(), joints: Record<string, T.Group> = {}, at: Record<string, T.Vector3> = {}, parts: Part[] = []
   const joint = (id: string, up: string | null, p: V) => {
     const g = (joints[id] = new T.Group()), v = (at[id] = new T.Vector3(...p))
@@ -190,14 +193,14 @@ export function figure(hues: Hues, low = false, own = '', crease = 24) {
     if (up) { g.position.sub(at[up]); joints[up].add(g) } else root.add(g)
   }
   const make = (id: string, name: string, on: string, list: Row[], away: V) => {
-    const solid: Geo[] = [], trim: Geo[] = [], lamp: Geo[] = [], sign: Geo[] = [], lines: number[] = [], o = at[on], c = new T.Color(), box3 = new T.Box3()
+    const solid: Geo[] = [], trim: Geo[] = [], lamp: Geo[] = [], sign: Geo[] = [], lines: number[] = [], bare: number[] = [], o = at[on], c = new T.Color(), box3 = new T.Box3()
     for (const [hue, ...geos] of list) for (const raw of geos) {
       const g = plain(raw.clone().translate(-o.x, -o.y, -o.z))
       g.computeVertexNormals()
       // Paint has no thickness, so it is not outlined
       const flat = hues[hue]?.[1] === 'decal'
       const e = low ? [] : new T.EdgesGeometry(g, crease).getAttribute('position').array
-      for (let i = 0; i < e.length; i++) lines.push(e[i])
+      for (let i = 0; i < e.length; i++) { lines.push(e[i]); if (photo && !g.userData.wear) bare.push(e[i]) }
       if (hue === 'lamp' || hue === 'sign') { (hue === 'lamp' ? lamp : sign).push(g); continue }
       dress(g, FINISH[hues[hue][1]], 0.88, 1)
       if (flat) (g.getAttribute('out_').array as Float32Array).fill(0)
@@ -212,9 +215,10 @@ export function figure(hues: Hues, low = false, own = '', crease = 24) {
         col.set([c.r * k, c.g * k, c.b * k], i * 3)
       }
       g.setAttribute('color', new T.BufferAttribute(col, 3))
+      if (photo) dressIn(g, photo, o)
       ;(hue === own ? trim : solid).push(g)
     }
-    parts.push({ id, name, joint: joints[on], solid: solid.length ? mergeGeometries(solid) : new T.BufferGeometry(), trim: trim.length ? mergeGeometries(trim) : null, lamp: lamp.length ? mergeGeometries(lamp) : null, sign: sign.length ? mergeGeometries(sign) : null, edges: new Float32Array(lines), mid: box3.getCenter(new T.Vector3()), away: new T.Vector3(...away).normalize() })
+    parts.push({ id, name, joint: joints[on], solid: solid.length ? mergeGeometries(solid) : new T.BufferGeometry(), trim: trim.length ? mergeGeometries(trim) : null, lamp: lamp.length ? mergeGeometries(lamp) : null, sign: sign.length ? mergeGeometries(sign) : null, edges: new Float32Array(lines), bare: new Float32Array(photo ? bare : lines), mid: box3.getCenter(new T.Vector3()), away: new T.Vector3(...away).normalize() })
   }
   /** One part for each side, modelled once. */
   const pair = (id: string, name: string, on: string, list: Row[], [x, y, z]: V) => {
@@ -236,7 +240,7 @@ export function mount(k: Kit, x: Figure, scale: number) {
     if (p.lamp) (l.glow ??= []).push(p.lamp)
     if (p.sign) (l.led ??= []).push(p.sign)
     slots.set(p.joint, l)
-    if (p.edges.length) lines.set(p.joint, [...(lines.get(p.joint) ?? []), p.edges])
+    if (p.bare.length) lines.set(p.joint, [...(lines.get(p.joint) ?? []), p.bare])
   }
   const ink = new T.LineBasicMaterial({ color: '#0d0f12', transparent: true, opacity: 0.42 })
   for (const [g, l] of slots) for (const [key, geos] of Object.entries(l) as [Slot, Geo[]][]) { const o = new T.Mesh(mergeGeometries(geos), k.m[key]); o.castShadow = true; g.add(o); geos.forEach((q) => q.dispose()) }

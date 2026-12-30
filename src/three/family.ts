@@ -1,10 +1,11 @@
 import * as T from 'three'
 import type { RobotKind } from '../../engine/types.ts'
 import { kit, type Kit } from './kit.ts'
-import { makeExo } from './exo.ts'
+import { makeWorker, WORKER } from './worker.ts'
 import { mount, type Figure } from './figure.ts'
 import { DOG, makeDog, makeDrone } from './field.ts'
-import { makeHome } from './home.ts'
+import { HOME, makeHome } from './home.ts'
+import type { Photo } from './photo.ts'
 import { ARM, makeArm } from './robotarm.ts'
 import { clamp, Feet, springs, Travel, turnBy } from './gait.ts'
 import { LIGHTS, noParts, ORIGINAL, type Motion, type RobotModel } from './robot.ts'
@@ -196,7 +197,7 @@ function walker(k: Kit, x: Figure, S: number, wide: number) {
 
 /** H-01 at home and X-01 on the factory floor, both from their drawings. */
 const humanoid = (k: Kit) => walker(k, makeHome(k.low), 0.00197, 0)
-const worker = (k: Kit) => walker(k, makeExo(true, k.low), 0.00197, 0.06)
+const worker = (k: Kit) => walker(k, makeWorker(k.low), 0.00197, 0.06)
 
 // ---------- A-01 factory arm ----------
 export const SHOULDER = 30 * U
@@ -273,9 +274,11 @@ function mower(k: Kit) {
 export const PAINT: Record<Exclude<RobotKind, 'rover'>, [string, string]> = { mower: [ORIGINAL, '#dff1ff'], cleaner: ['#ff5f4b', '#35dfe0'], courier: ['#f2f3f2', '#e4f3ff'], dog: ['#ffb000', '#ff9d00'], drone: ['#ffb000', '#ff9d00'], humanoid: ['#d3bd9b', '#fff0d2'], worker: ['#fcc21a', '#ffc400'], arm: ['#fcc21a', '#ffc400'] }
 /** How big a scratch is, in the units each one is modelled in. */
 export const UNIT: Partial<Record<RobotKind, number>> = { worker: 38, humanoid: 38, drone: 42, dog: 44, arm: 14, courier: 42, mower: 42, cleaner: 42 }
+/** The robots that wear their own picture, and which one. */
+export const WEARS: Partial<Record<RobotKind, Photo>> = { worker: WORKER, humanoid: HOME }
 const MAKE = { drone, dog, humanoid, worker, arm, courier, cleaner, mower }
 export function makeFamily(kind: Exclude<RobotKind, 'rover'>, low = false): RobotModel {
-  const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
+  const [paint, lamp] = PAINT[kind], k = kit(low, paint, lamp, UNIT[kind], WEARS[kind]), tick = MAKE[kind](k), rest = kind === 'cleaner' ? '#ffa51f' : lamp
   return {
     root: k.root, parts: noParts(), wheels: [], tick,
     setFinish: (hex) => void k.m.accent.color.set(!hex || hex === ORIGINAL ? paint : hex),
