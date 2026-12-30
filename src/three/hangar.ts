@@ -65,12 +65,12 @@ export class Hangar {
   private push = 0
   private grab: { x: number; spin: number } | null = null
   private enter = 1
-  private pitch = new Spring(2.4, 0.3)
+  private pitch = new Spring(2.4, 0.66)
   private lastV = 0
   private slow = 0.016
   private air = air(0)
   private mirror: Mirror | null = null
-  private fall = new Spring(2.1, 0.4)
+  private fall = new Spring(2.1, 0.6)
   private ring: T.Mesh
   private ro: ResizeObserver
   private canvas: HTMLCanvasElement

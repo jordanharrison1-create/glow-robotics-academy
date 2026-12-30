@@ -35,6 +35,8 @@ import { DARK, FLOOR, LOOK, U, type Look } from './units.ts'
 export { U, FLOOR }
 export type Level = 'high' | 'mid' | 'low'
 export type Pose = { x: number; y: number; h: number; d: number; v: number; light: string; screen: string; z?: number; reach?: number; stance?: string; hold?: number; stoop?: number; under?: number; power?: boolean; slip?: number; sliding?: boolean }
+/** Where a rival is, in the simulator's own measure. */
+type Place = { x: number; y: number; h: number; z: number }
 export type CameraMode = 'site' | 'follow' | 'top' | 'chase' | 'eye' | 'film'
 
 
@@ -288,7 +290,7 @@ export class World {
   private trailOf: unknown = null
   private trailLast: [number, number, number] | null = null
   private cut: { tex: T.CanvasTexture; g: CanvasRenderingContext2D; img: ImageData } | null = null
-  private ghosts: { root: T.Object3D; model: RobotModel; mat: T.ShaderMaterial; near: T.Mesh[] }[] = []
+  private ghosts: { root: T.Object3D; model: RobotModel; mat: T.ShaderMaterial; near: T.Mesh[]; now: Place | null; was: Place | null }[] = []
   private times: number[] = []
   private lastT = 0
   private env: T.Texture | null = null
@@ -406,6 +408,9 @@ export class World {
       if (!t) return
       const x = this.px(t.x), y = t.z * U, z = this.pz(t.y), k = this.still || i === held ? 1 : 0.35
       if (i !== held && g.position.y > y + 0.01 && !this.still) { g.position.x = x; g.position.z = z; g.position.y = Math.max(y, g.position.y - 0.07) } else g.position.set(x, g.position.y + (y - g.position.y) * k, z)
+      // What it carries goes with its hands, or swings on its line
+      const by = i === held && !this.still ? (this.robot.root.userData.carry as T.Vector3 | undefined) : undefined
+      if (by) { g.position.x += by.x; g.position.z += by.z }
       if (i === held) g.rotation.y = (-this.pose.h * Math.PI) / 180
     })
   }
@@ -915,11 +920,12 @@ export class World {
       model.root.traverse((o) => { if (o instanceof T.Mesh) all.push(o); else if (o instanceof T.Line || o instanceof T.Points) o.visible = false })
       const first = all.map((o) => { o.material = light; o.castShadow = o.receiveShadow = false; o.renderOrder = 7; const p = new T.Mesh(o.geometry, solid); p.renderOrder = 6; o.add(p); return p })
       this.scene.add(model.root)
-      this.ghosts.push({ root: model.root, model, mat: light, near: first })
+      this.ghosts.push({ root: model.root, model, mat: light, near: first, now: null, was: null })
     }
     this.ghosts.forEach((g, i) => {
       g.root.visible = i < list.length
       if (list[i]) {
+        g.now = { x: list[i].x, y: list[i].y, h: list[i].h, z: list[i].z ?? 0 }
         if (this.kind === 'arm') g.root.position.copy(this.robot.root.position)
         else g.root.position.set(this.px(list[i].x), 0.001 + (this.kind === 'drone' ? (list[i].z ?? 0) * U : 0), this.pz(list[i].y))
         g.root.rotation.y = (-list[i].h * Math.PI) / 180
@@ -1289,18 +1295,31 @@ export class World {
     this.w = dt ? (busy ? (p.h - this.turned) / dt : 0) : this.w
     this.turned = p.h
     this.stoop = p.stoop ?? 0
-    if (this.robot.tick) {
-      const a = (p.h * Math.PI) / 180, sin = Math.sin(a), cos = Math.cos(a)
-      this.robot.tick({
-        dt: Math.max(dt, 0.0001), t: this.still ? 0 : this.time, busy, v: busy ? p.v : 0, w: this.w, z: p.z ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? 0, held: this.stoop,
-        ground: (x, z) => {
-          if (this.kind !== 'dog') return 0
-          const gx = p.x + (x * cos - z * sin) / U, gy = p.y + (x * sin + z * cos) / U
-          let top = 0
-          for (const o of s.obstacles) if (o.under === undefined && gx > o.x && gx < o.x + o.w && gy > o.y && gy < o.y + o.h && o.tall <= 22) top = Math.max(top, o.tall)
-          return top * U
-        },
-      })
+    /** Height of the ground at a point given from a robot, which only the dog can stand on. */
+    const under = (q: { x: number; y: number; h: number }) => {
+      const a = (q.h * Math.PI) / 180, sin = Math.sin(a), cos = Math.cos(a)
+      return (x: number, z: number) => {
+        if (this.kind !== 'dog') return 0
+        const gx = q.x + (x * cos - z * sin) / U, gy = q.y + (x * sin + z * cos) / U
+        let top = 0
+        for (const o of s.obstacles) if (o.under === undefined && gx > o.x && gx < o.x + o.w && gy > o.y && gy < o.y + o.h && o.tall <= 22) top = Math.max(top, o.tall)
+        return top * U
+      }
+    }
+    const t = this.still ? 0 : this.time, d = Math.max(dt, 0.0001), at = (q: { x: number; y: number; h: number }): [number, number, number] => [this.px(q.x), this.pz(q.y), (-q.h * Math.PI) / 180]
+    this.robot.tick?.({ dt: d, t, busy, v: busy ? p.v : 0, w: this.w, z: p.z ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? 0, held: this.stoop, at: at(p), ground: under(p) })
+    // A rival walks, flies and rolls as well as the robot it is a picture of
+    if (this.kind !== 'arm') for (const g of this.ghosts) {
+      if (!g.root.visible || !g.now) { g.was = null; continue }
+      // It moves in steps of a fiftieth of a second, so it is eased from one to the next
+      const l = g.was ?? g.now, far = Math.hypot(g.now.x - l.x, g.now.y - l.y) > 14, k = far || this.still ? 1 : 1 - Math.exp(-d * 22), mix = (u: number, v: number) => u + (v - u) * k
+      const q = { x: mix(l.x, g.now.x), y: mix(l.y, g.now.y), h: mix(l.h, g.now.h), z: mix(l.z, g.now.z) }
+      g.root.position.set(this.px(q.x), 0.001 + (this.kind === 'drone' ? q.z * U : 0), this.pz(q.y))
+      g.root.rotation.y = (-q.h * Math.PI) / 180
+      const a = (q.h * Math.PI) / 180, m = (q.x - l.x) * Math.sin(a) - (q.y - l.y) * Math.cos(a), turn = q.h - l.h, jump = far
+      g.was = q
+      if (!jump) g.model.wheels.forEach((w, i) => (w.rotation.x -= (m * U + ((i % 2 ? -1 : 1) * turn * Math.PI * 0.206) / 180) / WHEEL))
+      g.model.tick?.({ dt: d, t, busy: true, v: jump ? 0 : m / d, w: jump ? 0 : turn / d, z: q.z, reach: 45, stance: 'walk', hold: 0, held: 0, at: at(q), ground: under(q) })
     }
     this.walkers.forEach((f, i) => { const o = this.solids[i]; if (f && o) f(dt, this.px(o.x + o.w / 2), this.pz(o.y + o.h / 2)) })
   }

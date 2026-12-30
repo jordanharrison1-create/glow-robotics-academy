@@ -564,7 +564,7 @@ export class Journey {
       m.wheels.forEach((x, i) => { x.rotation.x -= ((c.v * U + ((i % 2 ? -1 : 1) * c.w * PI * 0.2) / 180) * dt) / WHEEL })
       this.explode(m, c.home, p.apart ?? 0)
     }
-    m.tick?.({ dt: Math.max(dt, 0.0001), t: this.t, busy: p.busy ?? true, v: vv, w: c.w, z: p.lift ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? p.grip ?? 0, held: p.stoop ?? 0, ground: (_, z) => (kind === 'dog' ? ground(p.z + z) : 0) } satisfies Motion)
+    m.tick?.({ dt: Math.max(dt, 0.0001), t: this.t, busy: p.busy ?? true, v: vv, w: c.w, z: p.lift ?? 0, reach: p.reach ?? 45, stance: p.stance ?? 'walk', hold: p.hold ?? p.grip ?? 0, held: p.stoop ?? 0, at: [p.x, p.z, p.h], ground: (_, z) => (kind === 'dog' ? ground(p.z + z) : 0) } satisfies Motion)
     const light = p.light ?? ''
     if (light !== c.light) { c.light = light; m.setLight(light) }
     if (kind === 'humanoid' && u < 11) {

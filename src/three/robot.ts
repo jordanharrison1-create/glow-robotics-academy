@@ -24,6 +24,8 @@ export type Motion = {
   /** Forward speed in cm/s, and how fast it is turning in degrees a second. */
   v: number; w: number
   z: number; reach: number; stance: string; hold: number; held: number
+  /** Where it stands in the scene and which way it is turned. Without it, that is worked out from the speeds. */
+  at?: [number, number, number]
   /** Height of the ground in scene units at a point given in the robot's own directions. */
   ground(x: number, z: number): number
 }

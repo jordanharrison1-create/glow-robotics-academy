@@ -206,3 +206,14 @@ Any run that fails can be wound back (`src/lab/Rewind.tsx`, `seek` in `src/lab/u
 - **Badges:** `src/three/medal.ts`, opened from the Achievements wall when earned. Unearned ones, and less movement, keep the drawing.
 - **Pages:** block dragging hangs on a spring (`editor/drag.ts`). Pictures of robots on the pages do not move: Jordan saw them rock with the scroll on 2026-12-30 and did not like it. Movement effort goes into the simulations and games.
 - `new World(...)` can be drawn on its own from the dev server for any site, which is the quick way to look at one.
+
+## How the robots move (round twenty-two)
+
+Jordan's word "movement" means how the robots move in the missions, Test Drive and games. Pictures of robots on the pages stay still.
+
+- `src/three/gait.ts`: `Travel` works out speed, turning and push from where the simulator puts the robot. `Feet` plants feet: a foot that is down stays exactly where it landed until it lifts, and a foot in the air heads for where the body will be. Starts, stops (a closing step), turns on the spot, reversing and side slips all follow from that. `tests/gait.test.ts` fails if a planted foot moves.
+- K-09, X-01 and H-01 (`family.ts`) hang from those feet: exact leg angles (`legTo`), feet held to the ground (`level`), body height limited so no planted foot is pulled off its place. The body leans from the real push, not from speed. The humanoids roll off the toe, land on the heel, shift weight, swing arms against legs and look into a turn. The dog trots, and runs with all four feet off the ground at speed.
+- Q-04 tilts by the push it needs (tips to speed up, rears back to stop, banks into a bend), holds its camera level, and what hangs from its winch swings. `root.userData.carry` tells the world how far to move a held thing. The simulator still judges by its own numbers.
+- Wheeled robots: `Ride` springs settle once and do not bounce. Rough ground is half as rough as it was. Brushes and blades run up and run down.
+- A rival in Test Drive or a comparison run is ticked like the real robot, so it walks, rolls and flies too.
+- `Motion.at` gives the place and heading. Without it (the turntable) the motion is worked out from the speeds.

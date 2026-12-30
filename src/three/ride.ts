@@ -2,10 +2,11 @@ import type * as T from 'three'
 import type { SiteKind } from '../../engine/types.ts'
 
 // How a robot on wheels sits on its springs. Each wheel follows the ground under it, and the body follows the wheels
-// through a spring and a damper, so it squats, dives, leans, rocks when it stops and shudders when it hits something.
+// through a spring and a damper, so it squats to pull away, dives to stop, leans out of a bend and settles once, without
+// bouncing.
 // Only the picture moves: the simulator still says exactly where the robot is.
 
-const ROUGH: Partial<Record<SiteKind, number>> = { garden: 0.012, farm: 0.02, rescue: 0.016, wind: 0.012, street: 0.003, port: 0.003, plant: 0.002 }
+const ROUGH: Partial<Record<SiteKind, number>> = { garden: 0.006, farm: 0.01, rescue: 0.009, wind: 0.006, street: 0.0015, port: 0.0015, plant: 0.001 }
 const hash = (x: number, z: number) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
 export function bumps(x: number, z: number) {
   const u = x * 4.2, v = z * 4.2, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b)
@@ -30,9 +31,9 @@ export class Spring {
   rest() { this.x = this.v = 0 }
 }
 export class Ride {
-  private pitch = new Spring(2.6, 0.32)
-  private roll = new Spring(2.4, 0.34)
-  private heave = new Spring(3.1, 0.36)
+  private pitch = new Spring(2.4, 0.66)
+  private roll = new Spring(2.2, 0.68)
+  private heave = new Spring(3, 0.7)
   private rough: number
   private wheels: { g: T.Object3D; x: number; y: number; z: number }[]
   private root: T.Object3D
@@ -58,6 +59,6 @@ export class Ride {
     this.wheels.forEach((w, i) => (w.g.position.y = w.y + lim(high[i] - (h - w.z * p + w.x * r), 0.035)))
   }
   /** A knock from the front, or anything else that jolts the body. */
-  jolt(k: number, side = 0) { this.pitch.v -= k * 1.5; this.heave.v += k * 0.22; this.roll.v += side * k }
+  jolt(k: number, side = 0) { this.pitch.v -= k * 1.1; this.heave.v += k * 0.14; this.roll.v += side * k }
   rest() { for (const s of [this.pitch, this.roll, this.heave]) s.rest(); this.wheels.forEach((w) => (w.g.position.y = w.y)); this.root.rotation.x = this.root.rotation.z = 0 }
 }
