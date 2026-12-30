@@ -2,6 +2,7 @@ import { World } from '../../src/three/world.ts'
 import * as A from '../../content/sites.ts'
 import * as B from '../../content/fleet-sites.ts'
 const q=new URLSearchParams(location.search);const W=1200,H=750
+
 const all=([...Object.values(A),...Object.values(B)] as any[]).flatMap(v=>{ if(typeof v==='function'){return []} return typeof v==='object'&&v?(Array.isArray(v)?v:v.kind?[v]:Object.values(v)):[]}).filter((s:any)=>s?.w&&s.obstacles)
 await document.fonts.load('700 20px Barlow');await document.fonts.load('700 20px Goldman')
 if(q.has('list')){for(const s of all)console.log(s.id,s.kind,s.robot??'')}
@@ -13,5 +14,7 @@ const p={...w.pose,x:+x,y:+y,h:+h,z:+(z||0),d:60};w.setPose(p);if(q.has('sun')||
 w.markers.forEach((m:any)=>m.mesh.visible=false);w.trail.visible=false;if(w.drop)w.drop.visible=false;w.fx.clear()
 const px=w.px(+x),pz=w.pz(+y),r=(+a*Math.PI)/180
 w.aim=()=>{w.lookTo.set(px+(+(sh||0)),+ly,pz);w.eyeTo.set(px+(+(sh||0))+Math.sin(r)*+d,+up,pz+Math.cos(r)*+d);w.scene.fog.near=14;w.scene.fog.far=34}
+w.render(performance.now());// the picture a robot wears arrives a moment later
+for(let ok=false;!ok;){await new Promise(r=>setTimeout(r,200));ok=true;w.robot.root.traverse((o:any)=>{const u=o.material&&w.renderer.properties.get(o.material).uniforms;if(u?.got&&!u.got.value)ok=false})}
 for(let i=0;i<4;i++){w.render(performance.now()+i*90)};w.eye.copy(w.eyeTo);w.look.copy(w.lookTo);w.render(performance.now()+4000);w.beam.visible=q.has('beam');w.paint()}
 document.title='done'

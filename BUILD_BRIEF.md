@@ -26,7 +26,7 @@ Set by the owner on 29 December 2026, from their own robot artwork, working draw
 - `public/art/unit`, `draw` and `bust*` are the owner's images, cut out of their sheets. Originals are kept with the project files, not here.
 - `m0` to `m11`, places, `part-*`, `team` and `studio` are pictures of our own 3D scenes. `scripts/pictures` has the pages and the camera list that made them: run `npm run dev`, then `bash scripts/pictures/covers.sh 2`.
 - `ui-*` and `role-*` are screenshots of the site. Take new ones when those screens change.
-- The nine 3D robots are built to match the owner's pictures: `rolling.ts` (rover, courier, mower, cleaner), `field.ts` (drone, dog), `robotarm.ts`, `exo.ts` (factory humanoid) and `home.ts` (home humanoid). `figure.ts` holds the shared tools for making parts, and `skin.ts` the surfaces: panel lines, bolts, wear and decals are drawn in code, so there is nothing to download. In a part, `trim` is the colour a student can repaint and `solid` never changes.
+- The nine 3D robots are built to match the owner's pictures: `rolling.ts` (rover, courier, mower, cleaner), `field.ts` (drone), `dog.ts`, `robotarm.ts`, `worker.ts` (factory humanoid) and `home.ts` (home humanoid). `exo.ts` is only for the front page drawing. `figure.ts` holds the shared tools for making parts, and `skin.ts` the surfaces: panel lines, bolts, wear and decals are drawn in code, so there is nothing to download. In a part, `trim` is the colour a student can repaint and `solid` never changes.
 - Places are in `places.ts` and `dress.ts`, people in `people.ts`, sky and distance in `sky.ts`. `lens.ts` adds glow, vignette and grading, on high quality only. Low quality drops small parts and uses lighter surfaces. `levelNow()` in `store.ts` is the only place that decides the quality.
 
 ### Recordings by Jordan and Chris
@@ -232,3 +232,12 @@ Jordan's word "movement" means how the robots move in the missions, Test Drive a
 - Reflections: on fast devices `World.surroundings()` takes one picture of the place from where the robot starts, with soft lights held up, and the robot reflects that.
 - Feet: `Feet.land` tells `Motion.land`, which gives a sound (`footfall`), dust or a splash, and a small shake for X-01.
 - A rival between the camera and the robot fades (`uncovered`).
+
+## Robots that wear their own picture
+Jordan, 2026-12-30: make the robots hyper realistic, and the factory humanoid much more like its picture.
+- Seven of the nine (all but the drone and the cleaner) are modelled straight over the front and side views on the owner's spec sheets. The numbers in their files are places on the sheet, so the outline is the drawn one, and each face takes its surface from the view that sees it best (`photo.ts`, `wear('FS', shapes)`). What no view shows keeps the ordinary paint. The drone and cleaner have views too small to be worth wearing, so they are modelled and coloured to match.
+- `scripts/pictures/skin.py` cuts the views out of a sheet, takes the paper away and writes `art/skin/<name>.webp`. The `looks()` call in `rolling.ts` holds where each view is in it.
+- A student's paint colour still works: the shader swaps the drawing's own yellow or red (`skin.ts`).
+- `ride.ts`: every wheel follows the ground on its own spring. A wheel with `userData.link` swings its suspension arm, and `root.userData.whip` is an aerial that leans and quivers. Robots that turn their own wheels list them in `axles`.
+- The arm's hoses are worked out again each frame as its joints move (`flex` in `robotarm.ts`).
+- Pages in `scripts/pictures` need `<base href="/">`, or the robots can't find their pictures and come out plain. `c.ts` waits for them.
