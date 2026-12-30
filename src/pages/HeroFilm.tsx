@@ -120,6 +120,8 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
     const big = W * k * Math.min(3, devicePixelRatio) > 760 && settings.get().quality !== 'low' ? '' : '-s'
     // Let the words arrive first
     const wait = setTimeout(() => { build.src = asset(`film/build${big}.mp4`); loop.src = asset(`film/alive${big}.mp4`); build.load(); loop.load() }, 250), late = setTimeout(() => { if (!ready && build.readyState < 2 && build.networkState === 3) bad() }, 9000)
+    // iPhones may not load a film until it is asked to play
+    const nudge = setTimeout(() => { if (!dead && !ready) void build.play().then(() => { if (dead || ready) return; build.pause(); build.currentTime = 0; start() }, (e: Error) => { if (!dead && !ready && e.name === 'NotAllowedError') { start(); asked = true; el.classList.add('hf-stop') } }) }, 3500)
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake() })
     io.observe(el)
     const ro = new ResizeObserver(() => { slots.forEach(hide); size() })
@@ -135,7 +137,7 @@ export function HeroFilm({ onFail }: { onFail: () => void }) {
     // To look at one moment: open the site with ?hr
     if (location.search.includes('hr')) (window as unknown as { hf: unknown }).hf = { build, loop, stage: () => now }
     return () => {
-      dead = true; clearTimeout(wait); clearTimeout(late); cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); el.removeEventListener('click', tap); document.removeEventListener('visibilitychange', wake)
+      dead = true; clearTimeout(wait); clearTimeout(late); clearTimeout(nudge); cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); el.removeEventListener('click', tap); document.removeEventListener('visibilitychange', wake)
       build.removeEventListener('ended', ended); loop.removeEventListener('ended', turned); build.removeEventListener('error', bad); build.removeEventListener('canplaythrough', start)
       for (const v of [build, loop]) { v.pause(); v.removeAttribute('src'); v.load() }
       el.style.removeProperty('--built'); setLive(false)
