@@ -109,6 +109,7 @@ export const PARTS: Record<RobotKind, Record<string, PartInfo>> = {
     thigh: p('Leg actuator', 'The biggest motors in the robot. They hold it up all day long.', 'robot.drive(60)'),
     knee: p('Knee joint', 'Bends a little even when standing, ready to catch a push.'),
     shin: p('Lower leg', 'Light and slim, so each step can be quick.'),
+    ankle: p('Ankle', 'Tilts with the ground, so the whole foot stays flat.'),
     foot: p('Foot', 'Pressure sensors in the corners show which way it is starting to tip.'),
   },
   worker: {

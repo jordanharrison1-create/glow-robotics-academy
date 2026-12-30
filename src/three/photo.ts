@@ -66,7 +66,7 @@ export const onPicture = (f: () => void) => { wait.add(f); return () => void wai
 export function picture(file: string) {
   let t = got.get(file)
   if (!t) {
-    t = new T.TextureLoader().load(`${BASE}art/skin/${file}.webp`, () => { ready(file).value = 1; wait.forEach((f) => f()) })
+    t = typeof document === 'undefined' ? new T.Texture() : new T.TextureLoader().load(`${BASE}art/skin/${file}.webp`, () => { ready(file).value = 1; wait.forEach((f) => f()) })
     t.colorSpace = T.SRGBColorSpace
     t.anisotropy = 8
     got.set(file, t)
