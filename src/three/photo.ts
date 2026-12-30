@@ -11,7 +11,7 @@ import type { Geo, P2 } from './kit.ts'
  * side view. I: faces that look inwards do too. B: faces that look back take the front view, for bands that go all the
  * way round. A and Z: every face takes the front, or the side, whatever way it looks.
  */
-export type Wear = { how: string; side?: [number, number, number, number]; front?: [number, number, number, number]; tilt?: [number, number]; arch?: [number, number]; from?: string }
+export type Wear = { how: string; side?: [number, number, number, number]; front?: [number, number, number, number]; tilt?: [number, number]; arch?: [number, number]; from?: string; about?: [number, number, number] }
 export type Photo = {
   file: string
   /** Where a point of the model, before it is posed, is in the picture: 0 to 1 across and up. */
@@ -24,7 +24,8 @@ export type Photo = {
 /** `side` and `front` move part of a view up or down: model heights a and b are found at picture heights c and d. `tilt` slants the side view, about
  * a place along the model, by so much for each unit forwards, so that a band meets the front view of itself at the corner.
  * `arch` straightens a band drawn as a curve in the front view: its middle, and how far it drops for each unit to a side.
- * `from` names a second copy of the side view, for something that is painted out of the first. */
+ * `from` names a second copy of the side view, for something that is painted out of the first.
+ * `about` looks a turning part up from its own middle, z and y, and at another size. */
 export const wear = (how: string, geos: Geo[], more: Omit<Wear, 'how'> = {}) => { for (const g of geos) g.userData = { ...g.userData, wear: { how, ...more } satisfies Wear }; return geos }
 
 const at = (y: number, m?: [number, number, number, number]) => (m ? m[2] + ((y - m[0]) * (m[3] - m[2])) / (m[1] - m[0]) : y)
@@ -48,7 +49,7 @@ export function dressIn(g: Geo, p: Photo, off: T.Vector3) {
     const fold = has('A') && (k === 's' || Math.abs(z) < 0.3) ? Math.sign(a[i] - (x0 + x1) / 2) * 0.32 : 0
     for (let j = 0; j < 3; j++) {
       const q = i + j * 3, px = a[q] + off.x, py = a[q + 1] + off.y, pz = a[q + 2] + off.z
-      const [u, v] = best === r && p.back ? p.back(px, py) : best === f ? (p.fronts?.[w.from!] ?? p.front)(px - fold * (z1 - a[q + 2]), at(py, w.front) - (w.arch ? Math.abs(Math.abs(px) - w.arch[0]) * w.arch[1] : 0)) : (p.more?.[w.from!] ?? p.side)(pz, at(py, w.side) + (w.tilt ? (pz - w.tilt[0]) * w.tilt[1] : 0))
+      const [u, v] = best === r && p.back ? p.back(px, py) : best === f ? (p.fronts?.[w.from!] ?? p.front)(px - fold * (z1 - a[q + 2]), at(py, w.front) - (w.arch ? Math.abs(Math.abs(px) - w.arch[0]) * w.arch[1] : 0)) : w.about ? p.more![w.from!]((pz - w.about[0]) * w.about[2], (py - w.about[1]) * w.about[2]) : (p.more?.[w.from!] ?? p.side)(pz, at(py, w.side) + (w.tilt ? (pz - w.tilt[0]) * w.tilt[1] : 0))
       out[q] = u; out[q + 1] = v; out[q + 2] = 1
     }
   }

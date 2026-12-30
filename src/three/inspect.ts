@@ -10,7 +10,7 @@ import type { Figure, Part } from './figure.ts'
 import { makeHome } from './home.ts'
 import { HOT, INK, inkOf, paperOf, thinOf } from './ink.ts'
 import { makeArm } from './robotarm.ts'
-import { makeDisc, makeMow, makeRover, makeVan } from './rolling.ts'
+import { makeDisc, makeMow, CRAWLER, makeRover, makeVan } from './rolling.ts'
 import { onPicture } from './photo.ts'
 import { skin, studio } from './skin.ts'
 import { insides } from './insides.ts'
@@ -129,7 +129,7 @@ export class Inspect {
     this.turn.rotation.y = 0
     this.turn.updateMatrixWorld(true)
     const back = x.root.matrixWorld.clone().invert(), parts = [...x.parts.filter((q) => !/^x\d$/.test(q.id)), ...extra]
-    const own = WEARS[kind], was = kind === 'rover' ? ORIGINAL : PAINT[kind][0], paint = new T.Color(was), real = skin(unit, {}, this.low, own ? { ...own, paint, was } : undefined)
+    const own = kind === 'rover' ? CRAWLER : WEARS[kind], was = kind === 'rover' ? ORIGINAL : PAINT[kind][0], paint = new T.Color(was), real = skin(unit, {}, this.low, own ? { ...own, paint, was } : undefined)
     real.clippingPlanes = [this.keepReal]
     const lamp = new T.MeshBasicMaterial({ color: kind === 'rover' ? '#eaf4ff' : PAINT[kind][1], toneMapped: false, clippingPlanes: [this.keepReal] })
     const paper = paperOf(this.keepDraw), thinA = thinOf(0.8, 1, this.keepDraw), thinB = thinOf(0.3, 0.7, this.keepReal), inkA = inkOf(this.keepDraw, this.px)

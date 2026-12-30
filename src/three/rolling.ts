@@ -1,5 +1,6 @@
 import { box, cyl, hull, ring, rod, type Geo, type P2 } from './kit.ts'
 import { eye } from './field.ts'
+import { wear, type Photo } from './photo.ts'
 import { cutX, figure, flank, lie, panel, seam, shield, spin, stud, twin, type Figure, type Hues, type Row, type V } from './figure.ts'
 
 // The four that roll: R-01 rover, D-02 delivery robot, M-01 mower and H-03 cleaner, from Jordan's spec sheets and
@@ -11,7 +12,7 @@ type Place = (g: Geo) => Geo
 
 /** The three offset bars every unit carries, slanted, lying face up along x until they are placed. */
 const unitMark = (s: number, to: Place) => ([[0.07, 0.27, 0.46], [0, 0, 1], [-0.07, -0.27, 0.46]] as const).map(([x, y, w]) => { const h = s * 0.085, k = s * 0.05; return to(hull([[-w / 2, -1], [w / 2, -1], [w / 2, 1], [-w / 2, 1]].flatMap(([a, b]) => [-0.8, 0.8].map((z) => [(a + x) * s + b * k, y * s + b * h, z])))) })
-const DOWN: V = [0, -1, 0], IN: V = [-1, 0, 0]
+const DOWN: V = [0, -1, 0]
 const flatUp: Place = (g) => g.rotateX(-PI / 2)
 const right = (x: number, y: number, z: number): Place => (g) => g.rotateY(PI / 2).translate(x, y, z)
 
@@ -44,39 +45,49 @@ const beacon = (x: number, y0: number, y1: number, z: number, r: number): Row[] 
 
 // ---------- R-01 ----------
 export const ROVER = { x: 192, y: 100, z: 222 }
+/** A picture of front, side and perhaps rear views next to each other. `k` is how many units one dot of the sheet is, and each view is [its middle, its floor, where its cutting starts across and down, where that sits in the picture]. */
+type Look = { file: string; k: number; s: number; w: number; h: number; front: number[]; side: number[]; rear?: number[]; wheel: number[]; own?: Photo['more'] }
+const looks = ({ file, k, s, w, h, front: f, side: d, rear: r, wheel: c, own }: Look): Photo => {
+  const at = (v: number[], a: number, y: number): P2 => [(v[4] + (v[0] + a / k - v[2]) * s) / w, 1 - ((v[1] - y / k - v[3]) * s) / h]
+  return { file, metal: false, front: (x, y) => at(f, x, y), side: (z, y) => at(d, -z, y), ...(r ? { back: (x: number, y: number) => at(r, -x, y) } : {}), more: {
+    // Every wheel wears the same one: [its middle in the side view, how big it is drawn, the real wheel]
+    wheel: (z, y) => [(d[4] + (c[0] + z - d[2]) * s) / w, 1 - ((c[1] - y - d[3]) * s) / h], ...own } }
+}
+/** Gives the parts of a wheel that face outwards their place in the picture. They are turned about their own middle. */
+const wheelOf = (rows: Row[], at: V, size: number): Row[] => rows.map(([hue, ...g]) => [hue, ...(hue === 'rubber' || hue === 'steel' ? g : wear('S', g, { from: 'wheel', about: [at[2], at[1], size] }))])
+export const CRAWLER = looks({ file: 'rover', k: 1.79, s: 3, w: 1920, h: 717, front: [554, 928, 424, 695, 0], side: [965, 932.9, 770, 695, 780], wheel: [841, 877] })
 /** Each joint is one of the parts a student fits, so they can be put on one at a time. */
 export function makeRover(low = false): Figure {
-  const f = figure(HUES, low, 'paint', 28), { joint, make } = f
+  const f = figure(HUES, low, 'paint', 28, CRAWLER), { joint, make } = f, K = 1.79
   for (const j of ['frame', 'hub', 'motors', 'distance', 'colour', 'bumper', 'beacon', 'bars', 'mast']) joint(j, null, [0, 0, 0])
-  const { x: WX, y: R, z: WZ } = ROVER
+  const { x: WX, y: R, z: WZ } = ROVER, S = (l: number[][]): P2[] => l.map(([x, y]) => [(965 - x) * K, (932.9 - y) * K]), h3 = (x: number, y: number, w: number): V => [w * K, (932.9 - y) * K, (965 - x) * K]
+  const plate = (l: number[][], a: number, b: number, bevel: number) => cutX(S(l), a * K, b * K, bevel), slab = (l: number[][], w: number, bevel: number) => flank(S(l), -w * K, w * K, bevel, true), both = (l: number[][]) => hull(l.flatMap(([x, y, w]) => [h3(x, y, w), h3(x, y, -w)]))
   make('frame', 'Chassis', 'frame', [
-    ['dark', flank([[262, 176], [-262, 182], [-282, 160], [-200, 104], [200, 104], [268, 150]], -104, 104, 14, true)],
-    ['black', flank([[160, 110], [-160, 110], [-128, 72], [128, 72]], -84, 84, 10, true), box(236, 18, 60, 0, 186, 110), box(236, 18, 60, 0, 186, -110)],
-    ['mid', ...twin(cutX([[96, 150], [-96, 150], [-76, 112], [76, 112]], 100, 110, 4))], ['steel', ...twin(...[70, 0, -70].map((z) => cyl(5, 4, 110, 132, z, 'x', 8)))],
+    ['dark', slab([[826, 836], [850, 822], [1090, 820], [1108, 836], [1060, 866], [870, 866]], 50, 14)],
+    ['black', ...wear('S', [slab([[915, 829], [1018, 829], [1005, 874], [1000, 879], [930, 879], [923, 872]], 58, 9)]), box(200, 18, 60, 0, 180, 100), box(200, 18, 60, 0, 180, -110)],
+    ['mid', panel([[-60, 170, -262], [60, 170, -262], [52, 128, -214], [-52, 128, -214]], 5, 5), ...[0, 1, 2].map((i) => box(70, 5, 4, 0, 160 - i * 11, -262 + i * 12))],
   ], [0, -1, 0])
 
   // ---------- upper body ----------
-  const top = (z: number) => 309 - Math.max(0, z - 120) * 0.36
-  const bonnet = hull([-1, 1].flatMap((e) => [[e * 78, 234, 330], [e * 84, 214, 326], [e * 74, 309, 120], [e * 74, 320, 40], [e * 78, 318, -170], [e * 84, 292, -296], [e * 90, 244, -318], [e * 126, 270, 110], [e * 128, 276, -180], [e * 122, 258, -290], [e * 116, 238, 250], [e * 124, 206, 120], [e * 124, 206, -280]])), side = hull([[108, 286, 90], [146, 286, 84], [176, 260, 78], [178, 232, 60], [108, 230, 100], [108, 298, -200], [146, 296, -210], [176, 276, -214], [172, 262, -300], [178, 236, -288], [140, 284, -276], [108, 290, -300], [108, 224, -280], [176, 232, -120]])
+  const bonnet = both([[777, 797, 31], [779, 807, 30], [806, 777.5, 42], [840, 762.5, 47], [890, 744, 46], [919, 744, 45], [925, 751, 46], [922, 764, 56], [858, 780, 60], [806, 790, 54], [790, 806, 38], [900, 790, 60], [830, 800, 56]])
+  const deck = both([[924, 776, 60], [967, 771.5, 60], [1098, 771.5, 60], [1119, 789, 58], [1119, 802, 60], [940, 779, 84], [1096, 776, 84], [1112, 790, 82], [940, 800, 84], [1100, 800, 84]])
   make('body', 'Upper body', 'hub', [
-    ['shell', bonnet,
-      // Fender plates at the front and long flanks behind
-      ...twin(cutX([[300, 256], [256, 286], [180, 282], [126, 240], [146, 198], [190, 190], [258, 218]], 112, 172, 8), side)],
-    ['ink', ...seam(bonnet, DOWN, [[-90, 0, 128], [90, 0, 128]], [[-100, 0, -60], [100, 0, -60]], [[-68, 0, -60], [-68, 0, -300]], [[68, 0, -60], [68, 0, -300]]), ...twin(...seam(side, IN, [[0, 284, -40], [0, 262, -60], [0, 230, -60]], [[0, 262, -60], [0, 262, -240]]))],
-    ['dark', ...twin(flank([[96, 236], [-286, 238], [-244, 168], [36, 152], [86, 178]], 96, 164, 10),
-      // Bars over the bonnet, and the shoulder guards
-      hull([[84, 262, 300], [112, 258, 296], [84, 278, 300], [108, 274, 294], [82, 322, 176], [108, 316, 172], [80, 300, 176], [110, 294, 170]]), hull([[82, 322, 178], [108, 316, 174], [80, 300, 178], [112, 292, 174], [82, 334, 92], [110, 326, 90], [80, 312, 88], [114, 302, 86]]),
-      hull([[104, 316, 96], [134, 306, 92], [108, 290, 100], [142, 282, 96], [108, 314, 20], [138, 304, 24], [112, 292, 4], [146, 284, 8]]),
-      cutX([[-6, 306], [-168, 310], [-196, 290], [10, 284]], 92, 126, 6)),
-      panel([[-60, 236, 318], [60, 236, 318], [54, top(136), 136], [-54, top(136), 136]].map(([a, b, c]) => [a, b + 2, c] as V), 6, 6)],
-    ['black', ...twin(...[0, 1, 2].map((i) => box(4, 7, 34, 126, 297, -40 - i * 46)), box(3, 6, 30, 178.5, 262, -248)), panel([[-24, 232, 329], [24, 232, 329], [22, 240, 306], [-22, 240, 306]], 7, 1), shield([[-82, 330], [82, 330], [88, 320], [-88, 320]], -52, 104, 5)],
-    ['white', ...unitMark(74, (g) => g.rotateX(-PI / 2 + 0.37).translate(0, 282.4, 226))],
-    ['paint', ...twin(cutX([[-34, 176], [-82, 240], [-262, 244], [-250, 212], [-110, 210], [-88, 176]], 150, 172, 4))],
-    ['steel', ...twin(cyl(5, 4, 172, 210, 200, 'x', 10), cyl(4, 4, 172, 258, 250, 'x', 10), ...stud(side, IN, 4, [0, 250, 40], [0, 252, -270]), ...[[50, 300], [46, 154]].map(([a, z]) => cyl(3.6, 4, a, z > 200 ? 252 : 304, z, 'y', 8)))],
-    ['sign', ...twin(box(52, 13, 5, 56, 266, -311))],
+    ['shell', ...wear('F', [bonnet]), ...wear('SF', twin(plate([[843.5, 798], [848, 793], [900, 770.5], [908, 771], [926.5, 783], [901, 812.5], [846, 813]], 82, 105, 14), plate([[902, 812], [927.5, 783.5], [922, 777.5], [967, 774], [969, 771.5], [1098, 771.5], [1121, 790], [1121, 802], [1102, 802], [1088, 783], [1013, 783], [992, 807], [933, 808.5], [916, 824]], 78, 101, 11))), deck],
+    ['ink', ...seam(deck, DOWN, [h3(1010, 0, -84), h3(1010, 0, 84)], [h3(1085, 0, -84), h3(1085, 0, 84)])],
+    ['dark', ...wear('S', twin(plate([[919, 829], [933, 808.5], [992, 807], [1013, 783], [1088, 783], [1102, 802], [1120, 802.5], [1109, 823], [1060, 820], [1036, 803], [1016, 829]], 70, 96, 8))),
+      // Bars over the bonnet, and the braces that hold them
+      ...wear('SF', twin(plate([[851, 766], [856, 762], [893, 749], [909, 751], [918, 761], [905, 771], [864, 783], [858, 771]], 57, 79, 8), plate([[828, 781], [836, 774], [857, 768.5], [864, 783], [846, 796]], 58, 80, 7), plate([[902, 768], [918, 760], [946, 756], [966, 770], [964, 778], [918, 778]], 50, 74, 7))),
+      panel([h3(797, 784, 31), h3(797, 784, -31), h3(811, 775.4, -30), h3(811, 775.4, 30)], 5, 4), panel([h3(813, 774.4, 30), h3(813, 774.4, -30), h3(872, 751, -28), h3(872, 751, 28)], 5, 5), panel([[-74, 262, -276], [74, 262, -276], [64, 200, -264], [-64, 200, -264]], 8, 7)],
+    ['black', panel([h3(930, 776, 44), h3(930, 776, -44), h3(966, 772, -44), h3(966, 772, 44)], 5, 4), ...[0, 1, 2, 3].map((i) => box(120, 4, 7, 0, (932.9 - 771) * K + 3, (965 - 1092 - i * 0) * K + 24 - i * 13)), ...twin(box(4, 20, 6, 60, 226, -276)), flank(S([[840, 800], [930, 780], [1108, 790], [1104, 822], [850, 824]]), -72 * K, 72 * K, 10, true)],
+    ['white', ...unitMark(74, (g) => lie(bonnet, DOWN, h3(842, 0, 0), 5.8)(g.rotateX(-PI / 2)))],
+    ['steel', ...twin(...stud(bonnet, DOWN, 3.4, h3(818, 0, 26), h3(866, 0, 25)), cyl(4, 4, 101 * K, (932.9 - 790) * K, (965 - 1112) * K, 'x', 8)), box(60, 5, 5, 0, 242, -285)],
+    ['sign', ...twin(box(58, 13, 6, 112, 262, -284))],
   ], [0, 1, 0])
-  make('handle', 'Roof handle', 'hub', [['black', ...twin(hull([[54, 312, -62], [80, 312, -62], [54, 312, -88], [80, 312, -88], [50, 352, -92], [72, 352, -92], [50, 352, -116], [72, 352, -116]]), hull([[50, 354, -92], [72, 354, -92], [50, 334, -100], [74, 334, -100], [50, 352, -208], [72, 352, -208], [50, 332, -204], [74, 332, -204]]), hull([[50, 352, -186], [72, 352, -186], [50, 352, -210], [72, 352, -210], [54, 300, -230], [82, 300, -230], [54, 300, -256], [82, 300, -256]])), box(116, 18, 22, 0, 343, -104), box(116, 18, 22, 0, 341, -196)], ['mid', ...twin(box(12, 3, 70, 62, 355, -150))]], [0, 1, 0])
-  make('aerial', 'Beacon', 'hub', beacon(124, 292, 470, -238, 9), [0, 1, 0])
+  make('handle', 'Roof handle', 'hub', [
+    ['black', ...wear('S', twin(cutX(S([[967, 771], [981, 750.5], [987, 747.5], [1054, 747.5], [1061, 750.5], [1071, 767], [1070, 772], [1053, 772], [1047, 760.5], [990, 760.5], [984, 772]]), 34 * K, 46 * K, 4)))],
+    ['black', ...[991, 1048].map((x) => rod(h3(x, 754, -36), h3(x, 754, 36), 10, 10))],
+  ], [0, 1, 0])
+  make('aerial', 'Beacon', 'hub', beacon(62 * K, 294, 388, (965 - 1082) * K, 11), [0, 1, 0])
 
   // ---------- running gear ----------
   for (const j of [1, -1]) {
@@ -86,18 +97,15 @@ export function makeRover(low = false): Figure {
       ...spring([96, 214, z * 0.72], [138, 116, z * 0.99], 13, low), ['metal', cyl(20, 44, WX - 48, R, z, 'x', 18)], ['dark', cyl(28, 20, WX - 58, R, z, 'x', 18)],
     ], [1, 0, 0])
     joint(`tyre${s}R`, null, [WX, R, z]); joint(`tyre${s}L`, null, [-WX, R, z])
-    o(`tyre${s}`, `${s} wheel`, `tyre${s}`, tyre([WX, R, z], R, 98, 'paint', low ? 13 : 17, low), [1, 0, 0])
+    o(`tyre${s}`, `${s} wheel`, `tyre${s}`, wheelOf(tyre([WX, R, z], R, 98, 'paint', low ? 13 : 17, low), [WX, R, z], 53 / R), [1, 0, 0])
   }
 
   // ---------- face ----------
-  const pod: V[] = [[62, 244, 330], [176, 250, 244], [184, 214, 240], [172, 158, 260], [66, 150, 338], [60, 214, 346], [60, 160, 260], [120, 250, 240]]
   make('face', 'Distance sensor', 'distance', [
-    ['dark', ...twin(hull(pod)), flank([[336, 160], [340, 176], [250, 176], [244, 138], [300, 132]], -74, 74, 8, true)],
-    ['black', box(136, 78, 60, 0, 200, 300)],
-    ['mid', ...twin(panel([[72, 244, 326], [168, 249, 250], [176, 240, 246], [70, 232, 336]], 5, 2.5, [100, 190, 200]))],
-    ['lamp', ...twin(panel([[80, 206, 336], [84, 188, 333], [164, 206, 264], [168, 226, 256]], 6, 2.5, [100, 200, 200]))],
-    ...eye(200, 344, 38, low ? 18 : 28),
-    ['steel', ...twin(cyl(4, 4, 74, 160, 336, 'z', 8))],
+    ['dark', ...wear('FS', twin(hull([[777, 804, 36], [776.5, 836, 40], [782, 839, 45], [828, 781.5, 73], [832, 782, 79], [842, 793, 92], [843, 806, 92], [806, 834, 72], [800, 796, 46], [842, 800, 50], [800, 838, 44]].map(([x, y, h]) => h3(x, y, h))))), slab([[776, 838], [779, 850], [798, 860], [826, 850], [826, 836]], 34, 6)],
+    ['black', ...wear('F', [shield(([[-33, 803], [33, 803], [39, 814], [39, 838], [27, 856], [-27, 856], [-39, 838], [-39, 814]] as P2[]).map(([x, y]) => [x * K, (932.9 - y) * K]), (965 - 812) * K, (965 - 776) * K, 4)])],
+    ['lamp', ...twin(panel([h3(782.6, 811.6, 43), h3(782.6, 821, 43), h3(823.5, 803, 76.5), h3(823.5, 793.6, 76.5)], 5, 2.5, [100, 200, 200]))],
+    ...eye((932.9 - 828) * K, (965 - 776) * K + 13, 34, low ? 18 : 28),
   ], [0, 0, 1])
   make('colour', 'Colour sensor', 'colour', [['black', shield([[-34, 100], [34, 100], [34, 56], [-34, 56]], 202, 272, 6)], ['lamp', cyl(18, 6, 0, 53, 238, 'y', 18)], ['mid', ring(22, 3, 0, 56, 238, 'y', 20)]], [0, -1, 0.4])
   make('bumper', 'Touch bumper', 'bumper', [['black', hull([-1, 1].flatMap((e) => [[e * 96, 142, 352], [e * 96, 116, 352], [e * 158, 142, 302], [e * 158, 116, 302], [e * 152, 146, 288], [e * 152, 112, 288], [e * 90, 146, 330], [e * 90, 112, 330]]))], ['mid', ...twin(rod([70, 130, 326], [66, 142, 240], 10, 8)), box(150, 8, 4, 0, 129, 352)]], [0, 0, 1])

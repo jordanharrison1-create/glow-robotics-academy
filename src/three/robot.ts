@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { PartId } from '../../content/modules.ts'
 import { mount } from './figure.ts'
 import { kit } from './kit.ts'
-import { makeRover, ROVER } from './rolling.ts'
+import { CRAWLER, makeRover, ROVER } from './rolling.ts'
 
 // What every robot offers the rest of the code, and R-01, the all-purpose rover (drawn in rolling.ts). It is also the robot students put together a part at a time, so each part is its own group.
 
@@ -40,7 +40,7 @@ export const noParts = () => Object.fromEntries(PARTS.map((p) => [p, new T.Group
 
 /** Which of the drawing's joints belong to which part a student fits. The chassis is always there. */
 export function makeRobot(low = false): RobotModel {
-  const k = kit(low, ORIGINAL, '#dff1ff', 42), { root, m } = k, x = makeRover(low), j = x.joints
+  const k = kit(low, ORIGINAL, '#dff1ff', 42, CRAWLER), { root, m } = k, x = makeRover(low), j = x.joints
   const parts = noParts()
   Object.values(parts).forEach((p) => root.add(p))
   mount(k, x, 0)

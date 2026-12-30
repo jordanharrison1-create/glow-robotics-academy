@@ -157,8 +157,8 @@ vec3 gr; float wearK; float rim; float onPic = 0.; float shine = 0.;${photo ? ' 
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .66), wearK);
 ${photo ? `  onPic = vPic.z > .5 ? got : 0.;
   if (onPic > 0.) { vec3 t = texture2D(photo, vPic.xy).rgb; float hi = max(t.r, max(t.g, t.b)), lo = min(t.r, t.b);
-    // Its yellow is the paint a student may change. Everything else is as it was drawn
-    float y = smoothstep(.45, .8, (min(t.r, t.g * 1.35) - t.b) / max(hi, .02)) * smoothstep(.03, .12, hi);
+    // Its yellow, or its red, is the paint a student may change. Everything else is as it was drawn
+    float y = smoothstep(.45, .8, (was.r > was.g * 2.5 ? t.r - max(t.g, t.b) : min(t.r, t.g * 1.35) - t.b) / max(hi, .02)) * smoothstep(.03, .12, hi);
     vec3 c = mix(t, paint * (t.r / was.r), y * step(.02, distance(paint, was)));
     shine = smoothstep(.16, .5, hi) * (1. - y) * bare;
     diffuseColor.rgb = mix(diffuseColor.rgb, c * mix(mix(1., PHOTO, bare), mix(.72, .85, bare), smoothstep(.2, .7, lo)) * (.96 + .08 * gr.r), onPic); wearK *= 1. - onPic; }
