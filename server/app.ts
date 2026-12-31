@@ -414,7 +414,10 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
       const s = requireStudent(who)
       const rows = db.prepare('SELECT progress FROM students WHERE class_id = ?').all(s.classId) as { progress: string | null }[]
       const passed = rows.reduce((n, r) => n + Object.keys(progressOf(r.progress).done).filter((k) => k.startsWith('l:')).length, 0)
-      return ok({ passed, goal: Math.max(10, rows.length * 12), students: rows.length })
+      // Proving Ground: the class's best on each of the eight trials, added together
+      const best: Record<string, number> = {}
+      for (const r of rows) for (const [k, n] of Object.entries(progressOf(r.progress).proof)) if (!k.endsWith('+')) best[k] = Math.max(best[k] ?? 0, Math.min(100, n))
+      return ok({ passed, goal: Math.max(10, rows.length * 12), students: rows.length, ground: Object.values(best).reduce((a, b) => a + b, 0) })
     }
     if (path === '/api/class/projects') {
       const s = requireStudent(who)

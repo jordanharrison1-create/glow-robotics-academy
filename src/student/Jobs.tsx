@@ -11,11 +11,11 @@ import { asset, cx, Stars } from '../ui/ui.tsx'
 
 // Work for the robot, chosen by the student. Twelve places, real sorts of client, three grades.
 
-export const PLACES = ['wind', 'plant', 'factory', 'home', 'street', 'farm', 'hospital', 'port', 'warehouse', 'garden', 'rescue', 'track'] as const satisfies readonly SiteKind[]
+export const PLACES = ['hospital', 'home', 'farm', 'street', 'wind', 'plant', 'factory', 'port', 'warehouse', 'garden', 'rescue', 'track'] as const satisfies readonly SiteKind[]
 const GRADE = ['', 'Drives and turns', 'Loops and sensors', 'Decisions']
 
 export function Jobs({ at }: { at: string }) {
-  const [place, setPlace] = useState<string>(PLACES.includes(at as (typeof PLACES)[number]) ? at : 'wind')
+  const [place, setPlace] = useState<string>(PLACES.includes(at as (typeof PLACES)[number]) ? at : 'hospital')
   const done = useProgress((p) => p.done)
   const list = JOBS.filter((j) => j.sites[0].kind === place).sort((a, b) => a.job!.grade - b.job!.grade)
   const total = JOBS.filter((j) => done[`l:${j.id}`]).length

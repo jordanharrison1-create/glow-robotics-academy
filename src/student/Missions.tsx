@@ -9,7 +9,8 @@ import { ROUTES, routeOf } from '../../content/extra.ts'
 import type { Progress } from '../../engine/progress.ts'
 import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
-import { useProgress } from '../store.ts'
+import { partsDone } from '../../content/folder.ts'
+import { ls, useProgress } from '../store.ts'
 import { FolderBand } from './FolderBand.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
@@ -34,7 +35,7 @@ export function Missions() {
   const xp = totalXp(p), r = rankOf(xp), day = dayKey()
   const course = me?.class.settings.course, spare = new Set(me ? spareFor(course).map((m) => m.id) : []), week = (m: Module) => { const i = itemsFor(course).findIndex((x) => x.m === m.id); return me && i >= 0 ? i + 1 : m.n + 1 }
   const left = MODULES.filter((m) => !moduleDone(p, m.id) && m.n <= openTo), next = left.find((m) => !spare.has(m.id)) ?? left[0] ?? null
-  const counts = p.counts[day] ?? {}
+  const counts = p.counts[day] ?? {}, [said, setKept] = useState(false), kept = said || !!ls.get(`glow-kept:${me?.user?.id}`)
   const st = activeWeeks(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
   const [all, setAll] = useState(false), doneMods = MODULES.filter((m) => moduleDone(p, m.id)), shutMods = MODULES.filter((m) => m.n > openTo), fold = (m: Module) => !all && ((doneMods.length > 2 && moduleDone(p, m.id)) || (shutMods.length > 2 && m.n > openTo))
@@ -43,6 +44,8 @@ export function Missions() {
   return (
     <div className="wrap deck">
       <Waiting />
+      {me && modulesDone(p) > 0 && !kept && <div className="card row" style={{ marginBottom: 16 }}><Icon id="flag" /><span className="grow"><b>Write this down: <span className="mono">{me.comeback}</span></b><br />It is your comeback code. It gets you back in on any device, so keep it in your journal, not in a message.</span><button className="btn sm" onClick={() => { ls.set(`glow-kept:${me.user!.id}`, '1'); setKept(true) }}>I have it</button></div>}
+      {me && (day.slice(5, 7) === '05' || day.slice(5, 7) === '06' || day.slice(5, 7) === '09') && partsDone(p) > 0 && <a className="card row" style={{ marginBottom: 16, textDecoration: 'none', color: 'inherit' }} href="#folder"><Icon id="folder" /><span className="grow"><b>Keep a copy of your folder</b><br />Everything here is deleted on 30 September. Print it or save it as a file while you still can.</span><Icon id="next" size={18} /></a>}
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
       <a className="status" href="#portfolio">
         <Shield n={r.level} size={84} />

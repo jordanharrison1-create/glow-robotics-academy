@@ -1,3 +1,4 @@
+import { routeOf } from '../../content/extra.ts'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BADGES, gradeName, gradeOf, lookOf, moduleDone, XP } from '../../content/game.ts'
 import { level, programOf } from '../../content/levels.ts'
@@ -221,6 +222,7 @@ function Finish({ m }: { m: Module }) {
       {more.map(([w, l]) => <div key={w} className="card"><h3>{WHEN[w]}</h3><div className="row">{l.map(([, i]) => chip(i))}</div></div>)}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
       <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#handbook-${m.id}`}><div className="row spread"><div><h3>Handbook: {pageFor(m.id)!.name}</h3><p className="mute">{pageFor(m.id)!.line}</p></div><Icon id="book" size={24} /></div></a>
+      {full && m.n >= 6 && !routeOf(p) && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href="#extras"><div className="row spread"><div><h3>Choose your route</h3><p className="mute">Coder, Investigator or Designer. Three ways through the second half.</p></div><Icon id="route" size={24} /></div></a>}
       {full && <FolderBand />}
       <div className="row">{left.length > 0 && <a className="btn main" href={`#${m.id}-${nextStep(p.done, m) + 1}`}>Carry on<Icon id="next" size={18} /></a>}{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}<a className="btn" href="#home">Missions</a></div>
     </div></div>

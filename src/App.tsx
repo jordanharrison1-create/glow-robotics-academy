@@ -36,6 +36,8 @@ const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default:
 const Drive = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.Drive })))
 const DriveCode = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveCode })))
 const RacePage = lazy(() => import('./student/RacePage.tsx').then((m) => ({ default: m.RacePage })))
+const Sabotage = lazy(() => import('./student/Sabotage.tsx').then((m) => ({ default: m.Sabotage })))
+const BugLab = lazy(() => import('./student/Sabotage.tsx').then((m) => ({ default: m.BugLab })))
 const BuildPage = lazy(() => import('./student/Build.tsx').then((m) => ({ default: m.BuildPage })))
 const Night = lazy(() => import('./student/Team.tsx').then((m) => ({ default: m.Night })))
 const NightLab = lazy(() => import('./student/Team.tsx').then((m) => ({ default: m.NightLab })))
@@ -112,6 +114,8 @@ function route(h: string): Page {
   if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'play', area: 'student', lab: true }
   if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'play', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
+  if (h === 'sabotage') return { el: <Sabotage />, title: 'Break it and send it', tab: 'debug', area: 'student' }
+  if (h.startsWith('bug-')) return { el: <BugLab key={h} code={h.slice(4)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
   if (h === 'debug') return { el: <DebugHome />, title: 'Debugging Detective', tab: 'debug', area: 'student' }
   if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'play', area: 'student', lab: true }
   if (h === 'league' || h === 'league-play') return { el: <League playing={h === 'league-play'} />, title: 'Robot League', tab: 'play', area: 'student', lab: h === 'league-play' }
@@ -199,7 +203,7 @@ function Level() {
   const was = useRef(xp)
   const [bump, setBump] = useState(0)
   useEffect(() => { const d = xp - was.current; was.current = xp; if (d > 0 && d < 400) { flyXp(d); const t = setTimeout(() => setBump((n) => n + 1), 1350); return () => clearTimeout(t) } }, [xp])
-  return <a className="lv" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP${s ? `, ${s} active week${s === 1 ? '' : 's'}` : ''}`}><Shield n={r.level} size={34} /><span key={bump} className={bump ? 'xp-n bump' : 'xp-n'}><CountUp to={xp} ms={1500} /></span></a>
+  return <a className="lv" href="#portfolio" aria-label={`${xp} XP. Rank ${r.level}, ${r.name}${s ? `, ${s} active week${s === 1 ? '' : 's'}` : ''}`}><Shield n={r.level} size={34} /><span key={bump} className={bump ? 'xp-n bump' : 'xp-n'}><CountUp to={xp} ms={1500} /></span></a>
 }
 function Foot() {
   return (

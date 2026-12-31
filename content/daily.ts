@@ -101,11 +101,11 @@ export function leagueMission(week: string): LeagueMission {
     }
   }
   if (type === 'dog') {
-    const order = Array.from({ length: 3 }, () => (R() < 0.5 ? 'step' : 'pipe') as 'step' | 'pipe')
+    const n = 3 + Math.floor(R() * 3), order = Array.from({ length: n }, () => (R() < 0.5 ? 'step' : 'pipe') as 'step' | 'pipe')
     if (new Set(order).size === 1) order[1] = order[0] === 'step' ? 'pipe' : 'step'
     return {
-      week, title: 'Obstacle run', brief: 'Three obstacles between the robot dog and the control room. Climb the steps, crouch under the pipes, and do not lose time.', blocks: [...WALK, ...GO, ...DATA], maxTime: 60, checks: [{ k: 'end', zone: 'control room' }],
-      site: own(F.plantLane(order)), model: dogLane(3, 'climb', 'crouch'),
+      week, title: 'Obstacle run', brief: `${['Three', 'Four', 'Five'][n - 3]} obstacles between the robot dog and the control room. Climb the steps, crouch under the pipes, and do not lose time.`, blocks: [...WALK, ...GO, ...DATA], maxTime: 90, checks: [{ k: 'end', zone: 'control room' }],
+      site: own(F.plantLane(order)), model: dogLane(n, 'climb', 'crouch'),
     }
   }
   if (type === 'arm') {
@@ -125,10 +125,10 @@ export function leagueMission(week: string): LeagueMission {
     }
   }
   if (type === 'courier') {
-    const a = 3 + Math.floor(R() * 3), b = 3 + Math.floor(R() * 5)
+    const a = 3 + Math.floor(R() * 3), b = 3 + Math.floor(R() * 5), quick = 1.4 + Math.floor(R() * 4) * 0.3, street = F.streetBusy(a, b)
     return {
       week, title: 'Rush hour', brief: 'Two crossings and two people in a hurry. Reach the door without making anybody jump.', blocks: ['drive', 'back', 'right', 'left', ...GO, ...DATA], maxTime: 60, checks: [{ k: 'end', zone: 'front door' }, { k: 'nobump' }],
-      site: own(F.streetBusy(a, b)), model: 'robot.drive(22)\nfor i in range(2):\n    while robot.distance() <= 40:\n        pass\n    robot.drive(52)',
+      site: own({ ...street, obstacles: street.obstacles.map((o, i) => (o.move && i === 1 ? { ...o, move: { ...o.move, every: quick } } : o)) }), model: 'robot.drive(22)\nfor i in range(2):\n    while robot.distance() <= 40:\n        pass\n    robot.drive(52)',
     }
   }
   const s = r5(25, 40)

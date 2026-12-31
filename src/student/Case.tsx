@@ -122,14 +122,17 @@ function BugReport({ c }: { c: Case }) {
   )
 }
 
+/** What to have done first, so nobody starts one that uses blocks they have not met. */
+const caseAfter = (c: Case) => { const n = /^\w+ = /m.test(c.code) ? 9 : /\bif /.test(c.code) ? 7 : /colour|distance/.test(c.code) ? 6 : /for /.test(c.code) ? 4 : 3; return `Best after lesson ${n}` }
 export function DebugHome() {
   const done = useProgress((p) => p.done)
   return (
     <div className="wrap">
       <h1>Debugging Detective</h1>
       <p className="mute" style={{ margin: '8px 0 20px', maxWidth: '60ch' }}>{CASES.length} robots that went wrong, from a mower to a humanoid. The last three are the kind that take real engineers all day. Wind the run back, read the data, find the block, change one thing and prove it works.</p>
+      <a className="drive-cta" href="#sabotage"><Icon id="wrench" size={30} /><span><b>Break it and send it</b><small>Take a program of yours, break one line and give it to a classmate.</small></span><Icon id="arrow" /></a>
       <div className="cards">
-        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/unit/${robotOf(c.site)}-s.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2></div></a>)}
+        {CASES.map((c, i) => <a key={c.id} className={`shot c-${toneOf(i)}`} href={`#case-${c.id}`} style={{ minHeight: 240 }}><img src={asset(`art/unit/${robotOf(c.site)}-s.webp`)} alt="" loading="lazy" /><div className="in"><span className={cx('tag', done[`case:${c.id}`] ? 'teal' : 'quiet')}>{done[`case:${c.id}`] ? <><Icon id="check" size={16} />Closed</> : `Case ${c.no}`}</span><h2>{c.title}</h2>{!done[`case:${c.id}`] && <p>{caseAfter(c)}</p>}</div></a>)}
       </div>
     </div>
   )

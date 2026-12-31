@@ -42,8 +42,6 @@ export const PRINTS: { code: string; ask: string; answer: string; why: string }[
 /** Lesson 11: questions for somebody real. */
 export const REAL_ASKS = ['Tell me about the last time that happened.', 'What do you do about it now?', 'What is the hardest part?', 'Which part would you never want a machine to do?', 'Who else does it affect?']
 
-/** The four look-backs that count for the folder. The others are for anyone who likes to write. */
-export const BIG_REFLECT = ['m3', 'm6', 'm10', 'm11']
 
 /** Three jobs to choose from once a lesson is finished, starting with lesson 4. All begin with an empty program. */
 export const NEXT_JOBS: Record<string, [string, string][]> = {

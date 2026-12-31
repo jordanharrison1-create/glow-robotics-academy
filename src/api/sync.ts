@@ -95,7 +95,7 @@ export async function refreshMe(first: boolean) {
 }
 function clearDevice() {
   holds = null
-  for (const k of [OWNER, NAME, DIRTY]) ls.del(k)
+  for (const k of [OWNER, NAME, DIRTY, 'glow-league-board', 'glow-relay']) ls.del(k)
   sessionStorage.removeItem(PARTNER)
   for (const k of Object.keys(localStorage)) if (k.startsWith('glow-draft:') || k.startsWith('glow-marks:')) ls.del(k)
   // What was here before anyone signed in, if they said it was not theirs

@@ -9,7 +9,7 @@ import type { Program, RobotKind, Site } from '../../engine/types.ts'
 import { api, student, useBackend, type LeagueRow } from '../api/client.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
-import { recordPass, toast, useProgress } from '../store.ts'
+import { ls, recordPass, toast, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { asset, Hex, Seg } from '../ui/ui.tsx'
 import { XP } from '../../content/game.ts'
@@ -26,6 +26,7 @@ export function leagueLevel(week: string): Level {
   return { ...m, id: `league-${week}`, module: 9, sites: [m.site], stars: [{ k: 'nobump' }, { k: 'maxBlocks', n: 12 }], hints: ['What does this mission reward: speed, short code or no bumps?', 'Get any version to finish first. Then improve one thing at a time.', 'Look back at the module that used the same site. The same idea works here.'], wrong: ['', '', ''], start: '' }
 }
 
+const KEEP = 'glow-league-board'
 export function League({ playing }: { playing?: boolean }) {
   const week = weekOf()
   const mission = useMemo(() => leagueMission(week), [week])
@@ -35,9 +36,9 @@ export function League({ playing }: { playing?: boolean }) {
   const on = !me || me.class.settings.league
   const mine = useProgress((p) => p.best[level.id])
   const [rows, setRows] = useState<LeagueRow[] | null>(null), [sum, setSum] = useState<{ done: number; of: number; best: number | null; half: boolean } | null>(null)
-  const [board, setBoard] = useState<Board>('time')
+  const [board, setBoard] = useState<Board>('time'), [old, setOld] = useState(0)
   const [ghost, setGhost] = useState<{ id: string; name: string; p: Program } | null>(null)
-  const load = useCallback(() => { if (me && on) api<{ rows: LeagueRow[]; total: { done: number; of: number }; best: number | null; half: boolean }>(`/api/league?week=${week}`).then((r) => { setRows(r.rows); setSum({ ...r.total, best: r.best, half: r.half }) }, () => null) }, [me?.user?.id, on, week]) // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => { if (me && on) api<{ rows: LeagueRow[]; total: { done: number; of: number }; best: number | null; half: boolean }>(`/api/league?week=${week}`).then((r) => { setRows(r.rows); setOld(0); setSum({ ...r.total, best: r.best, half: r.half }); ls.set(KEEP, JSON.stringify({ who: me.user!.id, week, t: Date.now(), rows: r.rows })) }, () => { try { const k = JSON.parse(ls.get(KEEP) ?? '') as { who: string; week: string; t: number; rows: LeagueRow[] }; if (k.who === me.user!.id && k.week === week) { setRows(k.rows); setOld(k.t) } } catch { /* nothing kept */ } }) }, [me?.user?.id, on, week]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load])
   if (!on) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>The league is off</h1><p>Your teacher has switched the league off for your class. Your own bests are still saved on each challenge.</p><a className="btn main" href="#home">Back to missions</a></div>
   if (playing)
@@ -70,6 +71,7 @@ export function League({ playing }: { playing?: boolean }) {
       <section className="sec card">
         <div className="row spread"><h2>Class board</h2><Seg label="Board" value={board} onChange={setBoard} options={[['time', 'Fastest'], ['blocks', 'Shortest'], ['clean', 'No bumps']]} /></div>
         {sum && <div className="lg-sum"><div><b className="mono">{sum.done} of {sum.of}</b><span>in the class have finished it</span></div><div><b className="mono">{sum.best !== null ? `${sum.best.toFixed(1)} s` : sum.half ? 'Soon' : 'Wednesday'}</b><span>{sum.best !== null ? 'the time to beat, from all the classes' : sum.half ? 'the time to beat needs three classes in' : 'the time to beat, from all the classes, is shown halfway'}</span></div></div>}
+        {old > 0 && <p className="note">You are offline. This is the board as it was on {new Date(old).toLocaleString('en-IE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.</p>}
         {!me ? <p className="mute">Join your class to see the board. Only your own class can see your runs, and only with the name you joined with.</p>
           : !sorted ? <p className="mute">Loading</p> : !sorted.length ? <p className="mute">Nobody has finished this week's mission yet. The board fills up as real runs come in.</p>
           : <div className="scroll"><table><thead><tr><th>#</th><th>Name</th><th className="num">Time</th><th className="num">Blocks</th><th>React</th><th><span className="sr">Race</span></th></tr></thead><tbody>

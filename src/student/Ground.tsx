@@ -5,6 +5,7 @@ import { ROBOTS } from '../../content/robots.ts'
 import { judgeRun, type Goal } from '../../engine/judge.ts'
 import { parsePython } from '../../engine/python.ts'
 import type { Program, Site } from '../../engine/types.ts'
+import { api, student, useBackend } from '../api/client.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { Rewind } from '../lab/Rewind.tsx'
 import { Stage } from '../lab/Stage.tsx'
@@ -19,10 +20,12 @@ import { asset, cx, Stars } from '../ui/ui.tsx'
 const unit = (k: string) => ROBOTS.find((r) => r.kind === k)!
 
 export function Ground() {
-  const p = useProgress((x) => x)
+  const p = useProgress((x) => x), me = useBackend(student), [cls, setCls] = useState<number | null>(null)
+  useEffect(() => { if (me) api<{ ground?: number }>('/api/class/mission').then((r) => setCls(r.ground ?? null), () => null) }, [me?.user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="wrap ground">
       <header className="page-head"><p className="kick mono"><b>{TRIALS.filter((t) => p.proof[t.id] !== undefined).length} of {TRIALS.length}</b><i>/</i>New sites every day</p><h1>Proving Ground</h1><p className="lead">Anyone can write a program that works once. Here the site is different every time. Write yours, then send it out to {GROUND_SITES} places it has never seen and count how many it gets through.</p></header>
+      {cls !== null && <p className="ground-class"><b className="mono">{cls} of {TRIALS.length * 100}</b> is your class score: the best anybody has done on each trial, added up. {cls === TRIALS.length * 100 ? 'Perfect.' : 'Which trial would move it most?'}</p>}
       <ol className="trials">
         {TRIALS.map((t) => {
           const n = p.proof[t.id], far = p.proof[`${t.id}+`]
