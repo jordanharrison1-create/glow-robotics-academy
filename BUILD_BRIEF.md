@@ -160,9 +160,11 @@ Seven robots, all our own designs: rover, quadcopter, robot dog, factory arm, hu
 
 ## Opening scene
 
-`src/pages/HeroFilm.tsx` plays two silent films the owner made in Google Flow (`public/film`): `build` turns a drawing of the X-01 into the robot, `alive` loops. After three loops a line wipes back to the drawing and it starts again. The films hold no words: every label, bracket and measurement is drawn on top, placed by `SPOT` and timed by `LANDS`. New films need the same framing (1080 by 1440, white paper) or new numbers there.
+`src/pages/HeroFilm.tsx` plays two silent films the owner made in Google Flow (`public/film`): `build` turns a drawing of the X-01 into the robot, `alive` loops. After three loops a line wipes back to the drawing and it starts again. The films hold no words: every label, bracket and measurement is drawn on top, placed by `SPOT` and timed by `CUES`. New films need the same framing (1080 by 1440, white paper) or new numbers there.
 
 The films came at 360 by 640. They were enlarged three times with Real-ESRGAN (`realesr-animevideov3`), cropped, given a white background so `multiply` lets the studio wall through, and the loop's last half second was blended into its first frame. `-s` copies are for small screens and low quality.
+
+On 31 December 2026 the owner sent a new `build`: the robot turns all the way round as it is fitted. The original is `4-turn-and-build-better.mp4` in the project's `hero-flow/clips`. It was enlarged the same way, lined up with the old first frame and the loop's first frame, and faded into the loop over its last half second. A spare head that dropped in at 8 seconds was painted out with the clean head from the frames either side. Because the robot turns, `CUES` in `HeroFilm.tsx` gives each label a path (seconds, x, y) to follow. The working notes for this are in `scripts/film`; they are a record, not part of the build, and expect the frames in `/tmp/hf`. A new take needs new `CUES`, `ROUND` and `LIT`.
 
 They are not saved for offline use. With motion off or data saving on, a still picture shows. If the film can't play, `HeroDrawn` in `HeroRobot.tsx` with `src/three/draft.ts` draws the same story live in 3D. `ink.ts` holds its drawing materials, shared with the workshop.
 
