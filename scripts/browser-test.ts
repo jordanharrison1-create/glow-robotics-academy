@@ -163,10 +163,9 @@ async function flows() {
   await go(s, 'studio')
   await s.getByRole('button', { name: 'Test track' }).tap()
   await s.getByRole('button', { name: /Prove it can be done/ }).tap()
-  await s.locator('.palette').getByRole('button', { name: 'Drive', exact: true }).tap()
-  await s.locator('.palette').getByRole('button', { name: /Turn right/ }).tap()
-  await s.locator('.palette').getByRole('button', { name: 'Drive', exact: true }).tap()
-  await value(60, 0); await value(90, 1); await value(60, 2)
+  // The mission comes half built: a crate stands in front of the robot, so it goes round
+  for (const n of [/Turn right/, /^Drive$/, /Turn left/, /^Drive$/]) await s.locator('.palette').getByRole('button', { name: n }).tap()
+  await value(90, 0); await value(70, 1); await value(90, 2); await value(65, 3)
   await s.locator('.runbar .main').tap()
   await s.locator('.result.ok').waitFor({ timeout: 25000 })
   await s.getByRole('button', { name: /Share it/ }).tap()
@@ -613,7 +612,7 @@ async function crawl() {
     for (const h of all.filter((_, i) => i % 4 === n)) {
       await go(p, h, 60)
       const sliders = p.locator('main input[type=range]')
-      for (let i = 0; i < (await sliders.count()); i++) for (const k of ['Home', 'End', 'ArrowLeft']) { await sliders.nth(i).focus(); await p.keyboard.press(k) }
+      for (let i = 0; i < (await sliders.count()); i++) for (const k of ['Home', 'End', 'ArrowLeft']) { await sliders.nth(i).focus().catch(() => { throw new Error(`a slider on #${h} cannot be reached`) }); await p.keyboard.press(k) }
       await p.waitForTimeout(60)
       say((await p.locator('main').innerText().catch(() => '')).length > 20, `#${h} shows something`)
     }
