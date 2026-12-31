@@ -18,6 +18,9 @@ class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>)
 watchCrashes()
+// A picture that has not arrived (no signal, and not saved yet) shows a plain robot outline, not a broken mark.
+const OUTLINE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" fill="none" stroke="#8b9199" stroke-width="2.5"><path d="M34 34h52l8 14v16H26V48zM46 34l4-10h20l4 10M60 24V12"/><circle cx="38" cy="68" r="9"/><circle cx="82" cy="68" r="9"/><circle cx="60" cy="10" r="2.5"/></svg>')}`
+addEventListener('error', (e) => { const i = e.target; if (i instanceof HTMLImageElement && !i.src.startsWith('data:')) { i.removeAttribute('srcset'); i.src = OUTLINE; i.style.objectFit = 'contain' } }, true)
 startMotion()
 watchTextSize()
 void startBackend()

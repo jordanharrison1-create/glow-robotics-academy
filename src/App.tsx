@@ -186,7 +186,7 @@ export function App() {
         <button className="ib" onClick={() => setOpen(true)} aria-label="Settings"><Icon id="gear" /></button>
       </header>
       {live && page.area === 'student' && <Suspense fallback={null}><LiveBar /></Suspense>}
-      <main id="main" ref={main} tabIndex={-1} className={tabs && !page.lab ? 'has-tabs' : undefined}>
+      <main id="main" ref={main} tabIndex={-1} className={tabs && !page.lab ? 'has-tabs' : undefined}>{/^(level-|bug-|m\d+-\d|teacher-print-(cards|families))/.test(h) && <h1 className="sr">{page.title}</h1>}
         <Suspense fallback={<div className="stage-wait" style={{ position: 'static', minHeight: '70dvh', background: 'none' }} role="status"><i className="spin" />Loading</div>}>{page.el}</Suspense>
       </main>
       {!page.lab && <Foot />}

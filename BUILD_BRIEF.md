@@ -261,3 +261,16 @@ Jordan, 30 December, 18:27: "Let's now work on everything else having the same g
 - To add a badge: a line in `BADGES` (`content/game.ts`), a sculpture in `SUBJECTS`, its family in `src/three/families.ts` if it is not a course badge. Then, with `npx vite --port 5199` running: `node scripts/pictures/badges.cjs /tmp/shots id:0 id:1 id:2 id:3` and `python3 scripts/pictures/badges.py /tmp/shots public/art/badge`. Grade 0 is the drawing shown until it is won; ranks are `rank:1` and `rank:-1` for the drawing.
 - Grades: steel, gold, black. Each tier in `BADGES` has its own line, count and mark. Nothing is saved for a grade: it is worked out from the progress, like the badge itself. Badges with one tier are black from the start. A streak badge counts the best streak ever, so it is not lost.
 - `nearly()` finds the badges closest to being won; `opens()` says what a rank gives. Every rank from 2 to 10 opens a colour or a part.
+
+## After the three reviews (31 December 2026)
+Jordan asked for everything in the education, games and engineering reviews to be mended, and their new ideas built.
+- **Privacy and lost work.** Unsaved work is set aside, never wiped, when a sign-in ends (`src/api/sync.ts`). Class joining can be open, by login card or closed. Shared-tablet sign-ins are short. The server re-runs saved programs before results count (`server/check.ts`). Tests: `server/test/safety.test.ts`.
+- **Lessons.** Shorter core steps, more blank starts, an AI lesson and other extra classes (`content/extra.ts`), three routes through the second half.
+- **Arena.** Two players on one screen, two a side, a weekly rule, an arena kit. Races use the same top speed for code and hands.
+- **Rescue night and the relay** (`content/team.ts`, `src/student/Team.tsx`, `src/teacher/Night.tsx`). Twelve rooms, thirty minutes, one hospital for the class. No names on the board.
+- **What is broken?** (`content/faults.ts`), two faults on each robot, in the workshop. **Build to a brief** (`content/build.ts`), four clients with weight and cost limits.
+- **Break it and send it** (`content/sabotage.ts`, `src/student/Sabotage.tsx`). Takes a passed program and offers only changes that have been run and shown to fail. The case travels in the link, nothing is stored.
+- **Mission Studio.** Gates, switches and doors, a half-built start, and a mission of the week chosen by the teacher.
+- **Public pages** have real addresses with their own titles (`server/pages.ts`). Files carry a mark so nothing is downloaded twice.
+- **Browser tests.** `node scripts/browser-test.ts games` plays the new games. New pages go in `STUDENT` and `TEACHER` in that file.
+- **Not done, on purpose.** `server/app.ts` and `src/styles.css` are still single large files. Safari itself, a real Galaxy Tab A8, paper prints and a blind student's session can't be tried from here. Some games ideas are left: replaying a match, a last-hint lock for tests, limited test runs in a case.

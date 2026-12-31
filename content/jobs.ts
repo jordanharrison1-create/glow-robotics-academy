@@ -66,11 +66,11 @@ export const JOBS: Level[] = [
     model: 'robot.drive(102)\nrobot.turn(-90)\nrobot.drive(25)\nrobot.beep()', wrong: ['robot.drive(102)\nrobot.turn(90)\nrobot.drive(25)\nrobot.beep()', 'robot.drive(60)\nrobot.turn(-90)\nrobot.drive(25)\nrobot.beep()', 'robot.drive(102)\nrobot.turn(-90)\nrobot.drive(25)'],
   }),
   job({
-    id: 'j-ward-round', grade: 2, title: 'The morning round', client: 'Ward sister', skill: 'Loops', sites: [S.wardRound], blocks: LOOP,
-    brief: 'Visit all four beds in order and beep once at each. The beds are 42 cm apart.',
-    checks: [...beepAt('bed 1', 'bed 2', 'bed 3', 'bed 4'), { k: 'end', zone: 'bed 4' }], stars: [{ k: 'uses', what: 'repeat' }, { k: 'maxBlocks', n: 8 }],
+    id: 'j-ward-round', grade: 2, title: 'The morning round', client: 'Ward sister', skill: 'Loops', sites: [S.wardRound], blocks: [...LOOP, 'speed'],
+    brief: 'Visit all four beds in order and beep once at each. The beds are 42 cm apart. The tray holds open cups of medicine, so a smooth, slow ride earns the third star.',
+    checks: [...beepAt('bed 1', 'bed 2', 'bed 3', 'bed 4'), { k: 'end', zone: 'bed 4' }], stars: [{ k: 'uses', what: 'repeat' }, { k: 'limit', max: 30 }],
     hints: ['What do you do at every bed? That belongs inside a loop.', 'Get to bed 1 first. After that, each bed is the same: drive, beep.', 'Turn left, drive 22, turn right, drive 18, beep. Then repeat 3 times: drive 42, beep.'],
-    model: 'robot.turn(-90)\nrobot.drive(22)\nrobot.turn(90)\nrobot.drive(18)\nrobot.beep()\nfor i in range(3):\n    robot.drive(42)\n    robot.beep()', wrong: ['robot.turn(-90)\nrobot.drive(22)\nrobot.turn(90)\nrobot.drive(18)\nfor i in range(3):\n    robot.drive(42)\n    robot.beep()', 'robot.turn(-90)\nrobot.drive(22)\nrobot.turn(90)\nrobot.drive(144)\nrobot.beep()', 'for i in range(4):\n    robot.drive(42)\n    robot.beep()'],
+    model: 'robot.speed(30)\nrobot.turn(-90)\nrobot.drive(22)\nrobot.turn(90)\nrobot.drive(18)\nrobot.beep()\nfor i in range(3):\n    robot.drive(42)\n    robot.beep()', wrong: ['robot.turn(-90)\nrobot.drive(22)\nrobot.turn(90)\nrobot.drive(18)\nfor i in range(3):\n    robot.drive(42)\n    robot.beep()', 'robot.turn(-90)\nrobot.drive(22)\nrobot.turn(90)\nrobot.drive(144)\nrobot.beep()', 'for i in range(4):\n    robot.drive(42)\n    robot.beep()'],
   }),
   job({
     id: 'j-ward-trolley', grade: 2, title: 'Give way', client: 'Hospital porter', skill: 'Distance sensor', sites: [S.wardPerson(100), S.wardPerson(140)],
