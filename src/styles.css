@@ -1136,6 +1136,6 @@ ul.plain { list-style: none; padding: 0; display: grid; gap: 10px }
 /* On a phone, a visitor's top bar has to hold Back, Sign in, XP and Settings, so the name makes room. */
 @media (max-width: 480px) { .top.guest .l-word { display: none } .top.guest .logo .l-bot { display: block } }
 .join-card .seg { --field: #ffffff80; --line: #22262d40; --mute: #22262d; --ink: #22262d; --bg2: #fff }
-@media (max-width: 560px) { body:has(.steps) .top.guest .btn { display: none } .arena-setup .rivals:not(.ar-by) { grid-template-columns: repeat(3, 1fr) } }
+@media (max-width: 560px) { body:has(.steps) .top.guest .btn { display: none } .arena-setup .rivals:not(.ar-by) { display: grid; grid-template-columns: repeat(3, 1fr) } }
 /* On a phone the row of steps holds only the part you are in: the class steps, or the extra ones. Finish lists the rest. */
 @media (max-width: 560px) { .path.steps .off, .path.steps .when, .path.steps .read { display: none } }
