@@ -14,7 +14,7 @@ import { packSnap } from '../content/family.ts'
 import { encodeMission, SAMPLES } from '../content/studio.ts'
 
 const { chromium } = createRequire(process.env.PLAYWRIGHT_DIR ?? '/opt/node-tools/')('playwright')
-const PARTS = ['flows', 'layout-dark', 'layout-light', 'access', 'crawl', 'sync']
+const PARTS = ['flows', 'layout-dark', 'layout-light', 'access', 'crawl', 'sync', 'games']
 const part = process.argv[2]
 if (!part || part === 'layout') {
   const run = PARTS.filter((p) => !part || p.startsWith(part))
@@ -397,8 +397,8 @@ async function flows() {
 }
 
 const SNAP = { name: 'Aoife', done: ['m0', 'm1', 'm5'], rank: 'Technician', when: '2027-01-11', moments: [{ title: 'Kept going on The square, the short way', line: 'Passed it on try 7.', why: 'I nearly gave up on this one.' }], goals: [{ text: 'Try five times before I ask for help', how: 'met' as const }], drives: [{ kind: 'rover', time: 31.4 }] }
-const STUDENT = ['', 'home', 'play', 'extras', 'extra-ai', 'extra-hearing', 'extra-client', 'extra-arena', 'extra-debate', 'level-x-hearing', 'case-c15', 'case-c16', 'case-c17', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
-const TEACHER = ['teacher', 'teacher-extras', 'teacher-extra-hearing', 'teacher-extra-ai-print', 'teacher-cup', 'teacher-print-crib-m5', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
+const STUDENT = ['', 'home', 'play', 'extras', 'extra-ai', 'extra-hearing', 'extra-client', 'extra-arena', 'extra-debate', 'level-x-hearing', 'case-c15', 'case-c16', 'case-c17', 'night', 'level-night-ward', 'relay', 'level-relay-air', 'build', 'build-hill', 'sabotage', 'bug-nothing', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
+const TEACHER = ['teacher', 'teacher-extras', 'teacher-night', 'teacher-extra-night', 'teacher-extra-hearing', 'teacher-extra-ai-print', 'teacher-cup', 'teacher-print-crib-m5', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 }, drives: { rover: 31.4 }, proof: { lane: 88 }, folder: { 'goal:1790000000000': { text: 'Try five times before I ask for help', a: 'growth', t: 1 }, 'review:1790000000000': { text: 'I counted, and it took seven.', a: 'part', t: 1 }, 'pick:first': { text: 'It was the first time anything I wrote moved.', a: '1', t: 1 }, 'dim:growth': { text: 'I used to delete everything when it went wrong. Now I change one number at a time and write down what happened, and that works better for me.', t: 1 }, 'log:2027-01-11.1': { text: 'Mower square', a: '60', t: 1 } } }
 const only = process.argv[3]?.split(',')
 async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {
@@ -566,6 +566,46 @@ async function sync() {
   }
   await t.close()
 }
+/** The games added on 31 December 2026: each is played as far as a result. */
+async function games() {
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, lvl = JOBS.find((j) => j.id === 'f-worker-check')!
+  const p = await open(phone)
+  await go(p, 'build-hill', 600)
+  for (const t of ['Large battery', 'Treaded', 'Strong', 'Sound']) await p.locator('.build-kit fieldset button', { hasText: t }).click()
+  await p.getByRole('button', { name: 'Send it out' }).click()
+  await p.waitForTimeout(3000)
+  say(/build:hill/.test(await p.evaluate(() => localStorage['glow-progress'] ?? '')) || /what went|try|star|budget|hill/i.test(await p.locator('main').innerText()), 'build to a brief gives a result')
+  await go(p, 'night', 600)
+  say((await p.locator('main').innerText()).length > 200, 'rescue night opens')
+  await go(p, 'relay', 600)
+  await p.locator('input[aria-label="Leg code"]').first().fill('nonsense')
+  await p.locator('form button, .row button').last().click().catch(() => null)
+  say((await p.locator('main').innerText()).length > 200, 'a bad relay code does no harm')
+  await p.context().close()
+  // Break it and send it: break a working program, send the link, mend it on another device
+  const q = await open({ ...phone, permissions: ['clipboard-read', 'clipboard-write'] })
+  await q.addInitScript((s: string) => { localStorage['glow-progress'] ??= s }, JSON.stringify({ v: 1, done: { [`l:${lvl.id}`]: { t: 1, stars: 3 } }, xp: {}, best: { [lvl.id]: { py: lvl.model, time: 10, blocks: 9, stars: 3, t: 5 } } }))
+  await go(q, 'sabotage', 600)
+  await q.locator('.sab-lines button:not(:disabled)').nth(2).click()
+  await q.locator('[aria-label="How to break it"] button').first().click()
+  const link = await q.getByRole('link', { name: 'Try it yourself' }).getAttribute('href')
+  const r = await open(phone)
+  await go(r, link!.slice(1), 600)
+  say(/Case: Quality check/.test(await r.locator('main').innerText()), 'a broken program opens for somebody else')
+  await r.getByRole('button', { name: 'Run', exact: true }).click()
+  await r.waitForSelector('.result', { timeout: 60000 }).catch(() => null)
+  say(await r.locator('.result').count() > 0 && !/Mission complete/i.test(await r.locator('.result').innerText()), 'the broken program fails')
+  // Two players and a match
+  for (const [g, o] of [['sumo', { two: true, kind: 'rover', kind2: 'dog' }], ['football', { kind: 'rover', team: true, kind2: 'worker', foe: 'champ' }]] as const) {
+    const a = await open(phone)
+    await a.addInitScript((x: string) => { localStorage['glow-arena'] = x }, JSON.stringify(o))
+    await go(a, `arena-${g}`, 2500)
+    await a.getByRole('button', { name: 'Start', exact: true }).click()
+    await a.waitForTimeout(6000)
+    say(await a.getByRole('button', { name: 'Start', exact: true }).count() === 0, `${g} starts`)
+    await a.context().close()
+  }
+}
 async function crawl() {
   const all = [...MODULES.flatMap((m) => m.stages.map((_, i) => `${m.id}-${i + 1}`)), ...JOBS.map((j) => `level-${j.id}`), ...CASES.map((c) => `case-${c.id}`)]
   await Promise.all([0, 1, 2, 3].map(async (n) => {
@@ -598,7 +638,7 @@ async function crawl() {
   }
   say(all.length > 100, 'enough pages to be worth it', String(all.length))
 }
-try { await (part === 'crawl' ? crawl() : part === 'sync' ? sync() : part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
+try { await (part === 'games' ? games() : part === 'crawl' ? crawl() : part === 'sync' ? sync() : part === 'flows' ? flows() : part === 'access' ? access() : layout(part.slice(7))) } catch (e) { say(false, 'stopped', (e as Error).message.split('\n').slice(0, 4).join(' ')) }
 say(!missing.size, 'every picture exists', [...missing].slice(0, 5).join(', '))
 console.log(`${part}: ${bad ? `${bad} problems` : 'all clear'}`)
 await browser.close()

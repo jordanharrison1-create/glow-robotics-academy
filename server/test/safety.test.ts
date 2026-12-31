@@ -1,12 +1,15 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { gzipSync } from 'node:zlib'
+import { leagueMission, weekOf } from '../../content/daily.ts'
+import { SAMPLES } from '../../content/studio.ts'
+import { parsePython } from '../../engine/python.ts'
 import { level } from '../../content/levels.ts'
 import { emptyProgress, type Progress } from '../../engine/progress.ts'
 import { buildApp } from '../app.ts'
@@ -198,4 +201,46 @@ test('files sent to outside storage are signed the way Amazon publishes', () => 
   const r = signedPut({ endpoint: 'https://s3.eu-west-1.amazonaws.com', bucket: 'b', region: 'eu-west-1', id: 'ID', secret: 'S', lock: 'x' }, 'k/a.lock', Buffer.from('x'), new Date('2026-12-31T00:00:00Z'))
   assert.equal(r.url, 'https://s3.eu-west-1.amazonaws.com/b/k/a.lock')
   assert.match(r.headers.authorization, /^AWS4-HMAC-SHA256 Credential=ID\/20261231\/eu-west-1\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/)
+})
+
+test('the class sees its total, its Proving Ground score and the mission of the week, and no other class\'s', async () => {
+  const t = await approved('extra@school.example'), c = await klass(t), c2 = await klass(t)
+  const join = async (code: string, name: string) => (await call('/api/join', { body: { code, name } })).cookie
+  const a = await join(c.code, 'Ann'), b = await join(c.code, 'Bob'), out = await join(c2.code, 'Cat')
+  const save = async (as: string, proof: Record<string, number>) => assert.equal((await call('/api/progress', { as, method: 'PUT', body: { state: { ...emptyProgress(), proof } } })).status, 200)
+  await save(a, { lane: 60, box: 90 }); await save(b, { lane: 80, 'lane+': 999 })
+  assert.equal((await call('/api/class/mission', { as: a })).body.ground, 170)
+  assert.equal((await call('/api/class/mission', { as: out })).body.ground, 0)
+  const week = weekOf()
+  assert.equal((await call('/api/league', { as: a, body: { week, program: parsePython(leagueMission(week).model) } })).status, 200)
+  const mine = (await call(`/api/league?week=${week}`, { as: b })).body, theirs = (await call(`/api/league?week=${week}`, { as: out })).body
+  assert.equal(mine.rows.length, 1); assert.equal(theirs.rows.length, 0)
+  assert.notDeepEqual(mine.total, theirs.total)
+  await call(`/api/classes/${c.id}/studio`, { as: t, body: { mission: SAMPLES[0] } })
+  const id = (await call(`/api/classes/${c.id}/studio`, { as: t })).body.missions[0].id
+  assert.equal((await call(`/api/classes/${c.id}`, { as: t, method: 'PATCH', body: { settings: { mission: id } } })).status, 200)
+  assert.equal((await call('/api/studio', { as: a })).body.week, id)
+  assert.equal((await call('/api/studio', { as: out })).body.week, '')
+})
+test('public pages have their own title, other addresses ask not to be listed, and nothing is sent twice', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'glow-site-'))
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'index.html'), '<html><head><title>x</title><meta name="description" content="y" /></head><body></body></html>')
+  writeFileSync(join(dir, 'assets', 'a.js'), 'let a = 1')
+  const s = buildApp({ ...cfg, staticDir: dir, publicUrl: 'https://portal.example', devLogin: false }, openDb(':memory:'), post).listen(0)
+  await new Promise((r) => s.once('listening', r))
+  const at = `http://localhost:${(s.address() as AddressInfo).port}`, get = async (p: string, h = {}) => { const r = await fetch(at + p, { headers: h }); return { status: r.status, tag: r.headers.get('etag') ?? '', text: await r.text() } }
+  try {
+    const school = await get('/schools')
+    assert.match(school.text, /<title>For schools \| /); assert.match(school.text, /rel="canonical" href="https:\/\/portal\.example\/schools"/); assert.doesNotMatch(school.text, /noindex/)
+    assert.match((await get('/anything')).text, /noindex/)
+    assert.equal((await get('/schools', { 'if-none-match': school.tag })).status, 304)
+    const js = await get('/assets/a.js')
+    assert.equal(js.status, 200); assert.equal((await get('/assets/a.js', { 'if-none-match': js.tag })).status, 304)
+    assert.match((await get('/sitemap.xml')).text, /https:\/\/portal\.example\/schools/)
+    assert.match((await get('/robots.txt')).text, /Disallow: \/api\//)
+    assert.equal((await get('/assets/none.js')).status, 404)
+    const climb = await get('/..%2f..%2f..%2f..%2f..%2fetc%2fpasswd')
+    assert.ok(climb.status === 403 && !climb.text.includes('root:'))
+  } finally { s.close() }
 })
