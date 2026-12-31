@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CASES } from '../content/cases.ts'
 import { JOBS } from '../content/jobs.ts'
-import { MODULES } from '../content/modules.ts'
+import { MODULES, stageKey } from '../content/modules.ts'
 import { packSnap } from '../content/family.ts'
 import { encodeMission, SAMPLES } from '../content/studio.ts'
 
@@ -26,6 +26,8 @@ const base = `http://localhost:${port}`
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env: { ...process.env, PORT: String(port), PUBLIC_URL: base, DEV_LOGIN: '1', ADMIN_EMAILS: 'boss@glow.example', DATABASE_PATH: join(mkdtempSync(join(tmpdir(), 'glow-')), 'test.db') }, stdio: ['ignore', 'ignore', 'inherit'] })
 for (let i = 0; i < 50 && !(await fetch(`${base}/api/health`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100))
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+/** The page of a step, by what it is, so the order of a lesson can change without breaking these tests. */
+const step = (key: string) => { for (const m of MODULES) for (let i = 0; i < m.stages.length; i++) if (stageKey(m, i) === key) return `${m.id}-${i + 1}`; throw new Error(`no step ${key}`) }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let bad = 0
 const say = (ok: boolean, what: string, more = '') => { if (!ok) bad++; if (!ok || part === 'flows') console.log(`${ok ? 'ok  ' : 'FAIL'} ${part}: ${what}${more ? ` (${more})` : ''}`) }
@@ -113,7 +115,7 @@ async function flows() {
   await s.getByRole('button', { name: 'Join', exact: true }).tap()
   await s.waitForURL(/#home/)
   say(true, 'a student joins with a code and a first name')
-  await go(s, 'm0-4')
+  await go(s, step('l:m0-bay4'))
   const value = async (n: number, i: number) => { await s.locator('.b-val').nth(i).tap(); await s.locator('.sheet input').fill(String(n)); await s.getByRole('button', { name: 'Done' }).tap() }
   await s.locator('.palette').getByRole('button', { name: /Turn right/ }).tap()
   await s.locator('.palette').getByRole('button', { name: /Drive/ }).first().tap()
@@ -146,7 +148,7 @@ async function flows() {
   await s.reload(); await s.waitForTimeout(600)
   await s.context().setOffline(true)
   await s.reload(); await s.waitForTimeout(900)
-  await go(s, 'm2-5')
+  await go(s, step('l:m2-fix'))
   await s.locator('.blocks .b-main').first().tap(); await s.getByRole('button', { name: 'Move down' }).tap()
   await s.locator('.runbar .main').tap()
   await s.locator('.result.ok').waitFor({ timeout: 25000 })
@@ -206,7 +208,7 @@ async function flows() {
 
   // Keyboard only
   const k = await open({ viewport: { width: 1280, height: 800 } })
-  await go(k, 'm0-1')
+  await go(k, step('l:m0-first'))
   const tabTo = async (sel: string) => { for (let i = 0; i < 70; i++) { await k.keyboard.press('Tab'); if (await k.evaluate((x: string) => !!document.activeElement?.matches(x), sel)) return true } return false }
   const a = await tabTo('.b-val')
   await k.keyboard.press('Enter'); await k.waitForTimeout(200)
@@ -235,7 +237,7 @@ async function flows() {
   }
 
   // Python
-  await go(k, 'm8-4')
+  await go(k, step('l:m8-edit'))
   await k.locator('.py-edit textarea').fill('while True:\n    x = 1')
   await k.keyboard.press('Control+Enter')
   await k.locator('.result.no').waitFor({ timeout: 25000 })
@@ -252,7 +254,7 @@ async function flows() {
   say((await clockAt()) !== end && (await k.locator('[data-b].run').count()) > 0, 'a failed run can be wound back, and shows the block that was running', `${end} to ${await clockAt()}`)
   await k.getByRole('button', { name: 'Fix it' }).click()
   say((await k.locator('.rewind').count()) === 0 && (await k.locator('[data-chip]').count()) > 0, 'after winding back, the program can be changed')
-  await go(k, 'm8-4')
+  await go(k, step('l:m8-edit'))
   await k.locator('.py-edit textarea').fill('for i in range(3)\n    robot.drive(30)')
   await k.waitForTimeout(200)
   say(/colon/i.test(await k.locator('.py-err').innerText()), 'Python mistakes are explained in plain English', await k.locator('.py-err').innerText())
@@ -321,9 +323,10 @@ async function flows() {
   await go(t, 'teacher-year', 900)
   const box = t.getByLabel('Roisin, Interview')
   await box.fill('21')
+  await t.getByText('Saved', { exact: false }).last().waitFor({ timeout: 8000 })
   await t.reload()
   await t.waitForSelector('.year-table')
-  say((await t.getByLabel('Roisin, Interview').inputValue()) === '21', 'draft credits are kept on the teacher\'s device')
+  say((await t.getByLabel('Roisin, Interview').inputValue()) === '21', 'draft credits are saved a moment after typing')
 
   // Making a class by hand, then its printed card and family slip
   await go(t, 'teacher-setup-new')
@@ -394,8 +397,8 @@ async function flows() {
 }
 
 const SNAP = { name: 'Aoife', done: ['m0', 'm1', 'm5'], rank: 'Technician', when: '2027-01-11', moments: [{ title: 'Kept going on The square, the short way', line: 'Passed it on try 7.', why: 'I nearly gave up on this one.' }], goals: [{ text: 'Try five times before I ask for help', how: 'met' as const }], drives: [{ kind: 'rover', time: 31.4 }] }
-const STUDENT = ['', 'home', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
-const TEACHER = ['teacher', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
+const STUDENT = ['', 'home', 'play', 'extras', 'extra-ai', 'extra-hearing', 'extra-client', 'extra-arena', 'extra-debate', 'level-x-hearing', 'case-c15', 'case-c16', 'case-c17', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
+const TEACHER = ['teacher', 'teacher-extras', 'teacher-extra-hearing', 'teacher-extra-ai-print', 'teacher-cup', 'teacher-print-crib-m5', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 }, drives: { rover: 31.4 }, proof: { lane: 88 }, folder: { 'goal:1790000000000': { text: 'Try five times before I ask for help', a: 'growth', t: 1 }, 'review:1790000000000': { text: 'I counted, and it took seven.', a: 'part', t: 1 }, 'pick:first': { text: 'It was the first time anything I wrote moved.', a: '1', t: 1 }, 'dim:growth': { text: 'I used to delete everything when it went wrong. Now I change one number at a time and write down what happened, and that works better for me.', t: 1 }, 'log:2027-01-11.1': { text: 'Mower square', a: '60', t: 1 } } }
 const only = process.argv[3]?.split(',')
 async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {
@@ -413,7 +416,7 @@ async function layout(theme: string) {
       const over = document.documentElement.scrollWidth - innerWidth
       if (over > 1) out.push(`scrolls sideways by ${over}px`)
       // Buttons and links must not sit on top of each other or run off the screen.
-      const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr') && !e.matches('.py-edit textarea') })
+      const els = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.skip,.sr,details:not([open]) > :not(summary)') && !e.matches('.py-edit textarea') })
       const boxes = els.map((e) => ({ e, b: e.getBoundingClientRect(), fixed: !!e.closest('.tabbar,.top,.palette,.runbar,.player-foot,.result,.stage-tools,.code-bar,.path') }))
       for (const { e, b } of boxes) if ((b.right > innerWidth + 1 || b.left < -1) && !e.closest('.unit-strip,.path,.places,.lineup,.palette,.reel,.scroll,.py')) out.push(`off screen: ${e.innerText.slice(0, 30)}`)
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -473,7 +476,7 @@ async function sync() {
   const words = 'one two three four five six seven eight nine'
   // The connection drops
   await ctx.setOffline(true)
-  await reflect(a, 'm0-8', `first ${words}`)
+  await reflect(a, step('m0:4'), `first ${words}`)
   await a.waitForTimeout(2200)
   say(await a.evaluate(() => localStorage['glow-dirty'] === '1'), 'work done offline is marked as unsaved')
   await go(a, 'home')
@@ -505,14 +508,14 @@ async function sync() {
   // The server fails once, with no change of connection
   let fails = 1
   await a.route('**/api/progress', (r: any) => (r.request().method() === 'PUT' && fails-- > 0 ? r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : r.continue()))
-  await reflect(a, 'm1-7', `second ${words}`)
+  await reflect(a, step('m1:3'), `second ${words}`)
   await a.waitForTimeout(8500)
   say((await stored(a)).m1?.text.startsWith('second'), 'a failed save tries again without being asked')
   // Two tabs of one student, both offline
   const b = await ctx.newPage()
   await go(b, 'home')
   await ctx.setOffline(true)
-  await reflect(a, 'm2-9', `third ${words}`)
+  await reflect(a, step('m2:4'), `third ${words}`)
   await reflect(b, `m3-${MODULES[3].stages.length}`, `fourth ${words}`)
   const m3 = await b.evaluate(() => Object.keys(JSON.parse(localStorage['glow-progress']).reflect).join())
   say(['m0', 'm1', 'm2', 'm3'].every((x) => m3.includes(x)), 'two tabs do not overwrite each other', m3)
@@ -527,7 +530,7 @@ async function sync() {
   await b.reload()
   await b.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 8000 })
   await a.waitForTimeout(1500)
-  await reflect(a, 'm0-8', `ben ${words}`)
+  await reflect(a, step('m0:4'), `ben ${words}`)
   await a.waitForTimeout(3000)
   const ben = await stored(b)
   say(ben.m0?.text.startsWith('ben') && Object.keys(ben).length === 1, 'a second student never picks up the first one\'s work', Object.keys(ben).join())
@@ -539,7 +542,7 @@ async function sync() {
   // Work done before anyone signed in is not given to whoever signs in next
   const g = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
   await g.goto(base)
-  await reflect(g, 'm0-8', `guest ${words}`)
+  await reflect(g, step('m0:4'), `guest ${words}`)
   await api(g, '/api/join', { code, name: 'Dara' })
   await g.reload()
   await g.waitForSelector('.ask-cover', { timeout: 8000 })
@@ -586,7 +589,7 @@ async function crawl() {
   // Someone whose browser is set to very large text
   const big = await open({ viewport: { width: 390, height: 844 } }, { motion: false })
   await big.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '175%' }))
-  for (const [i, h] of ['', 'home', 'jobs', 'robots', 'league', 'portfolio', 'debug', 'schools', 'teacher'].entries()) {
+  for (const [i, h] of ['', 'home', 'jobs', 'robots', 'league', 'play', 'portfolio', 'debug', 'schools', 'teacher'].entries()) {
     await big.goto(`${base}/?big=${i}#${h}`)
     await big.waitForTimeout(500)
     say(await big.evaluate(() => document.documentElement.classList.contains('big-text') && document.documentElement.scrollWidth <= innerWidth + 1), `large text fits: #${h}`, String(await big.evaluate(() => document.documentElement.scrollWidth)))

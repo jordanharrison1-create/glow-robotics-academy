@@ -22,7 +22,7 @@ function Hub() {
     <div className="wrap">
       <h1 style={{ marginBottom: 18 }}>Print</h1>
       <div className="cards">{[['module', 'TY module descriptor', 'The whole course under the headings your TY plan needs'], ['poster', 'Join poster', 'Class code and QR code for the wall'], ['cards', 'Login cards', 'One for each student, to cut out. Works on any device'], ['families', 'Family slips', 'A code for each home, so a parent can follow along'], ['rubric', 'TY rubric', 'Four strands, four levels'], ['letter', 'Letter to parents', 'Explains the course and the data we hold'], ['principal', "Principal's guide", 'One page: what it is, costs and data'], ['year', 'End of the year', 'Interview sheets, reports and folders for the class'], ['map', 'Curriculum map', 'Twelve lessons against TY and Junior Cycle']].map(([k, n, l], i) => <a key={k} className={`card tone print-tile c-${toneOf(i)}`} href={k === 'year' ? '#teacher-year' : `#teacher-print-${k}`}><h2>{n}</h2><p className="mute">{l}</p><span className="sheet-pic" aria-hidden="true"><img src={asset('logo.png')} alt="" />{k === 'poster' ? <b>GLOW-4K7</b> : <i />}{k === 'rubric' || k === 'map' ? <s /> : <u />}</span></a>)}</div>
-      <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
+      <section className="sec"><h2>For each lesson</h2><div className="card"><div className="scroll"><table><tbody>{MODULES.map((m) => <tr key={m.id}><td><b>{m.n + 1}. {m.title}</b></td>{[['crib', 'One page'], ['plan', 'Plan'], ['sheet', 'Worksheet'], ['offline', 'No Wi-Fi'], ['kit', 'Kit card']].map(([k, n]) => <td key={k}><a href={`#teacher-print-${k}-${m.id}`} aria-label={`${n}, ${m.title}`}>{n}</a></td>)}</tr>)}</tbody></table></div></div></section>
     </div>
   )
 }
@@ -72,6 +72,20 @@ function LessonDoc({ k, id }: { k: string; id: string }) {
     return <><Paper><p>Name: ______________________</p><h1>{m.title}</h1><hr />{l.sheet.map((q, i) => <div key={q.task}><h3>{i + 1}. {q.task}</h3><Lines n={q.lines} /></div>)}</Paper>{l.sheetAnswers.some(Boolean) && <div style={{ marginTop: 18 }}><Paper><h1>Answers: {m.title}</h1><p>For the teacher.</p><hr /><ol>{l.sheetAnswers.map((a, i) => <li key={i}>{a || 'Open answer.'}</li>)}</ol></Paper></div>}</>
   if (k === 'offline')
     return <Paper><p>No Wi-Fi activity. Works in place of the main task, about 20 minutes</p><h1>{l.offline.title}</h1><hr /><p><b>Links to:</b> {m.title}. {l.goal}</p><p><b>You need:</b> {l.offline.need}</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.offline.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>Finish with</h2><ul>{l.share.ask.map((s, i) => <li key={s}>{s}<br /><i>{l.share.listen[i]}</i></li>)}</ul></Paper>
+  if (k === 'crib')
+    return (
+      <Paper cls="crib">
+        <p>Lesson {m.n + 1}. The whole class on one page</p><h1>{m.title}</h1><p style={{ fontSize: '1.1rem' }}>{l.brief}</p><hr />
+        <table style={{ minWidth: 0 }}><tbody>
+          <tr><td><b>{SETTLE.min} min</b></td><td><b>Settle.</b> Everybody signed in, and the course page open. Go back over last week's quick check.</td></tr>
+          {TIMES.map(([p, n, min]) => <tr key={p}><td style={{ whiteSpace: 'nowrap' }}><b>{min} min</b></td><td><b>{n}.</b> {p === 'reflect' ? 'One question, on their own.' : p === 'share' ? l.share.ask[0] : p === 'main' ? l.main.steps[0] : p === 'predict' ? openNext(id, p) || l.predict.see : openNext(id, p) || l.hook.do}</td></tr>)}
+        </tbody></table>
+        <h2>If they are stuck</h2><p>{LADDER[id].support[0]}</p>
+        <h2>Most likely to go wrong</h2><p><b>{l.problems[0].what}.</b> {l.problems[0].fix}</p>
+        <h2>They have it if they can</h2><p>{LADDER[id].core}</p>
+        <p><b>Short of time?</b> {l.short}</p>
+      </Paper>
+    )
   if (k === 'kit')
     return <Paper><p>Optional. You don't need a kit for any part of this course</p><h1>Own a kit? {l.kit.title}</h1><hr /><p>Works with any classroom robot that has two motors, such as LEGO® Education SPIKE™ Prime. Use the building guide and app that came with your kit.</p><ol style={{ fontSize: '1.1rem', display: 'grid', gap: 10 }}>{l.kit.steps.map((s) => <li key={s}>{s}</li>)}</ol><h2>What we found</h2><Lines n={4} /><small>{LEGO_LINE} SPIKE is also a trademark of the LEGO Group.</small></Paper>
   return (
@@ -93,7 +107,7 @@ function Rubric() {
     ['Working with others', 'Works beside others', 'Shares the device and listens', 'Explains ideas and gives useful feedback', 'Helps others improve without doing it for them'],
     ['Designing for people', 'Describes an idea', 'Names who it is for', 'Links the design to a real need and tests it', 'Changes the design because of what the test showed'],
   ]
-  return <Paper><h1>Transition Year rubric</h1><p>Student: ______________________ Date: ______________</p><hr /><table style={{ minWidth: 560 }}><thead><tr><th>Strand</th><th>1. Starting</th><th>2. Developing</th><th>3. Confident</th><th>4. Going further</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table><h2>Where to find evidence</h2><p>Lab results show thinking in steps. Closed cases show fault finding. The project page and presentation show teamwork and design. Reflections in the portfolio support all four.</p><h2>Comment</h2><Lines n={4} /></Paper>
+  return <Paper><h1>Transition Year rubric</h1><p>Student: ______________________ Date: ______________</p><hr /><table style={{ minWidth: 560 }}><thead><tr><th>Strand</th><th>1. Starting</th><th>2. Developing</th><th>3. Confident</th><th>4. Going further</th></tr></thead><tbody>{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table><p>If your school awards Distinction, Merit and Achieved, levels 4, 3 and 2 are the closest match. Your school decides.</p><h2>Where to find evidence</h2><p>Lab results show thinking in steps. Closed cases show fault finding. The project page and presentation show teamwork and design. Reflections in the portfolio support all four.</p><h2>Comment</h2><Lines n={4} /></Paper>
 }
 function Letter() {
   const { cls } = useClass(), families = cls?.settings.families
@@ -102,13 +116,13 @@ function Letter() {
       <p>Date: ______________</p><h1>Coding and robotics in Transition Year</h1><hr />
       <p>Dear parent or guardian,</p>
       <p>This year your teenager will take a coding and robotics course with the Robotics & Coding Academy. Students program nine virtual robots in a web browser, from a small rover to a drone, a robot dog and a humanoid. They start with blocks and move on to Python, the language used in many workplaces and colleges.</p>
-      <p>The course runs for up to twelve classes of 40 minutes. Nothing needs to be bought or installed. It works on a phone, tablet or laptop.</p>
+      <p>The course is planned in classes of 40 minutes, once a week. Nothing needs to be bought or installed. It works on a phone, tablet or laptop.</p>
       <h2>What they will have at the end</h2>
       <p>Students build a folder through the year: goals they set, programs they are proud of, a design for a real person and their own reflections. It is there to support the portfolio and interview many schools use to finish Transition Year. The school decides how it counts. There are no State marks for this course.</p>
       <h2>How to help</h2>
       <p>Ask to see something work, then ask what went wrong first. There is a question for every module at {location.host}/#family, and a robot you can drive yourself. Your teenager can also send you a page about their own work.{families && ' You will also get a slip with a family code. Choose Sign in, then Parent, to see the modules finished, rank and badges. You will not see reflections or programs.'}</p>
       <h2>What we store</h2>
-      <p>A first name or nickname, the class, the student's progress, short written reflections and what they write in their TY folder. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Only the student and their teacher can read reflections and the folder. Classmates can see a student's chosen name and their runs in the weekly league, which the teacher can turn off.</p>
+      <p>A first name or nickname, the class, the student's progress, short written reflections and what they write in their TY folder. We do not ask for a surname, email address, date of birth, photo or location. There are no adverts and no open chat. Reflections and the folder are for the student and their teacher. I may quote a reflection in a report or at a parent-teacher meeting only where the student has agreed. Classmates can see a student's first name in the weekly league and the class cup, which I can turn off. Some classes design something for a real person. Students write that person's role, never their name.</p>
       <p>All class data is deleted by 30 September after the school year. You can ask the school for a copy, or ask for it to be deleted, at any time.</p>
       <p>The full privacy notice is at {location.host}/#privacy.</p>
       <p>If you have a question, please contact me at the school.</p>
@@ -120,8 +134,8 @@ function Principal() {
   return (
     <Paper>
       <h1>A one-page guide for principals</h1><hr />
-      <h2>What it is</h2><p>Twelve 40-minute classes in coding and robotics for Transition Year. Students program nine virtual robots in the browser, from a small rover to a drone, a factory arm and a humanoid, so the school buys no kits and installs no software.</p>
-      <h2>Who can teach it</h2><p>Any teacher, including cover. Each class has a full script, a timer, common problems with fixes and a tested answer to run on the board. There is also a no Wi-Fi activity for every class.</p>
+      <h2>What it is</h2><p>Planned 40-minute classes in coding and robotics for Transition Year. Students program nine virtual robots in the browser, from a small rover to a drone, a factory arm and a humanoid, so the school buys no kits and installs no software. Choose six classes, twelve, or a full year with projects.</p>
+      <h2>Who can teach it</h2><p>Any teacher, including cover. Allow about 15 minutes to read a plan before class. Each class has a full script, a timer, common problems with fixes and a tested answer to run on the board. There is also a no Wi-Fi activity for every class.</p>
       <h2>What students gain</h2><p>Coding in blocks and Python, fault finding, teamwork, and a design project for a real need. Work collects in a TY folder with goals, evidence and interview practice, ready to print or present. {LC_NOTE}</p>
       <h2>What it costs</h2><p>€12 per student for the school year. The least a school pays is €300 and the most is €1,250. Schools that book the Glow Group workshop get 25% off.</p>
       <h2>Data protection</h2><p>We hold a first name or nickname, class, progress and reflections. No student emails, photos or dates of birth. The school is the data controller and signs an agreement with us before students start. Data is deleted by 30 September.</p>

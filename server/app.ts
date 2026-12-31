@@ -15,6 +15,7 @@ import { toPython } from '../engine/python.ts'
 import { runAll } from '../engine/sim.ts'
 import type { Config } from './config.ts'
 import { purgeExpired, retainUntil, type Db } from './db.ts'
+import { pageFor, robots, sitemap } from './pages.ts'
 import { clientIp, cookies, HttpError, json, limiter, readJson, redirect, setCookie, str } from './http.ts'
 import { createSession, DAY_TTL, endAllSessions, endSession, extendSession, finishSignIn, newId, normaliseCode, randomCode, requireAdmin, requireStudent, requireTeacher, SESSION_COOKIE, SHARED_TTL, STATE_COOKIE, startSignIn, upsertTeacher, whoami, type Who } from './auth.ts'
 import { cleanMission, problem, solved } from '../content/studio.ts'
@@ -726,7 +727,8 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   }
 
   const root = resolve(cfg.staticDir)
-  const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4' }
+  const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.mp4': 'video/mp4' }
+  const marks = new Map<string, string>()
   async function serveStatic(req: IncomingMessage, res: ServerResponse, path: string) {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Not allowed')
     let clean: string
@@ -735,8 +737,17 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     if (clean.includes('\0') || (file !== root && !file.startsWith(root + sep))) throw new HttpError(403, 'Forbidden')
     const isFile = await stat(file).then((s) => s.isFile(), () => false)
     if (!isFile) {
+      if (clean === '/robots.txt' || clean === '/sitemap.xml') { res.writeHead(200, { 'content-type': clean.endsWith('xml') ? 'application/xml' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }); return void res.end(clean.endsWith('xml') ? sitemap(cfg.publicUrl) : robots(cfg.publicUrl)) }
       if (extname(file)) throw new HttpError(404, 'Not found')
       file = join(root, 'index.html')
+    }
+    // The pages a search engine or a shared link should find: each has its own title, words and picture.
+    if (file === join(root, 'index.html')) {
+      const text = await readFile(file, 'utf8').catch(() => { throw new HttpError(404, 'Build the site first: npm run build') }), out = Buffer.from(pageFor(text, clean, cfg.publicUrl))
+      const tag = `"${createHash('sha256').update(out).digest('base64url').slice(0, 20)}"`
+      if (req.headers['if-none-match'] === tag) { res.writeHead(304, { etag: tag, 'cache-control': 'no-cache' }); return void res.end() }
+      res.writeHead(200, { 'content-type': TYPES['.html'], etag: tag, 'cache-control': 'no-cache' })
+      return void res.end(req.method === 'HEAD' ? undefined : out)
     }
     // The build makes a small .br copy of each text file, because school Wi-Fi is slow.
     const br = String(req.headers['accept-encoding'] ?? '').includes('br') ? await readFile(`${file}.br`).catch(() => null) : null
@@ -749,7 +760,11 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
       res.writeHead(206, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${body.length}`, 'content-length': to - from + 1, 'cache-control': 'public, max-age=3600' })
       return void res.end(req.method === 'HEAD' ? undefined : body.subarray(from, to + 1))
     }
-    res.writeHead(200, { ...(extname(file) === '.mp4' ? { 'accept-ranges': 'bytes', 'content-length': body.length } : {}), 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', vary: 'accept-encoding', ...(br ? { 'content-encoding': 'br' } : {}), 'cache-control': clean.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : file.endsWith('.html') || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600' })
+    // A mark for each file, so a tablet that already has it is told so and downloads nothing.
+    const at = await stat(file), id = `${file}:${at.size}:${at.mtimeMs}:${br ? 'br' : ''}`, tag = marks.get(id) ?? `"${createHash('sha256').update(body).digest('base64url').slice(0, 20)}"`
+    marks.set(id, tag)
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, { etag: tag, vary: 'accept-encoding' }); return void res.end() }
+    res.writeHead(200, { etag: tag, ...(extname(file) === '.mp4' ? { 'accept-ranges': 'bytes', 'content-length': body.length } : {}), 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', vary: 'accept-encoding', ...(br ? { 'content-encoding': 'br' } : {}), 'cache-control': clean.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : file.endsWith('.html') || file.endsWith('sw.js') ? 'no-cache' : 'public, max-age=3600' })
     res.end(req.method === 'HEAD' ? undefined : body)
   }
 

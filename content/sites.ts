@@ -55,6 +55,7 @@ export const whSense = (off: number) => wh(`wh-sense-${off}`, {
 })
 export const whStop = (y: number) => wh(`wh-stop-${y}`, { obstacles: [...racks(), ob('crate', 84, y, 32, 18)] })
 export const whLine = (y: number) => wh(`wh-line-${y}`, { zones: [...aisle, zone('blue line', 78, y, 44, 5, { colour: 'blue', role: 'mark', label: 'Scan line' }), zone('scan area', 78, y - 6, 44, 24, { role: 'goal' })] })
+export const whScan = wh('wh-scan', { zones: [...aisle, zone('scan spot', 78, 44, 44, 18, { colour: 'white', role: 'goal', label: 'Scanner' }), zone('blue line', 78, 66, 44, 5, { colour: 'blue', role: 'mark', label: 'Blue line' })] })
 export const whDeliver = wh('wh-deliver', {
   zones: [...aisle, zone('pickup', 150, 84, 24, 24, { colour: 'blue', role: 'mark', label: 'Pick up' }), bay('bay 2', 6, 84)],
   obstacles: [...racks(), ob('crate', 86, 44, 28, 20)],

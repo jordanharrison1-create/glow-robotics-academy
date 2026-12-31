@@ -1,3 +1,4 @@
+import { allStmts } from '../engine/program.ts'
 import { hashText, rng } from '../engine/maths.ts'
 import { runAll } from '../engine/sim.ts'
 import type { RobotKind, Site } from '../engine/types.ts'
@@ -34,6 +35,17 @@ export function dailyRounds(day: string, n = 5): Round[] {
   }
   return out
 }
+/** The question changes with the day, so it stays a puzzle and not a habit. */
+export type Ask = 'stop' | 'turn' | 'python'
+export const askOf = (day: string, python: boolean): Ask => { const d = new Date(`${day.slice(0, 10)}T12:00:00Z`).getUTCDay(); return d === 2 || d === 4 ? 'turn' : python && (d === 3 || d === 5) ? 'python' : 'stop' }
+/** Where the robot was when it made its last turn. */
+export function lastTurn(site: Site, code: string) {
+  const prog = programOf(code), s = runAll(site, prog), ids = new Set(allStmts(prog).filter((x) => x.t === 'turn').map((x) => x.id))
+  for (let i = s.trace.length - 1; i >= 0; i--) if (ids.has(s.trace[i].id)) return { x: s.trace[i].x, y: s.trace[i].y }
+  return { x: s.x, y: s.y }
+}
+/** Five squares to send to a friend. They give away how it went and nothing about the answers. */
+export const squares = (scores: number[]) => scores.map((s) => (s >= 85 ? '🟩' : s >= 50 ? '🟨' : '⬛')).join('')
 /** 100 for a bullseye, falling to 0 at 40 cm. */
 export const closeness = (cm: number) => Math.max(0, Math.round(100 - Math.max(0, cm - 2) * 2.6))
 

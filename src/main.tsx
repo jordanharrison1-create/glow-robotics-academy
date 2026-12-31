@@ -2,6 +2,7 @@ import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { oops, watchCrashes } from './api/oops.ts'
+import { saveNext } from './api/offline.ts'
 import { startBackend } from './api/sync.ts'
 import { startMotion, watchTextSize } from './ui/motion.ts'
 import './styles.css'
@@ -22,6 +23,6 @@ watchTextSize()
 void startBackend()
 if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'preview') addEventListener('load', () => {
   void navigator.serviceWorker.register('/sw.js').catch(() => null)
-  // The code is saved for offline use straight away. The pictures wait for a random moment, so a class does not fetch them all together.
-  if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) setTimeout(() => void navigator.serviceWorker.ready.then((r) => r.active?.postMessage('save the rest')), (20 + Math.random() * 100) * 1000)
+  // The code is saved for offline use straight away. The next lessons' pictures wait for a random moment, so a class does not fetch them all together.
+  if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) setTimeout(() => void saveNext(), (20 + Math.random() * 100) * 1000)
 })

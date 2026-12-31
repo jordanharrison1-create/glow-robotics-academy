@@ -37,7 +37,7 @@ export function starter(list: Pupil[], before: Module | undefined) {
 const ORDER: Need[] = ['again', 'practise', 'on']
 export function Groups({ id }: { id: string }) {
   const { cls, pupils } = useClass()
-  const [how, setHow] = useState<'groups' | 'pairs'>('groups'), [board, setBoard] = useState(false), [moved, setMoved] = useState<Record<string, Need>>({})
+  const [how, setHow] = useState<'groups' | 'pairs'>('pairs'), [board, setBoard] = useState(false), [moved, setMoved] = useState<Record<string, Need>>({})
   if (!pupils) return <div className="wrap mute">Loading</div>
   const m = moduleById(id) ?? lastLesson(pupils)
   if (!cls || !m || !pupils.length) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>No groups yet</h1><p>Groups are worked out from the quick check at the end of each lesson. They will be here once some of the class have done one.</p><a className="btn main" href="#teacher-class">Back to the class</a></div>
@@ -53,7 +53,7 @@ export function Groups({ id }: { id: string }) {
   return (
     <div className="wrap">
       <a className="btn ghost sm" href="#teacher-class"><Icon id="back" size={16} />Class</a>
-      <div className="row spread" style={{ margin: '12px 0 6px' }}><h1>Groups for the next class</h1><div className="row"><Seg label="Arrange by" value={how} onChange={setHow} options={[['groups', 'Teams'], ['pairs', 'Pairs']]} /><button className="btn main" onClick={() => { setBoard(true); scrollTo(0, 0) }}><Icon id="eye" size={18} />Put on the board</button></div></div>
+      <div className="row spread" style={{ margin: '12px 0 6px' }}><h1>Groups for the next class</h1><div className="row"><Seg label="Arrange by" value={how} onChange={setHow} options={[['pairs', 'Mixed pairs'], ['groups', 'By need']]} /><button className="btn main" onClick={() => { setBoard(true); scrollTo(0, 0) }}><Icon id="eye" size={18} />Put on the board</button></div></div>
       <p className="mute" style={{ maxWidth: '64ch' }}>From lesson {m.n + 1}, {m.title}. {how === 'groups' ? `Use the first ten minutes${next ? ` before ${next.title}` : ''}. The board shows robot names only, so nobody can see why they are where they are. Move anyone you like.` : 'Each pair is a little apart, so one can explain and the other can ask. Swap who drives every five minutes.'}</p>
       <div className="row" style={{ margin: '14px 0' }}><label className="row note">Lesson <select value={m.id} onChange={(e) => { location.hash = `teacher-groups-${e.target.value}` }} style={{ width: 'auto' }}>{MODULES.filter((x) => exitResult(pupils, x.id)).map((x) => <option key={x.id} value={x.id}>{x.n + 1}. {x.title}</option>)}</select></label></div>
       {how === 'pairs' ? <ol className="pair-grid">{pairs(pupils, m).map((g) => <li key={g[0].s.id}>{g.map((x) => <span key={x.s.id}><b>{x.s.name}</b><small>{x.why}</small></span>)}</li>)}</ol> : (

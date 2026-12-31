@@ -1,6 +1,7 @@
 // Keeps the course working when the Wi-Fi drops. scripts/precache.ts fills in the lists at build time.
-// The code is saved first. Pictures follow one at a time, a while later, and at a different moment on
-// each device, so that thirty tablets in one room don't all fetch them together.
+// The code is saved first. Pictures for the next two lessons follow one at a time, a while later, and at a
+// different moment on each device, so that thirty tablets in one room don't all fetch them together.
+// The rest are saved as they are seen, or all at once from Settings.
 // Pages come from the network first, so updates arrive. Everything else comes from the device first.
 const VERSION = 'dev'
 const CORE = {}
@@ -34,12 +35,17 @@ self.addEventListener('activate', (e) => {
 })
 let busy = false
 self.addEventListener('message', (e) => {
-  if (e.data !== 'save the rest' || busy) return
+  const want = e.data && e.data.save
+  if (!want || busy) return
   busy = true
+  const tell = (m) => e.source && e.source.postMessage(m)
   e.waitUntil((async () => {
-    const c = await caches.open(CACHE)
-    let missed = 0
-    for (const [p, h] of Object.entries(REST)) { await keep(c, p, h).catch(() => missed++); if (missed > 3) break }
+    // A folder ends in / and means the files in it, not in the folders below.
+    const inIt = (p) => want === 'all' || p.startsWith('/assets/') || want.some((w) => (w.endsWith('/') ? p.startsWith(w) && !p.slice(w.length).includes('/') : p === w))
+    const c = await caches.open(CACHE), list = Object.entries(REST).filter(([p]) => inIt(p))
+    let missed = 0, n = 0
+    for (const [p, h] of list) { await keep(c, p, h).catch(() => missed++); if (++n % 10 === 0) tell({ saved: n, of: list.length, missed }); if (missed > 3) break }
+    tell({ saved: n - missed, of: list.length, missed, end: true })
     busy = false
   })())
 })
@@ -47,7 +53,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.endsWith('.mp4')) return
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put('/', copy))) } return r }).catch(() => caches.open(CACHE).then((c) => c.match('/')).then((r) => r || caches.match('/'))))
+    e.respondWith(fetch(e.request).then((r) => { if (r.ok && url.pathname === '/') { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put('/', copy))) } return r }).catch(() => caches.open(CACHE).then((c) => c.match('/')).then((r) => r || caches.match('/'))))
     return
   }
   // This version's copy first. An older one is only for a page that was opened before an update.

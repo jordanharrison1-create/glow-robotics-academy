@@ -50,6 +50,7 @@ export function evidence(p: Progress): Evidence[] {
     if (l && n >= 4) add({ key: `hard.${x.id}`, t: x.t, title: `Kept going on ${l.title}`, line: `Passed it on try ${n}.`, dims: ['growth'], kind: 'hard', run: run(x.id), big: Math.min(9, n) })
     if (x.id === 'boss') add({ key: 'boss', t: x.t, title: 'Beat Blackout', line: 'One program that worked in three places it had not seen.', dims: ['growth', 'learner'], kind: 'hard', run: run('boss'), big: 10 })
   }
+  for (const c of CASES) { const n = ['saw', 'why', 'proof'].map((k) => p.folder[`bug:${c.id}:${k}`]); if (n[1]?.text) add({ key: `bug.${c.id}`, t: n[1].t, title: 'Wrote a bug report', line: `${c.title}. Cause: ${n[1].text}`.slice(0, 160), dims: ['growth', 'career'], kind: 'case' }) }
   const cases = CASES.filter((c) => p.done[`case:${c.id}`])
   if (cases.length) add({ key: 'cases', t: Math.max(...cases.map((c) => p.done[`case:${c.id}`].t)), title: `Traced ${cases.length} fault${cases.length === 1 ? '' : 's'}`, line: `Found the cause from the data and fixed it. Latest: ${cases[cases.length - 1].title}`, dims: ['growth', 'learner'], kind: 'case', big: cases.length >= 5 ? 6 : 2 })
   for (const [k, time] of Object.entries(p.drives)) {

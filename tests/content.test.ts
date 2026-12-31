@@ -29,6 +29,10 @@ for (const c of CASES)
     const x = c.code.split('\n'), y = c.fix.split('\n')
     assert.ok(x.filter((l) => !y.includes(l)).length <= 1, 'one change is enough')
     assert.ok(c.causes[c.cause])
+    if (c.days) {
+      assert.equal(c.days.filter((d) => !go(d.site, c, c.code).v.pass).length, 1, 'one bad day')
+      for (const d of c.days) assert.ok(go(d.site, c, c.fix).v.pass, d.name)
+    }
   })
 
 test('the league has a mission every week for two years, and ours can be solved', () => {

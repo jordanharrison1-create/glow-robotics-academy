@@ -119,7 +119,7 @@ function Today() {
           {!cls ? <><h2>Start with a class</h2><p className="mute">Give it a name and you get a code. Students type the code and their first name. That's all they need.</p><a className="btn main" href="#teacher-setup-new">Make a class</a></>
             : !pupils ? <p className="mute">Loading</p>
             : !list.length ? <><h2>No students yet</h2><p className="mute">Put the join poster on the board. Names appear here as students join.</p><p className="mono" style={{ fontSize: '1.7rem', fontWeight: 700 }}>{cls.code}</p><a className="btn main" href="#teacher-print-poster">Open the join poster</a></>
-            : <><div className="row spread"><h2>Right now</h2><span className="mono mute">{list.filter(isLive).length} of {list.length} online</span></div>
+            : <><div className="row spread"><h2>Right now</h2><span className="mono mute">{list.filter(isLive).length} of {list.length} active in the last 10 minutes</span></div>
               <div><b>{done.length} finished {m.title}</b><div style={{ marginTop: 8 }}><Bar part={done.length / list.length} label="Students finished" /></div></div>
               <h3>May need you</h3>
               {stuck.length ? <ul className="plain">{stuck.slice(0, 5).map(({ s, on }) => <li key={s.id}><a href={`#teacher-student-${s.id}`}>{s.name}</a><span className="mute">{on.title}, {on.n} tries</span></li>)}</ul> : <p className="mute">Nobody looks stuck.</p>}</>}

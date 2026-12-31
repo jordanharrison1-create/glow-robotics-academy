@@ -1121,3 +1121,21 @@ ul.plain { list-style: none; padding: 0; display: grid; gap: 10px }
 .route-who { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) } .route-who > div { border-top: 3px solid var(--yellow); padding-top: 8px } .route-who b { margin-right: 8px } .route-who p { color: var(--mute); margin-top: 4px }
 .class-cup .two { margin-top: 18px } .cup-in { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) } .cup-in li { display: flex; gap: 8px; align-items: center; font-weight: 650 } .cup-in img { width: 40px; height: 40px; object-fit: contain } .class-cup .through td:first-child { box-shadow: inset 4px 0 var(--yellow) } .cup-tie { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; justify-items: start } .cup-tie small { color: var(--mute) }
 .fruit-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px } .fruit-cards > div { border: 1px dashed #9a9a94; padding: 10px 6px; display: grid; justify-items: center; text-align: center; gap: 4px; break-inside: avoid } .fruit-cards .odd { background: #f4f3ef } .sheet-page { break-after: page } .sheet-page h2 { font-size: 1.02rem; margin: 14px 0 0 } .sheet-page + .sheet-page { margin-top: 20px } .sheet-name { margin-top: 22px; border-top: 1px solid #9a9a94; padding-top: 6px } @media (max-width: 600px) { .fruit-cards { grid-template-columns: repeat(2, 1fr) } }
+
+/* Schools page: how long a course can be. */
+.lengths { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 12px } .lengths li { margin: 0; padding: 18px 20px; background: var(--card); border-top: 3px solid var(--yellow); display: grid; gap: 6px; align-content: start } .lengths b { font-size: 1.6rem; line-height: 1.1 } .lengths small { font-size: .98rem; color: var(--mute) } @media (min-width: 760px) { .lengths { grid-template-columns: repeat(3, 1fr) } }
+.talk-to { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line) }
+
+/* Cases that come and go, and the request that caused the trouble. */
+.days { display: flex; flex-wrap: wrap; gap: 6px } .days button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 600 } .days button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink) } .days .ok svg { color: var(--good, #1c7c4c) } .days .bad svg { color: var(--bad) }
+.asked { margin: 0; padding: 14px 16px; border-left: 4px solid var(--yellow); background: var(--card2) } .asked b { display: block; font-size: .85rem; margin-bottom: 4px } .bug summary { cursor: pointer; min-height: 44px; align-content: center } .bug .stack { padding-top: 12px }
+
+/* The Play page. */
+.play-home { padding-top: 26px; padding-bottom: 60px; display: grid; gap: 14px } .play-home > h1 { margin: 0 } .play-home > .lead { margin: 0 0 8px } .trio { grid-template-columns: 1fr } @media (min-width: 760px) { .shot-grid.trio { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(300px, auto) } .shot-grid.trio .shot { grid-column: auto; grid-row: auto } }
+@media (min-width: 760px) { .shots.two-up { grid-template-columns: 1fr 1fr } }
+/* On a phone, a visitor's top bar has to hold Back, Sign in, XP and Settings, so the name makes room. */
+@media (max-width: 480px) { .top.guest .l-word { display: none } .top.guest .logo .l-bot { display: block } }
+.join-card .seg { --field: #ffffff80; --line: #22262d40; --mute: #22262d; --ink: #22262d; --bg2: #fff }
+@media (max-width: 560px) { body:has(.steps) .top.guest .btn { display: none } .arena-setup .rivals:not(.ar-by) { grid-template-columns: repeat(3, 1fr) } }
+/* On a phone the row of steps holds only the part you are in: the class steps, or the extra ones. Finish lists the rest. */
+@media (max-width: 560px) { .path.steps .off, .path.steps .when, .path.steps .read { display: none } }

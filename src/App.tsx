@@ -15,7 +15,7 @@ import { Icon } from './ui/icons.tsx'
 import { listenLive, liveNow } from './api/live.ts'
 import { CountUp } from './ui/CountUp.tsx'
 import { flyXp } from './ui/motion.ts'
-import { By, Logo, Shield, Toasts } from './ui/ui.tsx'
+import { By, cx, Logo, Shield, Toasts } from './ui/ui.tsx'
 import { Asks } from './ui/Asks.tsx'
 
 // The first download holds only the home pages. The editor, the 3D robot and the teacher side each
@@ -47,6 +47,7 @@ const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default:
 const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.CasePage })))
 const DebugHome = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.DebugHome })))
 const League = lazy(() => import('./student/League.tsx').then((m) => ({ default: m.League })))
+const PlayHome = lazy(() => import('./student/PlayHome.tsx').then((m) => ({ default: m.PlayHome })))
 const Portfolio = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Portfolio })))
 const Folder = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Folder })))
 const Present = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Present })))
@@ -60,7 +61,7 @@ const Speed = lazy(() => import('./pages/Speed.tsx').then((m) => ({ default: m.S
 const Info = lazy(() => import('./pages/Info.tsx').then((m) => ({ default: m.Info })))
 const Teacher = lazy(() => import('./teacher/Teacher.tsx').then((m) => ({ default: m.Teacher })))
 
-const TABS = [['home', 'Missions', 'home'], ['jobs', 'Jobs', 'board'], ['debug', 'Debug', 'bug'], ['league', 'League', 'trophy'], ['portfolio', 'Portfolio', 'folder']] as const
+const TABS = [['home', 'Missions', 'home'], ['jobs', 'Jobs', 'board'], ['debug', 'Debug', 'bug'], ['play', 'Play', 'wheel'], ['portfolio', 'Portfolio', 'folder']] as const
 const T_TABS = [['teacher', 'Today', 'home'], ['teacher-lessons', 'Lessons', 'book'], ['teacher-class', 'Class', 'chart'], ['teacher-print', 'Print', 'print']] as const
 const INFO = ['schools', 'privacy', 'privacy-students', 'credits', 'about']
 
@@ -80,7 +81,7 @@ function route(h: string): Page {
   if (h === 'python') return { el: <PyPath />, title: 'Python path', tab: 'home', area: 'student' }
   const step = PY_LEVELS.find((x) => `level-${x.id}` === h)
   if (step) return { el: <PyStepPage key={h} id={step.id} />, title: step.title, tab: 'home', area: 'student', lab: true }
-  if (h.startsWith('level-d-')) return { el: <DriveCode key={h} id={h.slice(6)} />, title: 'Test Drive in code', tab: 'jobs', area: 'student', lab: true }
+  if (h.startsWith('level-d-')) return { el: <DriveCode key={h} id={h.slice(6)} />, title: 'Test Drive in code', tab: 'play', area: 'student', lab: true }
   if (h.startsWith('level-')) {
     const l = LEVELS.find((x) => x.id === h.slice(6))
     const j = l ? undefined : JOBS.find((x) => x.id === h.slice(6))
@@ -89,20 +90,21 @@ function route(h: string): Page {
   }
   if (h === 'jobs' || h.startsWith('jobs-')) return { el: <Jobs key={h} at={h.slice(5)} />, title: 'Job board', tab: 'jobs', area: 'student' }
   if (h === 'robots' || h.startsWith('robots-')) return { el: <Robots key={h} at={h.slice(7)} />, title: 'Robots', tab: 'jobs', area: 'student' }
-  if (h === 'drive') return { el: <DriveHome />, title: 'Test Drive', tab: 'jobs', area: 'student' }
-  if (h.startsWith('drive-')) return { el: <Drive key={h} kind={h.slice(6)} />, title: 'Test Drive', tab: 'jobs', area: 'student', lab: true }
-  if (h === 'arena') return { el: <ArenaHome />, title: 'The Arena', tab: 'jobs', area: 'student' }
-  if (h.startsWith('arena-')) return { el: <ArenaPage key={h} id={h.slice(6)} />, title: 'The Arena', tab: 'jobs', area: 'student', lab: true }
-  if (h.startsWith('race-')) return { el: <RacePage key={h} id={h.slice(5)} />, title: 'Race the program', tab: 'jobs', area: 'student', lab: true }
-  if (h === 'ground') return { el: <Ground />, title: 'Proving Ground', tab: 'jobs', area: 'student' }
-  if (h.startsWith('ground-test-')) return { el: <GroundTest key={h} id={h.slice(12)} />, title: 'Proving Ground', tab: 'jobs', area: 'student' }
-  if (h.startsWith('ground-') || h.startsWith('level-g-')) return { el: <GroundLab key={h} id={h.replace(/^(ground|level-g)-/, '')} />, title: 'Proving Ground', tab: 'jobs', area: 'student', lab: true }
-  if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'jobs', area: 'student', lab: true }
-  if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'jobs', area: 'student', lab: h.startsWith('studio-edit') }
+  if (h === 'play') return { el: <PlayHome />, title: 'Play', tab: 'play', area: 'student' }
+  if (h === 'drive') return { el: <DriveHome />, title: 'Test Drive', tab: 'play', area: 'student' }
+  if (h.startsWith('drive-')) return { el: <Drive key={h} kind={h.slice(6)} />, title: 'Test Drive', tab: 'play', area: 'student', lab: true }
+  if (h === 'arena') return { el: <ArenaHome />, title: 'The Arena', tab: 'play', area: 'student' }
+  if (h.startsWith('arena-')) return { el: <ArenaPage key={h} id={h.slice(6)} />, title: 'The Arena', tab: 'play', area: 'student', lab: true }
+  if (h.startsWith('race-')) return { el: <RacePage key={h} id={h.slice(5)} />, title: 'Race the program', tab: 'play', area: 'student', lab: true }
+  if (h === 'ground') return { el: <Ground />, title: 'Proving Ground', tab: 'play', area: 'student' }
+  if (h.startsWith('ground-test-')) return { el: <GroundTest key={h} id={h.slice(12)} />, title: 'Proving Ground', tab: 'play', area: 'student' }
+  if (h.startsWith('ground-') || h.startsWith('level-g-')) return { el: <GroundLab key={h} id={h.replace(/^(ground|level-g)-/, '')} />, title: 'Proving Ground', tab: 'play', area: 'student', lab: true }
+  if (h.startsWith('play-')) return { el: <Play key={h} code={h.slice(5)} />, title: 'Studio mission', tab: 'play', area: 'student', lab: true }
+  if (h === 'studio' || h.startsWith('studio-')) return { el: <Studio at={h.slice(7)} />, title: 'Mission Studio', tab: 'play', area: 'student', lab: h.startsWith('studio-edit') }
   if (h.startsWith('case-')) return { el: <Case key={h} id={h.slice(5)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
   if (h === 'debug') return { el: <DebugHome />, title: 'Debugging Detective', tab: 'debug', area: 'student' }
-  if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'home', area: 'student', lab: true }
-  if (h === 'league' || h === 'league-play') return { el: <League playing={h === 'league-play'} />, title: 'Robot League', tab: 'league', area: 'student', lab: h === 'league-play' }
+  if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'play', area: 'student', lab: true }
+  if (h === 'league' || h === 'league-play') return { el: <League playing={h === 'league-play'} />, title: 'Robot League', tab: 'play', area: 'student', lab: h === 'league-play' }
   if (h === 'portfolio') return { el: <Portfolio />, title: 'Portfolio', tab: 'portfolio', area: 'student' }
   if (h === 'folder-show') return { el: <Present />, title: 'Present', tab: 'portfolio', area: 'student', lab: true }
   if (h === 'folder' || h.startsWith('folder-')) return { el: <Folder key={h} at={h.slice(7)} />, title: 'TY folder', tab: 'portfolio', area: 'student' }
@@ -159,8 +161,8 @@ export function App() {
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
       {status === 'demo' && page.area === 'teacher' && <p className="demo no-print">Demo. The class shown here is made up.</p>}
       {offline && <p className="demo no-print" role="status">You are offline. Everything you do is saved on this device.</p>}
-      <header className="top no-print">
-        {page.lab && <a className="ib back" href={page.area === 'teacher' ? '#teacher' : `#${page.tab}`} aria-label={page.area === 'teacher' ? 'Back to today' : 'Back to missions'}><Icon id="back" /></a>}
+      <header className={cx('top no-print', page.area === 'student' && status === 'online' && !isStudent && !isTeacher && 'guest')}>
+        {page.lab && <a className="ib back" href={page.area === 'teacher' ? '#teacher' : `#${page.tab}`} aria-label={page.area === 'teacher' ? 'Back to today' : `Back to ${(TABS.find((t) => t[0] === page.tab)?.[1] ?? 'missions').toLowerCase()}`}><Icon id="back" /></a>}
         <a className="brand" href={page.area === 'teacher' ? '#teacher' : isStudent ? '#home' : '#'} aria-label="Robotics & Coding Academy, home"><Logo /></a>
         {tabs && <nav className="tabs" aria-label="Main">{tabs.map(([id, n, i]) => <a key={id} href={`#${id}`} aria-current={page.tab === id ? 'page' : undefined}><Icon id={i} />{n}</a>)}</nav>}
         <span className="grow" />

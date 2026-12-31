@@ -48,8 +48,8 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
     <div className="with-path">
       <nav ref={nav} className="path steps" aria-label={`Steps in ${m.title}`}>
         <button className="film-chip" onClick={() => setFilm(true)}><Icon id="play" size={15} /><span className="nm">Intro video</span></button>
-        {canRead() && <button className="film-chip" onClick={() => readPage()}><Icon id="speaker" size={15} /><span className="nm">Read aloud</span></button>}
-        {m.stages.map((s, k) => { if (s.k === 'passport' && !workshop) return null; const d = !!p.done[stageKey(m, k)], cut = k > 0 && s.when !== m.stages[k - 1].when; return <Fragment key={k}>{cut && s.when === 'time' && FINISH}{cut && <span className="when">{WHEN[s.when!]}</span>}<a href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}<span className="nm">{nameOf(s)}</span>{d && <span className="sr"> done</span>}</a></Fragment> })}
+        {canRead() && <button className="film-chip read" onClick={() => readPage()}><Icon id="speaker" size={15} /><span className="nm">Read aloud</span></button>}
+        {m.stages.map((s, k) => { if (s.k === 'passport' && !workshop) return null; const d = !!p.done[stageKey(m, k)], cut = k > 0 && s.when !== m.stages[k - 1].when; return <Fragment key={k}>{cut && s.when === 'time' && FINISH}{cut && <span className="when">{WHEN[s.when!]}</span>}<a href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={cx(d && 'done', s.when !== (m.stages[i]?.when ?? 'class') && 'off')}>{d && <Icon id="check" size={15} />}<span className="nm">{nameOf(s)}</span>{d && <span className="sr"> done</span>}</a></Fragment> })}
       </nav>
       {film && <Sheet title={m.title} onClose={() => setFilm(false)} wide><FilmSlot id={m.id} wide open /></Sheet>}
       {i === m.stages.length ? <Finish m={m} /> : <StageView key={`${m.id}${i}`} m={m} s={m.stages[i]} k={stageKey(m, i)} next={next} />}

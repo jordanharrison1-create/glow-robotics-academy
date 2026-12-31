@@ -18,6 +18,10 @@ export type Case = Goal & {
   mark?: number
   /** Python line number, counting from 1, where the fault is. */
   line: number
+  /** A fault that only shows up on some days. The run can be looked at on each one, and the fix has to work on all of them. */
+  days?: { name: string; site: Site }[]
+  /** What was asked for, when the wording of the request is part of the trouble. */
+  asked?: string
   causes: { label: string; reply: string }[]
   cause: number
   fix: string
@@ -193,5 +197,43 @@ export const CASES: Case[] = [
     ],
     cause: 0, fix: 'gap = 13\nfor i in range(3):\n    robot.drive(80)\n    robot.turn(90)\n    robot.drive(gap)\n    robot.turn(90)\n    robot.drive(80)\n    robot.turn(-90)\n    robot.drive(gap)\n    robot.turn(-90)',
     explain: 'Both sideways moves use the same variable, so one change fixed them both. That is the reason to give a number a name.', checks: [{ k: 'cover', min: 70, verb: 'Clean' }],
+  }),
+  c({
+    id: 'c15', no: '15', title: 'It works most mornings', site: S.whStop(92), graph: 'distance', mark: 15,
+    days: [['Monday', 56], ['Tuesday', 44], ['Wednesday', 92], ['Thursday', 60], ['Friday', 48]].map(([name, y]) => ({ name: String(name), site: S.whStop(+y) })),
+    report: 'Four mornings out of five the robot stops in front of the crate. On the other one it hits it. Nobody has touched the program.',
+    code: 'robot.speed(30)\nrobot.drive(50)\nrobot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()', line: 2,
+    causes: [
+      { label: 'The sensor fails now and then', reply: 'Look at the graph for Wednesday. The reading falls smoothly all the way in, so the sensor saw the crate. Was anything using the reading at that moment?' },
+      { label: 'It starts with a blind drive', reply: 'Yes. For the first 50 cm the program never looks. That is fine until the morning somebody leaves the crate closer.' },
+      { label: 'It is going too fast', reply: 'The speed is the same on the four good mornings. Compare what was different on the bad one.' },
+    ],
+    cause: 1, fix: 'robot.speed(30)\nrobot.drive(10)\nrobot.forward()\nwhile robot.distance() >= 15:\n    pass\nrobot.stop()',
+    explain: 'A fault that comes and goes is still caused by something. Find what is different on the bad day, then test the fix on every day, not only the one that failed.', checks: [{ k: 'gap', min: 4, max: 25 }, { k: 'nobump' }],
+  }),
+  c({
+    id: 'c16', no: '16', title: 'It stops for nothing', site: { ...S.whStop(40), id: 'wh-dirt', dirt: { every: 1.4, lasts: 0.08, reads: 7 } }, graph: 'distance', mark: 15, maxTime: 30,
+    report: 'The robot stops in the middle of an empty aisle, says it has found the crate and waits. The lens on its distance sensor has a scratch, and the new part is two weeks away.',
+    code: 'seen = 0\nrobot.forward()\nwhile seen < 1:\n    if robot.distance() < 15:\n        seen += 1\n    else:\n        seen = 0\n    robot.wait(0.1)\nrobot.stop()\nrobot.beep()', line: 3,
+    causes: [
+      { label: 'It believes a single reading', reply: 'Yes. The scratch gives one false reading for a moment. The program needs only one low number to be sure, so one bad number fools it.' },
+      { label: 'The cut-off is too high', reply: 'The false reading is 7. A cut-off low enough to ignore that would let the robot hit the real crate.' },
+      { label: 'There is something in the aisle', reply: 'Watch the run again. The aisle is empty, and the number jumps down and straight back up. Real things do not appear and vanish.' },
+    ],
+    cause: 0, fix: 'seen = 0\nrobot.forward()\nwhile seen < 3:\n    if robot.distance() < 15:\n        seen += 1\n    else:\n        seen = 0\n    robot.wait(0.1)\nrobot.stop()\nrobot.beep()',
+    explain: 'Real sensors lie now and then. Asking for the same answer several times in a row is a common way to stay safe with a part you can\'t replace yet. It costs a little time, so the robot stops a little later.', checks: [{ k: 'gap', min: 2, max: 25 }, { k: 'nobump' }],
+  }),
+  c({
+    id: 'c17', no: '17', title: 'It did exactly what they asked', site: S.whScan, graph: 'distance', maxTime: 20,
+    asked: '"Get it to drive up to the blue line and stop there so the parcel can be scanned. The scanner reads the space just past the line."',
+    report: 'The customer says the robot is broken. The programmer says it does what the message says. They are both looking at the same run.',
+    code: 'robot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.stop()\nrobot.drive(1)\nrobot.beep()', line: 5,
+    causes: [
+      { label: 'The program does not follow the message', reply: 'Read the first sentence again. Up to the blue line, then stop. That is what it does.' },
+      { label: 'The message says two different things', reply: 'Yes. The first sentence says stop at the line. The second says the scanner reads past it. The programmer built the first and nobody asked about the second.' },
+      { label: 'The colour sensor is slow', reply: 'It stops within a couple of centimetres of the line. That is as good as this robot gets.' },
+    ],
+    cause: 1, fix: 'robot.forward()\nwhile robot.colour() != "blue":\n    pass\nrobot.stop()\nrobot.drive(16)\nrobot.beep()',
+    explain: 'Nothing was wrong with the code. Plenty of real faults start in the request. One question, "where exactly should the robot be when it stops?", would have saved a day.', checks: [{ k: 'end', zone: 'scan spot' }, { k: 'did', what: 'beep' }],
   }),
 ]

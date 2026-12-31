@@ -1,3 +1,4 @@
+import { canSave, saveAll } from './api/offline.ts'
 import { useState } from 'react'
 import { family, student, teacher, useBackend } from './api/client.ts'
 import { signOut } from './api/sync.ts'
@@ -15,6 +16,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
     readPage()
     onClose()
   }
+  const [kept, setKept] = useState<{ done: number; of: number; missed: number } | null>(null)
   return (
     <Sheet title="Settings" onClose={onClose}>
       {stuck && <p className="note warn" role="alert">{stuck}</p>}
@@ -32,6 +34,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         <Switch on={s.sound} onChange={(sound) => setSettings({ sound })} label="Sound" />
         <Switch on={s.relaxed} onChange={(relaxed) => setSettings({ relaxed })} label="Relaxed mode" line="No time limits in the boss mission" />
       </div>
+      {canSave() && <div className="card row spread"><span><b>Work without Wi-Fi</b><small style={{ display: 'block' }}>{kept ? (kept.missed > 3 ? 'The connection dropped. Try again when it is back.' : kept.done >= kept.of ? 'Everything is on this device.' : `Saving, ${kept.done} of ${kept.of}`) : 'The next two lessons save themselves. This saves all of it, about 12 MB.'}</small></span>{(!kept || kept.missed > 3) && <button className="btn sm" onClick={() => { setKept({ done: 0, of: 1, missed: 0 }); saveAll((done, of, missed) => setKept({ done, of, missed })) }}>Save it all</button>}</div>}
       {'speechSynthesis' in window && <div className="row"><button className="btn" onClick={read}><Icon id="speaker" />Read this page aloud</button><button className="btn ghost" onClick={() => speechSynthesis.cancel()}>Stop reading</button></div>}
     </Sheet>
   )

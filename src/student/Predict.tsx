@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { closeness, dailyRounds } from '../../content/daily.ts'
-import { FINISHES, dayKey } from '../../content/game.ts'
+import { askOf, closeness, dailyRounds, lastTurn, squares } from '../../content/daily.ts'
+import { FINISHES, dayKey, moduleDone } from '../../content/game.ts'
 import { programOf } from '../../content/levels.ts'
 import { runAll } from '../../engine/sim.ts'
 import { toPython } from '../../engine/python.ts'
@@ -11,12 +11,12 @@ import { SiteMap, type MapHandle } from '../lab/SiteMap.tsx'
 import { useRun } from '../lab/useRun.ts'
 import { saveDaily, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
-import { Bar } from '../ui/ui.tsx'
+import { Bar, CopyButton } from '../ui/ui.tsx'
 
 /** Read a program, tap where the robot will stop, then watch it run. */
-export function PredictRound({ site, code, onDone, python, ask }: { site: Site; code: string; ask: string; python?: boolean; onDone: (score: number, cm: number) => void }) {
+export function PredictRound({ site, code, onDone, python, ask, target }: { site: Site; code: string; ask: string; /** The spot to find, when it is not where the robot stops. */ target?: { x: number; y: number }; python?: boolean; onDone: (score: number, cm: number) => void }) {
   const program = useMemo(() => programOf(code), [code])
-  const end = useMemo(() => runAll(site, program), [site, program])
+  const last = useMemo(() => runAll(site, program), [site, program]), end = target ?? last
   const [g, setG] = useState<{ x: number; y: number } | null>(null)
   const map = useRef<MapHandle>(null)
   const finish = useProgress((p) => FINISHES.find((f) => f.id === p.look.finish)?.hex)
@@ -81,6 +81,7 @@ export function Daily() {
   const [scores, setScores] = useState<number[]>([])
   const [last, setLast] = useState<{ score: number; cm: number } | null>(null)
   const [open, setOpen] = useState(played === undefined)
+  const ask = askOf(day, useProgress((p) => moduleDone(p, 'm8')))
   const total = scores.reduce((a, b) => a + b, 0)
   if (!open || i >= rounds.length)
     return (
@@ -88,6 +89,7 @@ export function Daily() {
         <h1>{open ? total : played} of 500</h1>
         <p className="mute">{open ? (total > 420 ? 'You read code like a robot. That is a compliment.' : total > 280 ? 'Solid. Watch the turns: most misses come from facing the wrong way.' : 'Try turning your body, or a pen, as you read each line. It helps more than you would think.') : 'You have played today. Five new rounds tomorrow.'}</p>
         {scores.length > 0 && <div className="row" style={{ justifyContent: 'center' }}>{scores.map((s, k) => <span key={k} className="pill mono">{s}</span>)}</div>}
+        {scores.length > 0 && !practice && <div className="row" style={{ justifyContent: 'center' }}><span aria-hidden="true" style={{ fontSize: '1.6rem', letterSpacing: 4 }}>{squares(scores)}</span><CopyButton text={`Where Will It Stop? ${new Date(`${day}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}, ${total} of 500\n${squares(scores)}`} >Copy to share</CopyButton></div>}
         <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => { setPractice(practice + 1); setI(0); setScores([]); setLast(null); setOpen(true) }}>Practise five more</button><a className="btn main" href="#home">Back to missions</a></div>
       </div>
     )
@@ -96,8 +98,8 @@ export function Daily() {
     <div className="with-path">
       <div className="path" style={{ alignItems: 'center', height: 58 }}><b>Round {i + 1} of 5</b><span className="grow"><Bar part={(i + (last ? 1 : 0)) / 5} label="Rounds played" /></span><b className="mono">{total}</b>{practice > 0 && <span className="pill">Practice</span>}</div>
       <div style={{ position: 'relative' }}>
-        <PredictRound key={`${practice}-${i}`} site={r.site} code={r.code} ask="Tap where the robot will stop." python={false} onDone={(score, cm) => { setLast({ score, cm }); setScores([...scores, score]) }} />
-        {last && <div className="result ok" style={{ position: 'fixed' }} role="status"><h3>{last.score === 100 ? 'Bullseye. 100' : `${last.score} of 100`}</h3><p>Your marker was {Math.round(last.cm)} cm from where it stopped.</p><button className="btn main" autoFocus onClick={() => { if (i === 4 && !practice) saveDaily(day, scores.reduce((a, b) => a + b, 0)); setLast(null); setI(i + 1) }}>{i === 4 ? 'See my score' : 'Next round'}<Icon id="next" size={18} /></button></div>}
+        <PredictRound key={`${practice}-${i}`} site={r.site} code={r.code} ask={ask === 'turn' ? 'Tap where the robot makes its last turn.' : 'Tap where the robot will stop.'} target={ask === 'turn' ? lastTurn(r.site, r.code) : undefined} python={ask === 'python'} onDone={(score, cm) => { setLast({ score, cm }); setScores([...scores, score]) }} />
+        {last && <div className="result ok" style={{ position: 'fixed' }} role="status"><h3>{last.score === 100 ? 'Bullseye. 100' : `${last.score} of 100`}</h3><p>Your marker was {Math.round(last.cm)} cm from {ask === 'turn' ? 'where it last turned' : 'where it stopped'}.</p><button className="btn main" autoFocus onClick={() => { if (i === 4 && !practice) saveDaily(day, scores.reduce((a, b) => a + b, 0)); setLast(null); setI(i + 1) }}>{i === 4 ? 'See my score' : 'Next round'}<Icon id="next" size={18} /></button></div>}
       </div>
     </div>
   )

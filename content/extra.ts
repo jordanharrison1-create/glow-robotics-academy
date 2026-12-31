@@ -118,7 +118,7 @@ export const EXTRAS: Extra[] = [
     brief: ['Take a program of yours that works. Change one thing so that it goes wrong in a way that isn\'t obvious. Swap.', 'The other pair can\'t ask you anything. They have the program, the robot and a report to fill in.'],
     steps: ['Open a mission you have passed, and change one number or move one block.', 'Run it. It should fail, but not at once.', 'Swap devices. Find it, fix it, write the report.', 'Swap back. Was it the fault you planted?'],
     asks: [{ k: 'plant', label: 'What did you change, and why is it hard to spot?', need: 8 }, { k: 'found', label: 'The fault you found, and the evidence for it', need: 12, starters: ['It went wrong when', 'We knew it was'] }],
-    links: [['Plant a fault, with the tool', '#m7-3'], ['Fourteen more cases', '#debug']],
+    links: [['Plant a fault, with the tool', '#m7-3'], ['Seventeen more cases', '#debug']],
     plan: [['5', 'Plant', 'One change only. It has to run, and it has to fail.'], ['10', 'Find and fix', 'No talking between pairs. One change at a time.'], ['5', 'Reports', 'Read one report aloud. Could you fix the robot from that alone?']],
     listen: ['Where it went wrong, before what is wrong.', '“We only changed one thing, so we know it was that.”'],
     record: 'Planted a fault for another pair, then traced and wrote up theirs.', dims: ['learner', 'growth'],

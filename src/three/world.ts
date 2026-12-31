@@ -60,6 +60,8 @@ const WATCHING: Partial<Record<Site['kind'], (W: number, H: number) => [Who, num
 export function guessLevel(): Level {
   const n = navigator as Navigator & { deviceMemory?: number }
   if ((n.deviceMemory ?? 8) <= 2) return 'low'
+  // An iPad says it is a Mac and will not say how much memory it has. Start in the middle; it can be turned up.
+  if (/iPad/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1)) return 'mid'
   if ((n.deviceMemory ?? 8) <= 4 || (n.hardwareConcurrency ?? 8) <= 4) return 'mid'
   return 'high'
 }

@@ -101,6 +101,8 @@ export type Site = {
   wet?: boolean
   /** Standing water, where wheels lose most of what grip is left. */
   puddles?: { x: number; y: number; r: number }[]
+  /** Dirt on the distance sensor: every so many seconds, for a moment, it reads this instead of the truth. */
+  dirt?: { every: number; lasts: number; reads: number }
   /** A Test Drive course done in code: programs may go as fast as hands can. */
   quick?: boolean
   /** The robot that works here. Left out, it is the workshop robot. */

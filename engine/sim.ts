@@ -226,6 +226,8 @@ export class Sim {
   /** Distance from the front of the robot to the nearest solid thing in a narrow cone. */
   get distance() {
     if (this.kind === 'arm') return Math.max(0, this.base - this.below(this.x, this.y, this.held))
+    const dirt = this.site.dirt
+    if (dirt && this.t % dirt.every > dirt.every - dirt.lasts) return dirt.reads
     let best = RANGE
     const nx = this.x + sinDeg(this.h) * ROBOT.nose
     const ny = this.y - cosDeg(this.h) * ROBOT.nose

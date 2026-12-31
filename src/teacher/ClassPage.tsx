@@ -76,7 +76,7 @@ export function ClassPage() {
     </div>
   )
 }
-/** What the class could do in week one against what it can do now. */
+/** What the class could do at the start against now. */
 function Growth({ list, demo }: { list: Pupil[]; demo: boolean }) {
   const [later, setLater] = useState(false)
   const g = growth(list.map((s, i) => (demo && later ? laterOn(s.p, i) : s.p)))
@@ -86,7 +86,7 @@ function Growth({ list, demo }: { list: Pupil[]; demo: boolean }) {
     <section className="sec"><div className="growth c-blue">
       <div className="growth-top">
         <div><h2>Before and after</h2><p>{g.both ? `${g.both} student${g.both === 1 ? '' : 's'} finished both checks.` : `${g.began} of ${list.length} have done the first check. The second opens after ten modules.`}{few && ' With fewer than four, treat this as a rough guide.'}</p></div>
-        <div className="then-now"><div><small>Week one</small><b>{g.start.toFixed(1)}</b></div>{g.end !== null && <><Icon id="next" size={30} /><div className="is-now"><small>Now</small><b>{g.end.toFixed(1)}</b></div></>}<span>average, out of ten</span></div>
+        <div className="then-now"><div><small>At the start</small><b>{g.start.toFixed(1)}</b></div>{g.end !== null && <><Icon id="next" size={30} /><div className="is-now"><small>Now</small><b>{g.end.toFixed(1)}</b></div></>}<span>average, out of ten</span></div>
       </div>
       <ul className="growth-bars">{g.skills.map(({ s, start, end }) => <li key={s.id}><span>{s.name}</span><i role="img" aria-label={`${Math.round(start * 100)}% at the start${end === null ? '' : `, ${Math.round(end * 100)}% now`}`}>{end !== null && <b className="now" style={{ width: `${end * 100}%` }} />}<b style={{ width: `${start * 100}%` }} /></i><span className="mono" aria-hidden="true">{end !== null ? `${Math.round(start * 100)} to ${Math.round(end * 100)}%` : `${Math.round(start * 100)}%`}</span></li>)}</ul>
       {demo && <button className="btn sm" aria-pressed={later} onClick={() => setLater(!later)}>{later ? 'Back to week six' : 'See an example from the last week'}</button>}

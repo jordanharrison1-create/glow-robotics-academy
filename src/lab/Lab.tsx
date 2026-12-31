@@ -11,7 +11,7 @@ import type { Program } from '../../engine/types.ts'
 import { Blocks } from '../editor/Blocks.tsx'
 import { Arrange } from '../editor/Arrange.tsx'
 import { PyEdit, PyView } from '../editor/Python.tsx'
-import { countRun, ls, recordFail, recordPass, setSettings, settings, takeHint, useProgress } from '../store.ts'
+import { countRun, ls, recordFail, recordPass, saveNote, setSettings, settings, takeHint, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { miss, wakeSound, win } from '../ui/sound.ts'
 import { burst } from '../ui/motion.ts'
@@ -309,12 +309,14 @@ function Hints({ level, onClose, onEasier, nudge, quiet }: { level: Level; onClo
   const seen = useProgress((p) => p.hints[level.id] ?? 0)
   const [n, setN] = useState(Math.max(1, seen))
   useEffect(() => { if (!quiet) takeHint(level.id, n) }, [n, level.id, quiet])
+  const said = useProgress((p) => p.folder[`say:${level.id}`]?.text ?? '')
   const names = ['A question', 'A clue', 'A worked piece']
   return (
     <Sheet title="Hints" onClose={onClose}>
       <p className="note">Using a hint never costs XP.</p>
       <ol className="hints">{level.hints.slice(0, n).map((h, i) => <li key={i}><b>{names[i]}</b>{h}</li>)}</ol>
       {n < 3 && <button className="btn quiet wide" onClick={() => setN(n + 1)}>Show {names[n].toLowerCase()}</button>}
+      {n === 3 && !quiet && <label className="field">In your own words, what will you change, and why?<textarea rows={2} maxLength={200} defaultValue={said} onBlur={(e) => { if (e.target.value.trim() !== said) saveNote(`say:${level.id}`, e.target.value.trim()) }} /></label>}
       <a className="btn ghost wide" href={`#handbook-m${Math.min(11, level.module)}`}><Icon id="book" size={18} />Read about it in the handbook</a>
       {onEasier && (n >= 2 || nudge) && <button className="btn ghost wide" onClick={onEasier}>Start from a partly built program</button>}
     </Sheet>

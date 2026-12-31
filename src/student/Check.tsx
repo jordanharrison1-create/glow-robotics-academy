@@ -52,8 +52,8 @@ function Result() {
     <div className="flood c-teal">
       <div className="wrap narrow stack">
         <h1>{b > a ? 'Look how far you came' : 'Both checks done'}</h1>
-        <div className="then-now"><div><small>Week one</small><b>{a}</b></div><Icon id="next" size={34} /><div className="is-now"><small>Now</small><b><CountUp to={b} ms={1100} /></b></div><span>out of ten</span></div>
-        {got.length > 0 && <div className="card"><h2>New since week one</h2><ul className="ticks">{got.map((s) => <li key={s.id}><Icon id="check" size={18} />{s.name}</li>)}</ul></div>}
+        <div className="then-now"><div><small>At the start</small><b>{a}</b></div><Icon id="next" size={34} /><div className="is-now"><small>Now</small><b><CountUp to={b} ms={1100} /></b></div><span>out of ten</span></div>
+        {got.length > 0 && <div className="card"><h2>New since the start</h2><ul className="ticks">{got.map((s) => <li key={s.id}><Icon id="check" size={18} />{s.name}</li>)}</ul></div>}
         {left.length > 0 && <div className="card"><h2>Worth another look</h2>{left.map((s) => <details key={s.id}><summary>{s.name}</summary><p><b>{s.end.q}</b></p>{s.end.code && <PyView code={s.end.code} />}<p>{s.end.options[s.end.answer]}. {s.end.why}</p></details>)}</div>}
         <a className="btn main" href="#portfolio">Go to my portfolio</a>
       </div>

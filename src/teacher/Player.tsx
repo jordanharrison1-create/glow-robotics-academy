@@ -85,7 +85,7 @@ export function Player({ id }: { id: string }) {
               {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
               {k === 'reflect' && <div><h3>Quick check first</h3><p>One question, on their own, no talking. Then show the answers and ask someone who changed their mind to say why.</p><h3 style={{ marginTop: 10 }}>If many get it wrong</h3><p>Leave it. A three-minute fix is ready for the start of the next class, with groups.</p></div>}
               {k === 'reflect' && <div><h3>Before the bell</h3><p>{SPARE.min} minutes are left over on purpose. {SPARE.say} {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
-              {(id === 'm0' || id === 'm11') && k === 'hook' && <div><h3>Before and after</h3><p>{id === 'm0' ? 'Ask students to do Before you start at the top of their Course list. It takes five minutes and works well as homework.' : 'Students can now repeat the ten questions from week one. The class page shows the growth.'}</p></div>}
+              {(id === 'm0' || id === 'm11') && k === 'hook' && <div><h3>Before and after</h3><p>{id === 'm0' ? 'Leave the ten starting questions until the last five minutes, or the start of next week. Nobody should meet a robot course through a quiz. They are at the top of the Course list.' : 'Students can now answer the ten end questions. The class page puts both sets side by side.'}</p></div>}
               <div><h3>No Wi-Fi?</h3><p>Use <a href={`#teacher-print-offline-${id}`}>{l.offline.title}</a> instead. It needs: {l.offline.need.toLowerCase()}.</p></div>
             </aside>
           )}

@@ -18,14 +18,14 @@ const isMark = (x: unknown): x is Mark => !!x && Array.isArray((x as Mark).w) &&
 const COLS = ['Course work', 'TY folder', 'Interview'] as const
 export function Year() {
   const { cls, pupils, demo } = useClass()
-  const [mine, setMine] = useState<Record<string, (number | null)[]>>({}), [ownW, setOwnW] = useState<W | null>(null), [say, setSay] = useState(''), left = useRef(new Set<string>())
+  const [mine, setMine] = useState<Record<string, (number | null)[]>>({}), [ownW, setOwnW] = useState<W | null>(null), [say, setSay] = useState(''), left = useRef(new Set<string>()), later = useRef(0), again = useRef<() => void>(() => {})
   if (!pupils) return <div className="wrap mute">Loading</div>
   if (!cls || !pupils.length) return <div className="wrap narrow intro"><h1>No students yet</h1><p>Folders and reports appear here once students have joined.</p><a className="btn main" href="#teacher-setup">Class set-up</a></div>
   const w: W = ownW ?? pupils.map((s) => s.marks).find(isMark)?.w ?? [40, 30, 30]
   const marks = (s: Pupil) => mine[s.id] ?? (isMark(s.marks) ? s.marks.m : [null, null, null])
   const auto = (s: Pupil) => [Math.round((modulesDone(s.p) / MODULES.length) * w[0]), Math.round((partsDone(s.p) / parts(s.p).length) * w[1]), null]
-  // Typing changes the page at once. The save goes when the teacher leaves the box.
-  const put = (id: string, row: (number | null)[]) => { left.current.add(id); setMine((m) => ({ ...m, [id]: row })) }
+  // Typing changes the page at once. The save goes when the teacher leaves the box or stops typing for a moment.
+  const put = (id: string, row: (number | null)[]) => { left.current.add(id); setMine((m) => ({ ...m, [id]: row })); clearTimeout(later.current); later.current = window.setTimeout(() => again.current(), 900) }
   const save = (rows: Record<string, (number | null)[]> = {}) => {
     const ids = [...left.current]
     left.current.clear()
@@ -33,6 +33,7 @@ export function Year() {
     setSay('Saving')
     void Promise.all(ids.map((x) => saveMarks(cls.id, x, { w, m: rows[x] ?? marks(pupils.find((s) => s.id === x)!) }))).then(() => setSay('Saved'), (e: Error) => { ids.forEach((x) => left.current.add(x)); setSay(`Not saved. ${e.message}`) })
   }
+  again.current = () => save()
   const total = (s: Pupil) => marks(s).reduce<number>((a, b) => a + (b ?? 0), 0), of = w.reduce((a, b) => a + b, 0)
   const num = (v: string, max: number) => (v === '' ? null : Math.max(0, Math.min(max, Math.round(+v) || 0)))
   const names = parts(pupils[0].p).map((x) => x.name)

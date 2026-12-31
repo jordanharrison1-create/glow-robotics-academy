@@ -24,7 +24,7 @@ export function useOpenTo() {
 // Counted by hand so this page doesn't load every job. tests/structure checks it.
 export const JOB_COUNT = 46
 import { Near } from './Near.tsx'
-export const CASE_COUNT = 14
+export const CASE_COUNT = 17
 const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$)/.test(k)
 
 export function Missions() {
@@ -37,6 +37,8 @@ export function Missions() {
   const counts = p.counts[day] ?? {}
   const st = activeWeeks(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
+  const [all, setAll] = useState(false), doneMods = MODULES.filter((m) => moduleDone(p, m.id)), shutMods = MODULES.filter((m) => m.n > openTo), fold = (m: Module) => !all && ((doneMods.length > 2 && moduleDone(p, m.id)) || (shutMods.length > 2 && m.n > openTo))
+  const folded = MODULES.filter(fold)
   const got = BADGES.filter((b) => b.have(p)), quests = questsFor(day), near = nearly(p, 3)
   return (
     <div className="wrap deck">
@@ -78,13 +80,14 @@ export function Missions() {
         <div className="sec-head"><h2>Course</h2><span className="mono mute">{modulesDone(p)} of {MODULES.length}</span></div>
         {(checkCount(p, 'start') < CHECK.length || (endOpen(p) && checkCount(p, 'end') < CHECK.length)) && <a className="check-cta c-amber" href="#check"><b className="mono">{checkCount(p, 'start') < CHECK.length ? '0' : '12'}</b><span><b>{checkCount(p, 'start') < CHECK.length ? 'Before you start' : 'How far have you come?'}</b><small>Ten quick questions. No mark, and "I don't know" is fine.</small></span><Icon id="next" /></a>}
         <ol className="weeks">
-          {MODULES.map((m) => {
+          {MODULES.filter((m) => !fold(m)).map((m) => {
             const core = coreOf(m), done = core.filter((s) => p.done[s.key!]).length, more = m.stages.filter((s) => s.when !== 'class' && p.done[s.key!]).length
             const full = done === core.length, locked = m.n > openTo
             const body = <><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{spare.has(m.id) ? 'At home, if you want more' : m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : full && more ? `+${more}` : `${done}/${core.length}`}</span></>
             return <li key={m.id} data-rise className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
         </ol>
+        {(folded.length > 0 || all) && <button className="btn quiet wide" onClick={() => setAll(!all)} aria-expanded={all}>{all ? 'Show less' : [folded.some((m) => moduleDone(p, m.id)) && `${folded.filter((m) => moduleDone(p, m.id)).length} finished`, folded.some((m) => !moduleDone(p, m.id)) && `${folded.filter((m) => !moduleDone(p, m.id)).length} not open yet`].filter(Boolean).join(', ') + '. Show them'}</button>}
       </section>
       {(modulesDone(p) >= 5 || routeOf(p)) && <a className="drive-cta sec" href="#extras"><Icon id="route" size={30} /><span><b>{routeOf(p) ? `Your route: ${ROUTES.find((r) => r.id === routeOf(p))!.name}` : 'Choose your route'}</b><small>{routeOf(p) ? ROUTES.find((r) => r.id === routeOf(p))!.steps.find((s) => !s.done(p))?.t ?? 'Finished. Have a look at the other two' : 'Coder, Investigator or Designer. For the second half of the year.'}</small></span><Icon id="arrow" /></a>}
       <div className="sec"><FolderBand /></div>
@@ -96,14 +99,7 @@ export function Missions() {
           <a href="#handbook"><Icon id="book" size={44} /><div><p className="kick mono">12 ideas, one page each</p><h3>Handbook</h3><p>Stuck, or missed a class? Every idea in the course, said another way.</p></div></a>
         </div>
       </section>
-      <div className="duo sec">
-        <a className="drive-band" href="#drive"><img src={asset('art/drive.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>{Object.keys(p.drives).filter((k) => !k.includes(':')).length} of 9</b><i>/</i>By hand</p><h2>Test Drive</h2><p>Take the controls of all nine robots. Then turn your drive into code and beat it.</p><span className="btn go"><Icon id="wheel" size={18} />Drive</span></div></a>
-        <a className="ground-band" href="#ground"><span className="dots" aria-hidden="true">{Array.from({ length: 100 }, (_, i) => <i key={i} className={[13, 37, 38, 62, 91].includes(i) ? 'n' : ''} />)}</span><p className="kick mono"><b>{Object.keys(p.proof).length} of 8</b><i>/</i>Never the same twice</p><h2>Proving Ground</h2><p>Your program against 100 sites it has never seen. How many will it get through?</p><span className="btn dark">Put it to the test</span></a>
-      </div>
-      <div className="duo even sec">
-          <a className="drive-band" data-rise href="#arena-football"><img src={asset('art/arena-football.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>The Arena</b><i>/</i>90 seconds</p><h2>Robot football</h2><p>Play it yourself, or write the brain that plays for you.</p><span className="btn go"><Icon id="play" size={18} />Kick off</span></div></a>
-          <a className="drive-band" data-rise href="#arena-sumo"><img src={asset('art/arena-sumo.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>The Arena</b><i>/</i>First to two</p><h2>Robot sumo</h2><p>Push the other robot out before the ring drops away. Then send your brain to a classmate.</p><span className="btn go"><Icon id="play" size={18} />Step in</span></div></a>
-        </div>
+      <a className="drive-band sec to-play" href="#play"><img src={asset('art/arena-football.webp')} alt="" loading="lazy" /><div><p className="kick mono"><b>Play</b><i>/</i>By hand or in code</p><h2>Football, sumo, nine robots to drive</h2><p>And 100 places your program has never seen.</p><span className="btn go"><Icon id="play" size={18} />Go to Play</span></div></a>
       <a className="py-cta sec" href="#python"><div><p className="kick mono">{pySteps} of 12 steps</p><h2>Python path</h2><p>Twelve short steps from one command to a blank page. Start whenever you like.</p></div><pre aria-hidden="true">{'for side in range(4):\n    robot.drive(60)\n    robot.turn(90)'}</pre></a>
       <section className="sec">
         <div className="sec-head"><h2>Nine units</h2><a href="#robots">Meet them all</a></div>
@@ -112,7 +108,6 @@ export function Missions() {
       <section className="sec">
         <div className="sec-head"><h2>Job board</h2><a href="#jobs">{JOB_COUNT - jobsDone} jobs open</a></div>
         <div className="places">{(['wind', 'plant', 'factory', 'home', 'street', 'hospital', 'port', 'farm'] as const).map((k, i) => <a key={k} className={`c-${toneOf(i)}`} href={`#jobs-${k}`}><img src={asset(`art/s/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></a>)}</div>
-        <section className="studio-cta"><img src={asset('art/studio.webp')} alt="" loading="lazy" /><div><h2>Mission Studio</h2><p>Draw a site, set the rules and send it to a friend.</p></div><a className="btn main slant" href="#studio">Build one<Icon id="arrow" size={18} /></a></section>
       </section>
     </div>
   )
