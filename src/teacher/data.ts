@@ -21,14 +21,14 @@ import { sample, sampleFail } from './samples.ts'
 // banner that says so. The two never mix, because the made-up class is built only when nobody is
 // signed in.
 
-export type Pupil = { id: string; name: string; comeback: string; family: string | null; account: boolean; lastSeen: number | null; p: Progress }
+export type Pupil = { id: string; name: string; comeback: string; family: string | null; account: boolean; lastSeen: number | null; p: Progress; /** Stars from our own run of each program. */ checked?: Record<string, number>; marks?: unknown }
 export const demoOn = makeStore(false)
 export function useDemo() {
   const t = useBackend(teacher), s = useBackend((b) => b.status), on = demoOn.use((x) => x)
   return !t && (s === 'demo' || on)
 }
 
-const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4] }, retainUntil: '' }
+const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true }, retainUntil: '' }
 export const demoClass = makeStore(DEMO_CLASS)
 function demoPupils(): Pupil[] {
   const names = ['Aoife', 'Ben', 'Ciara', 'Daniel', 'Ella', 'Fionn', 'Grace', 'Hugo', 'Isla', 'Jack', 'Kamila', 'Liam', 'Maya', 'Noah']
@@ -77,7 +77,7 @@ export function useClass() {
   const load = useCallback(() => {
     if (demo) return setPupils((demoCache ??= demoPupils()))
     if (!id) return setPupils([])
-    getRoster(id).then((l) => { setPupils(l.map((s) => ({ id: s.id, name: s.name, comeback: s.comeback, family: s.family, account: s.account, lastSeen: s.lastSeen, p: s.state as Progress }))); setErr('') }, (e: Error) => setErr(e.message))
+    getRoster(id).then((l) => { setPupils(l.map((s) => ({ id: s.id, name: s.name, comeback: s.comeback, family: s.family, account: s.account, lastSeen: s.lastSeen, p: s.state as Progress, checked: s.checked, marks: s.marks }))); setErr('') }, (e: Error) => setErr(e.message))
   }, [demo, id])
   useEffect(() => {
     if (!demo) setPupils(null)

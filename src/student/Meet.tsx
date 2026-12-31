@@ -1,3 +1,4 @@
+import { now } from '../../engine/clock.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ASKS, PEOPLE, type Person } from '../../content/people.ts'
 import { patchProgress, progress, settings } from '../store.ts'
@@ -26,7 +27,7 @@ function Interview({ p, again, onDone }: { p: Person; again: () => void; onDone:
   // On a phone the answer would otherwise appear above the screen
   useEffect(() => { if (asked.length) chat.current?.querySelectorAll('.me')[asked.length - 1]?.scrollIntoView({ block: 'center', behavior: settings.get().motion ? 'smooth' : 'auto' }) }, [asked.length])
   const left = ASKS - asked.length, good = asked.filter((i) => p.asks[i].good).length, right = pick === p.answer
-  const use = () => { const old = progress.get().plan ?? blank; patchProgress({ plan: { ...old, user: p.user, need: p.need, site: p.site, zone: p.zone, py: old.site === p.site ? old.py : undefined, t: Date.now() } }); onDone() }
+  const use = () => { const old = progress.get().plan ?? blank; patchProgress({ plan: { ...old, user: p.user, need: p.need, site: p.site, zone: p.zone, py: old.site === p.site ? old.py : undefined, t: now() } }); onDone() }
   return (
     <div className="flood c-coral"><div className="wrap meet">
       <div className="meet-who"><img src={asset(`art/${p.art}.webp`)} alt="" /><p>{p.who}</p></div>

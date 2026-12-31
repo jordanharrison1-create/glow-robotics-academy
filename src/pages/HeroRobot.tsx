@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { onLost } from '../ui/lost.ts'
 import { levelNow, settings } from '../store.ts'
 import type { Draft, Stage } from '../three/draft.ts'
 import type { Level } from '../three/world.ts'
@@ -97,6 +98,7 @@ function HeroDrawn() {
       c.setAttribute('aria-hidden', 'true')
       try { d = new m.Draft(c, level === 'low') } catch { return }
       el.prepend(c)
+      onLost(c, () => { cancelAnimationFrame(raf); raf = 0; d?.dispose(); d = null; c.remove(); setLive(false) })
       d.size(el.clientWidth, el.clientHeight, 26)
       d.onStage = (s) => { setStage(s); if (s === 'drawing') { bar.style.setProperty('--k', '0'); tag.textContent = '' } if (s === 'live') next = clock + 1.5; if (s === 'building') bar.style.setProperty('--k', '0') }
       d.onFit = (id, n, of) => { bar.style.setProperty('--k', String(n / of)); tag.textContent = `${NOTES[bare(id)][0]} ${String(n).padStart(2, '0')}/${of}` }

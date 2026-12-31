@@ -16,6 +16,7 @@ import { listenLive, liveNow } from './api/live.ts'
 import { CountUp } from './ui/CountUp.tsx'
 import { flyXp } from './ui/motion.ts'
 import { By, Logo, Shield, Toasts } from './ui/ui.tsx'
+import { Asks } from './ui/Asks.tsx'
 
 // The first download holds only the home pages. The editor, the 3D robot and the teacher side each
 // load when someone opens them.
@@ -170,6 +171,7 @@ export function App() {
       {tabs && !page.lab && <nav className="tabbar no-print" aria-label="Main">{tabs.map(([id, n, i]) => <a key={id} href={`#${id}`} aria-current={page.tab === id ? 'page' : undefined}><Icon id={i} size={23} />{n}</a>)}</nav>}
       {open && <Settings onClose={() => setOpen(false)} />}
       <Toasts />
+      <Asks />
     </>
   )
 }

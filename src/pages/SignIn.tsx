@@ -6,8 +6,9 @@ import { toast } from '../store.ts'
 import { demoOn } from '../teacher/data.ts'
 import { Icon } from '../ui/icons.tsx'
 import { robotInfo } from '../../content/robots.ts'
-import { asset, By, cx } from '../ui/ui.tsx'
+import { asset, By, cx, Switch } from '../ui/ui.tsx'
 import { DOORS, type Door } from '../ui/Doors.tsx'
+import { Waiting } from '../ui/Asks.tsx'
 
 // One page, three ways in. Students need a class code, teachers a school account, and parents the code on the
 // slip from school. A link or a printed card can fill the boxes in: #join-GLOW-XXXXX, #join-GLOW-XXXXX-YYYYYY, #parent-HOME-XXXX-XXXX.
@@ -25,6 +26,7 @@ export function SignIn({ as, code = '' }: { as: Door; code?: string }) {
         <nav className="si-tabs" aria-label="Who is signing in">{DOORS.map((x) => <a key={x.id} href={`#${x.hash}`} aria-current={x.id === as ? 'page' : undefined}>{x.name}</a>)}</nav>
         <h1>{d.title}</h1><p className="lead">{d.line}</p>
         {bad && <p className="note warn" role="alert">{bad}</p>}
+        {as === 'student' && <Waiting />}
         {b.status === 'offline' && <p className="note warn">You are offline. Connect to the internet to sign in.</p>}
         {b.status === 'demo' && <p className="note">This is a preview with no accounts behind it. Try the page: nothing you type is saved or sent.</p>}
         {mine && !(mine === 'parent' && as === 'parent') ? <Already as={as} /> : as === 'student' ? <StudentDoor start={code} /> : as === 'teacher' ? <TeacherDoor /> : <ParentDoor start={code} again={mine === 'parent'} />}
@@ -52,15 +54,15 @@ function StudentDoor({ start }: { start: string }) {
   const [, c0 = start, b0 = ''] = /^(?:GLOW-?)?([A-Z0-9]{4,5})(?:-([A-Z0-9]{6}))?$/i.exec(start) ?? []
   const b = useBackend((x) => x), demo = b.status === 'demo'
   const [code, setCode] = useState(c0 && `GLOW-${bare(c0)}`), [name, setName] = useState(''), [back, setBack] = useState(b0.toUpperCase()), [again, setAgain] = useState(!!b0)
-  const [cls, setCls] = useState<{ code: string; name: string } | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const [cls, setCls] = useState<{ code: string; name: string; join: 'open' | 'cards' | 'closed' } | null>(null), [own, setOwn] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const want = bare(code), found = cls?.code === want ? cls : null
   // The class's name appears as soon as the code is right, so nobody joins the wrong one.
   useEffect(() => {
     if (want.length < 5 || cls?.code === want || b.status === 'checking' || b.status === 'offline') return
     let dead = false
     const t = setTimeout(() => {
-      if (demo) return setCls({ code: want, name: 'Sample class' })
-      api<{ name: string }>('/api/class', { body: { code: want } }).then((r) => { if (!dead) { setCls({ code: want, name: r.name }); setErr('') } }, (e: Error) => { if (!dead) setErr(e.message) })
+      if (demo) return setCls({ code: want, name: 'Sample class', join: 'open' })
+      api<{ name: string; join: 'open' | 'cards' | 'closed'; shared: boolean }>('/api/class', { body: { code: want } }).then((r) => { if (!dead) { setCls({ code: want, name: r.name, join: r.join }); setOwn(!r.shared); if (r.join !== 'open') setAgain(true); setErr('') } }, (e: Error) => { if (!dead) setErr(e.message) })
     }, 250)
     return () => { dead = true; clearTimeout(t) }
   }, [want, b.status]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,10 +71,10 @@ function StudentDoor({ start }: { start: string }) {
     if (!found) return setErr(want.length < 5 ? 'A class code has five letters and numbers after GLOW.' : err || 'Checking that code')
     if (demo) { toast(`Hello${name ? `, ${name}` : ''}`, 'With real accounts you would now be in your class'); return go('home') }
     setBusy(true); setErr('')
-    try { await joinClass(code, name, again ? back : undefined); go('home') } catch (x) { setErr((x as Error).message) }
+    try { await joinClass(code, name, again ? back : undefined, own); go('home') } catch (x) { setErr((x as Error).message) }
     setBusy(false)
   }
-  const sso = (p: 'google' | 'microsoft') => `/auth/${p}/start?as=student&code=${want}`
+  const sso = (p: 'google' | 'microsoft') => `/auth/${p}/start?as=student&code=${want}${own ? '&own=1' : ''}`
   const g = b.config?.google || demo, ms = b.config?.microsoft || demo
   return (
     <form className="stack" onSubmit={send} noValidate>
@@ -80,12 +82,15 @@ function StudentDoor({ start }: { start: string }) {
       {found && <p className="si-found" role="status"><Icon id="check" size={18} />{found.name}</p>}
       {found && (
         <div className="si-next stack">
+          {found.join === 'cards' && <p className="note">This class signs in with login cards. The code is on yours.</p>}
+          {found.join === 'closed' && <p className="note">Joining is closed for new students. If you have joined before, use your comeback code.</p>}
           {again ? <label className="field">Comeback code<input className="mono big-in" value={back} onChange={(e) => setBack(e.target.value.toUpperCase())} autoComplete="off" spellCheck={false} maxLength={8} /><small>Six letters and numbers. It is on your login card, and your teacher can look it up.</small></label>
             : <label className="field">First name or nickname<input className="big-in" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={22} autoFocus /><small>Your class will see this. Don't use your surname.</small></label>}
           {err && <p className="note warn" role="alert">{err}</p>}
+          <Switch on={own} onChange={setOwn} label="This is my own device" line={own ? 'You stay signed in on it.' : 'Leave this off on a school tablet. It signs you out after class.'} />
           <button className="btn main" disabled={busy || (again ? back.length < 6 : !name.trim())}>{busy ? 'Joining' : 'Join'}</button>
-          <button type="button" className="link" onClick={() => { setAgain(!again); setErr('') }}>{again ? 'New here? Use your first name' : 'Used another device before? Use your comeback code'}</button>
-          {(g || ms) && !again && <div className="si-or"><span>or use your school account</span><div className="row">{g && <Sso p="google" href={sso('google')} demo={demo} to="home" />}{ms && <Sso p="microsoft" href={sso('microsoft')} demo={demo} to="home" />}</div><small>We never keep your email.</small></div>}
+          {found.join === 'open' && <button type="button" className="link" onClick={() => { setAgain(!again); setErr('') }}>{again ? 'New here? Use your first name' : 'Used another device before? Use your comeback code'}</button>}
+          {(g || ms) && (!again || found.join === 'cards') && <div className="si-or"><span>or use your school account</span><div className="row">{g && <Sso p="google" href={sso('google')} demo={demo} to="home" />}{ms && <Sso p="microsoft" href={sso('microsoft')} demo={demo} to="home" />}</div><small>We never keep your email.</small></div>}
         </div>
       )}
       {!found && err && <p className="note warn" role="alert">{err}</p>}
@@ -95,16 +100,17 @@ function StudentDoor({ start }: { start: string }) {
 }
 
 function TeacherDoor() {
-  const c = useBackend((b) => b.config), status = useBackend((b) => b.status), demo = status === 'demo'
+  const c = useBackend((b) => b.config), status = useBackend((b) => b.status), demo = status === 'demo', [remember, setRemember] = useState(false), q = remember ? '?remember=1' : ''
   const look = () => { demoOn.set(true); go('teacher') }
   return (
     <div className="stack">
       <div className="si-sso">
-        {(c?.google || demo) && <Sso p="google" href="/auth/google/start" demo={demo} to="teacher" wide />}
-        {(c?.microsoft || demo) && <Sso p="microsoft" href="/auth/microsoft/start" demo={demo} to="teacher" wide />}
+        {(c?.google || demo) && <Sso p="google" href={`/auth/google/start${q}`} demo={demo} to="teacher" wide />}
+        {(c?.microsoft || demo) && <Sso p="microsoft" href={`/auth/microsoft/start${q}`} demo={demo} to="teacher" wide />}
         {c?.devLogin && <button className="btn" onClick={() => void devTeacher()}>Test sign-in (this computer only)</button>}
         {status === 'online' && c && !c.google && !c.microsoft && !c.devLogin && <p className="note warn">Sign-in has not been set up on this server yet.</p>}
       </div>
+      <Switch on={remember} onChange={setRemember} label="Keep me signed in" line="Only on a device nobody else uses. Otherwise you are signed out at the end of the school day." />
       <button className="btn ghost" onClick={look}>Look around with a sample class</button>
       <ol className="si-steps"><li><b>Sign in</b><span>Use your school account. If your school has given us your name, you go straight in. If not, we check who you are first, usually once.</span></li><li><b>Make a class</b><span>Name it and choose your days. You get a dated plan that misses out the holidays.</span></li><li><b>Hand out the code</b><span>Put the poster on the board, or print a login card for each student.</span></li></ol>
     </div>

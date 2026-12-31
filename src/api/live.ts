@@ -8,17 +8,35 @@ import { api, backend, student } from './client.ts'
 export const liveNow = makeStore<LiveSeen>({ live: null, mine: null })
 export const liveCount = makeStore<LiveCount>({ live: null, here: 0, done: 0, votes: [] })
 
-let line: EventSource | null = null, who = ''
+/** False when this screen should be hearing from the teacher and is not. */
+export const lineUp = makeStore(true)
+
+let shut: (() => void) | null = null, who = ''
+/**
+ * Holds a line open. Some school filters block that, or hold everything back, so if nothing arrives the
+ * same news is fetched every few seconds instead. Returns a function that hangs up.
+ */
+function keepLine<T>(path: string, got: (x: T) => void) {
+  let last = Date.now(), dead = false, any = false, poll: ReturnType<typeof setInterval> | null = null
+  const heard = () => { last = Date.now(); any = true; if (!lineUp.get()) lineUp.set(true) }
+  const line = new EventSource(path)
+  line.onmessage = (e) => { if (dead) return; heard(); if (poll) { clearInterval(poll); poll = null } got(JSON.parse(e.data as string) as T) }
+  const ask = () => { if (document.visibilityState === 'visible') api<T>(`${path}/now`, { timeout: 8000 }).then((x) => { if (!dead) { heard(); got(x) } }, () => { if (!dead && Date.now() - last > 15_000) lineUp.set(false) }) }
+  const lost = () => { if (!poll && !dead) { ask(); poll = setInterval(ask, 5000) } }
+  line.onerror = () => { if (line.readyState !== EventSource.OPEN) setTimeout(() => { if (line.readyState !== EventSource.OPEN) lost() }, 6000) }
+  // Opened but silent: something in between is holding the messages back.
+  const first = setTimeout(() => { if (!any) lost() }, 6000)
+  return () => { dead = true; line.close(); clearTimeout(first); if (poll) clearInterval(poll); lineUp.set(true) }
+}
 /** Keeps a signed-in student's screen listening. */
 export function listenLive() {
   const me = student(backend.get()), id = me?.user?.id ?? ''
   if (id === who) return
   who = id
-  line?.close()
-  line = null
+  shut?.()
+  shut = null
   if (!id) { if (backend.get().status !== 'demo') liveNow.set({ live: null, mine: null }); return }
-  line = new EventSource('/api/live')
-  line.onmessage = (e) => liveNow.set(JSON.parse(e.data) as LiveSeen)
+  shut = keepLine<LiveSeen>('/api/live', (x) => liveNow.set(x))
 }
 export function sendVote(n: number) {
   liveNow.set({ ...liveNow.get(), mine: n })
@@ -31,9 +49,7 @@ export function sendVote(n: number) {
 const pretendClass = (id: string) => backend.get().status === 'demo' || id === 'demo'
 export function watchClass(id: string) {
   if (pretendClass(id)) return () => { /* nothing to close */ }
-  const s = new EventSource(`/api/classes/${id}/live`)
-  s.onmessage = (e) => liveCount.set(JSON.parse(e.data) as LiveCount)
-  return () => s.close()
+  return keepLine<LiveCount>(`/api/classes/${id}/live`, (x) => liveCount.set(x))
 }
 export async function setLive(id: string, live: Live | null, options: number) {
   if (!pretendClass(id)) { await api(`/api/classes/${id}/live`, { method: 'PUT', body: { live } }); return }

@@ -13,7 +13,7 @@ import { SAMPLES } from '../../content/studio.ts'
 import { clientIp } from '../http.ts'
 import { cleanName, nameAllowed, textAllowed } from '../names.ts'
 
-const cfg: Config = { port: 0, publicUrl: 'http://localhost:1', databasePath: ':memory:', staticDir: './nowhere', google: { clientId: 'gid', clientSecret: 's' }, microsoft: null, adminEmails: ['boss@glow.example'], proxies: 0, ipHeader: '', devLogin: true, sessionDays: 1 }
+const cfg: Config = { port: 0, publicUrl: 'http://localhost:1', databasePath: ':memory:', staticDir: './nowhere', google: { clientId: 'gid', clientSecret: 's' }, microsoft: null, adminEmails: ['boss@glow.example'], proxies: 0, ipHeader: '', devLogin: true, sessionDays: 1, mail: null, backupDir: '', offsite: null }
 const db = openDb(':memory:')
 let server: Server, base = ''
 let claims: Record<string, unknown> = {}
@@ -244,7 +244,7 @@ test('visitors are told apart by the header our host sets, never by one they sen
   assert.equal(clientIp(req({ 'x-forwarded-for': '9.9.9.9' }), 0), '10.0.0.1')
 })
 test('a student who keeps coming back stays signed in, and one who does not is signed out', async () => {
-  const t = await approved('stay@school.example'), s = await pupil((await klass(t)).code, 'Aoife')
+  const t = await approved('stay@school.example'), s = (await call('/api/join', { body: { code: (await klass(t)).code, name: 'Aoife', own: true } })).cookie
   const id = createHash('sha256').update(s.split('=')[1]).digest('hex'), left = () => (db.prepare('SELECT expires_at AS e FROM sessions WHERE id = ?').get(id) as { e: number }).e - Date.now()
   assert.equal((await call('/api/me', { as: s })).cookie, '', 'a new sign-in is left alone')
   db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ?').run(Date.now() + 3_600_000, id)

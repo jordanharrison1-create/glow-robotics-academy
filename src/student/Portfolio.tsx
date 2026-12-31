@@ -1,3 +1,4 @@
+import { now } from '../../engine/clock.ts'
 import { findLevel } from '../../content/find.ts'
 import { useMemo, useState } from 'react'
 import { BADGES, FINISHES, gradeName, gradeOf, lookOf, moduleDone, nearly, modulesDone, rankOf, RANKS, ROBOT_PARTS, totalXp } from '../../content/game.ts'
@@ -38,8 +39,8 @@ export function Portfolio() {
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">
           <div className="row"><Shield n={r.level} size={78} /><div className="grow"><h2>{r.name}</h2><small className="mono"><CountUp start={0} to={xp} /> XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
-          <h3>Finish</h3><div className="picks">{FINISHES.map((f) => <button key={f.id} className="swatch" disabled={r.level < f.rank} aria-pressed={p.look.finish === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, finish: f.id, t: Date.now() } })}><i style={{ background: f.hex }} />{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
-          <h3>Add-on</h3><div className="picks">{ROBOT_PARTS.map((f) => <button key={f.id} disabled={r.level < f.rank} aria-pressed={p.look.part === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, part: f.id, t: Date.now() } })}>{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
+          <h3>Finish</h3><div className="picks">{FINISHES.map((f) => <button key={f.id} className="swatch" disabled={r.level < f.rank} aria-pressed={p.look.finish === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, finish: f.id, t: now() } })}><i style={{ background: f.hex }} />{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
+          <h3>Add-on</h3><div className="picks">{ROBOT_PARTS.map((f) => <button key={f.id} disabled={r.level < f.rank} aria-pressed={p.look.part === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, part: f.id, t: now() } })}>{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
         </div>
       </div>
       <section className="sec trophies">

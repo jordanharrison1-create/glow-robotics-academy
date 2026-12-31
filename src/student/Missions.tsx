@@ -1,3 +1,4 @@
+import { Waiting } from '../ui/Asks.tsx'
 import { useEffect, useState } from 'react'
 import { BADGES, dayKey, moduleDone, modulesDone, nearly, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
 import { CHECK, checkCount, endOpen } from '../../content/check.ts'
@@ -36,6 +37,7 @@ export function Missions() {
   const got = BADGES.filter((b) => b.have(p)), quests = questsFor(day), near = nearly(p, 3)
   return (
     <div className="wrap deck">
+      <Waiting />
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
       <a className="status" href="#portfolio">
         <Shield n={r.level} size={84} />

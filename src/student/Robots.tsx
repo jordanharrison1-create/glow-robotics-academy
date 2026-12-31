@@ -1,3 +1,5 @@
+import { now } from '../../engine/clock.ts'
+import { useRevive } from '../ui/lost.ts'
 import { useEffect, useRef, useState } from 'react'
 import { FINISHES, rankOf, totalXp } from '../../content/game.ts'
 import { courseOf } from '../../content/drive.ts'
@@ -25,7 +27,9 @@ function Turntable({ kind, finish }: { kind: RobotKind; finish: string }) {
   want.current = kind
   hue.current = finish
   const [fail, setFail] = useState(false)
+  const { n, watch } = useRevive(() => setFail(true))
   useEffect(() => {
+    if (fail) return
     let dead = false
     const c = document.createElement('canvas')
     c.setAttribute('aria-hidden', 'true')
@@ -33,10 +37,11 @@ function Turntable({ kind, finish }: { kind: RobotKind; finish: string }) {
       if (dead || !box.current) return
       if (!w.webglWorks()) return setFail(true)
       box.current!.append(c)
+      watch(c)
       try { h.current = new m.Hangar(c, levelNow(w.guessLevel) === 'low', !settings.get().motion, hue.current); h.current.show(want.current) } catch { setFail(true) }
     }, () => setFail(true))
     return () => { dead = true; h.current?.dispose(); h.current = null; c.remove() }
-  }, [])
+  }, [n, watch, fail])
   useEffect(() => h.current?.paint(finish), [finish])
   useEffect(() => h.current?.show(kind), [kind])
   return <div className="turntable" ref={box}>{fail && <img src={asset(`art/unit/${kind}.webp`)} alt="" />}</div>
@@ -49,7 +54,7 @@ function Paint({ shown, show }: { shown: string; show: (id: string) => void }) {
   return (
     <div className="paint">
       <p role="status"><b>{f.name}</b>{shut ? ` opens at rank ${f.rank}` : ''}</p>
-      <div role="group" aria-label="Colour for all your robots">{FINISHES.map((x) => <button key={x.id} aria-pressed={x.id === shown} className={cx(rank < x.rank && 'shut')} style={{ background: x.hex }} aria-label={rank < x.rank ? `Try on ${x.name}. Opens at rank ${x.rank}.` : x.name} title={x.name} onClick={() => { show(x.id); if (rank >= x.rank) patchProgress({ look: { ...look, finish: x.id, t: Date.now() } }) }}>{rank < x.rank && <Icon id="lock" size={15} />}</button>)}</div>
+      <div role="group" aria-label="Colour for all your robots">{FINISHES.map((x) => <button key={x.id} aria-pressed={x.id === shown} className={cx(rank < x.rank && 'shut')} style={{ background: x.hex }} aria-label={rank < x.rank ? `Try on ${x.name}. Opens at rank ${x.rank}.` : x.name} title={x.name} onClick={() => { show(x.id); if (rank >= x.rank) patchProgress({ look: { ...look, finish: x.id, t: now() } }) }}>{rank < x.rank && <Icon id="lock" size={15} />}</button>)}</div>
     </div>
   )
 }

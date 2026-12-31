@@ -20,5 +20,11 @@ export const config = {
   /** Local testing only: sign in as a teacher without Google or Microsoft. It refuses to start on a public address. */
   devLogin: env.DEV_LOGIN === '1',
   sessionDays: Number(env.SESSION_DAYS ?? 30),
+  /** Alerts by email, through Brevo (an EU company). Without a key nothing is sent, and requests only show on the Admin page. */
+  mail: env.BREVO_API_KEY && env.MAIL_FROM ? { key: env.BREVO_API_KEY, from: env.MAIL_FROM, to: list(env.MAIL_TO).length ? list(env.MAIL_TO) : list(env.ADMIN_EMAILS) } : null,
+  /** Hourly copies of the database. The second set of settings also sends each one, locked with BACKUP_KEY, to storage somewhere else in the EU. */
+  backupDir: env.BACKUP_DIR ?? '',
+  offsite: env.BACKUP_S3_ENDPOINT && env.BACKUP_S3_BUCKET && env.BACKUP_S3_ID && env.BACKUP_S3_SECRET && env.BACKUP_KEY
+    ? { endpoint: env.BACKUP_S3_ENDPOINT.replace(/\/$/, ''), bucket: env.BACKUP_S3_BUCKET, region: env.BACKUP_S3_REGION ?? 'auto', id: env.BACKUP_S3_ID, secret: env.BACKUP_S3_SECRET, lock: env.BACKUP_KEY } : null,
 }
 export type Config = typeof config

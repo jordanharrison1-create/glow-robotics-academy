@@ -52,6 +52,11 @@ export function openDb(path: string): Db {
     CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, verifier TEXT NOT NULL, provider TEXT NOT NULL, created_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS invites (email TEXT PRIMARY KEY, school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS class_teachers (
+      class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE, PRIMARY KEY (class_id, teacher_id)
+    );
+    CREATE TABLE IF NOT EXISTS activity (at INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS crashes (day TEXT NOT NULL, place TEXT NOT NULL, message TEXT NOT NULL, version TEXT NOT NULL, n INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY (day, place, message));
     CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
   `)
   // Columns added since the first version. Nothing is dropped, so an older database opens as it is.
@@ -59,6 +64,11 @@ export function openDb(path: string): Db {
   add('students', 'family', 'TEXT') // the code a parent or guardian signs in with
   add('students', 'account', 'TEXT') // a school Google or Microsoft account, as a keyed hash only
   add('oauth_states', 'intent', 'TEXT')
+  add('sessions', 'ttl', 'INTEGER') // how long this sign-in may sit unused, in milliseconds. Short on shared devices.
+  add('classes', 'old_codes', 'TEXT') // class codes used before. They only work together with a comeback code, so printed cards stay good.
+  add('students', 'checked', 'TEXT') // what our own runs of their programs earned. See check.ts
+  add('students', 'rev', 'INTEGER NOT NULL DEFAULT 0') // goes up with every change, so a teacher's screen fetches only what is new
+  add('students', 'marks', 'TEXT') // the teacher's marks and comments
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS students_family ON students (family); CREATE UNIQUE INDEX IF NOT EXISTS students_account ON students (class_id, account)')
   db.prepare('INSERT OR IGNORE INTO meta (k, v) VALUES (?, ?)').run('salt', randomBytes(32).toString('hex'))
   return db
@@ -77,6 +87,8 @@ export function purgeExpired(db: Db, now = new Date()) {
   db.prepare('DELETE FROM invites WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)
   // Invoice requests are only needed until they are answered.
   db.prepare('DELETE FROM quotes WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)
+  db.prepare('DELETE FROM activity WHERE at < ?').run(now.getTime() - 2 * 365 * 86_400_000)
+  db.prepare('DELETE FROM crashes WHERE last < ?').run(now.getTime() - 60 * 86_400_000)
   return Number(r.changes)
 }
 export function retainUntil(now = new Date()) {

@@ -1,3 +1,4 @@
+import { now } from '../engine/clock.ts'
 import { useSyncExternalStore } from 'react'
 import { cleanProgress, emptyProgress, type Best, type Progress } from '../engine/progress.ts'
 import { countBlocks } from '../engine/program.ts'
@@ -41,7 +42,7 @@ export const useProgress = <U,>(f: (p: Progress) => U) => progress.use(f)
 // ---------- settings (this device only) ----------
 export type Settings = {
   theme: 'dark' | 'light' | 'auto'; size: number; font: 'default' | 'lexend'; contrast: boolean; motion: boolean; sound: boolean
-  view: '3d' | '2d'; quality: 'auto' | 'high' | 'low'; pair: boolean; relaxed: boolean
+  view: '3d' | '2d'; quality: 'auto' | 'high' | 'mid' | 'low'; pair: boolean; relaxed: boolean
   /** Test Drive: which thumb steers, one stick or two, how quickly it turns, whether the phone buzzes, and music. */
   thumb: 'left' | 'right'; sticks: 'one' | 'two'; quick: number; buzz: boolean; music: boolean
 }
@@ -101,13 +102,13 @@ function active(p: Progress, count?: string, n = 1): Progress {
 const withXp = (p: Progress, key: string, n: number): Progress => ({ ...p, xp: { ...p.xp, [key]: Math.max(n, p.xp[key] ?? 0) } })
 
 export function completeStage(key: string, xp: number, count?: string) {
-  change((p) => active(withXp({ ...p, done: p.done[key] ? p.done : { ...p.done, [key]: { t: Date.now() } } }, key, xp), count))
+  change((p) => active(withXp({ ...p, done: p.done[key] ? p.done : { ...p.done, [key]: { t: now() } } }, key, xp), count))
 }
 export function saveReflection(id: string, key: string, text: string) {
-  change((p) => active(withXp({ ...p, reflect: { ...p.reflect, [id]: { text: text.slice(0, 2000), t: Date.now() } }, done: p.done[key] ? p.done : { ...p.done, [key]: { t: Date.now() } } }, key, XP.reflect), 'reflect'))
+  change((p) => active(withXp({ ...p, reflect: { ...p.reflect, [id]: { text: text.slice(0, 2000), t: now() } }, done: p.done[key] ? p.done : { ...p.done, [key]: { t: now() } } }, key, XP.reflect), 'reflect'))
 }
 export function recordFail(id: string, headline: string, py = '') {
-  change((p) => active({ ...p, last: { ...p.last, [id]: { py: py.slice(0, 4000), t: Date.now() } }, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + 1 }, slips: { ...p.slips, [id]: { ...p.slips[id], [headline]: (p.slips[id]?.[headline] ?? 0) + 1 } } }, 'run'))
+  change((p) => active({ ...p, last: { ...p.last, [id]: { py: py.slice(0, 4000), t: now() } }, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + 1 }, slips: { ...p.slips, [id]: { ...p.slips[id], [headline]: (p.slips[id]?.[headline] ?? 0) + 1 } } }, 'run'))
 }
 export const countRun = () => change((p) => active(p, 'run'))
 
@@ -115,11 +116,11 @@ export function recordPass(id: string, program: Program, py: string, time: numbe
   const key = `l:${id}`
   const blocks = countBlocks(program)
   const old = progress.get().best[id]
-  const best: Best = { py, time, blocks, stars, t: Date.now() }
+  const best: Best = { py, time, blocks, stars, t: now() }
   const better = !old || stars > old.stars || (stars === old.stars && (time < old.time - 0.05 || blocks < old.blocks))
   change((p) => {
     const was = p.done[key]?.stars ?? 0
-    let q: Progress = { ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(was, stars) } }, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + (was ? 0 : 1) } }
+    let q: Progress = { ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? now(), stars: Math.max(was, stars) } }, tries: { ...p.tries, [id]: (p.tries[id] ?? 0) + (was ? 0 : 1) } }
     q = withXp(q, key, base + (stars - 1) * XP.star)
     if (better) q = { ...q, best: { ...q.best, [id]: best } }
     q = active(active(q, 'run'), 'pass')
@@ -135,7 +136,7 @@ export function recordParts(kind: string, stars: number) {
   const key = `parts:${kind}`
   change((p) => {
     const was = p.done[key]?.stars ?? 0
-    return active(withXp({ ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(was, stars) } } }, key, XP.parts + (stars - 1) * 5))
+    return active(withXp({ ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? now(), stars: Math.max(was, stars) } } }, key, XP.parts + (stars - 1) * 5))
   })
 }
 /** A finished Test Drive. Returns the old best time, if there was one. */
@@ -143,7 +144,7 @@ export function recordDrive(kind: string, time: number, stars: number) {
   const key = `drive:${kind}`, old = progress.get().drives[kind]
   change((p) => {
     const was = p.done[key]?.stars ?? 0
-    const q: Progress = { ...p, drives: { ...p.drives, [kind]: Math.min(time, old ?? 9999) }, done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(was, stars) } } }
+    const q: Progress = { ...p, drives: { ...p.drives, [kind]: Math.min(time, old ?? 9999) }, done: { ...p.done, [key]: { t: p.done[key]?.t ?? now(), stars: Math.max(was, stars) } } }
     const r = active(withXp(q, key, XP.drive + (stars - 1) * 5), 'drive')
     return old !== undefined && time < old ? active(r, 'better') : r
   })
@@ -152,14 +153,14 @@ export function recordDrive(kind: string, time: number, stars: number) {
 /** The other things to go for on a course: touching nothing, every cell, a rule of your own. Returns the new ones. */
 export function recordGoals(keys: string[]) {
   const fresh = keys.filter((k) => !progress.get().done[k])
-  if (fresh.length) change((p) => fresh.reduce((q, k) => active(withXp({ ...q, done: { ...q.done, [k]: { t: Date.now() } } }, k, XP.goal), 'drive'), p))
+  if (fresh.length) change((p) => fresh.reduce((q, k) => active(withXp({ ...q, done: { ...q.done, [k]: { t: now() } } }, k, XP.goal), 'drive'), p))
   return fresh
 }
 /** How many of 100 new sites a program got through. */
 export function recordProof(id: string, n: number, stars: number) {
   const old = progress.get().proof[id] ?? 0, key = `ground:${id}`
   change((p) => {
-    const q: Progress = { ...p, proof: { ...p.proof, [id]: Math.max(n, old) }, ...(stars ? { done: { ...p.done, [key]: { t: p.done[key]?.t ?? Date.now(), stars: Math.max(p.done[key]?.stars ?? 0, stars) } } } : {}) }
+    const q: Progress = { ...p, proof: { ...p.proof, [id]: Math.max(n, old) }, ...(stars ? { done: { ...p.done, [key]: { t: p.done[key]?.t ?? now(), stars: Math.max(p.done[key]?.stars ?? 0, stars) } } } : {}) }
     const r = active(stars ? withXp(q, key, stars * XP.proof) : q, 'run')
     return old && n > old ? active(r, 'better') : r
   })
@@ -167,12 +168,12 @@ export function recordProof(id: string, n: number, stars: number) {
 }
 /** Writes one entry in the TY folder. An empty text deletes it, on every device. */
 export const saveNote = (k: string, text: string, a?: string) => change((p) => {
-  const old = p.folder[k], next = { text: text.slice(0, 1500), ...(a ? { a } : {}), t: Date.now() }
+  const old = p.folder[k], next = { text: text.slice(0, 1500), ...(a ? { a } : {}), t: now() }
   if (old ? old.text === next.text && old.a === next.a : !text && !a) return p
   return active({ ...p, folder: { ...p.folder, [k]: next } })
 })
 export const takeHint = (id: string, n: number) => change((p) => ({ ...p, hints: { ...p.hints, [id]: Math.max(n, p.hints[id] ?? 0) } }))
-export const answerQuiz = (id: string, ok: boolean, more: { a?: number; c?: number } = {}) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: Date.now(), ...more } } }))
+export const answerQuiz = (id: string, ok: boolean, more: { a?: number; c?: number } = {}) => change((p) => (p.quiz[id] ? p : { ...p, quiz: { ...p.quiz, [id]: { ok, t: now(), ...more } } }))
 export const saveDaily = (day: string, score: number) =>
   change((p) => (p.daily[day] !== undefined ? p : active(withXp({ ...p, daily: { ...p.daily, [day]: score } }, `daily:${day}`, Math.round(score / 20)), 'daily')))
 export const patchProgress = (f: Partial<Progress>) => change((p) => active({ ...p, ...f }))

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { voteOf, type Live } from '../../content/live.ts'
 import type { Part } from '../../content/lessons.ts'
 import { useBackend } from '../api/client.ts'
-import { liveCount, setLive, watchClass } from '../api/live.ts'
+import { lineUp, liveCount, setLive, watchClass } from '../api/live.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { cx } from '../ui/ui.tsx'
@@ -24,9 +24,11 @@ export function useLive(m: string, k: Part) {
 }
 export type LiveState = ReturnType<typeof useLive>
 export function LiveButtons({ l }: { l: LiveState }) {
+  const up = lineUp.use((x) => x)
   if (!l.id) return null
   return l.on ? (
     <>
+      {!up && <span className="pill warn" role="status">Not connected. Trying again</span>}
       <button className={cx('btn sm', l.on.eyes ? 'main' : '')} aria-pressed={l.on.eyes} onClick={() => l.send({ eyes: !l.on!.eyes })}><Icon id="eye" size={16} />{l.on.eyes ? 'Screens back on' : 'Eyes up'}</button>
       <button className="btn sm live-on" onClick={() => l.send(null)}><i className="live-dot" />{l.c.here} joined. Stop live</button>
     </>

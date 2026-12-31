@@ -12,7 +12,7 @@ export const SESSION_COOKIE = 'glow_sid'
 export const STATE_COOKIE = 'glow_oauth'
 export type Provider = 'google' | 'microsoft'
 export type TeacherWho = { kind: 'teacher'; id: string; name: string; email: string | null; status: 'pending' | 'approved' | 'denied'; admin: boolean; school: string | null; schoolId: string | null }
-export type StudentWho = { kind: 'student'; id: string; name: string; classId: string }
+export type StudentWho = { kind: 'student'; id: string; name: string; classId: string; /** Signed in on a device other people use. */ shared: boolean }
 /** A parent or guardian. One sign-in can hold a code for each of their children. */
 export type FamilyWho = { kind: 'family'; codes: string[] }
 export type Who = TeacherWho | StudentWho | FamilyWho
@@ -22,18 +22,27 @@ export const newId = () => randomUUID()
 const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 
 /** The database keeps only a hash, so a copy of it can't be used to sign in as anyone. */
-export function createSession(db: Db, cfg: Config, kind: Who['kind'], userId: string) {
+export function createSession(db: Db, _cfg: Config, kind: Who['kind'], userId: string, ttl: number) {
   const id = b64url(randomBytes(32))
-  db.prepare('INSERT INTO sessions (id, kind, user_id, expires_at) VALUES (?, ?, ?, ?)').run(hash(id), kind, userId, Date.now() + cfg.sessionDays * 86_400_000)
+  db.prepare('INSERT INTO sessions (id, kind, user_id, expires_at, ttl) VALUES (?, ?, ?, ?, ?)').run(hash(id), kind, userId, Date.now() + ttl, ttl)
   return id
 }
-/** Someone who keeps coming back stays signed in. Returns the cookie's value when it has been given more time. */
+/** A shared tablet forgets a student after this long unused: longer than a double class, shorter than a lunch and a class. */
+export const SHARED_TTL = 100 * 60_000
+/** A teacher on a classroom computer: one school day, unless they ask to be remembered. */
+export const DAY_TTL = 10 * 3_600_000
+/** Someone who keeps coming back stays signed in. Returns the cookie's value, and how long it lasts, when it has been given more time. */
 export function extendSession(db: Db, cfg: Config, req: IncomingMessage) {
-  const sid = cookies(req)[SESSION_COOKIE], full = cfg.sessionDays * 86_400_000
+  const sid = cookies(req)[SESSION_COOKIE]
   if (!sid) return null
+  const s = db.prepare('SELECT ttl, kind FROM sessions WHERE id = ?').get(hash(sid)) as { ttl: number | null; kind: string } | undefined
+  if (!s || s.ttl === DAY_TTL) return null // a school day is a school day, however busy
+  const full = s.ttl ?? cfg.sessionDays * 86_400_000
   const r = db.prepare('UPDATE sessions SET expires_at = ? WHERE id = ? AND expires_at > ? AND expires_at < ?').run(Date.now() + full, hash(sid), Date.now(), Date.now() + full * 0.8)
-  return Number(r.changes) ? sid : null
+  return Number(r.changes) ? { sid, ttl: full } : null
 }
+/** Signs someone out on every device. */
+export const endAllSessions = (db: Db, kind: Who['kind'], userId: string) => db.prepare('DELETE FROM sessions WHERE kind = ? AND user_id = ?').run(kind, userId)
 export function endSession(db: Db, req: IncomingMessage) {
   const sid = cookies(req)[SESSION_COOKIE]
   if (sid) db.prepare('DELETE FROM sessions WHERE id = ?').run(hash(sid))
@@ -41,7 +50,7 @@ export function endSession(db: Db, req: IncomingMessage) {
 export function whoami(db: Db, cfg: Config, req: IncomingMessage): Who | null {
   const sid = cookies(req)[SESSION_COOKIE]
   if (!sid) return null
-  const s = db.prepare('SELECT kind, user_id, expires_at FROM sessions WHERE id = ?').get(hash(sid)) as { kind: string; user_id: string; expires_at: number } | undefined
+  const s = db.prepare('SELECT kind, user_id, expires_at, ttl FROM sessions WHERE id = ?').get(hash(sid)) as { kind: string; user_id: string; expires_at: number; ttl: number | null } | undefined
   if (!s || s.expires_at < Date.now()) return null
   if (s.kind === 'family') return { kind: 'family', codes: s.user_id.split(',') }
   if (s.kind === 'teacher') {
@@ -51,7 +60,7 @@ export function whoami(db: Db, cfg: Config, req: IncomingMessage): Who | null {
     return { kind: 'teacher', id: t.id!, name: t.name!, email: t.email, status: admin ? 'approved' : (t.status as TeacherWho['status']), admin, school: t.school ?? t.asked_school, schoolId: t.school_id }
   }
   const st = db.prepare('SELECT id, name, class_id FROM students WHERE id = ?').get(s.user_id) as { id: string; name: string; class_id: string } | undefined
-  return st ? { kind: 'student', id: st.id, name: st.name, classId: st.class_id } : null
+  return st ? { kind: 'student', id: st.id, name: st.name, classId: st.class_id, shared: s.ttl === SHARED_TTL } : null
 }
 export function requireTeacher(who: Who | null): TeacherWho {
   if (who?.kind !== 'teacher') throw new HttpError(401, 'Teacher sign-in needed')
@@ -83,7 +92,7 @@ function provider(cfg: Config, p: Provider) {
   throw new HttpError(404, 'That sign-in is not set up yet')
 }
 /** Who is signing in. A student also says which class, by its code. */
-export type Intent = { as: 'teacher' } | { as: 'student'; code: string }
+export type Intent = { as: 'teacher'; remember?: boolean } | { as: 'student'; code: string; own?: boolean }
 export function startSignIn(db: Db, cfg: Config, p: Provider, intent: Intent = { as: 'teacher' }) {
   const pc = provider(cfg, p)
   const state = b64url(randomBytes(24)), verifier = b64url(randomBytes(32))
@@ -97,7 +106,7 @@ export function startSignIn(db: Db, cfg: Config, p: Provider, intent: Intent = {
 type Claims = { sub?: string; oid?: string; tid?: string; aud?: string; exp?: number; email?: string; preferred_username?: string; email_verified?: boolean; name?: string; given_name?: string; family_name?: string; hd?: string }
 /** Microsoft puts every personal account (Hotmail, Outlook.com) under this one tenant. */
 const PERSONAL = '9188040d-6c67-4c5b-b112-36a304b66dad'
-export type SignedIn = { as: 'teacher'; id: string } | { as: 'student'; code: string; account: string; first: string; initial: string }
+export type SignedIn = { as: 'teacher'; id: string; remember: boolean } | { as: 'student'; own: boolean; code: string; account: string; first: string; initial: string }
 /** The token comes straight from the provider over TLS, using our secret, so its signature needs no second check. */
 function decode(t: string): Claims {
   try { return JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString('utf8')) as Claims } catch { throw new HttpError(502, 'Sign-in failed. Please try again.') }
@@ -120,11 +129,11 @@ export async function finishSignIn(db: Db, cfg: Config, p: Provider, code: strin
   if (intent.as === 'student') {
     // School accounts only, so a young person's own account is never linked to a class. The email is not kept, or even passed on.
     if (p === 'google' ? !c.hd : !c.tid || c.tid === PERSONAL) throw new HttpError(403, 'Use your school account, or type your first name instead.')
-    return { as: 'student', code: intent.code, account: createHmac('sha256', salt(db)).update(`${p}:${sub}`).digest('hex'), first: c.given_name ?? c.name ?? '', initial: c.family_name?.[0] ?? '' }
+    return { as: 'student', own: intent.own === true, code: intent.code, account: createHmac('sha256', salt(db)).update(`${p}:${sub}`).digest('hex'), first: c.given_name ?? c.name ?? '', initial: c.family_name?.[0] ?? '' }
   }
   // Microsoft lets an organisation write any address into "email", so only the sign-in name is trusted there.
   const email = ((p === 'microsoft' ? c.preferred_username : c.email) ?? '').toLowerCase() || null
-  return { as: 'teacher', id: upsertTeacher(db, p, sub, email, c.name || email || 'Teacher') }
+  return { as: 'teacher', remember: intent.as === 'teacher' && intent.remember === true, id: upsertTeacher(db, p, sub, email, c.name || email || 'Teacher') }
 }
 export function upsertTeacher(db: Db, p: string, sub: string, email: string | null, name: string) {
   const old = db.prepare('SELECT id FROM teachers WHERE provider = ? AND sub = ?').get(p, sub) as { id: string } | undefined

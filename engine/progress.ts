@@ -110,3 +110,12 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     folder: join(a.folder, b.folder, newer),
   }
 }
+
+/** Nothing can have been written in the future. A device whose clock is ahead would otherwise win every argument. */
+export function capTimes(p: Progress, max: number): Progress {
+  const cap = <T extends { t: number }>(m: Record<string, T>) => (Object.values(m).some((x) => x.t > max) ? Object.fromEntries(Object.entries(m).map(([k, x]) => [k, x.t > max ? { ...x, t: max } : x])) : m)
+  return { ...p, done: cap(p.done), reflect: cap(p.reflect), best: cap(p.best), quiz: cap(p.quiz), last: cap(p.last), folder: cap(p.folder), plan: p.plan && p.plan.t > max ? { ...p.plan, t: max } : p.plan, look: p.look.t > max ? { ...p.look, t: max } : p.look }
+}
+/** How much is in here, for asking whose it is without showing any of it. */
+export const amount = (p: Progress) => ({ steps: Object.keys(p.done).length, writing: Object.values(p.reflect).filter((x) => x.text).length + Object.values(p.folder).filter((x) => x.text).length + (p.plan?.need ? 1 : 0) })
+export const isBlank = (p: Progress) => { const a = amount(p); return !a.steps && !a.writing && !Object.keys(p.best).length && !Object.keys(p.tries).length && !Object.keys(p.xp).length && !p.passport.length && !Object.keys(p.quiz).length }

@@ -81,5 +81,7 @@ export function liveRooms(classWork: (classId: string) => Progress[], store: Liv
     if (student) r.votes.delete(student)
     else { clearTimeout(r.eyes); clearTimeout(r.end); for (const t of [...r.teachers]) t.end(); r.live = null }
   }
-  return { set, open, vote, close, tally }
+  /** The same news in one short answer, for schools whose filter won't hold a line open. */
+  const look = (id: string, student: string | null) => { const r = room(id), x = student ? seen(r, student) : count(id, r); tidy(id, r); return x }
+  return { set, open, vote, close, tally, look }
 }

@@ -1,3 +1,4 @@
+import { now } from '../../engine/clock.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { PROJECT_BLOCKS, PROJECT_SITES } from '../../content/projects.ts'
 import { robotInfo } from '../../content/robots.ts'
@@ -26,7 +27,7 @@ export function PlanForm({ onDone }: { onDone: () => void }) {
   const [f, setF] = useState<Plan>(saved ?? blank)
   const set = (p: Partial<Plan>) => setF({ ...f, ...p })
   const ok = f.user.trim().length > 7 && f.need.trim().length > 7 && f.test.trim().length > 7
-  useEffect(() => { const t = setTimeout(() => f !== saved && (f.user || f.need || f.team) && patchProgress({ plan: { ...f, t: Date.now() } }), 900); return () => clearTimeout(t) }, [f]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(() => f !== saved && (f.user || f.need || f.team) && patchProgress({ plan: { ...f, t: now() } }), 900); return () => clearTimeout(t) }, [f]) // eslint-disable-line react-hooks/exhaustive-deps
   const s = PROJECT_SITES[f.site] ?? PROJECT_SITES[blank.site]
   return (
     <div className="flood c-amber plan"><div className="wrap stack">
@@ -46,7 +47,7 @@ export function PlanForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className="field" role="group" aria-labelledby="which-robot"><span id="which-robot">Which robot suits the job?</span><div className="bots">{Object.entries(PROJECT_SITES).map(([k, x]) => <button key={k} type="button" aria-pressed={f.site === k} onClick={() => set({ site: k, zone: x.zones[0] })}><img src={asset(`art/unit/${x.robot}.webp`)} alt="" loading="lazy" /><b>{robotInfo(x.robot).name}</b><small>{x.label}</small></button>)}</div></div>
       {s.zones.length > 1 && <div className="field">Where should it finish?<div className="picks">{s.zones.map((z) => <button key={z} type="button" aria-pressed={f.zone === z} onClick={() => set({ zone: z })}>{z[0].toUpperCase() + z.slice(1)}</button>)}</div></div>}
-      <button className="btn main" disabled={!ok} onClick={() => { patchProgress({ plan: { ...f, t: Date.now() } }); onDone() }}>{ok ? 'Build and test it' : 'Fill in who, the need and the test first'}</button>
+      <button className="btn main" disabled={!ok} onClick={() => { patchProgress({ plan: { ...f, t: now() } }); onDone() }}>{ok ? 'Build and test it' : 'Fill in who, the need and the test first'}</button>
     </div></div>
   )
 }
@@ -61,7 +62,7 @@ export function OpenRun({ onDone }: { onDone: () => void }) {
     blocks: PROJECT_BLOCKS(s), checks: [s.check(zone)], maxTime: 120,
     stars: [{ k: 'nobump' }, s.robot === 'arm' ? { k: 'maxBlocks', n: 12 } : { k: 'uses', what: 'sensor:distance' }], hints: ['Read your own test. What has to be true at the end?', s.robot === 'arm' ? 'Do it once with exact numbers first. Then see which numbers you could work out instead.' : 'Get the robot there with plain moves first. Then replace one distance with a sensor.', s.hint], model: '', wrong: ['', '', ''],
   }), [plan?.site, plan?.team, plan?.need, zone]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <Lab level={level} quiet startWith={plan?.py ?? ''} onPass={(_, py) => plan && patchProgress({ plan: { ...plan, py, t: Date.now() } })} onNext={onDone} nextLabel="Save it" />
+  return <Lab level={level} quiet startWith={plan?.py ?? ''} onPass={(_, py) => plan && patchProgress({ plan: { ...plan, py, t: now() } })} onNext={onDone} nextLabel="Save it" />
 }
 
 export function PlanCard({ plan, name }: { plan: Plan; name?: string }) {

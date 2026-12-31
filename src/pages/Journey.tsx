@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { onLost } from '../ui/lost.ts'
 import { MODULES } from '../../content/modules.ts'
 import type { Journey as World } from '../three/journey.ts'
 import { levelNow, settings } from '../store.ts'
@@ -59,6 +60,7 @@ function Film({ onFail }: { onFail: () => void }) {
       const level = levelNow(w.guessLevel)
       const canvas = document.createElement('canvas')
       canvas.setAttribute('aria-hidden', 'true')
+      onLost(canvas, () => !dead && onFail())
       try { world = new j.Journey(canvas, level) } catch { return onFail() }
       world.onSlow = () => !dead && onFail()
       v.prepend(canvas)

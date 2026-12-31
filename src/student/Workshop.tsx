@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRevive } from '../ui/lost.ts'
 import { baseOf, hunt, PARTS, ROUNDS, starsFor } from '../../content/parts.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import type { RobotKind } from '../../engine/types.ts'
@@ -28,7 +29,9 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
   const names = useMemo(() => Object.entries(all).sort((a, b) => a[1].name.localeCompare(b[1].name)), [all])
 
   // ---- the picture ----
+  const { n: again, watch } = useRevive(() => setFlat(true))
   useEffect(() => {
+    if (flat) return
     let dead = false
     const c = document.createElement('canvas')
     c.setAttribute('aria-hidden', 'true')
@@ -36,6 +39,7 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
       if (dead || !box.current) return
       if (!w.webglWorks()) return setFlat(true)
       box.current!.append(c)
+      watch(c)
       try {
         const e = (eng.current = new m.Inspect(c, levelNow(w.guessLevel) === 'low', !motion))
         e.apart = now.current.apart; e.drawing = now.current.mode === 'drawing' ? 1 : 0
@@ -47,7 +51,7 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
       } catch { setFlat(true) }
     }, () => !dead && setFlat(true))
     return () => { dead = true; eng.current?.dispose(); eng.current = null; c.remove(); setReady(false) }
-  }, [motion])
+  }, [motion, again, watch, flat])
   useEffect(() => { setSel(null); setGame(null); eng.current?.show(kind) }, [kind])
   useEffect(() => { if (eng.current) { eng.current.apart = apart; eng.current.wake() } }, [apart])
   useEffect(() => { if (eng.current) { eng.current.drawing = mode === 'drawing' ? 1 : 0; eng.current.wake() } }, [mode])

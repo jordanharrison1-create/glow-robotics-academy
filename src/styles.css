@@ -1067,3 +1067,9 @@ main:has(.signin) ~ .foot .by { display: none }
 .status .medal { margin: -12px -4px } .lv .medal { margin: -4px -4px -4px 0 } .toast .medal { margin: -14px 0 -14px -8px }
 .ru-txt .medal { margin: 0 0 -6px -14px } [data-motion='on'] .ru-txt .medal { animation: shield-in 1s .9s cubic-bezier(.2, .9, .3, 1.2) backwards } @keyframes shield-in { from { opacity: 0; transform: perspective(600px) rotateY(-200deg) scale(.4) } }
 .big-text .nr-row, .big-text .near button { grid-template-columns: 1fr }
+
+/* Whose work is this? Covers the page so nothing of the last student's shows */
+.ask-cover { position: fixed; inset: 0; z-index: 120; background: #14171b; color: #fff; display: grid; place-content: center; padding: 24px; overflow: auto; outline: 0 }
+.ask-cover .stack { max-width: 34rem; gap: 18px } .ask-cover h1 { font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1.02 } .ask-cover p { color: #d6dadd; font-size: 1.1rem }
+.held-note p + p { margin-top: 8px } .checked { color: var(--good, #1c7c54) } .warn-t { color: #ffb4a4 }
+ul.plain { list-style: none; padding: 0; display: grid; gap: 10px }

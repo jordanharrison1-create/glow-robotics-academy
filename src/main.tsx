@@ -1,6 +1,7 @@
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { oops, watchCrashes } from './api/oops.ts'
 import { startBackend } from './api/sync.ts'
 import { startMotion, watchTextSize } from './ui/motion.ts'
 import './styles.css'
@@ -9,11 +10,13 @@ import './styles.css'
 class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
   state = { bad: false }
   static getDerivedStateFromError() { return { bad: true } }
+  componentDidCatch(e: unknown) { oops(e) }
   render() {
     return this.state.bad ? <main className="wrap narrow intro" style={{ minHeight: '80dvh' }}><h1>That screen stopped working</h1><p>Your work is saved. Reload to carry on.</p><button className="btn main" onClick={() => location.reload()}>Reload</button></main> : this.props.children
   }
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>)
+watchCrashes()
 startMotion()
 watchTextSize()
 void startBackend()

@@ -1,4 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { promisify } from 'node:util'
+import { gunzip, gzip } from 'node:zlib'
+
+const unzip = promisify(gunzip)
 
 export class HttpError extends Error {
   status: number
@@ -8,8 +12,17 @@ export class HttpError extends Error {
   }
 }
 export function json(res: ServerResponse, status: number, body: unknown, headers: Record<string, string | string[]> = {}) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers })
-  res.end(JSON.stringify(body))
+  const text = JSON.stringify(body), h = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }
+  // A class's work packs down to about a tenth, which matters when thirty screens share one connection.
+  if (text.length > 1400 && String(res.req?.headers['accept-encoding'] ?? '').includes('gzip')) {
+    return void gzip(text, { level: 5 }, (e, z) => {
+      if (res.destroyed) return
+      res.writeHead(status, e ? h : { ...h, 'content-encoding': 'gzip', vary: 'accept-encoding' })
+      res.end(e ? text : z)
+    })
+  }
+  res.writeHead(status, h)
+  res.end(text)
 }
 export function redirect(res: ServerResponse, to: string, headers: Record<string, string | string[]> = {}) {
   res.writeHead(302, { location: to, 'cache-control': 'no-store', ...headers })
@@ -25,8 +38,9 @@ export async function readJson(req: IncomingMessage, limit = 20_000): Promise<Re
     if (size > limit) throw new HttpError(413, 'That is too large to save')
     chunks.push(c as Buffer)
   }
-  let v: unknown
-  try { v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') } catch { throw new HttpError(400, 'Bad JSON') }
+  let v: unknown, raw = Buffer.concat(chunks)
+  if (req.headers['content-encoding'] === 'gzip') raw = await unzip(raw, { maxOutputLength: limit }).catch((e: { code?: string }) => { throw new HttpError(e.code === 'ERR_BUFFER_TOO_LARGE' ? 413 : 400, e.code === 'ERR_BUFFER_TOO_LARGE' ? 'That is too large to save' : 'Bad data') })
+  try { v = JSON.parse(raw.toString('utf8') || '{}') } catch { throw new HttpError(400, 'Bad JSON') }
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'Bad JSON')
   return v as Record<string, unknown>
 }
@@ -38,8 +52,9 @@ export function cookies(req: IncomingMessage): Record<string, string> {
   }
   return out
 }
-export const setCookie = (name: string, value: string, o: { maxAge: number; secure: boolean }) =>
-  `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${o.maxAge}${o.secure ? '; Secure' : ''}`
+/** Without a maxAge the cookie goes when the browser is closed, which is what a shared tablet needs. */
+export const setCookie = (name: string, value: string, o: { maxAge?: number; secure: boolean }) =>
+  `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax${o.maxAge === undefined ? '' : `; Max-Age=${o.maxAge}`}${o.secure ? '; Secure' : ''}`
 
 /** A small rate limiter. Enough for one server. */
 export function limiter(max: number, windowMs: number) {

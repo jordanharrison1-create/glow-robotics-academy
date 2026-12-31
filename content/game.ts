@@ -1,3 +1,4 @@
+import { now } from '../engine/clock.ts'
 import { hashText } from '../engine/maths.ts'
 import type { Progress } from '../engine/progress.ts'
 import { MODULES, stageKey } from './modules.ts'
@@ -17,7 +18,7 @@ export function rankOf(xp: number) {
   return { level: i + 1, name: RANKS[i], from, to, part: to ? (xp - from) / (to - from) : 1 }
 }
 
-export const dayKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(d)
+export const dayKey = (d = new Date(now())) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(d)
 const addDays = (k: string, n: number) => {
   const d = new Date(`${k}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)

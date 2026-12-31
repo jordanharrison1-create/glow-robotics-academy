@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRevive } from '../ui/lost.ts'
 import { FINISHES } from '../../content/game.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import { brainCode, brainPython, cleanBrain, DOES, FEELS, FIELD, FOES, Match, MAX_LINES, Mind, PLAYERS, playOut, readCode, REST, STARTER, TICK, TOOLS, type ArenaAct, type ArenaSense, type Brain, type Game, type Player, type Push } from '../../engine/arena.ts'
@@ -101,6 +102,7 @@ function Play({ game, sent }: { game: Game; sent: string }) {
 
   // ---------- drawing and running ----------
   const [flat, setFlat] = useState(() => settings.get().view === '2d'), [level, setLevel] = useState<'low' | 'mid' | 'high' | null>(null), quality = settings.use((s) => s.quality), motion = settings.use((s) => s.motion)
+  const gl = useRevive(() => setFlat(true)), { watch } = gl
   useEffect(() => {
     let gone = false, raf = 0, hall: Hall | null = null, plan: ((m: Match) => void) | null = null, ro: ResizeObserver | null = null
     const el = canvas.current!
@@ -149,6 +151,7 @@ function Play({ game, sent }: { game: Game; sent: string }) {
       if (gone) return
       if (!w.webglWorks()) return setFlat(true)
       try {
+        watch(el, () => { controls.clear(); if (now.current.phase === 'drive') setPhase('paused') })
         const h = (hall = new a.Arena(el, game, [kept.kind, foe.kind], level ?? levelNow(w.guessLevel), !motion, finish))
         h.onSlow = (l) => { if (settings.get().quality === 'auto') { ls.set('glow-quality', l); setLevel(l) } }
         h.onStep = (who, heavy) => { if (now.current.phase === 'drive') footfall(heavy, who ? 0.5 : 1) }
@@ -161,7 +164,7 @@ function Play({ game, sent }: { game: Game; sent: string }) {
       } catch { setFlat(true) }
     }).catch(() => setFlat(true))
     return () => { gone = true; cancelAnimationFrame(raf); ro?.disconnect(); hall?.dispose(); motor(0); beat(0) }
-  }, [game, kept.kind, foe.kind, flat, level, quality, motion, finish, controls, moment])
+  }, [game, kept.kind, foe.kind, flat, level, quality, motion, finish, controls, moment, gl.n, watch])
 
   useEffect(() => controls.attach(), [controls])
   useEffect(() => { const t = setInterval(() => setUsed(controls.used), 400); return () => { clearInterval(t); clearTimeout(timer.current) } }, [controls])
@@ -183,7 +186,7 @@ function Play({ game, sent }: { game: Game; sent: string }) {
 
   return (
     <div className={cx('drive', 'arena', `ph-${phase}`, touch && 'touch', `by-${kept.by}`)} ref={root}>
-      <div className="arena-stage"><canvas key={flat ? 'plan' : `${kept.kind}${foe.kind}${level ?? ''}${quality}${motion}${finish}`} ref={canvas} role="img" aria-label={`${G.name}. ${robot(kept.kind).name} against ${foe.name}.`} /></div>
+      <div className="arena-stage"><canvas key={flat ? 'plan' : `${kept.kind}${foe.kind}${level ?? ''}${quality}${motion}${finish}${gl.n}`} ref={canvas} role="img" aria-label={`${G.name}. ${robot(kept.kind).name} against ${foe.name}.`} />{gl.away && <div className="stage-wait" role="status"><span className="spin" />The 3D view stopped. Starting it again.</div>}</div>
       <div className="drive-hud" ref={hud} aria-hidden={phase !== 'drive'}>
         <div className="h-score mono"><b data-k="me">0</b><span data-k="time">1:30</span><b data-k="them">0</b><small>{kept.by === 'brain' ? 'Your brain' : 'You'}</small><small>{foe.name}</small></div>
         {kept.by === 'hand' && <div className="h-speed"><span className="cells-bar"><i /></span><small>Battery</small></div>}

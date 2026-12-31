@@ -1,3 +1,4 @@
+import { now } from '../../engine/clock.ts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { answered, dim, DIMS, evidence, fullWeeks, GOAL_IDEAS, goals, HOW, moments, NEED_ANSWERS, NEED_MOMENTS, parts, partsDone, practice, QUESTIONS, suggested, wrote, type DimId, type Evidence, type Goal } from '../../content/folder.ts'
 import { packSnap, snapOf, type Show } from '../../content/family.ts'
@@ -70,7 +71,7 @@ function Timeline({ all }: { all: Evidence[] }) {
 // ---------- goals ----------
 function Goals() {
   const list = goals(useProgress((p) => p)), [d, setD] = useState<DimId>('growth'), [t, setT] = useState('')
-  const add = () => { if (t.trim().length < 5) return; saveNote(`goal:${Date.now()}`, t.trim(), d); setT('') }
+  const add = () => { if (t.trim().length < 5) return; saveNote(`goal:${now()}`, t.trim(), d); setT('') }
   return (
     <Page title="Goals" kick="01 / 02" lead="A good goal is small enough to finish and hard enough to matter. Set one now, then come back in a few weeks and say honestly how it went.">
       <form className="card goal-new" onSubmit={(e) => { e.preventDefault(); add() }}>
@@ -183,7 +184,7 @@ function Practice() {
 function Log() {
   const rows = practice(useProgress((p) => p)), days = useProgress((p) => p.days), weeks = fullWeeks(rows), [d, setD] = useState(dayKey()), [m, setM] = useState(45), [what, setWhat] = useState('')
   const total = rows.reduce((a, r) => a + r.mins, 0), today = dayKey()
-  const add = () => { if (what.trim().length < 3 || d > today) return; saveNote(`log:${d}.${Date.now() % 1e7}`, what.trim(), String(m)); setWhat('') }
+  const add = () => { if (what.trim().length < 3 || d > today) return; saveNote(`log:${d}.${now() % 1e7}`, what.trim(), String(m)); setWhat('') }
   return (
     <Page title="Skill log" kick="Practice, week by week" lead="Write down practice when you do it. Memory is generous in May.">
       <div className="facts log-facts">{[[String(weeks), 'weeks with an hour or more'], [`${Math.floor(total / 60)} h ${total % 60} min`, 'in total'], [String(days.length), 'days you used the Academy']].map(([a, b]) => <div key={b}><b>{a}</b><span>{b}</span></div>)}</div>

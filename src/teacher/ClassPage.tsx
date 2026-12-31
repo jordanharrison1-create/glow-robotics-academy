@@ -5,7 +5,7 @@ import { CHECK, checkKey, growth } from '../../content/check.ts'
 import { MODULES, stageKey, STAGE_NAME } from '../../content/modules.ts'
 import { modulesDone, rankOf } from '../../content/game.ts'
 import { useBackend } from '../api/client.ts'
-import { exportUrl, newFamilyCode, nudgeStudent, removeStudent, renameStudent, setActiveClass } from '../api/sync.ts'
+import { exportUrl, newCard, newFamilyCode, nudgeStudent, removeStudent, renameStudent, setActiveClass } from '../api/sync.ts'
 import { go } from '../nav.ts'
 import { toast } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
@@ -132,8 +132,8 @@ export function StudentPage({ id }: { id: string }) {
           <div className="card"><h2>Reflections</h2>{MODULES.filter((m) => s.p.reflect[m.id]).map((m) => <div key={m.id}><h3>{m.title}</h3><p style={{ whiteSpace: 'pre-wrap' }}>{s.p.reflect[m.id].text}</p></div>)}{!Object.keys(s.p.reflect).length && <p className="mute">None yet.</p>}</div>
           {s.p.plan && <div className="card"><h2>Project</h2><p><b>For:</b> {s.p.plan.user}</p><p><b>Need:</b> {s.p.plan.need}</p><p><b>Test:</b> {s.p.plan.test}</p></div>}
           <div className="card"><h2>Signing in</h2>
-            <dl className="codes"><div><dt>Comeback code</dt><dd><b className="mono">{s.comeback}</b><small>For {s.name}, on a new device.{s.account && ' They also use their school account.'}</small></dd></div>{cls.settings.families && s.family && <div><dt>Family code</dt><dd><b className="mono">{s.family}</b><small>For a parent or guardian.{!demo && <> <button className="link" onClick={() => void newFamilyCode(cls.id, s.id).then(() => { toast('New family code', 'The old one has stopped working'); reload() }, (e: Error) => toast('Not changed', e.message))}>Change it</button></>}</small></dd></div>}</dl>
-            <div className="row">{demo ? <p className="mute">Export and delete work with a real class.</p> : <><a className="btn sm" href={exportUrl(cls.id, s.id)}>Download all data</a><button className="btn sm warn" onClick={() => setAsk('delete')}>Delete student</button></>}</div></div>
+            <dl className="codes"><div><dt>Comeback code</dt><dd><b className="mono">{s.comeback}</b><small>For {s.name}, on a new device.{s.account && ' They also use their school account.'}{!demo && <> <button className="link" onClick={() => void newCard(cls.id, s.id).then((r) => { toast(`New code: ${r.comeback}`, `Everyone signed in as ${s.name} is out. The work stays`); reload() }, (e: Error) => toast('Not changed', e.message))}>Someone else got in? Change it</button></>}</small></dd></div>{cls.settings.families && s.family && <div><dt>Family code</dt><dd><b className="mono">{s.family}</b><small>For a parent or guardian.{!demo && <> <button className="link" onClick={() => void newFamilyCode(cls.id, s.id).then(() => { toast('New family code', 'The old one has stopped working'); reload() }, (e: Error) => toast('Not changed', e.message))}>Change it</button></>}</small></dd></div>}</dl>
+            <div className="row">{demo ? <p className="mute">Copies and deleting work with a real class.</p> : <><a className="btn sm" href={exportUrl(cls.id, s.id)}>Download all data</a><button className="btn sm warn" onClick={() => setAsk('delete')}>Delete student</button></>}</div></div>
         </div>
       </div>
       {ask && <Ask kind={ask} s={s} demo={demo} onClose={(ch) => { setAsk(null); if (ch) reload() }} classId={cls.id} />}
@@ -144,7 +144,7 @@ function Results({ s }: { s: Pupil }) {
   const [open, setOpen] = useState<string | null>(null)
   const rows = Object.entries(s.p.tries).filter(([id]) => findLevel(id)).sort((a, b) => findLevel(a[0])!.module - findLevel(b[0])!.module)
   if (!rows.length) return <p className="mute">No runs yet.</p>
-  return <>{open && <CodeSheet s={s} id={open} onClose={() => setOpen(null)} />}<div className="scroll"><table><thead><tr><th>Challenge</th><th>Stars</th><th className="num">Tries</th><th className="num">Hints</th></tr></thead><tbody>{rows.map(([id, n]) => <tr key={id}><td>{s.p.best[id] || s.p.last[id] ? <button className="link" onClick={() => setOpen(id)}>{findLevel(id)!.title}</button> : findLevel(id)!.title}</td><td>{s.p.done[`l:${id}`] ? <Stars n={s.p.done[`l:${id}`].stars ?? 1} size={15} /> : <span className="mute">Not yet</span>}</td><td className="num mono">{n}</td><td className="num mono">{s.p.hints[id] ?? 0}</td></tr>)}</tbody></table></div></>
+  return <>{open && <CodeSheet s={s} id={open} onClose={() => setOpen(null)} />}<p className="mute">A tick means we ran the saved program again and it earned those stars.</p><div className="scroll"><table><thead><tr><th>Challenge</th><th>Stars</th><th>Checked</th><th className="num">Tries</th><th className="num">Hints</th></tr></thead><tbody>{rows.map(([id, n]) => <tr key={id}><td>{s.p.best[id] || s.p.last[id] ? <button className="link" onClick={() => setOpen(id)}>{findLevel(id)!.title}</button> : findLevel(id)!.title}</td><td>{s.p.done[`l:${id}`] ? <Stars n={s.p.done[`l:${id}`].stars ?? 1} size={15} /> : <span className="mute">Not yet</span>}</td><td>{s.checked?.[id] ? <span className="checked"><Icon id="check" size={15} /><span className="sr">Checked</span></span> : s.checked?.[id] === 0 ? <small>Did not work when we ran it</small> : <span className="mute">{s.p.done[`l:${id}`] ? 'Waiting' : ''}</span>}</td><td className="num mono">{n}</td><td className="num mono">{s.p.hints[id] ?? 0}</td></tr>)}</tbody></table></div></>
 }
 function Ask({ kind, s, classId, demo, onClose }: { kind: 'delete' | 'rename' | 'nudge'; s: Pupil; classId: string; demo: boolean; onClose: (changed: boolean) => void }) {
   const [v, setV] = useState(kind === 'rename' ? s.name : ''), [err, setErr] = useState('')

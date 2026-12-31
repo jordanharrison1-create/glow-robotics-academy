@@ -4,6 +4,7 @@ import { RANGE, type Sim } from '../../engine/sim.ts'
 import type { RobotKind } from '../../engine/types.ts'
 import { ls, setSettings, settings, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
+import { useRevive } from '../ui/lost.ts'
 import type { Cell, Gate } from '../../engine/drive.ts'
 import type { Gap } from '../../engine/judge.ts'
 import type { CameraMode, Level, World } from '../three/world.ts'
@@ -30,6 +31,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   const finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#d8382c'
   const [fail, setFail] = useState(false)
   const [ready, setReady] = useState(false)
+  const gl = useRevive(() => setFail(true)), { watch } = gl
   const [mode, setMode] = useState<CameraMode | 'auto'>(camera)
   const flat = st.view === '2d' || fail
   const site = run.site
@@ -61,6 +63,7 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       const b = box.current!
       const canvas = document.createElement('canvas')
       canvas.setAttribute('aria-hidden', 'true')
+      watch(canvas)
       const w = new m.World(canvas, site, level, { finish, part: look.part })
       if (world.current) w.view = world.current.view
       b.querySelectorAll('canvas').forEach((c) => c.remove())
@@ -108,13 +111,13 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       box.current?.querySelectorAll('canvas').forEach((c) => c.remove())
       setReady(false)
     }
-  }, [site, flat, finish, look.part, st.quality])
+  }, [site, flat, finish, look.part, st.quality, gl.n, watch])
 
   // One loop drives the engine and the picture. It rests when nothing is moving.
   useEffect(() => {
     let raf = 0, last = 0, seen = -1, frames = 0, events = 0, gate = 0, idle = performance.now(), drawn = 0
     const poke = () => { idle = performance.now(); wake.current() }
-    let cutAt = -1, won0 = wonRef.current
+    let shown: World | null = null, cutAt = -1, won0 = wonRef.current
     const paint = (s: Sim | null) => {
       const d = s ? s.distance : null
       const set = (k: string, v: string) => {
@@ -156,6 +159,8 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
       motor(busy && s && !(l as { quiet?: boolean }).quiet ? Math.abs(s.v) + (Math.abs(s.w) > 5 ? 14 : 0) : 0, site.robot ?? 'rover', busy && !!s && s.z > 0.3)
       const ghosts = l.ghosts.filter((g) => g.site === site)
       const w = world.current
+      // A new picture part way through a run has not seen the gates or the mown grass
+      if (w !== shown) { shown = w; gate = 0; cutAt = -1; if (s) events = s.events.length }
       let moving = false
       if (w) {
         const m = modeRef.current
@@ -243,7 +248,8 @@ export function Stage({ run, title, compact, dim, bare, won = 0, camera = 'auto'
   return (
     <div className={`stage ${flat ? 'flat' : ''} ${compact ? 'compact' : ''} ${dim ? 'dim' : ''} k-${site.kind}${flat || course || bare ? '' : ' looks'}`} ref={box} {...looks}>
       {flat ? <SiteMap ref={map} site={site} finish={finish} /> : <SiteMap site={site} robot={false} className="sr" />}
-      {!flat && !ready && <div className="stage-wait"><span className="spin" />Loading the site</div>}
+      {!flat && !ready && <div className="stage-wait"><span className="spin" />{gl.away || gl.n ? 'The 3D view stopped. Starting it again' : 'Loading the site'}</div>}
+      {gl.away && ready && <div className="stage-wait" role="status"><span className="spin" />The 3D view stopped. Starting it again. Your work is safe.</div>}
       {!bare && <>
       <div className="stage-top">
         <b>{title}</b>
