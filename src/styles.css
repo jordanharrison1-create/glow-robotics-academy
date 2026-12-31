@@ -1168,3 +1168,4 @@ ul.plain { list-style: none; padding: 0; display: grid; gap: 10px }
 .sabotage .page-head { margin-bottom: 18px }
 @media (max-width: 700px) { .build-jobs { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0; padding: 0 } }
 .heat .cell { font-size: .92rem; font-weight: 700 } .heat th small, .heat td small { font-size: .84rem }
+.contact-links { display: grid; justify-items: start; gap: 10px; margin-top: 8px } .contact-links a { white-space: nowrap; padding: 4px 0 }

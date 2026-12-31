@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { CONTACT } from '../../content/contact.ts'
+import { ContactLinks } from './Info.tsx'
 import { COURSES } from '../../content/course.ts'
 import { LC_NOTE } from '../../content/curriculum.ts'
 import { MODULES } from '../../content/modules.ts'
@@ -118,7 +118,7 @@ export function Schools() {
               <small>You pay nothing now. There are no online payments.</small>
             </form>
           )}
-          <p className="talk-to"><b>Rather talk to somebody?</b> {CONTACT.email ? <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a> : <a href={CONTACT.web}>Contact Glow Group on our main website</a>}{CONTACT.phone && <> or <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`}>{CONTACT.phone}</a></>}.</p>
+          <p className="talk-to"><b>Rather talk to somebody?</b> <ContactLinks /></p>
         </div>
       </div></section>
 

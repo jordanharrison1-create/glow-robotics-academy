@@ -7,7 +7,8 @@ export function Info({ page }: { page: string }) {
   return <Credits />
 }
 /** Who to ask. The email and phone appear once they are in content/contact.ts. */
-export const Contact = () => <p>{CONTACT.name}, <a href={CONTACT.web}>{CONTACT.web.replace('https://www.', '')}</a>{CONTACT.email && <>, <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></>}{CONTACT.phone && <>, <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`}>{CONTACT.phone}</a></>}.</p>
+export const ContactLinks = () => <span className="contact-links">{CONTACT.email && <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>}{CONTACT.phone && <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`}>{CONTACT.phone}</a>}<a href={CONTACT.web}>{CONTACT.web.replace('https://www.', '')}</a></span>
+export const Contact = () => <p><b>{CONTACT.name}</b><ContactLinks /></p>
 function Privacy() {
   return (
     <div className="wrap narrow prose">
