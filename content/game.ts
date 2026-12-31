@@ -93,7 +93,11 @@ export const BADGES: Badge[] = [
     { line: 'Won 12 of 20 against one Champion. One win can be luck, and this is not', need: 1, got: (p) => ['football', 'sumo'].filter((g) => p.done[`goal:arena:${g}:champ:proven`]).length },
     { line: 'Won 12 of 20 against both Champions', need: 2, got: (p) => ['football', 'sumo'].filter((g) => p.done[`goal:arena:${g}:champ:proven`]).length },
   ]),
-  count('mechanic', 'Inside Out', (p) => keys(p.done, /^parts:/), [9, 'Found the parts of all nine robots']),
+  make('mechanic', 'Inside Out', [
+    { line: 'Found the parts of all nine robots', need: 9, got: (p) => keys(p.done, /^parts:/) },
+    { line: 'Fixed 12 broken robots', need: 12, got: (p) => keys(p.done, /^fix:/) },
+    { line: 'Fixed all 18 faults, by reading the evidence', need: 18, got: (p) => keys(p.done, /^fix:/) },
+  ]),
   count('tester', 'Fair Test', (p) => keys(p.done, /^exp:/), [4, 'Finished all four experiments']),
   count('inquiry', 'Case Heard', (p) => (p.done['inq:corridor'] ? 1 : 0), [1, 'Closed The Inquiry']),
   count('proven', 'Proven', (p) => Object.values(p.proof).filter((n) => n >= 98).length, [1, 'A program that passed on 98 of 100 unseen sites'], [3, 'Three programs that pass on 98 of 100'], [6, 'Six programs that pass on 98 of 100']),

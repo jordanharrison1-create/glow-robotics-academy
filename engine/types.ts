@@ -76,7 +76,7 @@ export type Obstacle = Rect & { kind: ObstacleKind; name: string; tall: number
   /** Clear space underneath, in cm. A low robot can pass. */
   under?: number
   /** Goes back and forth by this much, taking this many seconds each way and waiting at both ends. */
-  move?: { dx: number; dy: number; every: number; wait: number }
+  move?: { dx: number; dy: number; every: number; wait: number; /** Moves once and stays, after the robot has been to this zone. */ by?: string }
 }
 /** Something a robot can pick up. x and y are its middle. */
 export type Item = { name: string; x: number; y: number; z?: number; size: number; colour: Colour; look?: 'box' | 'parcel' | 'cup' | 'part' | 'medicine' | 'toy' }

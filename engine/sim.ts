@@ -145,6 +145,8 @@ export class Sim {
   trace: Sample[] = []
   log: string[] = []
   visited = new Set<string>()
+  /** When the switch was pressed, if there is one. */
+  private openAt: number | null = null
   visits: string[] = []
   lawn: Uint8Array
   lawnTotal = 0
@@ -291,6 +293,12 @@ export class Sim {
         // Whoever is already in the way hurries on. Everybody else waits where they are.
         const p = this.solids[i] ?? o, x = p.x + p.w / 2 - this.x, y = p.y + p.h / 2 - this.y, fx = sinDeg(this.h), fy = -cosDeg(this.h)
         this.lag[i] = (this.lag[i] ?? 0) + (x * fx + y * fy > 0 && Math.abs(x * fy - y * fx) < 17 ? -DT * 0.7 : DT)
+      }
+      if (o.move.by) {
+        // A door with a switch: shut until the robot has been there, then open for good
+        if (this.openAt === null && this.visited.has(o.move.by)) this.openAt = this.t
+        const k = this.openAt === null ? 0 : Math.min(1, (this.t - this.openAt) / o.move.every)
+        return { ...o, x: o.x + o.move.dx * k, y: o.y + o.move.dy * k }
       }
       const { dx, dy, every, wait } = o.move, lap = (every + wait) * 2, t = (this.t - (this.lag[i] ?? 0)) % lap
       const k = t < wait ? 0 : t < wait + every ? (t - wait) / every : t < wait * 2 + every ? 1 : 1 - (t - wait * 2 - every) / every
@@ -903,7 +911,7 @@ export class Sim {
     if (this.t < this.bellAt) return false
     this.bellAt = this.t + BELL.rest
     this.quiet = this.t + BELL.hush
-    this.near = new Set(this.solids.flatMap((o, i) => (o.move && Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) < BELL.far ? [i] : [])))
+    this.near = new Set(this.solids.flatMap((o, i) => (o.move && o.kind === 'person' && Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) < BELL.far ? [i] : [])))
     return true
   }
   /** Which way the wind pushes at this moment. It comes in gusts and swings about, but is the same on every run. */

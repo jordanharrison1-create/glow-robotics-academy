@@ -36,6 +36,7 @@ const Studio = lazy(() => import('./student/Studio.tsx').then((m) => ({ default:
 const Drive = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.Drive })))
 const DriveCode = lazy(() => import('./student/Drive.tsx').then((m) => ({ default: m.DriveCode })))
 const RacePage = lazy(() => import('./student/RacePage.tsx').then((m) => ({ default: m.RacePage })))
+const BuildPage = lazy(() => import('./student/Build.tsx').then((m) => ({ default: m.BuildPage })))
 const Night = lazy(() => import('./student/Team.tsx').then((m) => ({ default: m.Night })))
 const NightLab = lazy(() => import('./student/Team.tsx').then((m) => ({ default: m.NightLab })))
 const Relay = lazy(() => import('./student/Team.tsx').then((m) => ({ default: m.Relay })))
@@ -86,6 +87,7 @@ function route(h: string): Page {
   const step = PY_LEVELS.find((x) => `level-${x.id}` === h)
   if (step) return { el: <PyStepPage key={h} id={step.id} />, title: step.title, tab: 'home', area: 'student', lab: true }
   if (h.startsWith('level-d-')) return { el: <DriveCode key={h} id={h.slice(6)} />, title: 'Test Drive in code', tab: 'play', area: 'student', lab: true }
+  if (h === 'build' || h.startsWith('build-')) return { el: <BuildPage key={h} at={h.slice(6)} />, title: 'Build to a brief', tab: 'play', area: 'student' }
   if (h === 'night') return { el: <Night />, title: 'Rescue night', tab: 'play', area: 'student' }
   if (h.startsWith('level-night-')) return { el: <NightLab key={h} id={h.slice(12)} />, title: 'Rescue night', tab: 'play', area: 'student', lab: true }
   if (h === 'relay') return { el: <Relay />, title: 'The relay', tab: 'play', area: 'student' }

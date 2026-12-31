@@ -11,7 +11,7 @@ import type { BlockId, Level } from './levels.ts'
 // object, so it fits in a link. It can only be shared once its maker has solved it, and the server
 // runs that answer again before it accepts it. Shared by the browser, the server and the tests.
 
-export type ItemKind = 'block' | 'wide' | 'tallwall' | 'pool' | 'red' | 'green' | 'blue' | 'yellow' | 'stop' | 'walker' | 'box'
+export type ItemKind = 'block' | 'wide' | 'tallwall' | 'pool' | 'red' | 'green' | 'blue' | 'yellow' | 'stop' | 'walker' | 'box' | 'gate' | 'switch' | 'door'
 /** x and y are the top left corner in 5 cm steps. r = turned on its side. */
 export type Item = { k: ItemKind; x: number; y: number; r?: 1 }
 export type Rule = 'none' | 'repeat' | 'sensor:distance' | 'sensor:colour' | 'if'
@@ -43,12 +43,14 @@ const OBS: Record<SiteKind, [ObstacleKind, string, number, ObstacleKind, string,
   home: ['table', 'table', 20, 'sofa', 'sofa', 20, 'wall', 'wall', 26], street: ['bench', 'bench', 13, 'car', 'car', 20, 'barrier', 'railing', 14],
 }
 const FLOOR: Record<SiteKind, Colour> = { warehouse: 'grey', farm: 'grey', hospital: 'white', port: 'grey', garden: 'green', rescue: 'grey', track: 'grey', wind: 'green', plant: 'grey', factory: 'grey', home: 'white', street: 'grey' }
-export const PIECES: Record<ItemKind, { w: number; h: number }> = { block: { w: 15, h: 15 }, wide: { w: 30, h: 15 }, tallwall: { w: 40, h: 5 }, pool: { w: 30, h: 25 }, red: { w: 15, h: 15 }, green: { w: 15, h: 15 }, blue: { w: 15, h: 15 }, yellow: { w: 15, h: 15 }, stop: { w: 20, h: 20 }, walker: { w: 12, h: 12 }, box: { w: 10, h: 10 } }
-export const pieceName = (k: ItemKind, p: SiteKind) => (k === 'block' ? OBS[p][1] : k === 'wide' ? OBS[p][4] : k === 'tallwall' ? OBS[p][7] : k === 'pool' ? 'pool' : k === 'stop' ? 'stop' : k === 'walker' ? 'person' : k === 'box' ? 'box to carry' : `${k} tile`)
+export const PIECES: Record<ItemKind, { w: number; h: number }> = { block: { w: 15, h: 15 }, wide: { w: 30, h: 15 }, tallwall: { w: 40, h: 5 }, pool: { w: 30, h: 25 }, red: { w: 15, h: 15 }, green: { w: 15, h: 15 }, blue: { w: 15, h: 15 }, yellow: { w: 15, h: 15 }, stop: { w: 20, h: 20 }, walker: { w: 12, h: 12 }, box: { w: 10, h: 10 }, gate: { w: 40, h: 6 }, switch: { w: 15, h: 15 }, door: { w: 40, h: 6 } }
+export const pieceName = (k: ItemKind, p: SiteKind) => (k === 'block' ? OBS[p][1] : k === 'wide' ? OBS[p][4] : k === 'tallwall' ? OBS[p][7] : k === 'pool' ? 'pool' : k === 'stop' ? 'stop' : k === 'walker' ? 'person' : k === 'box' ? 'box to carry' : k === 'gate' ? 'sliding gate' : k === 'switch' ? 'switch' : k === 'door' ? 'locked door' : `${k} tile`)
 export const rectOf = (i: Item) => { const { w, h } = PIECES[i.k]; return { x: i.x * CELL, y: i.y * CELL, w: i.r ? h : w, h: i.r ? w : h } }
 export const MAX_ITEMS = 24, MAX_STOPS = 5
 
 export const blankMission = (place: SiteKind = 'warehouse'): Mission => ({ v: 1, title: '', brief: '', place, size: 's', start: { x: 20, y: 80, h: 0 }, items: [{ k: 'stop', x: 14, y: 2 }], beep: false, must: 'none', proof: '' })
+/** Where a new maker begins: one stop, two things already there, and one of them in the way. */
+export const starterMission = (place: SiteKind): Mission => ({ ...blankMission(place), items: [{ k: 'stop', x: 14, y: 1 }, { k: 'block', x: 3, y: 9 }, { k: 'wide', x: 10, y: 9 }] })
 export const stopsOf = (m: Mission) => m.items.filter((i) => i.k === 'stop').map((_, n) => `stop ${n + 1}`)
 
 export function missionSite(m: Mission): Site {
@@ -58,6 +60,9 @@ export function missionSite(m: Mission): Site {
   for (const i of m.items) {
     const r = rectOf(i)
     if (i.k === 'stop') { n++; zones.push({ ...r, name: `stop ${n}`, role: 'goal', label: String(n) }) } else if (i.k === 'pool') zones.push({ ...r, name: 'pool', role: 'water', colour: 'blue' })
+    else if (i.k === 'switch') zones.push({ ...r, name: 'switch', role: 'mark', colour: 'yellow', label: 'Switch' })
+    // Both slide along their own length. A gate never stops; a door waits for the switch.
+    else if (i.k === 'gate' || i.k === 'door') { const d = i.k === 'door' ? 38 : 34; obstacles.push({ ...r, kind: 'barrier', name: i.k === 'gate' ? 'sliding gate' : 'locked door', tall: 24, move: { dx: i.r ? 0 : d, dy: i.r ? d : 0, every: i.k === 'door' ? 1 : 1.2, wait: 2.2, ...(i.k === 'door' ? { by: 'switch' } : {}) } }) }
     else if (i.k === 'box') things.push({ name: things.length ? `box ${things.length + 1}` : 'box', x: r.x + r.w / 2, y: r.y + r.h / 2, size: 8, colour: 'red' })
     // Walks 40 cm and back, down the page if turned
     else if (i.k === 'walker') obstacles.push({ ...r, kind: 'person', name: 'person', tall: 36, move: { dx: i.r ? 0 : 40, dy: i.r ? 40 : 0, every: 2, wait: 3 } })
@@ -109,6 +114,7 @@ export function problem(m: Mission): string {
   const solid = m.items.filter((i) => ['block', 'wide', 'tallwall', 'pool'].includes(i.k)) as Item[]
   if (solid.some((i) => { const r = rectOf(i); return s.x + 9 > r.x && s.x - 9 < r.x + r.w && s.y + 9 > r.y && s.y - 9 < r.y + r.h })) return 'Something is on top of the robot.'
   const over = m.items.filter((i) => i.k === 'stop').findIndex((g) => { const a = rectOf(g); const x = a.x + a.w / 2, y = a.y + a.h / 2; return solid.some((i) => { const r = rectOf(i); return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h }) })
+  if (m.items.some((i) => i.k === 'door') && !m.items.some((i) => i.k === 'switch')) return 'A locked door needs a switch to open it.'
   if (over >= 0 && robotAt(m.place) !== 'drone') return `Stop ${over + 1} is blocked. Move it into the open.`
   return ''
 }
@@ -157,5 +163,6 @@ export const SAMPLES: Mission[] = [
   { v: 1, title: 'Over the rooftops', brief: 'Pick up the box, fly it over the house and set it down on stop 1. Then land.', place: 'wind', size: 's', start: { x: 50, y: 85, h: 0 }, items: [{ k: 'box', x: 9, y: 13 }, { k: 'wide', x: 7, y: 7 }, { k: 'block', x: 1, y: 6 }, { k: 'stop', x: 8, y: 1 }], beep: false, must: 'none', proof: 'robot.up(20)\nrobot.drive(15)\nrobot.down(10)\nrobot.grab()\nrobot.up(50)\nrobot.drive(50)\nrobot.down(40)\nrobot.release()\nrobot.turn(90)\nrobot.drive(22)\nrobot.down(20)' },
   { v: 1, title: 'Under and over', brief: 'A step, then a low pipe. Change its legs twice and reach the far side.', place: 'plant', size: 'l', start: { x: 80, y: 120, h: 0 }, items: [{ k: 'tallwall', x: 12, y: 17 }, { k: 'wide', x: 13, y: 9 }, { k: 'block', x: 9, y: 9 }, { k: 'block', x: 20, y: 9 }, { k: 'block', x: 8, y: 16 }, { k: 'block', x: 21, y: 16 }, { k: 'stop', x: 14, y: 2 }], beep: false, must: 'none', proof: 'robot.stance("climb")\nrobot.drive(50)\nrobot.stance("crouch")\nrobot.drive(50)' },
   { v: 1, title: 'Tidy up', brief: 'Two boxes in the way. Carry both to stop 1 before anyone trips.', place: 'home', size: 's', start: { x: 20, y: 80, h: 0 }, items: [{ k: 'box', x: 3, y: 12 }, { k: 'box', x: 9, y: 5 }, { k: 'wide', x: 1, y: 1 }, { k: 'stop', x: 15, y: 14 }], beep: false, must: 'none', proof: 'robot.grab()\nrobot.turn(90)\nrobot.drive(50)\nrobot.release()\nrobot.drive(-20)\nrobot.turn(-90)\nrobot.drive(36)\nrobot.grab()\nrobot.drive(-36)\nrobot.turn(90)\nrobot.drive(20)\nrobot.release()' },
+  { v: 1, title: 'Locked out', brief: 'The door only opens once the robot has been over the switch. Which way first?', place: 'warehouse', size: 's', start: { x: 20, y: 85, h: 0 }, items: [{ k: 'wide', x: 0, y: 7 }, { k: 'door', x: 6, y: 8 }, { k: 'wide', x: 14, y: 7 }, { k: 'switch', x: 2, y: 11 }, { k: 'stop', x: 8, y: 1 }], beep: true, must: 'none', proof: 'robot.drive(22)\nrobot.turn(90)\nrobot.drive(30)\nrobot.turn(-90)\nrobot.drive(48)\nrobot.beep()' },
   { v: 1, title: 'After you', brief: 'Someone keeps walking across. Wait for a gap, then go.', place: 'street', size: 's', start: { x: 50, y: 85, h: 0 }, items: [{ k: 'walker', x: 9, y: 8 }, { k: 'wide', x: 1, y: 13 }, { k: 'stop', x: 8, y: 1 }], beep: true, must: 'sensor:distance', proof: 'while robot.distance() < 50:\n    pass\nrobot.drive(65)\nrobot.beep()' },
 ]

@@ -23,7 +23,7 @@ test('nobody starts with a badge, and a grade never falls as work is added', () 
   assert.equal(before(), 3)
 })
 test('every grade asks for more than the one before, and can be reached', () => {
-  const p = emptyProgress(), most: Record<string, number> = { stretch: MODULES.filter((m) => m.stretch).length, closer: 17, weather: 22, copilot: 9, steady: 9, mechanic: 9, tester: 4 }
+  const p = emptyProgress(), most: Record<string, number> = { stretch: MODULES.filter((m) => m.stretch).length, closer: 17, weather: 22, copilot: 9, steady: 9, mechanic: 18, tester: 4 }
   for (const b of BADGES) {
     b.tiers.forEach((t, i) => { if (i && b.tiers[i - 1].got === t.got) assert.ok(t.need > b.tiers[i - 1].need, b.id); assert.equal(t.got(p), 0, b.id) })
     if (most[b.id]) assert.ok(b.tiers.at(-1)!.need <= most[b.id], b.id)

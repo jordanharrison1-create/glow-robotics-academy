@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRevive } from '../ui/lost.ts'
 import { baseOf, hunt, PARTS, ROUNDS, starsFor } from '../../content/parts.ts'
 import { ROBOTS } from '../../content/robots.ts'
+import { FAULTS, fixStars, TESTS } from '../../content/faults.ts'
 import type { RobotKind } from '../../engine/types.ts'
 import { levelNow, ls, recordParts, settings, useProgress } from '../store.ts'
 import type { Inspect } from '../three/inspect.ts'
@@ -14,6 +15,8 @@ import { asset, cx, Seg, Stars } from '../ui/ui.tsx'
 
 type Mode = 'real' | 'drawing'
 type Game = { list: string[]; i: number; miss: number; t0: number; end: number; wrong: string; right: boolean; hold: number; byList: boolean }
+/** A robot on the bench with something wrong: which fault, what has been tested, what was swapped by mistake. */
+type Fix = { n: number; tested: string[]; wrong: string[]; done: boolean }
 const BEST = (k: string) => `glow-parts:${k}`
 const secs = (ms: number) => (ms / 1000).toFixed(1)
 
@@ -22,8 +25,9 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
   const box = useRef<HTMLDivElement>(null), eng = useRef<Inspect | null>(null), tag = useRef<HTMLDivElement>(null), main = useRef<HTMLDivElement>(null)
   const [flat, setFlat] = useState(false), [ready, setReady] = useState(false)
   const [apart, setApart] = useState(0), [mode, setMode] = useState<Mode>('real'), [sel, setSel] = useState<string | null>(null)
-  const [game, setGame] = useState<Game | null>(null), [clock, setClock] = useState(0)
-  const stars = useProgress((p) => p.done[`parts:${kind}`]?.stars ?? 0)
+  const [game, setGame] = useState<Game | null>(null), [clock, setClock] = useState(0), [fix, setFix] = useState<Fix | null>(null)
+  const stars = useProgress((p) => p.done[`parts:${kind}`]?.stars ?? 0), got = useProgress((p) => p.done), fixed = FAULTS[kind].map((x) => got[`fix:${x.id}`]?.stars ?? 0)
+  const fault = fix ? FAULTS[kind][fix.n] : null
   const now = useRef({ kind, apart, mode, game })
   now.current = { kind, apart, mode, game }
   const names = useMemo(() => Object.entries(all).sort((a, b) => a[1].name.localeCompare(b[1].name)), [all])
@@ -52,7 +56,7 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
     }, () => !dead && setFlat(true))
     return () => { dead = true; eng.current?.dispose(); eng.current = null; c.remove(); setReady(false) }
   }, [motion, again, watch, flat])
-  useEffect(() => { setSel(null); setGame(null); eng.current?.show(kind) }, [kind])
+  useEffect(() => { setSel(null); setGame(null); setFix(null); eng.current?.show(kind) }, [kind])
   useEffect(() => { if (eng.current) { eng.current.apart = apart; eng.current.wake() } }, [apart])
   useEffect(() => { if (eng.current) { eng.current.drawing = mode === 'drawing' ? 1 : 0; eng.current.wake() } }, [mode])
   const playing = !!game && !game.end
@@ -66,8 +70,17 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
     eng.current?.choose(b ? id ?? eng.current.find((x) => baseOf(x) === b) : null)
   }, [])
 
+  // ---- what is broken? ----
+  const broken = () => { const next = fixed.findIndex((x) => !x); choose(null); setGame(null); setApart(0.8); whoosh(); setFix({ n: fix && next < 0 ? (fix.n + 1) % FAULTS[kind].length : Math.max(0, next), tested: [], wrong: [], done: false }) }
+  const test = () => { if (!fix || !sel || fix.tested.includes(sel)) return; chime(); setFix({ ...fix, tested: [...fix.tested, sel] }) }
+  const swap = () => {
+    if (!fix || !fault || !sel) return
+    if (sel !== fault.part) { miss(); return setFix({ ...fix, wrong: [...fix.wrong, sel] }) }
+    recordParts(fault.id, fixStars(fix.tested.length, fix.wrong.length), 'fix'); win(); setApart(0); setFix({ ...fix, done: true })
+  }
+
   // ---- the game ----
-  const start = () => { choose(null); setApart(1); whoosh(); setClock(performance.now()); setGame({ list: hunt(kind), i: 0, miss: 0, t0: performance.now(), end: 0, wrong: '', right: false, hold: 0, byList: flat }) }
+  const start = () => { setFix(null); choose(null); setApart(1); whoosh(); setClock(performance.now()); setGame({ list: hunt(kind), i: 0, miss: 0, t0: performance.now(), end: 0, wrong: '', right: false, hold: 0, byList: flat }) }
   const answer = (b: string, id?: string | null) => {
     const g = now.current.game
     if (!g || g.end || g.right) return
@@ -121,14 +134,23 @@ export function Workshop({ kind, pick }: { kind: RobotKind; pick?: (k: RobotKind
             </div>
           ) : (
             <>
-              {game?.end ? (
+              {fix && fault ? (
+                <div className="ws-fix">
+                  <p className="ws-kick">{fix.done ? 'Fixed' : `On the bench. ${TESTS - fix.tested.length} of ${TESTS} tests left`}</p>
+                  {fix.done ? <div role="status"><Stars n={fixStars(fix.tested.length, fix.wrong.length)} /><h3>{all[fault.part].name}</h3><p>{fault.why}</p><p className="mute">{fix.tested.length} {fix.tested.length === 1 ? 'test' : 'tests'}, {fix.wrong.length || 'no'} wrong {fix.wrong.length === 1 ? 'part' : 'parts'} swapped.</p></div> : <>
+                    <blockquote>{fault.said}</blockquote>
+                    <ul className="ws-log mono">{fault.log.map((l) => <li key={l}>{l}</li>)}</ul>
+                    <div className="ws-part" role="status">{!info ? <p>Tap a part you suspect, or choose it below.</p> : <><b>{info.name}</b><p>{fix.wrong.includes(sel!) ? 'You swapped this one. The robot still has the same problem.' : fix.tested.includes(sel!) ? fault.tests[sel!] ?? 'Works. Nothing wrong here.' : info.job}</p>
+                      {!fix.wrong.includes(sel!) && <div className="row">{!fix.tested.includes(sel!) && <button className="btn sm" disabled={fix.tested.length >= TESTS} onClick={test}>Test it</button>}<button className="btn sm main" onClick={swap}>Replace it</button></div>}</>}</div></>}
+                </div>
+              ) : game?.end ? (
                 <div className="ws-done" role="status"><Stars n={starsFor(game.miss)} /><h3>All {ROUNDS} found in {secs(game.end - game.t0)} s</h3><p>{game.miss === 0 ? 'Not one wrong tap.' : `${game.miss} wrong ${game.miss === 1 ? 'tap' : 'taps'}. No misses earns three stars.`}{best ? ` Your best on this robot is ${secs(best)} s.` : ''}</p></div>
               ) : info ? (
                 <div className="ws-info" key={sel} role="status"><p className="ws-kick">Part {names.findIndex(([b]) => b === sel) + 1} of {names.length}</p><h3>{info.name}</h3><p>{info.job}</p>{info.code && <p className="ws-code"><span>In code</span><code>{info.code}</code></p>}</div>
               ) : (
                 <div className="ws-info"><p className="ws-kick">{names.length} parts</p><h3>Tap any part</h3><p>{flat ? 'Choose a name below to see what it does.' : 'Pull the slider to open the robot up. Drag to turn it round.'}</p></div>
               )}
-              <div className="row ws-go"><button className="btn main" onClick={start}><Icon id="target" size={20} />{game?.end ? 'Play again' : 'Find the part'}</button>{stars > 0 && !game?.end && <Stars n={stars} />}</div>
+              <div className="row ws-go">{(!fix || fix.done) && <button className="btn main" onClick={start}><Icon id="target" size={20} />{game?.end ? 'Play again' : 'Find the part'}</button>}{stars > 0 && !game?.end && !fix && <Stars n={stars} />}<button className="btn" onClick={fix && !fix.done ? () => { setFix(null); choose(null) } : broken}><Icon id="wrench" size={20} />{fix ? (fix.done ? (FAULTS[kind].length > 1 ? 'The next fault' : 'Again') : 'Leave the bench') : 'What is broken?'}</button>{!fix && fixed.some(Boolean) && <span className="mono mute">{fixed.filter(Boolean).length} of {fixed.length} fixed</span>}</div>
               <div className="ws-list" role="group" aria-label="Parts">{names.map(([b, x]) => <button key={b} aria-pressed={b === sel} onClick={() => { setGame(null); if (!sel && !apart) setApart(0.7); choose(b === sel ? null : b) }}>{x.name}</button>)}</div>
             </>
           )}

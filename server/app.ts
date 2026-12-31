@@ -30,8 +30,8 @@ import { cleanName, nameAllowed, textAllowed } from './names.ts'
 /** The day of the week in Ireland, Monday as 1. */
 const irishDay = () => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', weekday: 'short' }).format(new Date())) + 1
 
-type Settings = { league: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean; workshop: boolean; course: 'six' | 'twelve' | 'year'; double: boolean }
-const DEFAULTS: Settings = { league: true, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true, workshop: false, course: 'twelve', double: false }
+type Settings = { league: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean; workshop: boolean; course: 'six' | 'twelve' | 'year'; double: boolean; /** The Studio mission the teacher has put at the top this week. */ mission: string }
+const DEFAULTS: Settings = { league: true, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true, workshop: false, course: 'twelve', double: false, mission: '' }
 const DEVICE_COOKIE = 'glow_dev'
 /** After a licence ends, everyone it covered has this long to finish up and keep copies. */
 const GRACE_DAYS = 30
@@ -55,6 +55,7 @@ function changeSettings(s: Settings, x: unknown): Settings {
   if (n.join === 'open' || n.join === 'cards' || n.join === 'closed') out.join = n.join
   if (n.pace === 'together' || n.pace === 'own') out.pace = n.pace
   if (Number.isInteger(n.open) && n.open! >= 0 && n.open! < MODULES.length) out.open = n.open!
+  if (typeof n.mission === 'string' && /^[\w-]{0,40}$/.test(n.mission)) out.mission = n.mission
   if (n.start === '' || goodDate(n.start)) out.start = n.start
   if (Array.isArray(n.days)) out.days = [1, 2, 3, 4, 5].filter((d) => n.days!.includes(d))
   return out
@@ -426,7 +427,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
 
     if (a === 'studio') {
       const s = requireStudent(who)
-      if (!b && m === 'GET') return ok({ missions: missionsOf(s.classId, s.id) })
+      if (!b && m === 'GET') return ok({ missions: missionsOf(s.classId, s.id), week: settingsOf((db.prepare('SELECT settings FROM classes WHERE id = ?').get(s.classId) as { settings: string }).settings).mission })
       if (!b && m === 'POST') {
         if (!postLimit(s.id)) throw new HttpError(429, 'Give it a few minutes before you post another')
         postMission(s.classId, s.id, (await readJson(req, 20_000)).mission)
@@ -561,7 +562,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         if (m === 'PUT') { live.set(cls.id, (await readJson(req)).live); return ok() }
       }
       if (c === 'studio') {
-        if (!d && m === 'GET') return ok({ missions: missionsOf(cls.id, null) })
+        if (!d && m === 'GET') return ok({ missions: missionsOf(cls.id, null), week: settingsOf(cls.settings).mission })
         if (!d && m === 'POST') { postMission(cls.id, null, (await readJson(req, 20_000)).mission); return ok() }
         if (d && m === 'DELETE') { db.prepare('DELETE FROM missions WHERE id = ? AND class_id = ?').run(d, cls.id); return ok() }
       }

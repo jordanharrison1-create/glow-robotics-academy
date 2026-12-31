@@ -132,8 +132,8 @@ export function recordPass(id: string, program: Program, py: string, time: numbe
   return { better: !!old && better, old }
 }
 /** A finished round of Find the Part. */
-export function recordParts(kind: string, stars: number) {
-  const key = `parts:${kind}`
+export function recordParts(kind: string, stars: number, of = 'parts') {
+  const key = `${of}:${kind}`
   change((p) => {
     const was = p.done[key]?.stars ?? 0
     return active(withXp({ ...p, done: { ...p.done, [key]: { t: p.done[key]?.t ?? now(), stars: Math.max(was, stars) } } }, key, XP.parts + (stars - 1) * 5))

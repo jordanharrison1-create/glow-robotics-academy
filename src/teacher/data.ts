@@ -31,7 +31,7 @@ export function useDemo() {
   return !t && (s === 'demo' || on)
 }
 
-const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true, workshop: true, course: 'twelve', double: false }, retainUntil: '' }
+const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true, workshop: true, course: 'twelve', double: false, mission: '' }, retainUntil: '' }
 export const demoClass = makeStore(DEMO_CLASS)
 function demoPupils(): Pupil[] {
   const names = ['Aoife', 'Ben', 'Ciara', 'Daniel', 'Ella', 'Fionn', 'Grace', 'Hugo', 'Isla', 'Jack', 'Kamila', 'Liam', 'Maya', 'Noah']

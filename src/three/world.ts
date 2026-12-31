@@ -612,7 +612,7 @@ export class World {
 
     this.solids = s.obstacles
     this.things = (s.items ?? []).map((i) => { const g = item(i, (c, r = 0.6, x = {}) => this.mat(low, c, r, 0, x), this.level === 'low' ? undefined : () => { if (this.started && !this.over) this.paint() }); g.position.set(this.px(i.x), (i.z ?? 0) * U, this.pz(i.y)); this.scene.add(g); return g })
-    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; const [g, f] = moving(o, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x), { real: this.level !== 'low', ready: () => { if (this.started && !this.over) this.paint() } }); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
+    this.walkers = s.obstacles.map((o) => { if (!o.move) return null; if (o.kind !== 'person') return this.slider(o, low); const [g, f] = moving(o, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x), { real: this.level !== 'low', ready: () => { if (this.started && !this.over) this.paint() } }); g.position.set(this.px(o.x + o.w / 2), 0, this.pz(o.y + o.h / 2)); this.scene.add(g); return f })
     // Somebody to watch: people who stand clear of where the robot can go
     if (this.level !== 'low' && !dark) for (const [who, x, z, turn, k] of WATCHING[s.kind]?.(W, H) ?? []) {
       const [g, f] = moving({ x: k, y: 0, w: 1, h: 1, tall: 1.8 / U + k, name: 'person', kind: 'person' } as Obstacle, (c, r = 0.7, x = {}) => this.mat(low, c, r, 0, x), { who, real: true, turn, ready: () => { if (this.started && !this.over) this.paint() } })
@@ -1061,6 +1061,20 @@ export class World {
   // ---------- moments ----------
   /** Seconds left of any animation that should keep the picture moving. */
   get lively() { return this.party > 0 || this.shake > 0.001 || this.intro > 0 || this.fx.busy || !!this.loose?.busy }
+  /** A gate or a door that slides: a striped panel on two feet, with a lamp that says what it is. */
+  private slider(o: Obstacle, low: boolean) {
+    const g = new T.Group(), w = o.w * U, d = o.h * U, h = o.tall * U, long = Math.max(w, d), thin = Math.min(w, d), steel = this.mat(low, '#3a4048', 0.4, 0.7), panel = this.mat(low, '#e0ac10', 0.55, 0.1), dark = this.mat(low, '#1c2026', 0.6, 0.2)
+    const box = (m: T.Material, a: number, b: number, c: number, x: number, y: number) => { const q = new T.Mesh(new T.BoxGeometry(a, b, c), m); q.position.set(x, y, 0); q.castShadow = q.receiveShadow = true; g.add(q) }
+    box(steel, long, 0.05, thin, 0, 0.03); box(steel, long, 0.05, thin * 0.8, 0, h - 0.03)
+    const n = 8
+    for (let i = 0; i < n; i++) box(i % 2 ? dark : panel, long / n, h - 0.1, thin * 0.5, -long / 2 + ((i + 0.5) * long) / n, h / 2)
+    for (const e of [-1, 1]) box(steel, 0.05, h, thin, e * (long / 2 - 0.025), h / 2)
+    if (d > w) g.rotation.y = Math.PI / 2
+    this.scene.add(g)
+    const at = (_: number, x: number, z: number) => g.position.set(x, 0, z)
+    at(0, this.px(o.x + o.w / 2), this.pz(o.y + o.h / 2))
+    return at
+  }
   get alive() { return !this.still && (this.driving || (this.level !== 'low' && (this.movers.length > 0 || this.markers.length > 0))) }
   private near(back = 0, y = 0.05): [number, number, number] {
     const a = (this.pose.h * Math.PI) / 180
