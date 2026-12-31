@@ -1,7 +1,7 @@
 import { cosDeg, sinDeg, wrap } from './maths.ts'
 import { runCheck, type Goal } from './judge.ts'
 import { parsePython } from './python.ts'
-import { FEEL, HANDS_OFF, Sim, type Ev, type Sample, type Stick } from './sim.ts'
+import { FEEL, HANDS_OFF, Sim, topSpeed, type Ev, type Sample, type Stick } from './sim.ts'
 import type { Program, RobotKind, Site } from './types.ts'
 import { robotOf } from './types.ts'
 
@@ -18,6 +18,8 @@ export const CELL = 0.4
 export const EMPTY: Program = { main: [], defs: [] }
 /** Seconds added for each bump. */
 export const PENALTY = 2
+/** Seconds added for driving into somebody. Standing still while they walk into you costs the same as any other bump. */
+export const PERSON = 5
 
 export class Drive {
   sim: Sim
@@ -32,15 +34,23 @@ export class Drive {
   clean = 0
   private seen = 0
   over: 'done' | 'late' | 'wet' | null = null
-  constructor(track: Track) {
+  /** Puts the people on the course somewhere new each time. 0 leaves them where the programs find them. */
+  readonly crowd: number
+  constructor(track: Track, crowd = 0) {
+    this.crowd = crowd
     this.track = track
     this.sim = new Sim(track.site, EMPTY, { maxTime: track.max })
     this.sim.stick = { ...HANDS_OFF }
     this.sim.grip = track.grip ?? 1
     this.sim.wind = track.wind ?? 0
+    if (crowd) this.sim.mingle(crowd)
   }
   get bumps() { return this.sim.events.reduce((n, e) => n + (e.type === 'bump' ? 1 : 0), 0) }
-  get time() { return this.sim.t + this.bumps * PENALTY }
+  /** People driven into. */
+  people = 0
+  /** Seconds added so far. */
+  get fine() { return this.bumps * PENALTY + this.people * (PERSON - PENALTY) }
+  get time() { return this.sim.t + this.fine }
   /** How much of the job is done, 0 to 1. */
   get part() {
     const g = this.track.gates
@@ -57,10 +67,15 @@ export class Drive {
   step(stick: Stick) {
     if (this.over) return -1
     const s = this.sim
+    const pace = Math.abs(s.v)
     s.stick = stick
     s.step()
     let hit = -1
-    if (this.bumps > this.seen) { this.seen = this.bumps; this.clean = 0 }
+    if (this.bumps > this.seen) {
+      this.seen = this.bumps
+      this.clean = 0
+      if (pace > 6 && /person|cyclist/.test(s.events.filter((e) => e.type === 'bump').pop()?.what ?? '')) this.people++
+    }
     this.track.cells?.forEach((c, i) => { if (!this.got.has(i) && near(c, s)) { this.got.add(i); s.charge = Math.min(1, s.charge + CELL) } })
     const g = this.track.gates[this.next]
     if (g && passes(g, s)) {
@@ -180,7 +195,7 @@ export function toCode(t: Track, trace: Sample[], events: Ev[]): Draft | null {
   // The clock stops at the edge of the last gate. The program drives to the middle of it.
   const end = t.gates[t.gates.length - 1], z = trace[trace.length - 1]
   if (end && Math.hypot(z.x - end.x, z.y - end.y) < end.r + 9) runs[runs.length - 1].push({ x: end.x, y: end.y, z: end.z === undefined ? 0 : end.z - 5, h: z.h })
-  const speed = Math.min(50, Math.max(25, Math.round((FEEL[kind].top * 0.6) / 5) * 5))
+  const speed = t.site.quick ? Math.round((topSpeed(t.site) * 0.8) / 5) * 5 : Math.min(50, Math.max(25, Math.round((FEEL[kind].top * 0.6) / 5) * 5))
   let best: (Draft & { score: number }) | null = null
   for (const tol of [9, 7, 5.5, 4, 3, 2, 1.2]) {
     const py = write(t.site, runs, tol, speed)

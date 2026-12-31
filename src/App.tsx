@@ -4,7 +4,7 @@ import { JOBS } from '../content/jobs.ts'
 import { LEVELS } from '../content/levels.ts'
 import { PY_LEVELS } from '../content/pypath.ts'
 import { moduleById } from '../content/modules.ts'
-import { rankOf, streak, totalXp, XP } from '../content/game.ts'
+import { activeWeeks, rankOf, totalXp, XP } from '../content/game.ts'
 import { family, student, teacher, useBackend } from './api/client.ts'
 import { useHash } from './nav.ts'
 import { Settings } from './Settings.tsx'
@@ -177,11 +177,11 @@ export function App() {
 }
 function Level() {
   const xp = useProgress((p) => totalXp(p)), days = useProgress((p) => p.days)
-  const r = rankOf(xp), s = streak(days)
+  const r = rankOf(xp), s = activeWeeks(days)
   const was = useRef(xp)
   const [bump, setBump] = useState(0)
   useEffect(() => { const d = xp - was.current; was.current = xp; if (d > 0 && d < 400) { flyXp(d); const t = setTimeout(() => setBump((n) => n + 1), 1350); return () => clearTimeout(t) } }, [xp])
-  return <a className="lv" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP${s ? `, ${s} day streak` : ''}`}>{s > 1 && <><Icon id="flame" size={18} />{s}</>}<Shield n={r.level} size={34} /><span key={bump} className={bump ? 'xp-n bump' : 'xp-n'}><CountUp to={xp} ms={1500} /></span></a>
+  return <a className="lv" href="#portfolio" aria-label={`Rank ${r.level}, ${r.name}, ${xp} XP${s ? `, ${s} active week${s === 1 ? '' : 's'}` : ''}`}><Shield n={r.level} size={34} /><span key={bump} className={bump ? 'xp-n bump' : 'xp-n'}><CountUp to={xp} ms={1500} /></span></a>
 }
 function Foot() {
   return (

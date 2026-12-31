@@ -15,12 +15,15 @@ export const MASS: Record<Player, number> = { rover: 1, courier: 1.08, mower: 1.
 const even = (own: number, mean: number, k: number) => own * k + mean * (1 - k)
 export const TUNE = Object.fromEntries(PLAYERS.map((k) => { const f = FEEL[k]; return [k, { top: even(f.top, 72, 0.3), pull: even(f.pull, 100, 0.2), brake: even(f.brake, 200, 0.4), grip: even(f.grip, 9, 0.5), spin: even(f.spin, 190, 0.4) }] })) as Record<Player, { top: number; pull: number; brake: number; grip: number; spin: number }>
 
-export const FIELD = { w: 320, h: 200, goal: 44, high: 28, cut: 34 }
+/** In the ring every robot carries a trim weight, worked out by playing thousands of matches, so that no choice of robot wins on its own. */
+export const TRIM: Record<Player, number> = { rover: 1.028, courier: 1.003, mower: 0.994, cleaner: 1.013, dog: 1.038, worker: 0.943, humanoid: 0.976 }
+
+export const FIELD = { w: 320, h: 200, goal: 50, high: 28, cut: 34 }
 export const RING = { r: 78, small: 15, from: 14, to: 44 }
 export const BALL = 6, BOT = 12.5, TICK = 1 / 50
 export const LAST = { football: 90, sumo: 60 }
 const EXTRA = 30, WINS = 2
-const G = 420
+const G = 420, SLIP = 0.09
 
 export type Push = { go: number; turn: number; boost: boolean; kick: boolean }
 export const REST: Push = { go: 0, turn: 0, boost: false, kick: false }
@@ -28,8 +31,12 @@ export type Bot = {
   kind: Player; x: number; y: number; /** Degrees, 0 is up the page, as in the missions. */ h: number
   vx: number; vy: number; w: number; v: number; charge: number; power: boolean
   /** Seconds until it can kick again. */ rest: number; /** The other robot has got under it: it has little grip. */ tipped: number
+  /** How well its tyres are biting, about 1. It wanders, so a shoving match is never settled by weight alone. */ bite: number
+  /** It ran its battery right down, and pushes weakly until a third is back. */ flat: boolean
 }
 export type Ball = { x: number; y: number; z: number; vx: number; vy: number; vz: number }
+/** How a point was lost, seen from the side that lost it. */
+export type Loss = { k: 'goal' | 'out'; who: number; t: number; /** Its own last touch put the ball in. */ own: boolean; /** Nobody pushed it: it drove out. */ alone: boolean; /** Seconds in the last four with the rival under it. */ under: number; flat: boolean; /** The ring was already shrinking. */ late: boolean; /** Far from its own goal when the ball went in. */ away: boolean }
 export type ArenaEvent = { t: number; k: 'goal' | 'out' | 'kick' | 'post' | 'wall' | 'clash' | 'over' | 'restart'; who: number; hard: number; x: number; y: number }
 
 const rad = Math.PI / 180, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -51,11 +58,15 @@ export class Match {
   golden = false
   over: null | { won: -1 | 0 | 1 } = null
   events: ArenaEvent[] = []
+  losses: Loss[] = []
+  private last = -1
+  private under: [number, number] = [0, 0]
+  private touched = -9
   private roll: () => number
   constructor(game: Game, kinds: [Player, Player], seed = 1) {
     this.game = game
     this.roll = rnd(seed)
-    const b = (kind: Player): Bot => ({ kind, x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, v: 0, charge: 0.5, power: false, rest: 0, tipped: 0 })
+    const b = (kind: Player): Bot => ({ kind, x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, v: 0, charge: 0.5, power: false, rest: 0, tipped: 0, bite: 1, flat: false })
     this.bots = [b(kinds[0]), b(kinds[1])]
     this.place()
   }
@@ -65,10 +76,10 @@ export class Match {
   get left() { return Math.max(0, this.game === 'football' ? (this.golden ? LAST.football + EXTRA : LAST.football) - this.t : LAST.sumo - this.since) }
   private place() {
     const f = this.game === 'football', d = f ? 74 : 34, k = this.roll() - 0.5
-    this.bots.forEach((b, i) => { const e = i ? 1 : -1; Object.assign(b, { x: e * d, y: f ? 0 : (this.roll() - 0.5) * 24, h: (i ? 270 : 90) + (f ? 0 : (this.roll() - 0.5) * 40), vx: 0, vy: 0, w: 0, v: 0, power: false, rest: 0, tipped: 0 }) })
+    this.bots.forEach((b, i) => { const e = i ? 1 : -1; Object.assign(b, { x: e * d, y: f ? (this.roll() - 0.5) * 50 : (this.roll() - 0.5) * 44, h: (i ? 270 : 90) + (this.roll() - 0.5) * (f ? 30 : 90), vx: 0, vy: 0, w: 0, v: 0, power: false, rest: 0, tipped: 0 }) })
     // Never quite the same start twice, and never fairer to one side than the other
     Object.assign(this.ball, { x: 0, y: f ? k * 26 : 0, z: f ? 34 : BALL, vx: 0, vy: 0, vz: 0 })
-    this.since = 0
+    this.since = 0; this.last = -1; this.under = [0, 0]; this.touched = -9
   }
   private say(k: ArenaEvent['k'], who: number, hard: number, x: number, y: number) { if (this.events.length < 4000) this.events.push({ t: this.t, k, who, hard, x, y }) }
   step(push: [Push, Push]) {
@@ -98,6 +109,8 @@ export class Match {
     }
   }
   private point(who: 0 | 1, k: 'goal' | 'out') {
+    const o = 1 - who, b = this.bots[o], e = o ? 1 : -1
+    this.losses.push({ k, who: o, t: this.t, own: k === 'goal' && this.last === o, alone: k === 'out' && this.since - this.touched > 0.9, under: this.under[o], flat: b.flat, late: this.since > RING.from + 6, away: Math.abs(b.x - e * (FIELD.w / 2)) > FIELD.w * 0.55 })
     this.score[who]++
     this.say(k, who, 1, k === 'goal' ? this.ball.x : this.bots[1 - who].x, k === 'goal' ? this.ball.y : this.bots[1 - who].y)
     if ((this.game === 'sumo' && this.score[who] >= WINS) || this.golden) this.end()
@@ -105,21 +118,24 @@ export class Match {
   }
   private end() { const [a, b] = this.score; this.over = { won: a > b ? 0 : b > a ? 1 : -1 }; this.say('over', this.over.won, 0, 0, 0) }
 
-  private drive(b: Bot, p: Push, _i: number) {
+  private drive(b: Bot, p: Push, i: number) {
     const F = TUNE[b.kind], P = POWER[b.kind], sumo = this.game === 'sumo'
     b.power = p.boost && (b.power ? b.charge > 0 : b.charge > 0.12)
     b.charge = clamp(b.charge + (b.power ? -1 / P.last : P.fill * 1.6) * TICK, 0, 1)
+    if (b.charge <= 0.001) b.flat = true; else if (b.charge > 0.33) b.flat = false
     b.rest = Math.max(0, b.rest - TICK)
     b.tipped = Math.max(0, b.tipped - TICK)
-    const weak = b.tipped > 0 ? 0.22 : 1, q = b.power ? { top: Math.max(1.3, P.top), pull: Math.max(1.6, P.pull) } : { top: 1, pull: 1 }
+    this.under[i] = Math.max(0, this.under[i] * (1 - TICK / 4) + (b.tipped > 0 ? TICK : 0))
+    if (sumo) b.bite += (1 - b.bite) * 1.1 * TICK + (this.roll() - 0.5) * SLIP
+    const weak = (b.tipped > 0 ? 0.22 : 1) * (sumo ? b.bite * (b.flat ? 0.86 : 1) : 1), q = b.power ? { top: Math.max(1.3, P.top), pull: Math.max(1.6, P.pull) } : { top: 1, pull: 1 }
     const s = Math.sin(b.h * rad), c = Math.cos(b.h * rad)
     let v = b.vx * s - b.vy * c, side = b.vx * c + b.vy * s
     const soft = (now: number, want: number, up: number, down: number) => { const r = (Math.abs(want) < Math.abs(now) || want * now < 0 ? down : up) * TICK; return Math.abs(want - now) <= r ? want : now + (want > now ? r : -r) }
     b.w = soft(b.w, clamp(p.turn, -1, 1) * F.spin * (1 - 0.2 * Math.min(1, Math.abs(v) / F.top)), F.spin * 6, F.spin * 9)
     const was = v
-    v = soft(v, clamp(p.go, -1, 1) * F.top * q.top * (p.go < 0 ? 0.65 : 1), F.pull * q.pull * weak * (sumo ? 1.25 : 1) * (0.3 + 0.7 * Math.min(1, Math.abs(p.go))),
+    v = soft(v, clamp(p.go, -1, 1) * F.top * q.top * (p.go < 0 ? 0.65 : 1), F.pull * q.pull * weak * (sumo ? 1.25 * TRIM[b.kind] : 1) * (0.3 + 0.7 * Math.min(1, Math.abs(p.go))),
       // Being shoved back, wheels grip no harder than they can push
-      sumo && p.go * v < 0 ? F.pull * q.pull * weak * 1.35 * Math.abs(p.go) : F.brake * weak)
+      sumo && p.go * v < 0 ? F.pull * TRIM[b.kind] * q.pull * weak * 1.35 * Math.abs(p.go) : F.brake * weak)
     if (Math.abs(p.go) < 0.3 || p.go * v < 0) b.charge = Math.min(1, b.charge + (Math.max(0, Math.abs(was) - Math.abs(v)) / F.top) * 0.16)
     // Tyres hold sideways only so hard, so a robot can be shoved along
     side -= clamp(side * Math.min(1, F.grip * TICK), -200 * weak * TICK, 200 * weak * TICK)
@@ -153,6 +169,7 @@ export class Match {
   private meet() {
     const [a, b] = this.bots, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, deep = BOT * 2 - d
     if (deep <= 0) return
+    this.touched = this.since
     const nx = dx / d, ny = dy / d, ma = MASS[a.kind], mb = MASS[b.kind], m = ma + mb
     a.x -= (nx * deep * mb) / m; a.y -= (ny * deep * mb) / m
     b.x += (nx * deep * ma) / m; b.y += (ny * deep * ma) / m
@@ -176,14 +193,17 @@ export class Match {
       b.rest = 0.45
       if (d < BOT + BALL + 9 && off < 60 && o.z < tall) {
         // Mostly where the robot is facing, a little where the ball is
-        const s = Math.sin(b.h * rad), c = -Math.cos(b.h * rad), x = s * 0.75 + (dx / d) * 0.25, y = c * 0.75 + (dy / d) * 0.25, l = Math.hypot(x, y), hard = 165 + Math.max(0, b.v) * 0.7
-        o.vx = (x / l) * hard; o.vy = (y / l) * hard; o.vz = 62 + Math.max(0, b.v) * 0.25
+        this.last = i
+        // Standing nearly still, it is a chip: slower, and high enough to go over the robot in front
+        const chip = Math.abs(b.v) < 14, s = Math.sin(b.h * rad), c = -Math.cos(b.h * rad), x = s * 0.75 + (dx / d) * 0.25, y = c * 0.75 + (dy / d) * 0.25, l = Math.hypot(x, y), hard = chip ? 128 : 165 + Math.max(0, b.v) * 0.7
+        o.vx = (x / l) * hard; o.vy = (y / l) * hard; o.vz = chip ? 152 : 62 + Math.max(0, b.v) * 0.25
         this.say('kick', i, 1, o.x, o.y)
         return
       }
     }
     const deep = BOT + BALL - d
     if (deep <= 0 || o.z > tall) return
+    this.last = i
     const nx = dx / d, ny = dy / d
     o.x += nx * deep; o.y += ny * deep
     const v = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny
@@ -296,17 +316,50 @@ export const brainPython = (b: Brain) => ['while playing:', ...b.lines.flatMap((
 
 export type Foe = { id: string; name: string; line: string; kind: Player; brain: Brain; /** How hard it presses, 0 to 1, and how often it looks, in ticks. */ pace: number; slow: number }
 const L = (when: ArenaSense, op: '<' | '>', n: number, then: ArenaAct): Line => ({ when, op, n, then })
-export const FOES: Record<Game, [Foe, Foe, Foe]> = {
+export const FOES: Record<Game, [Foe, Foe, Foe, Foe]> = {
   football: [
     { id: 'rookie', name: 'Rookie', line: 'Runs at the ball and hopes.', kind: 'cleaner', brain: { lines: [L('line', '>', 110, 'behind')], other: 'chase' }, pace: 0.62, slow: 14 },
     { id: 'pro', name: 'Striker', line: 'Lines up before it shoots.', kind: 'courier', brain: { lines: [L('line', '>', 120, 'behind'), L('ball', '<', 40, 'shoot')], other: 'chase' }, pace: 0.8, slow: 7 },
-    { id: 'champ', name: 'Champion', line: 'Clears its own goal, shoots when close, and sprints.', kind: 'rover', brain: { lines: [L('danger', '<', 90, 'dash'), L('ball', '<', 25, 'shoot'), L('line', '>', 120, 'behind')], other: 'dash' }, pace: 1, slow: 3 },
+    { id: 'keeper', name: 'The Keeper', line: 'Stands in its goal and never leaves it. A shot off the boards goes round it.', kind: 'humanoid', brain: { lines: [], other: 'guard' }, pace: 1, slow: 4 },
+    { id: 'champ', name: 'Champion', line: 'Covers its goal, shoots on sight, and never waits.', kind: 'rover', brain: { lines: [L('danger', '<', 60, 'guard'), L('line', '>', 30, 'shoot')], other: 'chase' }, pace: 0.96, slow: 4 },
   ],
   sumo: [
     { id: 'rookie', name: 'Rookie', line: 'Pushes straight ahead, edge or no edge.', kind: 'cleaner', brain: { lines: [], other: 'ram' }, pace: 0.62, slow: 14 },
-    { id: 'pro', name: 'Bouncer', line: 'Minds the edge and picks its moment.', kind: 'mower', brain: { lines: [L('edge', '<', 10, 'centre'), L('facing', '>', 30, 'turn'), L('charge', '>', 80, 'rush')], other: 'ram' }, pace: 0.95, slow: 7 },
-    { id: 'champ', name: 'Champion', line: 'Saves its battery for the moment you touch.', kind: 'courier', brain: { lines: [L('edge', '<', 5, 'centre'), L('facing', '>', 30, 'turn'), L('foe', '>', 40, 'ram'), L('charge', '>', 30, 'rush')], other: 'ram' }, pace: 1, slow: 3 },
+    { id: 'trial', name: 'Contender', line: 'Minds the edge and pushes as hard as you do. It never boosts.', kind: 'dog', brain: { lines: [L('edge', '<', 10, 'centre')], other: 'ram' }, pace: 0.965, slow: 8 },
+    { id: 'pro', name: 'Bouncer', line: 'Minds the edge and picks its moment.', kind: 'mower', brain: { lines: [L('edge', '<', 10, 'centre'), L('facing', '>', 30, 'turn'), L('charge', '>', 80, 'rush')], other: 'ram' }, pace: 0.92, slow: 8 },
+    { id: 'champ', name: 'Champion', line: 'Charges hard, and stops before its battery runs flat.', kind: 'courier', brain: { lines: [L('edge', '<', 5, 'centre'), L('facing', '>', 30, 'turn'), L('charge', '>', 30, 'rush')], other: 'ram' }, pace: 1, slow: 3 },
   ],
+}
+/** Brains to beat, each with one clear weakness. The weakness is shown once it has been beaten. */
+export const SHELF: Record<Game, (Foe & { weak: string })[]> = {
+  football: [
+    { id: 'sprinter', name: 'Sprinter', line: 'Boosts at the ball, always.', kind: 'dog', brain: { lines: [], other: 'dash' }, pace: 1, slow: 3, weak: 'It empties its battery early, and hits the ball whichever way it is facing. Get behind the ball and let it miss.' },
+    { id: 'perfect', name: 'Perfectionist', line: 'Will not shoot until it is lined up exactly.', kind: 'worker', brain: { lines: [L('line', '>', 20, 'behind')], other: 'shoot' }, pace: 1, slow: 3, weak: 'It drives round and round looking for the right angle. Get to the ball first.' },
+    { id: 'sentry', name: 'Sentry', line: 'Defends, and only comes out when the ball is close.', kind: 'courier', brain: { lines: [L('danger', '<', 110, 'shoot')], other: 'guard' }, pace: 1, slow: 4, weak: 'It gives you the whole middle of the pitch. Shoot from outside its reach.' },
+    { id: 'mimic', name: 'Second Thoughts', line: 'Waits to see who is nearer the ball.', kind: 'cleaner', brain: { lines: [L('race', '<', 40, 'guard'), L('line', '>', 110, 'behind')], other: 'shoot' }, pace: 1, slow: 3, weak: 'Stay close to the ball and it runs home. It never challenges you.' },
+  ],
+  sumo: [
+    { id: 'bull', name: 'Bull', line: 'Full charge from the first second.', kind: 'worker', brain: { lines: [], other: 'rush' }, pace: 1, slow: 3, weak: 'It empties its battery in three seconds, then it can hardly push. Hold on until then.' },
+    { id: 'dancer', name: 'Dancer', line: 'Waits, facing you, until you turn your side to it.', kind: 'cleaner', brain: { lines: [L('edge', '<', 12, 'centre'), L('cover', '>', 40, 'rush'), L('foe', '<', 6, 'ram')], other: 'turn' }, pace: 1, slow: 3, weak: 'It never comes to you. Keep your nose on it, charge up, then go.' },
+    { id: 'anchor', name: 'Anchor', line: 'Holds the middle and turns to face you.', kind: 'humanoid', brain: { lines: [L('edge', '<', 50, 'centre'), L('foe', '<', 8, 'ram')], other: 'turn' }, pace: 1, slow: 3, weak: 'It saves its battery and never spends it. Arrive with a boost.' },
+    { id: 'miser', name: 'Miser', line: 'Pushes, but will not spend its battery until it is full.', kind: 'courier', brain: { lines: [L('edge', '<', 8, 'centre'), L('charge', '>', 90, 'rush')], other: 'ram' }, pace: 1, slow: 3, weak: 'It boosts the moment it is full, wherever it is. Wait for that, then push.' },
+  ],
+}
+/** What went wrong, in words, for whoever lost the most points the same way. */
+export function whyLost(m: Match, i: number): string {
+  const l = m.losses.filter((x) => x.who === i), n = (f: (x: Loss) => boolean) => l.filter(f).length, times = (k: number) => (k === 1 ? 'once' : k === 2 ? 'twice' : `${k} times`)
+  if (!l.length) return ''
+  if (m.game === 'sumo') {
+    const alone = n((x) => x.alone), under = l.reduce((a, x) => a + x.under, 0) / l.length, flat = n((x) => x.flat)
+    if (alone) return `Nobody pushed you: you drove over the edge yourself ${times(alone)}. ${m.losses.some((x) => x.who === i && x.late) ? 'The ring gets smaller after 14 seconds, so the edge comes to you.' : 'Look at the edge before you look at the rival.'}`
+    if (under > 0.7) return `It was under your side for ${under.toFixed(1)} of the last 4 seconds. From there you have hardly any grip. Keep your nose towards it.`
+    if (flat) return 'Your battery was flat when it pushed you out. Save the boost for the moment you touch.'
+    return 'It was nose to nose, and it pushed longer. Break away and come at its side.'
+  }
+  const own = n((x) => x.own), away = n((x) => x.away)
+  if (own * 2 >= l.length) return `You touched the ball last before ${own === l.length ? 'every goal' : `${own} of the ${l.length} goals`} you let in. Get between the ball and your own goal before you go for it.`
+  if (away * 2 >= l.length) return `You were in the other half for ${away} of the ${l.length} goals you let in. When the ball goes past you, go home first.`
+  return `${l.length === 1 ? 'The goal' : 'Most goals'} went past you near your own goal. Arrive early, or kick it clear.`
 }
 /** Something to start from, which wins now and then. */
 export const STARTER: Record<Game, Brain> = { football: { lines: [L('line', '<', 40, 'shoot')], other: 'chase' }, sumo: { lines: [L('edge', '<', 10, 'centre')], other: 'ram' } }

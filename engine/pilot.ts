@@ -14,7 +14,7 @@ export function pilot(c: Driven, keen = 1): Drive {
   return d
 }
 /** The driver on its own: call it before each step to get the stick. Null when it has nothing left to do. */
-export function hands(c: Driven, d: Drive, keen = 1): () => Stick | null {
+export function hands(c: Driven, d: Drive, keen = 1, /** Never lifts off for a corner or a person, as a first-timer does. */ rash = false): () => Stick | null {
   const s = d.sim
   let press = 0, back = 0, still = 0, away = 0, at = 0
   const aim = (x: number, y: number, slow = 0): Stick => {
@@ -53,7 +53,7 @@ export function hands(c: Driven, d: Drive, keen = 1): () => Stick | null {
       if (d.next > at && Math.hypot(c.gates[at].x - s.x, c.gates[at].y - s.y) < 9) at++
       const g = c.gates[Math.min(at, c.gates.length - 1)], n = c.gates[at + 1]
       const turn = n ? Math.abs(wrap(((Math.atan2(n.x - g.x, g.y - n.y) - Math.atan2(g.x - s.x, s.y - g.y)) * 180) / Math.PI)) : 0
-      k = aim(g.x, g.y, turn > 40 ? 60 : 0)
+      k = aim(g.x, g.y, turn > 40 && !rash ? 60 : 0)
       if (g.z !== undefined) {
         k.lift = clamp((g.z - 5 - s.z) / 8)
         if (Math.abs(g.z - 5 - s.z) > 22) k.go *= 0.15
@@ -63,7 +63,7 @@ export function hands(c: Driven, d: Drive, keen = 1): () => Stick | null {
         const o = s.solids.find((x) => (x.kind === 'step' || x.kind === 'pipe') && Math.abs(x.x + 22 - s.x) < 24 && s.y > x.y - 14 && s.y < x.y + x.h + 14)
         k.stance = !o ? 'walk' : o.under === undefined ? 'climb' : 'crouch'
       }
-      if (blocked) k.go = 0
+      if (blocked && !rash) k.go = 0
     } else if (c.job!.checks[0].k === 'cover') {
       if (todo.length && Math.hypot(todo[0][0] - s.x, todo[0][1] - s.y) < 3) todo.shift()
       if (!todo.length) todo = route()

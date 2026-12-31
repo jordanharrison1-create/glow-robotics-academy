@@ -64,7 +64,7 @@ export function Pad({ c, kind, look, buttons }: { c: Controls; kind: RobotKind; 
         onPointerCancel={(e) => { if (drag.current?.id === e.pointerId) { drag.current = null; look(0, 0, false) } }} />
       <Thumb c={c} which="pad" label={two ? (kind === 'drone' ? 'Height and turn' : kind === 'arm' ? 'Lift and turn' : 'Steer') : 'Drive'} />
       {two && <Thumb c={c} which="pad2" label={kind === 'arm' ? 'Reach' : 'Go'} />}
-      <div className={cx('pad-r', `n${btns.length}`)}>{btns.map((b, i) => <button key={b.id} className={cx(!i && 'main', b.id === 'boost' && 'own')} tabIndex={-1} {...hold(b.id)}><Icon id={b.icon} size={i ? 22 : 28} fill={b.icon === 'bolt'} /><span>{b.name}</span></button>)}</div>
+      <div className={cx('pad-r', `n${btns.length}`)}>{btns.map((b, i) => <button key={b.id} data-b={kind === 'dog' ? b.name.toLowerCase() : undefined} className={cx(!i && 'main', b.id === 'boost' && 'own')} tabIndex={-1} {...hold(b.id)}><Icon id={b.icon} size={i ? 22 : 28} fill={b.icon === 'bolt'} /><span>{b.name}</span></button>)}</div>
     </div>
   )
 }

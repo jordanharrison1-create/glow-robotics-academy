@@ -328,6 +328,13 @@ export class Arena {
     this.mirror?.size(w, h, this.ratio)
     this.fx.view(h * this.ratio, this.cam.fov)
   }
+  /** Where the ball is on the screen, from -1 to 1 each way, and whether it is in view. */
+  ballAt() {
+    if (!this.ball) return null
+    const v = this.ball.position.clone().applyMatrix4(this.cam.matrixWorldInverse), front = v.z < 0
+    v.applyMatrix4(this.cam.projectionMatrix)
+    return { x: front ? v.x : -v.x * 9, y: front ? v.y : -9, seen: front && Math.abs(v.x) < 0.97 && Math.abs(v.y) < 0.95 }
+  }
   /** Which way is "up" on the screen, in degrees on the floor. A stick pushed up means this way. */
   get up() { return this.view === 'side' ? 0 : this.view === 'above' && this.w >= this.h ? 0 : 90 }
   /** Turning the view with a finger. It goes back when let go. */
@@ -449,6 +456,8 @@ export class Arena {
       if (!f) focus.multiplyScalar(0.7).setY(this.lift + high)
       const d = (f ? 3.5 : 3.2) + Math.min(gap, 6) * (f ? 0.4 : 0.5) + high * 1.5 + (tall ? 0.7 : 0), yaw = (this.view === 'side' ? Math.PI / 2 : 0) + this.drag
       spot.set(focus.x - Math.cos(yaw) * d, focus.y + d * ((tall ? 0.62 : f ? 0.46 : 0.44) + (high > 0.5 ? 0.18 : 0)), focus.z + Math.sin(yaw) * d)
+      // Close to its own goal the camera would sit behind the net, so it stays on the pitch side and looks from higher up
+      if (f && this.view === 'behind') { const back = -(FIELD.w / 2) * U + 0.35, over = back - spot.x; if (over > 0) { spot.x = back; spot.y += Math.min(3.2, over * 0.85); focus.x += Math.min(1.1, over * 0.3) } }
       // In the middle of a phone the thumbs cover the lower part, so the play sits higher up
       if (tall) focus.x -= Math.cos(yaw) * d * 0.13, focus.z += Math.sin(yaw) * d * 0.13
     }

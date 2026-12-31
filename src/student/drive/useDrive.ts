@@ -32,7 +32,7 @@ class Echo {
     this.z = a[4] + (b[4] - a[4]) * k
   }
 }
-export type Moment = { k: 'gate'; n: number; gap: number | null; clean: number } | { k: 'cell'; n: number } | { k: 'bump' } | { k: 'bell' }
+export type Moment = { k: 'gate'; n: number; gap: number | null; clean: number } | { k: 'cell'; n: number } | { k: 'bump'; cost: number } | { k: 'bell' } | { k: 'held' } | { k: 'patches' }
 
 export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: boolean; rules: Rule[]; rival: Rival | null; onOver: (d: Drive) => void; onMoment?: (m: Moment) => void }) {
   const [phase, setPhase] = useState<Phase>('ready')
@@ -42,7 +42,7 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
   const drive = useRef<Drive>(null as never)
   drive.current ??= new Drive(c)
   const controls = useMemo(() => new Controls(c.kind), [c.kind])
-  const live = useRef({ sim: null as Sim | null, whole: null as Sim | null, ghosts: [] as unknown[], version: 0, acc: 0, bumps: 0, cells: 0, was: null as Was | null, part: 1, quiet: false })
+  const live = useRef({ sim: null as Sim | null, whole: null as Sim | null, ghosts: [] as unknown[], version: 0, acc: 0, bumps: 0, fine: 0, stuck: 0, seen: false, cells: 0, was: null as Was | null, part: 1, quiet: false })
   /** What the driver did, step by step, and where in it the film is. */
   const reel = useRef<{ sticks: Stick[]; at: number }>({ sticks: [], at: 0 })
   /** Which rules hold right now, and which have at any time in this run. */
@@ -55,11 +55,11 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
 
   const fresh = useCallback(() => {
     clearTimeout(timer.current)
-    const l = live.current, d = (drive.current = new Drive(c)), r = o.current.rival
+    const l = live.current, d = (drive.current = new Drive(c, 1 + Math.floor(Math.random() * 9999))), r = o.current.rival
     echo.current = r ? new Echo(c, r.trace) : null
     ruling.current = { on: [], ever: false }
     reel.current = { sticks: [], at: 0 }
-    Object.assign(l, { sim: d.sim, ghosts: echo.current ? [echo.current] : [], acc: 0, bumps: 0, cells: 0, was: null, part: 1, quiet: false })
+    Object.assign(l, { sim: d.sim, ghosts: echo.current ? [echo.current] : [], acc: 0, bumps: 0, fine: 0, stuck: 0, seen: false, cells: 0, was: null, part: 1, quiet: false })
     l.version++
     setFilm(false)
   }, [c])
@@ -79,7 +79,7 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
   /** Runs the same drive again, for the cameras. */
   const replay = useCallback(() => {
     if (!reel.current.sticks.length) return
-    const l = live.current, d = (drive.current = new Drive(c)), r = o.current.rival
+    const l = live.current, d = (drive.current = new Drive(c, drive.current.crowd)), r = o.current.rival
     reel.current.at = 0
     echo.current = r ? new Echo(c, r.trace) : null
     Object.assign(l, { sim: d.sim, ghosts: echo.current ? [echo.current] : [], acc: 0, was: null, part: 1, quiet: true })
@@ -124,12 +124,15 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
       const { stick, on } = assist(o.current.rules, d, hands?.(d) ?? mine)
       ruling.current.on = on
       if (on.some(Boolean)) ruling.current.ever = true
+      // A rule that says stop can hold a robot for good. Say so, once it has had time to be a surprise.
+      l.stuck = Math.abs(d.sim.v) < 2 && on.some((x, i) => x && o.current.rules[i]?.then === 'stop') ? l.stuck + 1 : 0
+      if (l.stuck === 75) o.current.onMoment?.({ k: 'held' })
       if (!c.free) reel.current.sticks.push(stick)
       if (d.step(stick) >= 0) {
         const i = d.next - 1, theirs = o.current.rival?.splits[i]
         if (!d.over) gatePass(d.clean)
         controls.buzz(15)
-        o.current.onMoment?.({ k: 'gate', n: d.next, gap: theirs === undefined ? null : d.splits[i] + d.bumps * 2 - theirs, clean: d.clean })
+        o.current.onMoment?.({ k: 'gate', n: d.next, gap: theirs === undefined ? null : d.splits[i] + d.fine - theirs, clean: d.clean })
       }
       if (d.sim.bellAt !== rung) { bellRing(); o.current.onMoment?.({ k: 'bell' }) }
     }
@@ -137,7 +140,9 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
     l.part = d.over ? 1 : l.acc / DT
     echo.current?.to(d.sim.t - (1 - l.part) * DT)
     if (d.got.size > l.cells) { l.cells = d.got.size; cellUp(); controls.buzz([12, 30, 12]); o.current.onMoment?.({ k: 'cell', n: l.cells }) }
-    if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); controls.buzz(45); o.current.onMoment?.({ k: 'bump' }) }
+    if (d.bumps > l.bumps) { l.bumps = d.bumps; thud(); controls.buzz(45); o.current.onMoment?.({ k: 'bump', cost: d.fine - l.fine }); l.fine = d.fine }
+    const cover = c.job?.checks[0]
+    if (!l.seen && !d.over && cover?.k === 'cover' && d.sim.coverage > cover.min - 18) { l.seen = true; o.current.onMoment?.({ k: 'patches' }) }
     if (d.over) { go('over'); o.current.onOver(d) }
   }, [controls, replay, c])
   /** Keeps a drive that beat the last one, thinned out, so it can be raced. */

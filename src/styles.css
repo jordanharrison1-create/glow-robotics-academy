@@ -102,7 +102,7 @@ a.logo { text-decoration: none }
 @media (min-width: 860px) {
   .lab, .lab.live { grid-template: minmax(0, 1fr) var(--bar) / minmax(0, 1.35fr) minmax(370px, 1fr) } .lab-view { grid-row: 1 / 3 } .lab.live .brief { display: grid } .lab-code { padding-top: 8px } .lab { border-top: 1px solid var(--line) }
 }
-@media (max-height: 560px) and (max-width: 859px) and (orientation: landscape) { .lab, .lab.live { grid-template: minmax(0, 1fr) 64px / 1fr 1fr; --bar: 64px } .lab-view { grid-row: 1 / 3 } .runbar { padding: 8px 10px } .runbar .btn { height: 46px } }
+
 
 /* Blocks */
 .blocks { display: flex; flex-direction: column; flex: 1 } .b-list { padding: 6px 14px 14px; flex: 1 0 auto }
@@ -399,7 +399,7 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 30p
   .brief.slim { padding-top: 8px; padding-bottom: 0 } .brief.slim .task, .brief.slim .where { display: none } .brief.slim h2 { font-size: 1.05rem; margin: 0 }
 }
 @supports selector(:has(a)) { @media (max-width: 560px) {
-  .steps { position: sticky; top: 0; z-index: 21; height: var(--top); margin: calc(-1 * var(--top)) 84px 0 50px; padding: 0; gap: 0; overflow: visible; background: none }
+  .steps { position: sticky; top: 0; z-index: 21; height: var(--top); margin: calc(-1 * var(--top)) 104px 0 50px; padding: 0; gap: 0; overflow: visible; background: none }
   .path.steps a { flex: 1 1 0; min-width: 0; min-height: var(--top); padding: 0 2px; background: none; border-radius: 0 } .steps .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .steps .icon { display: none }
   .steps a::before { content: ''; flex: 1; height: 7px; border-radius: 3px; background: var(--line); transition: background .3s, height .3s } .steps .done::before { background: var(--teal) } .path.steps a[aria-current] { background: none } .steps a[aria-current]::before { height: 13px; background: var(--ink) } .steps .done[aria-current]::before { background: linear-gradient(90deg, var(--ice) 40%, var(--ink) 0) }
   body:has(.steps) .top > .ib:not(.back), body:has(.steps) .top .logo { display: none } body:has(.livebar) .steps { margin: 0; position: relative; height: 40px; padding: 0 14px }
@@ -1073,3 +1073,23 @@ main:has(.signin) ~ .foot .by { display: none }
 .ask-cover .stack { max-width: 34rem; gap: 18px } .ask-cover h1 { font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1.02 } .ask-cover p { color: #d6dadd; font-size: 1.1rem }
 .held-note p + p { margin-top: 8px } .checked { color: var(--good, #1c7c54) } .warn-t { color: #ffb4a4 }
 ul.plain { list-style: none; padding: 0; display: grid; gap: 10px }
+
+/* Until the first run, a phone held upright gives the program more room than the picture */
+@media (max-width: 859px) and (max-height: 860px) and (orientation: portrait) { .lab:not(.live):not(.editing) { grid-template-rows: minmax(170px, 25dvh) minmax(0, 1fr) var(--bar) } .lab .palette { padding: 7px 14px } .lab .brief { padding-top: 10px } }
+/* A phone on its side: slim bars, the picture on one half and the program on the other */
+@media (max-height: 560px) and (max-width: 959px) and (orientation: landscape) {
+  body:has(.lab) { --top: 44px } body:has(.lab) .top { height: 44px; min-height: 0 } body:has(.lab) .top .logo { display: none } body:has(.lab) .top .ib { min-height: 40px; height: 40px }
+  body:has(.lab) .steps { position: sticky; top: 0; z-index: 21; height: 44px; margin: -44px 126px 0 56px; padding: 0; gap: 4px; overflow: hidden; background: none } body:has(.lab) .path.steps a { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 2px; background: none } body:has(.lab) .steps .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } body:has(.lab) .steps .icon { display: none }
+  body:has(.lab) .steps a::before { content: ''; flex: 1; height: 7px; border-radius: 3px; background: var(--line) } body:has(.lab) .steps .done::before { background: var(--teal) } body:has(.lab) .steps a[aria-current]::before { height: 13px; background: var(--ink) }
+  .lab, .lab.live, .lab.editing:not(.live), .lab:not(.live):not(.editing), .with-path .lab { grid-template: minmax(0, 1fr) 54px / 1fr 1fr; --bar: 54px; height: calc(100dvh - 44px) !important }
+  .lab-view { grid-row: 1 / 3 } .runbar { padding: 5px 10px } .runbar .btn { height: 44px; min-height: 44px }
+  .lab .brief { padding: 6px 12px 0 } .lab .brief h2 { font-size: 1rem; margin: 0 } .lab .brief .task { font-size: .88rem; margin: 2px 0 } .lab .brief .where { display: none } .lab.live .brief { display: none } .lab .code-bar { padding: 4px 10px; position: static }
+  .lab .tel { display: none } .lab .coach { padding: 7px 12px; font-size: .9rem; margin: 2px 10px } .lab .code-bar { flex: none } .lab .brief { flex: none } .lab .palette { position: static; padding: 5px 10px } .lab .palette button { min-height: 40px }
+}
+
+.stripes { display: inline-flex; gap: 3px; margin-left: 10px; vertical-align: middle } .stripes i { width: 5px; height: 17px; background: var(--yellow); transform: skewX(-18deg); box-shadow: 0 0 0 1px #22262d44 }
+.rule-n input { flex: 1 1 0; width: 0; min-width: 120px } .ar-shelf summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 650; cursor: pointer } .ar-shelf .rivals { margin-top: 8px } .moment.line { background: var(--yellow); font-size: 1.15rem } .moment.line.on { animation-duration: 1.5s } .why-lost { border-left: 3px solid var(--yellow); padding-left: 12px }
+
+/* Test Drive: longer messages, and the button the next obstacle needs */
+.drive .moment.line { white-space: normal; width: max-content; max-width: min(88vw, 420px); text-align: center; line-height: 1.25 } .drive .moment.line.on { animation-duration: 3s }
+.drive[data-need='climb'] .pad-r [data-b='climb'], .drive[data-need='crouch'] .pad-r [data-b='crouch'] { background: var(--yellow); color: #22262d; scale: 1.12 }

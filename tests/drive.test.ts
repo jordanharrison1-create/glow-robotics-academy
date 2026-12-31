@@ -1,15 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { courseFor, COURSES, DRIVE_LEVELS, modesFor, starsFor, todaysRun } from '../content/drive.ts'
+import { courseFor, inCode, COURSES, DRIVE_LEVELS, modesFor, starsFor, todaysRun } from '../content/drive.ts'
 import { JOBS } from '../content/jobs.ts'
 import { LEVELS } from '../content/levels.ts'
 import { raceOf } from '../content/race.ts'
 import { missionLevel, SAMPLES } from '../content/studio.ts'
 import { ROBOTS } from '../content/robots.ts'
-import { cleanRules, COPILOT, assist } from '../engine/copilot.ts'
-import { Drive, EMPTY, markAt, near, tape, toCode } from '../engine/drive.ts'
+import { cleanRules, COPILOT, assist, type Rule } from '../engine/copilot.ts'
+import { Drive, EMPTY, PENALTY, PERSON, markAt, near, tape, toCode } from '../engine/drive.ts'
+import { parsePython } from '../engine/python.ts'
 import { cleanProgress, emptyProgress, mergeProgress } from '../engine/progress.ts'
-import { FEEL, HANDS_OFF, POWER, Sim, BODY, type Stick } from '../engine/sim.ts'
+import { FEEL, HANDS_OFF, POWER, runAll, Sim, BODY, type Stick } from '../engine/sim.ts'
 import { hands, pilot, rival } from '../engine/pilot.ts'
 
 test('there is one course for every robot', () => assert.deepEqual(COURSES.map((c) => c.kind).sort(), ROBOTS.map((r) => r.kind).sort()))
@@ -24,7 +25,7 @@ for (const c of COURSES) {
     assert.equal(starsFor(c, c.times[2] + 5), 1)
   })
   if (c.level) test(`${c.name}: the drive becomes a program`, () => {
-    const d = pilot(c), k = toCode(c, d.sim.trace, d.sim.events)!
+    const d = pilot(c), k = toCode(inCode(c), d.sim.trace, d.sim.events)!
     assert.ok(k.lines > 3 && k.lines < 60, `${k.lines} lines`)
     // People step out at a different moment each time, so a copy of the moves is only a draft there
     if (c.kind !== 'courier') assert.ok(k.clean, k.py)
@@ -138,4 +139,29 @@ test('scouting never ends by itself, and its tape measures the way a program is 
   const mark = markAt('rover', at, { ...at, x: 90, h: 92 })
   assert.deepEqual([mark.x, mark.h], [90, 90])
   assert.deepEqual(tape('arm', at, { ...at, h: 45, reach: 20, z: 12 }), { turn: 45, cm: 20, up: 12 })
+})
+
+const ride = (key: string, rules: Rule[], crowd = 0, rash = true) => { const c = courseFor(key)!, d = new Drive(c, crowd), h = hands(c, d, 1, rash); while (!d.over) { const k = h(); if (!k) break; d.step(assist(rules, d, k).stick) } return d }
+test('a program can beat the hands it came from', () => {
+  for (const l of DRIVE_LEVELS) {
+    const c = COURSES.find((x) => x.level === l.id)!, s = runAll(l.sites[0], parsePython(l.model), { maxTime: l.maxTime })
+    assert.ok(s.t < c.times[1], `${l.id}: ${s.t} against silver ${c.times[1]}`)
+  }
+})
+test('the suggested rules help somebody who never brakes', () => {
+  for (const key of ['rover', 'rover:rain']) { const a = ride(key, []), b = ride(key, COPILOT.rover!.try); assert.ok(b.over === 'done' && b.bumps < a.bumps && b.time < a.time, `${key} ${a.time} ${b.time}`) }
+  const all = (r: Rule[]) => Array.from({ length: 40 }, (_, i) => ride('courier', r, i + 1)), a = all([]), b = all(COPILOT.courier!.try), hit = (x: Drive[]) => x.reduce((n, d) => n + d.people, 0)
+  assert.ok(b.every((d) => d.over === 'done'), 'a rule must never trap the robot')
+  assert.ok(hit(b) < hit(a) * 0.7, `${hit(a)} people hit without, ${hit(b)} with`)
+})
+test('the street is different every time, and the same number gives the same street', () => {
+  const at = (n: number) => new Drive(courseFor('courier')!, n).sim.solids.map((o) => o.y).join()
+  assert.equal(at(7), at(7))
+  assert.notEqual(at(7), at(8))
+  const d = Array.from({ length: 40 }, (_, i) => ride('courier', [], i + 1)).find((x) => x.people)!
+  assert.equal(d.fine, d.bumps * PENALTY + d.people * (PERSON - PENALTY))
+})
+test('puddles take the grip away, and only in the rain', () => {
+  assert.ok(courseFor('rover:rain')!.site.puddles!.length > 3 && !courseFor('rover')!.site.puddles)
+  assert.equal(courseFor('practice')!.gates.length, 5)
 })

@@ -21,15 +21,15 @@ export const SENSES: Record<Sense, SenseInfo> = {
   turning: { name: 'turning speed', unit: '°/s', min: 10, max: 160, step: 10, py: 'turning' },
 }
 export const ACTS: Record<Act, { name: string; py: string }> = {
-  stop: { name: 'stop', py: 'robot.stop()' }, slow: { name: 'slow down', py: 'robot.speed(20)' }, boost: { name: 'use the battery', py: 'robot.speed(50)' }, slide: { name: 'pull the handbrake', py: 'handbrake()' },
+  stop: { name: 'stop', py: 'robot.stop()' }, slow: { name: 'slow down', py: 'robot.speed(20)' }, boost: { name: 'use the battery', py: 'robot.speed(90)' }, slide: { name: 'pull the handbrake', py: 'handbrake()' },
   climb: { name: 'climb', py: 'robot.stance("climb")' }, crouch: { name: 'crouch', py: 'robot.stance("crouch")' }, up: { name: 'fly up', py: 'robot.up(2)' }, down: { name: 'come down', py: 'robot.down(2)' }, bell: { name: 'ring the bell', py: 'robot.beep()' },
 }
 /** What each robot can sense and do by rule. The arm has nothing useful to react to, so it has none. */
 export const COPILOT: Partial<Record<RobotKind, { senses: Sense[]; acts: Act[]; try: Rule[]; why: string }>> = {
-  rover: { senses: ['distance', 'speed', 'turning', 'charge'], acts: ['slow', 'stop', 'boost', 'slide'], try: [{ when: 'distance', op: '<', n: 45, then: 'slow' }], why: 'You run wide when you reach a container too fast. A rule can lift off for you.' },
+  rover: { senses: ['distance', 'speed', 'turning', 'charge'], acts: ['slow', 'stop', 'boost', 'slide'], try: [{ when: 'distance', op: '<', n: 35, then: 'slow' }], why: 'You run wide when you reach a container too fast. A rule can lift off for you.' },
   mower: { senses: ['distance', 'speed', 'charge'], acts: ['slow', 'stop', 'boost', 'slide'], try: [{ when: 'charge', op: '>', n: 90, then: 'boost' }], why: 'A full battery is wasted charge. A rule can spend it for you.' },
   cleaner: { senses: ['distance', 'charge'], acts: ['slow', 'stop', 'boost'], try: [{ when: 'distance', op: '<', n: 15, then: 'slow' }], why: 'Every touch costs two seconds. A rule can slow it before the wall.' },
-  courier: { senses: ['distance', 'speed', 'charge'], acts: ['stop', 'slow', 'bell', 'boost'], try: [{ when: 'distance', op: '<', n: 35, then: 'stop' }], why: 'People step out without looking. A rule notices sooner than you can.' },
+  courier: { senses: ['distance', 'speed', 'charge'], acts: ['stop', 'slow', 'bell', 'boost'], try: [{ when: 'distance', op: '<', n: 45, then: 'bell' }, { when: 'distance', op: '<', n: 30, then: 'slow' }], why: 'People step out without looking, and hitting one costs five seconds. One rule can ring the bell so they wait. Another can ease off in case they do not.' },
   dog: { senses: ['ahead', 'distance', 'speed', 'charge'], acts: ['climb', 'crouch', 'slow', 'stop', 'boost'], try: [{ when: 'ahead', op: '>', n: 0, then: 'climb' }, { when: 'ahead', op: '>', n: 25, then: 'crouch' }], why: 'The dog can measure what is in front of it. Two rules can choose its legs, and your thumb is free.' },
   drone: { senses: ['ring', 'distance', 'speed', 'charge'], acts: ['up', 'down', 'slow', 'stop', 'boost'], try: [{ when: 'ring', op: '>', n: 5, then: 'up' }, { when: 'ring', op: '<', n: -5, then: 'down' }], why: 'Height is the hard part. Two rules can hold it, so you only have to steer.' },
   worker: { senses: ['distance', 'charge'], acts: ['slow', 'stop', 'boost'], try: [{ when: 'distance', op: '<', n: 25, then: 'slow' }], why: 'Arriving too fast means backing up again. A rule can bring it in gently.' },

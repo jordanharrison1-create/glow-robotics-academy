@@ -16,7 +16,7 @@ const nobump: Check = { k: 'nobump' }
 // ---------- In the modules ----------
 const FALL = 'for i in range(3):\n    robot.down(37)\n    robot.grab()\n    robot.up(37)\n    robot.turn(180)\n    robot.down(37)\n    robot.release()\n    robot.up(37)\n    robot.turn(-180)'
 const DOG_GO = 'robot.forward()\nwhile robot.distance() >= 10:\n    pass\nrobot.stop()'
-export const dogLane = (n: number, a: string, b: string, test = 'robot.height_ahead() < 20') => `for i in range(${n}):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    if ${test}:\n        robot.stance("${a}")\n    else:\n        robot.stance("${b}")\n    robot.drive(34)\n    robot.stance("walk")\nrobot.drive(14)`
+export const dogLane = (n: number, a: string, b: string, test = 'robot.height_ahead() < 20', walk = 34) => `for i in range(${n}):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    if ${test}:\n        robot.stance("${a}")\n    else:\n        robot.stance("${b}")\n    robot.drive(${walk})\n    robot.stance("walk")\nrobot.drive(14)`
 const KERB = 'robot.forward()\nwhile robot.colour() != "yellow":\n    pass\nrobot.stop()'
 
 export const flyFirst: Level = {

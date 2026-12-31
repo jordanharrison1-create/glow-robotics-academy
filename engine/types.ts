@@ -99,6 +99,10 @@ export type Site = {
   dark?: boolean
   /** Raining: the ground is slick, for hands and for the picture. */
   wet?: boolean
+  /** Standing water, where wheels lose most of what grip is left. */
+  puddles?: { x: number; y: number; r: number }[]
+  /** A Test Drive course done in code: programs may go as fast as hands can. */
+  quick?: boolean
   /** The robot that works here. Left out, it is the workshop robot. */
   robot?: RobotKind
   items?: Item[]

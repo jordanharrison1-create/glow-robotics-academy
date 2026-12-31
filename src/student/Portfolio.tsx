@@ -1,7 +1,7 @@
 import { now } from '../../engine/clock.ts'
 import { findLevel } from '../../content/find.ts'
 import { useMemo, useState } from 'react'
-import { BADGES, FINISHES, gradeName, gradeOf, lookOf, moduleDone, nearly, modulesDone, rankOf, RANKS, ROBOT_PARTS, totalXp } from '../../content/game.ts'
+import { BADGES, FINISHES, gradeName, gradeOf, lookOf, moduleDone, nearly, modulesDone, rankOf, ROBOT_PARTS, totalXp } from '../../content/game.ts'
 import { CASES } from '../../content/cases.ts'
 import { MODULES } from '../../content/modules.ts'
 import { parsePython } from '../../engine/python.ts'
@@ -13,7 +13,7 @@ import { ls, patchProgress, useProgress } from '../store.ts'
 import { CountUp } from '../ui/CountUp.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { FilmSlot } from '../ui/unit.tsx'
-import { asset, Bar, By, Logo, Medal, MedalSheet, RankCards, Shield, PrintButton, Sheet, Stars, cx } from '../ui/ui.tsx'
+import { asset, Bar, By, Logo, Medal, MedalSheet, RankCards, Shield, PrintButton, Sheet, Stars, Stripes, cx } from '../ui/ui.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { BenchView } from './BenchView.tsx'
 import { FolderBand } from './FolderBand.tsx'
@@ -38,13 +38,13 @@ export function Portfolio() {
       <div className="two" style={{ marginTop: 16 }}>
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}><div style={{ height: 'clamp(260px, 44vh, 400px)', position: 'relative' }}><BenchView /></div></div>
         <div className="card">
-          <div className="row"><Shield n={r.level} size={78} /><div className="grow"><h2>{r.name}</h2><small className="mono"><CountUp start={0} to={xp} /> XP{r.to ? `, ${r.to - xp} to the next rank` : ''}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
+          <div className="row"><Shield n={r.level} size={78} /><div className="grow"><h2>{r.name}{r.stripes > 0 && <Stripes n={r.stripes} />}</h2><small className="mono"><CountUp start={0} to={xp} /> XP, {r.to - xp} to {r.next}</small></div></div><Bar part={r.part} label="Progress to the next rank" />
           <h3>Finish</h3><div className="picks">{FINISHES.map((f) => <button key={f.id} className="swatch" disabled={r.level < f.rank} aria-pressed={p.look.finish === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, finish: f.id, t: now() } })}><i style={{ background: f.hex }} />{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
           <h3>Add-on</h3><div className="picks">{ROBOT_PARTS.map((f) => <button key={f.id} disabled={r.level < f.rank} aria-pressed={p.look.part === f.id} style={r.level < f.rank ? { opacity: 0.55 } : undefined} onClick={() => patchProgress({ look: { ...p.look, part: f.id, t: now() } })}>{r.level < f.rank ? `Rank ${f.rank}` : f.name}</button>)}</div>
         </div>
       </div>
       <section className="sec trophies">
-        <div className="row spread"><h2>Ranks</h2><span className="mono">{r.to ? `${r.to - xp} XP to ${RANKS[r.level]}` : 'Top rank'}</span></div>
+        <div className="row spread"><h2>Ranks</h2><span className="mono">{r.to - xp} XP to {r.next}</span></div>
         <RankCards level={r.level} xp={xp} />
         {near.length > 0 && <><h2>Nearly there</h2><Near list={near} onPick={setMedal} /></>}
         <div className="row spread"><h2>Badges</h2><span className="mono">{BADGES.filter((b) => b.have(p)).length} of {BADGES.length} won</span></div>

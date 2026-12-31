@@ -20,6 +20,8 @@ export type Course = Track & {
   /** What times are kept under: the robot on its own, or with the conditions after a colon. */
   key: string
   mode?: Mode
+  /** A short first go: no medals, nothing recorded. */
+  practice?: boolean
 }
 export type Mode = 'mirror' | 'night' | 'rain' | 'wind'
 const tall = (o: Obstacle, t: number, under?: number): Obstacle => ({ ...o, tall: t, ...(under === undefined ? {} : { under }) })
@@ -60,18 +62,25 @@ const course = (o: Omit<Course, 'key' | 'cells'>): Course => ({ ...o, key: o.kin
 export const COURSES: Course[] = ([
   { kind: 'rover', name: 'Quay sprint', line: 'Weave through the container stacks.', how: 'Twelve gates. Lift off before the corners, because it slides.', site: port, max: 180, times: [22.5, 29, 46], level: 'd-rover',
     gates: [gate(34, 120), gate(34, 38), gate(108, 32), gate(133, 70), gate(133, 146), gate(184, 164), gate(190, 90), gate(247, 90), gate(247, 174), gate(304, 174), gate(304, 112), gate(304, 44)] },
-  { kind: 'drone', name: 'Turbine run', line: 'Eight rings, up and round the tower.', how: 'Climb before you go. Each ring is at its own height, and the drone drifts after you let go.', site: wind, max: 180, times: [16, 23, 40], level: 'd-drone',
+  { kind: 'drone', name: 'Turbine run', line: 'Eight rings, up and round the tower.', how: 'Climb before you go. Each ring is at its own height, and the drone drifts after you let go.', site: wind, max: 180, times: [13.5, 19, 36], level: 'd-drone',
     gates: [gate(34, 170, 16, 45), gate(44, 100, 16, 60), gate(104, 56, 16, 80), gate(180, 40, 16, 95), gate(250, 60, 16, 70), gate(194, 102, 16, 60), gate(152, 170, 16, 45), gate(190, 200, 16, 30)] },
   { kind: 'dog', name: 'Pipe gallery', line: 'Up, over, under and back.', how: 'Hold Climb for the steps and Crouch for the pipes. It is quicker when it walks.', site: plant, max: 180, times: [15, 21, 36], level: 'd-dog',
     gates: [gate(58, 132, 18), gate(58, 88, 18), gate(58, 34, 18), gate(120, 32, 18), gate(182, 34, 18), gate(182, 92, 18), gate(182, 132, 18), gate(182, 200, 18)] },
-  { kind: 'courier', name: 'Lunch rush', line: 'Three doors on a busy street.', how: 'People do not look where they are going. Give them room.', site: street, max: 180, times: [19, 26, 45], level: 'd-courier',
+  { kind: 'courier', name: 'Lunch rush', line: 'Three doors on a busy street.', how: 'People set off at a different moment every time. Ring the bell and the ones near you wait. Driving into somebody costs five seconds.', site: street, max: 180, times: [15.5, 21, 40], level: 'd-courier',
     gates: [gate(24, 106), gate(62, 52), gate(140, 52), gate(218, 52), gate(220, 134), gate(140, 134), gate(140, 176)] },
-  { kind: 'worker', name: 'Stack the pallet', line: 'Three crates, one pallet, your hands.', how: 'Face a crate and press Grab. Face the pallet and press it again to let go.', site: F.bayStack, gates: [], job: { checks: [{ k: 'placed', zone: 'pallet', n: 3 }] }, max: 240, times: [30, 42, 75], level: 'f-worker-stack' },
-  { kind: 'humanoid', name: 'Ten-minute tidy', line: 'Every toy in the box.', how: 'Pick up each toy, then drop it anywhere in the yellow box.', site: F.homeTidy, gates: [], job: { checks: [{ k: 'placed', zone: 'toy box', n: 3 }] }, max: 240, times: [27, 38, 70], level: 'f-home-tidy' },
-  { kind: 'arm', name: 'Hand sorting', line: 'Red to the left, blue to the right.', how: 'Turn, reach and lower, then press Grab. Lift before you turn, or you knock the pile.', site: orderly, gates: [], job: { checks: [{ k: 'placed', zone: 'red tray', colour: 'red', n: 2 }, { k: 'placed', zone: 'blue tray', colour: 'blue', n: 2 }] }, max: 240, times: [30, 42, 80] },
+  { kind: 'worker', name: 'Stack the pallet', line: 'Three crates, one pallet, your hands.', how: 'Face a crate and press Grab. Face the pallet and press it again to let go.', site: F.bayStack, gates: [], job: { checks: [{ k: 'placed', zone: 'pallet', n: 3 }] }, max: 240, times: [21, 30, 60], level: 'f-worker-stack' },
+  { kind: 'humanoid', name: 'Ten-minute tidy', line: 'Every toy in the box.', how: 'Pick up each toy, then drop it anywhere in the yellow box.', site: F.homeTidy, gates: [], job: { checks: [{ k: 'placed', zone: 'toy box', n: 3 }] }, max: 240, times: [20.5, 29, 58], level: 'f-home-tidy' },
+  { kind: 'arm', name: 'Hand sorting', line: 'Red to the left, blue to the right.', how: 'Turn, reach and lower, then press Grab. Lift before you turn, or you knock the pile.', site: orderly, gates: [], job: { checks: [{ k: 'placed', zone: 'red tray', colour: 'red', n: 2 }, { k: 'placed', zone: 'blue tray', colour: 'blue', n: 2 }] }, max: 240, times: [26, 38, 72] },
   { kind: 'mower', name: 'Beat the rain', line: 'Cut 80% of the lawn. Mind the pool.', how: 'Whatever you drive over is cut. Overlap your rows a little.', site: { ...mower3, id: 'drive-lawn', walled: false, rail: true }, gates: [], job: { checks: [{ k: 'cover', min: 80 }] }, max: 180, times: [34, 48, 80] },
-  { kind: 'cleaner', name: 'Before they get home', line: 'Clean 65% of the room.', how: 'It turns on the spot. Work in rows, then go back for the corners.', site: { ...F.homeRoom, id: 'drive-room' }, gates: [], job: { checks: [{ k: 'cover', min: 65, verb: 'Clean' }] }, max: 180, times: [36, 50, 85] },
+  { kind: 'cleaner', name: 'Before they get home', line: 'Clean half of the room.', how: 'It turns on the spot. Work in rows, then go back for the corners.', site: { ...F.homeRoom, id: 'drive-room' }, gates: [], job: { checks: [{ k: 'cover', min: 50, verb: 'Clean' }] }, max: 180, times: [26, 38, 75] },
 ] satisfies Omit<Course, 'key' | 'cells'>[]).map(course)
+/** The first five gates of the Quay sprint, for somebody who has never held the controls. */
+export const PRACTICE: Course = { ...COURSES[0], key: 'practice', practice: true, name: 'Five gates', line: 'A short first go.', how: 'Five gates and no clock to worry about. Push forward, steer, and lift off before the corners.', gates: COURSES[0].gates.slice(0, 5), cells: COURSES[0].cells?.slice(0, 1), times: [10, 16, 30] }
+delete PRACTICE.level
+/** Where the rain gathers: just where you would like to brake. */
+const PUDDLES: Partial<Record<RobotKind, [number, number, number][]>> = {
+  rover: [[36, 74, 13], [122, 46, 12], [134, 118, 13], [184, 138, 12], [247, 128, 13], [303, 142, 12]], courier: [[40, 66, 12], [104, 54, 13], [190, 54, 12], [218, 100, 14], [164, 132, 12]], mower: [[30, 40, 12], [80, 74, 10]],
+}
 export const courseOf = (k: string) => COURSES.find((c) => c.kind === k)
 export const MEDALS = ['Gold', 'Silver', 'Bronze'] as const
 /** 3 for gold, 2 for silver, 1 for finishing. */
@@ -81,7 +90,7 @@ export const starsFor = (c: Course, time: number) => (time <= c.times[0] ? 3 : t
 export const MODES: Record<Mode, { name: string; line: string; slower: number }> = {
   mirror: { name: 'Mirror', line: 'Left is right. Your thumbs only learned one way round.', slower: 1 },
   night: { name: 'Night', line: 'The lights are off. You see what the lamp sees.', slower: 1.05 },
-  rain: { name: 'Rain', line: 'Half the grip. Brake twice as early.', slower: 1.18 },
+  rain: { name: 'Rain', line: 'Half the grip, and next to none in the puddles. Brake twice as early.', slower: 1.18 },
   wind: { name: 'Gale', line: 'The wind swings and gusts. Lean into it.', slower: 1.2 },
 }
 /** The conditions a robot can meet. Wheels mind the rain and rotors mind the wind. Indoors there is neither. */
@@ -94,13 +103,14 @@ const made = new Map<string, Course>()
 /** A course by its key, such as rover or rover:rain. Always the same object, so nothing is built twice. */
 export function courseFor(key: string): Course | undefined {
   const [kind, m] = key.split(':'), c = courseOf(kind)
+  if (key === 'practice') return PRACTICE
   if (!c || !m) return c
   const mode = m as Mode
   if (!modesFor(c.kind).includes(mode)) return undefined
   const old = made.get(key)
   if (old) return old
   const k = MODES[mode].slower, id = `${c.site.id}-${mode}`, turn = (q: number) => (mode === 'mirror' ? c.site.w - q : q)
-  const site: Site = { ...(mode === 'mirror' ? flip(c.site) : c.site), id, ...(mode === 'night' ? { dark: true } : mode === 'rain' ? { wet: true } : {}) }
+  const site: Site = { ...(mode === 'mirror' ? flip(c.site) : c.site), id, ...(mode === 'night' ? { dark: true } : mode === 'rain' ? { wet: true, puddles: PUDDLES[c.kind]?.map(([x, y, r]) => ({ x, y, r })) } : {}) }
   const next: Course = { ...c, key, mode, site, gates: c.gates.map((g) => ({ ...g, x: turn(g.x) })), cells: c.cells?.map((q) => ({ ...q, x: turn(q.x) })), times: c.times.map((t) => Math.round(t * k * 2) / 2) as Course['times'], ...(mode === 'rain' ? { grip: 0.5 } : mode === 'wind' ? { wind: 18 } : {}) }
   delete next.level // the program belongs to the plain course
   made.set(key, next)
@@ -118,7 +128,7 @@ export const goalKey = (kind: string, g: GoalId) => `goal:${kind}:${g}`
 export const goalsFor = (k: RobotKind) => GOALS.filter((g) => g.id !== 'rule' || k !== 'arm')
 
 // ---------- the same courses, in code ----------
-const marked = (c: Course): Site => ({ ...c.site, id: `${c.site.id}-code`, zones: [...c.site.zones.filter((z) => z.role !== 'goal'), ...c.gates.map((g, i) => zone(`gate ${i + 1}`, Math.round(g.x - g.r * 0.8), Math.round(g.y - g.r * 0.8), Math.round(g.r * 1.6), Math.round(g.r * 1.6), { role: i === c.gates.length - 1 && c.kind !== 'drone' ? 'goal' : 'mark', label: String(i + 1) })), ...c.site.zones.filter((z) => z.role === 'goal')] })
+const marked = (c: Course): Site => ({ ...c.site, id: `${c.site.id}-code`, quick: true, zones: [...c.site.zones.filter((z) => z.role !== 'goal'), ...c.gates.map((g, i) => zone(`gate ${i + 1}`, Math.round(g.x - g.r * 0.8), Math.round(g.y - g.r * 0.8), Math.round(g.r * 1.6), Math.round(g.r * 1.6), { role: i === c.gates.length - 1 && c.kind !== 'drone' ? 'goal' : 'mark', label: String(i + 1) })), ...c.site.zones.filter((z) => z.role === 'goal')] })
 const code = (kind: RobotKind, o: Pick<Level, 'title' | 'brief' | 'hints'> & { blocks: BlockId[]; model: string; secs: number }): Level => {
   const c = courseOf(kind)!, { secs, ...rest } = o
   return {
@@ -126,10 +136,12 @@ const code = (kind: RobotKind, o: Pick<Level, 'title' | 'brief' | 'hints'> & { b
     checks: [{ k: 'visit', zones: c.gates.map((_, i) => `gate ${i + 1}`) }, ...(kind === 'drone' ? [{ k: 'did' as const, what: 'land' as const }] : [])], maxTime: 150, stars: [{ k: 'nobump' }, { k: 'maxTime', s: secs }],
   }
 }
+/** The course as its program will meet it. The four courses in code let programs use the robot's full speed. */
+export const inCode = (c: Course): Course => (c.level?.startsWith('d-') ? { ...c, site: { ...c.site, quick: true } } : c)
 const GO: BlockId[] = ['drive', 'back', 'right', 'left', 'speed', 'repeat', 'go', 'stop', 'waitUntil', 'wait', 'def']
 export const DRIVE_LEVELS: Level[] = [
-  code('rover', { title: 'Quay sprint, in code', brief: 'The same gates, with no hands. Pass all of them in order. A drive you turned into code is a good first draft, and rarely the best one.', blocks: GO, secs: 45, model: 'robot.speed(50)\nrobot.drive(168)\nrobot.turn(90)\nrobot.drive(99)\nrobot.turn(90)\nrobot.drive(132)\nrobot.turn(-90)\nrobot.drive(57)\nrobot.turn(-90)\nrobot.drive(74)\nrobot.turn(90)\nrobot.drive(57)\nrobot.turn(90)\nrobot.drive(84)\nrobot.turn(-90)\nrobot.drive(57)\nrobot.turn(-90)\nrobot.drive(130)', hints: ['Which corners in your drive were really needed?', 'Raise the speed first. Then join two short drives in the same direction into one.', 'The blue readings give the distance to the next container. Drive, turn 90, drive is often enough.'] }),
-  code('drone', { title: 'Turbine run, in code', brief: 'Fly over all eight markers in order, then land. The hedges are 24 and 34 cm tall, and the tower is taller than you can fly.', blocks: ['up', 'down', ...GO], secs: 45, model: 'robot.speed(50)\nrobot.up(60)\nrobot.drive(156)\nrobot.turn(90)\nrobot.drive(216)\nrobot.turn(90)\nrobot.drive(52)\nrobot.turn(90)\nrobot.drive(56)\nrobot.turn(-90)\nrobot.drive(68)\nrobot.turn(90)\nrobot.drive(42)\nrobot.turn(-90)\nrobot.drive(30)\nrobot.turn(-90)\nrobot.drive(38)\nrobot.down(60)', hints: ['How high do you have to be to clear everything except the tower and the trees?', 'Climb once at the start and stay there. Changing height takes time.', 'At 60 cm you clear both hedges, the house and both trees. Go up 60 first and come down 60 last.'] }),
-  code('dog', { title: 'Pipe gallery, in code', brief: 'The same gallery on its own. Pass every gate in order, with the right legs for each obstacle.', blocks: ['stance', ...GO, 'if', 'ifelse'], secs: 40, model: 'robot.speed(50)\nrobot.stance("climb")\nrobot.drive(72)\nrobot.stance("crouch")\nrobot.drive(48)\nrobot.stance("climb")\nrobot.drive(58)\nrobot.stance("walk")\nrobot.turn(90)\nrobot.drive(124)\nrobot.turn(90)\nrobot.stance("crouch")\nrobot.drive(54)\nrobot.stance("climb")\nrobot.drive(42)\nrobot.stance("crouch")\nrobot.drive(70)', hints: ['What does the dog have to do before it reaches each obstacle?', 'Change stance, walk past the obstacle, change back. That is one pattern, used six times.', 'height ahead is 20 or less for a step and 30 for a pipe, so the dog can choose for itself.'] }),
-  code('courier', { title: 'Lunch rush, in code', brief: 'Visit all seven stops in order without touching anybody. People move, so the safest program looks before it goes.', blocks: [...GO, 'if', 'ifelse', 'beep'], secs: 60, model: 'def let_them_pass():\n    while robot.distance() > 30:\n        pass\n    while robot.distance() < 30:\n        pass\n\nrobot.speed(50)\nrobot.drive(120)\nrobot.turn(90)\nrobot.drive(56)\nlet_them_pass()\nrobot.drive(138)\nrobot.turn(90)\nrobot.drive(82)\nrobot.turn(90)\nlet_them_pass()\nrobot.drive(78)\nrobot.turn(-90)\nrobot.drive(42)', hints: ['What did you do by hand when somebody walked in front of you?', 'An empty path is not proof. Somebody may be about to step out, so stop close to where they cross and let one person go by first.', 'Stop just before the crossing. Wait until distance < 30, then wait until distance > 30, and go at once.'] }),
+  code('rover', { title: 'Quay sprint, in code', brief: 'The same gates, with no hands. Pass all of them in order. Out here a program may go as fast as your hands did, up to 110 cm/s.', blocks: GO, secs: 22.5, model: 'robot.speed(90)\nrobot.drive(168)\nrobot.turn(90)\nrobot.drive(99)\nrobot.turn(90)\nrobot.drive(132)\nrobot.turn(-90)\nrobot.drive(57)\nrobot.turn(-90)\nrobot.drive(74)\nrobot.turn(90)\nrobot.drive(57)\nrobot.turn(90)\nrobot.drive(84)\nrobot.turn(-90)\nrobot.drive(57)\nrobot.turn(-90)\nrobot.drive(130)', hints: ['Which corners in your drive were really needed?', 'Set the speed first: this robot can do 90 and still stop in time. Then join two short drives in the same direction into one.', 'The blue readings give the distance to the next container. Drive, turn 90, drive is often enough.'] }),
+  code('drone', { title: 'Turbine run, in code', brief: 'Fly over all eight markers in order, then land. The hedges are 24 and 34 cm tall, and the tower is taller than you can fly. The speed can go up to 125 cm/s here.', blocks: ['up', 'down', ...GO], secs: 19, model: 'robot.speed(90)\nrobot.up(60)\nrobot.drive(156)\nrobot.turn(90)\nrobot.drive(216)\nrobot.turn(90)\nrobot.drive(52)\nrobot.turn(90)\nrobot.drive(56)\nrobot.turn(-90)\nrobot.drive(68)\nrobot.turn(90)\nrobot.drive(42)\nrobot.turn(-90)\nrobot.drive(30)\nrobot.turn(-90)\nrobot.drive(38)\nrobot.down(60)', hints: ['How high do you have to be to clear everything except the tower and the trees?', 'Climb once at the start and stay there. Changing height takes time, and the landing alone is about three seconds.', 'At 60 cm you clear both hedges, the house and both trees. Go up 60 first and come down 60 last.'] }),
+  code('dog', { title: 'Pipe gallery, in code', brief: 'The same gallery on its own. Pass every gate in order, with the right legs for each obstacle. The dog can walk at up to 100 cm/s here.', blocks: ['stance', ...GO, 'if', 'ifelse'], secs: 16, model: 'robot.speed(90)\nrobot.stance("climb")\nrobot.drive(72)\nrobot.stance("crouch")\nrobot.drive(48)\nrobot.stance("climb")\nrobot.drive(58)\nrobot.stance("walk")\nrobot.turn(90)\nrobot.drive(124)\nrobot.turn(90)\nrobot.stance("crouch")\nrobot.drive(54)\nrobot.stance("climb")\nrobot.drive(42)\nrobot.stance("crouch")\nrobot.drive(70)', hints: ['What does the dog have to do before it reaches each obstacle?', 'Change stance, walk past the obstacle, change back. That is one pattern, used six times.', 'height ahead is 20 or less for a step and 30 for a pipe, so the dog can choose for itself.'] }),
+  code('courier', { title: 'Lunch rush, in code', brief: 'Visit all seven stops in order without touching anybody. People move, so the safest program looks before it goes. The speed can go up to 90 cm/s.', blocks: [...GO, 'if', 'ifelse', 'beep'], secs: 21, model: 'def let_them_pass():\n    while robot.distance() > 30:\n        pass\n    while robot.distance() < 30:\n        pass\n\nrobot.speed(90)\nrobot.drive(120)\nrobot.turn(90)\nrobot.drive(56)\nlet_them_pass()\nrobot.drive(138)\nrobot.turn(90)\nrobot.drive(82)\nrobot.turn(90)\nlet_them_pass()\nrobot.drive(78)\nrobot.turn(-90)\nrobot.drive(42)', hints: ['What did you do by hand when somebody walked in front of you?', 'An empty path is not proof. Somebody may be about to step out, so stop close to where they cross and let one person go by first.', 'Stop just before the crossing. Wait until distance < 30, then wait until distance > 30, and go at once.'] }),
 ]

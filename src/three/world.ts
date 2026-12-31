@@ -497,6 +497,15 @@ export class World {
     floor.receiveShadow = true
     floor.position.y = 0.002
     this.scene.add(floor)
+    // Standing water: a dark, still mirror with an uneven edge
+    for (const p of s.puddles ?? []) {
+      const sh = new T.Shape(), at = (k: number) => { const a = (k / 28) * Math.PI * 2, r = p.r * U * (0.86 + 0.1 * Math.sin(a * 3 + p.x) + 0.07 * Math.sin(a * 5 + p.y)); return new T.Vector2(Math.cos(a) * r, Math.sin(a) * r * 0.86) }
+      sh.setFromPoints(Array.from({ length: 28 }, (_, k) => at(k)))
+      const m = new T.Mesh(new T.ShapeGeometry(sh).rotateX(-Math.PI / 2), this.mat(low, '#39444b', 0.03, 0.55, { transparent: true, opacity: 0.82, depthWrite: false }))
+      m.position.set(p.x * U - W / 2, 0.0045, p.y * U - H / 2)
+      m.receiveShadow = true
+      this.scene.add(m)
+    }
     // A floor can't be in its own reflection
     this.floors = [ground, floor]
     if (s.kind === 'track') {

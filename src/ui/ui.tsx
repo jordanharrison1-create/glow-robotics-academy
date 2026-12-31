@@ -92,6 +92,8 @@ export function MedalSheet({ b, p, onClose }: { b: Badge; p: Progress; onClose: 
 }
 const HOST = ['rover', 'mower', 'courier', 'drone', 'cleaner', 'arm', 'dog', 'humanoid', 'worker', 'exo']
 /** The ten ranks as cards, each with its own robot. With no level given they are all shown lit, for the front page. */
+/** Service stripes, for work after the top rank. */
+export const Stripes = ({ n }: { n: number }) => <span className="stripes" role="img" aria-label={`${n} service stripe${n === 1 ? '' : 's'}`}>{Array.from({ length: Math.min(n, 8) }, (_, i) => <i key={i} />)}{n > 8 && <small className="mono">{n}</small>}</span>
 export function RankCards({ level, xp = 0 }: { level?: number; xp?: number }) {
   const row = useRef<HTMLOListElement>(null)
   useEffect(() => { const r = row.current, here = r?.querySelector<HTMLElement>('.here'); if (r && here) r.scrollLeft = here.offsetLeft - (r.clientWidth - here.clientWidth) / 2 }, [level])

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { cleanProgress, emptyProgress, type Best, type Progress } from '../engine/progress.ts'
 import { countBlocks } from '../engine/program.ts'
 import type { Program } from '../engine/types.ts'
-import { BADGES, dayKey, FINISHES, gradeName, gradeOf, lookOf, ROBOT_PARTS, questsFor, rankOf, streak, totalXp, XP } from '../content/game.ts'
+import { BADGES, dayKey, FINISHES, gradeName, gradeOf, lookOf, ROBOT_PARTS, questsFor, rankOf, totalXp, XP } from '../content/game.ts'
 
 // Everything the student has done, kept on this device first. api/sync.ts copies it to the school's
 // server when there is one. Settings stay on the device and are never uploaded.
@@ -145,17 +145,19 @@ export function recordDrive(kind: string, time: number, stars: number) {
   change((p) => {
     const was = p.done[key]?.stars ?? 0
     const q: Progress = { ...p, drives: { ...p.drives, [kind]: Math.min(time, old ?? 9999) }, done: { ...p.done, [key]: { t: p.done[key]?.t ?? now(), stars: Math.max(was, stars) } } }
-    const r = active(withXp(q, key, XP.drive + (stars - 1) * 5), 'drive')
+    const r = active(active(withXp(q, key, XP.drive + (stars - 1) * 5), 'drive'), 'course')
     return old !== undefined && time < old ? active(r, 'better') : r
   })
   return old
 }
 /** The other things to go for on a course: touching nothing, every cell, a rule of your own. Returns the new ones. */
-export function recordGoals(keys: string[]) {
+export function recordGoals(keys: string[], xp: number = XP.goal) {
   const fresh = keys.filter((k) => !progress.get().done[k])
-  if (fresh.length) change((p) => fresh.reduce((q, k) => active(withXp({ ...q, done: { ...q.done, [k]: { t: now() } } }, k, XP.goal), 'drive'), p))
+  if (fresh.length) change((p) => fresh.reduce((q, k) => active(withXp({ ...q, done: { ...q.done, [k]: { t: now() } } }, k, xp), 'drive'), p))
   return fresh
 }
+/** A finished match in the Arena, won or lost. */
+export const recordMatch = () => change((p) => active(p, 'match'))
 /** How many of 100 new sites a program got through. */
 export function recordProof(id: string, n: number, stars: number) {
   const old = progress.get().proof[id] ?? 0, key = `ground:${id}`
@@ -177,4 +179,4 @@ export const answerQuiz = (id: string, ok: boolean, more: { a?: number; c?: numb
 export const saveDaily = (day: string, score: number) =>
   change((p) => (p.daily[day] !== undefined ? p : active(withXp({ ...p, daily: { ...p.daily, [day]: score } }, `daily:${day}`, Math.round(score / 20)), 'daily')))
 export const patchProgress = (f: Partial<Progress>) => change((p) => active({ ...p, ...f }))
-export const currentStreak = () => streak(progress.get().days)
+

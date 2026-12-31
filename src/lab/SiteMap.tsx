@@ -65,6 +65,7 @@ export const SiteMap = forwardRef<MapHandle, { site: Site; finish?: string; robo
         {site.floor === 'green' && !print && <rect width={site.w} height={site.h} fill="url(#ml)" />}
         <rect width={site.w} height={site.h} fill="url(#mg)" />
         {site.zones.map((z, i) => <ZoneShape key={i} z={z} print={print} />)}
+        {site.puddles?.map((p, i) => <ellipse key={i} cx={p.x} cy={p.y} rx={p.r} ry={p.r * 0.8} fill="#7fb3c9" fillOpacity=".5" />)}
         {(site.kind === 'garden' || site.clean) && !print && <polyline ref={cut} points={trail?.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke="#dbe8c4" strokeOpacity=".35" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" />}
         <g ref={solid}>{site.obstacles.map((o, i) => (
           <g key={i}>

@@ -23,10 +23,14 @@ export const HANDS = 14
 const CEILING = 160
 export const DEFAULT_SPEED = 25
 export const MAX_SPEED = 50
+/** The fastest a program may drive here. On a Test Drive course it gets what a person gets, battery and all. */
+export const topSpeed = (s: Site) => (s.quick ? Math.round((FEEL[s.robot ?? 'rover'].top * POWER[s.robot ?? 'rover'].top) / 5) * 5 : MAX_SPEED)
 const ACCEL = 110
 const BRAKE = 420
 const TURN_RATE = 130
 const TURN_ACCEL = 700
+/** How sharply a program moves: at its working pace, and on a Test Drive course, where it has the same motors a person has. */
+const SLOW = { pull: ACCEL, turn: TURN_RATE, twist: TURN_ACCEL, rise: 32 }, QUICK = { pull: 190, turn: 230, twist: 1500, rise: 60 }
 export const RANGE = 200
 /** Seconds of no movement before a run is called off. */
 const STUCK = 12
@@ -146,6 +150,7 @@ export class Sim {
   maxTime: number
   private real: boolean
   private hold: number
+  private zip = SLOW
   private rand: () => number
   private cmd: Cmd | null = null
   private go = 0
@@ -170,6 +175,7 @@ export class Sim {
   constructor(site: Site, program: Program, opt: SimOptions = {}) {
     this.site = site
     this.program = program
+    if (site.quick) this.zip = QUICK
     this.usesTimer = JSON.stringify(program).includes('"timer"')
     this.x = site.start.x
     this.y = site.start.y
@@ -265,10 +271,23 @@ export class Sim {
     return best
   }
   /** Moves the parts of the site that move by themselves. */
+  /** Everybody out walking starts from a different place in their round. The same number gives the same street. */
+  mingle(seed: number) {
+    this.site.obstacles.forEach((o, i) => {
+      if (!o.move) return
+      const r = Math.abs(Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1
+      this.lag[i] = -r * (o.move.every + o.move.wait) * 2
+    })
+    if (this.moving) this.shift()
+  }
   private shift() {
     this.solids = this.site.obstacles.map((o, i) => {
       if (!o.move) return o
-      if (this.t < this.quiet && this.near.has(i)) this.lag[i] = (this.lag[i] ?? 0) + DT
+      if (this.t < this.quiet && this.near.has(i)) {
+        // Whoever is already in the way hurries on. Everybody else waits where they are.
+        const p = this.solids[i] ?? o, x = p.x + p.w / 2 - this.x, y = p.y + p.h / 2 - this.y, fx = sinDeg(this.h), fy = -cosDeg(this.h)
+        this.lag[i] = (this.lag[i] ?? 0) + (x * fx + y * fy > 0 && Math.abs(x * fy - y * fx) < 17 ? -DT * 0.7 : DT)
+      }
       const { dx, dy, every, wait } = o.move, lap = (every + wait) * 2, t = (this.t - (this.lag[i] ?? 0)) % lap
       const k = t < wait ? 0 : t < wait + every ? (t - wait) / every : t < wait * 2 + every ? 1 : 1 - (t - wait * 2 - every) / every
       return { ...o, x: o.x + dx * k, y: o.y + dy * k }
@@ -395,7 +414,7 @@ export class Sim {
         return
       }
       case 'speed':
-        this.speed = Math.min(MAX_SPEED, Math.max(5, Math.abs(yield* this.numeric(s.v, s, locals))))
+        this.speed = Math.min(topSpeed(this.site), Math.max(5, Math.abs(yield* this.numeric(s.v, s, locals))))
         return
       case 'wait': {
         const sec = Math.max(0, yield* this.numeric(s.s, s, locals))
@@ -697,7 +716,7 @@ export class Sim {
     if (this.moving) this.shift()
     if (c?.k === 'rise' || c?.k === 'reach') {
       this.v = 0
-      this.vz = Math.min(this.vz + ACCEL * DT, 32, Math.max(2, Math.sqrt(2 * ACCEL * c.rem)))
+      this.vz = Math.min(this.vz + this.zip.pull * DT, this.zip.rise, Math.max(2, Math.sqrt(2 * this.zip.pull * c.rem)))
       const d = Math.min(c.rem, this.vz * DT)
       c.rem -= d
       const clear = c.k === 'rise' ? this.lift(d * c.dir, c.rem) : this.extend(d * c.dir)
@@ -707,7 +726,7 @@ export class Sim {
       }
     } else if (c?.k === 'turn') {
       this.v = 0
-      this.w = Math.min(this.w + TURN_ACCEL * DT, TURN_RATE, Math.max(12, Math.sqrt(2 * TURN_ACCEL * c.rem)))
+      this.w = Math.min(this.w + this.zip.twist * DT, this.zip.turn, Math.max(12, Math.sqrt(2 * this.zip.twist * c.rem)))
       const d = Math.min(c.rem, this.w * DT)
       this.h += d * c.dir
       c.rem -= d
@@ -728,7 +747,7 @@ export class Sim {
       }
     } else if (c?.k === 'drive') {
       const now = this.v * c.dir > 0 ? Math.abs(this.v) : 0
-      const v = Math.min(now + ACCEL * DT, this.pace, Math.max(2, Math.sqrt(2 * ACCEL * c.rem)))
+      const v = Math.min(now + this.zip.pull * DT, this.pace, Math.max(2, Math.sqrt(2 * this.zip.pull * c.rem)))
       const d = Math.min(c.rem, v * DT)
       this.v = v * c.dir
       this.advance(d * c.dir)
@@ -739,7 +758,7 @@ export class Sim {
       }
     } else {
       const target = c?.k === 'brake' ? 0 : this.go * this.pace
-      const rate = (Math.abs(target) < Math.abs(this.v) || target * this.v < 0 ? BRAKE * this.hold : ACCEL) * DT
+      const rate = (Math.abs(target) < Math.abs(this.v) || target * this.v < 0 ? BRAKE * this.hold : this.zip.pull) * DT
       this.v = Math.abs(target - this.v) <= rate ? target : this.v + (target > this.v ? rate : -rate)
       if (this.v !== 0) this.advance(this.v * DT)
       if (c?.k === 'wait' && (c.rem -= DT) <= 1e-9) this.cmd = null
@@ -773,8 +792,9 @@ export class Sim {
     this.charge = Math.max(0, Math.min(1, this.charge + (this.power ? -1 / P.last : P.fill) * DT))
     this.sliding = !!s.slide && SLIDES(this.kind) && Math.abs(this.v) > 12
     if (s.bell && this.kind === 'courier') this.ring()
-    const hold = this.grip * (this.sliding ? 0.2 : 1), quick = this.power ? P : null
-    const f = { top: base.top * (quick?.top ?? 1), pull: base.pull * (quick?.pull ?? 1) * (0.5 + 0.5 * this.grip), brake: base.brake * (0.35 + 0.65 * this.grip), grip: base.grip * hold, spin: base.spin * (this.sliding ? 1.4 : 1) }
+    const grip = this.grip * (this.kind !== 'drone' && this.site.puddles?.some((p) => (this.x - p.x) ** 2 + (this.y - p.y) ** 2 < p.r ** 2) ? 0.35 : 1)
+    const hold = grip * (this.sliding ? 0.2 : 1), quick = this.power ? P : null
+    const f = { top: base.top * (quick?.top ?? 1), pull: base.pull * (quick?.pull ?? 1) * (0.5 + 0.5 * grip), brake: base.brake * (0.35 + 0.65 * grip), grip: base.grip * hold, spin: base.spin * (this.sliding ? 1.4 : 1) }
     const v0 = Math.abs(this.v), soft = (now: number, want: number, up: number, down: number) => {
       const r = (Math.abs(want) < Math.abs(now) || want * now < 0 ? down : up) * DT
       return Math.abs(want - now) <= r ? want : now + (want > now ? r : -r)
@@ -787,6 +807,16 @@ export class Sim {
       if (this.busy > 0 && twoLegs(this.kind)) this.hands = this.held ? 0 : this.below(this.x, this.y)
     }
     this.was = s.act
+    if (this.kind === 'arm' && !this.held && !s.turn && !s.go && Math.abs(this.w) < 4 && this.busy <= 0) {
+      // Let go near a part and the wrist settles over it, the way a good hoist does
+      const i = this.itemNear(9), b = this.site.start
+      if (i) {
+        const e = wrap((Math.atan2(i.x - b.x, b.y - i.y) * 180) / Math.PI - this.h), r = Math.hypot(i.x - b.x, i.y - b.y) - this.reach, h = this.h, k = this.reach
+        this.h += Math.max(-24 * DT, Math.min(24 * DT, e * 0.12))
+        this.reach = Math.min(ARM.max, Math.max(ARM.min, this.reach + Math.max(-14 * DT, Math.min(14 * DT, r * 0.12))))
+        if (this.hit(b.x + sinDeg(this.h) * this.reach, b.y - cosDeg(this.h) * this.reach, BODY.arm.r)) { this.h = h; this.reach = k } else this.swing()
+      }
+    }
     const calm = this.busy > 0 && this.kind !== 'drone' ? 0.25 : 1
     if (this.kind === 'dog') {
       // It can't stand up under a pipe or drop its feet while it is on a step

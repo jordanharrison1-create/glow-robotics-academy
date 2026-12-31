@@ -43,8 +43,8 @@ export const TRIALS: Trial[] = [
   {
     id: 'lane', title: 'Long lane', robot: 'dog', line: 'Four obstacles, any order.', brief: 'Four obstacles stand between the dog and the control room. Each one is a step or a pipe, and the order changes every time.',
     blocks: [...WALK, ...GO, ...DATA], checks: [{ k: 'end', zone: 'control room' }], maxTime: 90, star: { k: 'nobump' },
-    make: (r) => { const n = mix(r, ['step', 'pipe', r() < 0.5 ? 'step' : 'pipe', r() < 0.5 ? 'step' : 'pipe'] as ('step' | 'pipe')[]); return F.plantLane(n) }, model: dogLane(4, 'climb', 'crouch'), naive: dogLane(4, 'climb', 'climb'),
-    hints: ['Which reading tells a step from a pipe?', 'height ahead is 20 or less for a step, and 30 for a pipe.', 'Four times: walk up to the obstacle, read the height, choose the legs, go past it, stand up again.'],
+    make: (r) => { const n = mix(r, ['step', 'pipe', r() < 0.5 ? 'step' : 'pipe', r() < 0.5 ? 'step' : 'pipe'] as ('step' | 'pipe')[]); return F.plantLane(n) }, model: dogLane(4, 'climb', 'crouch', undefined, 37), naive: dogLane(4, 'climb', 'climb', undefined, 37),
+    hints: ['Which reading tells a step from a pipe?', 'height ahead is 20 or less for a step, and 30 for a pipe.', 'Four times: walk up to the obstacle, read the height, choose the legs, go 37 cm so the back legs are clear too, stand up again.'],
   },
   {
     id: 'sort', title: 'Mixed tray', robot: 'arm', line: 'Four parts in a pile nobody sorted.', brief: 'Two red parts and two blue parts, stacked in any order. Red goes to the left tray and blue to the right.',

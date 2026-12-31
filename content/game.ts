@@ -5,43 +5,32 @@ import { MODULES, stageKey } from './modules.ts'
 
 // XP, ranks, streaks, quests, badges and unlocks. It should feel like a sports app, not a children's game.
 
-export const XP = { level: 30, star: 10, stretch: 40, predict: 10, recall: 10, idea: 15, trace: 15, exit: 10, world: 5, job: 25, python: 25, watch: 15, build: 20, passport: 10, reflect: 15, case: 40, meet: 20, plan: 30, openrun: 30, present: 30, boss: 150, drive: 10, goal: 5, proof: 15, parts: 10, exp: 25, inquiry: 40 }
+export const XP = { level: 30, star: 10, stretch: 40, predict: 10, recall: 10, idea: 15, trace: 15, exit: 10, world: 5, job: 25, python: 25, watch: 15, build: 20, passport: 10, reflect: 15, case: 40, meet: 20, plan: 30, openrun: 30, present: 30, boss: 150, drive: 10, goal: 5, brain: 40, hand: 15, proof: 15, parts: 10, exp: 25, inquiry: 40 }
 
 export const RANKS = ['Trainee', 'Operator', 'Technician', 'Programmer', 'Specialist', 'Engineer', 'Senior Engineer', 'Lead Engineer', 'Chief Engineer', 'Architect']
 export const RANK_XP = [0, 60, 200, 400, 650, 950, 1300, 1700, 2150, 2650]
+
+const STRIPE = 500
 
 export const totalXp = (p: Progress) => Object.values(p.xp).reduce((a, b) => a + b, 0)
 export function rankOf(xp: number) {
   let i = 0
   while (i < RANK_XP.length - 1 && xp >= RANK_XP[i + 1]) i++
-  const from = RANK_XP[i], to = RANK_XP[i + 1] ?? null
-  return { level: i + 1, name: RANKS[i], from, to, part: to ? (xp - from) / (to - from) : 1 }
+  // Past the top rank there is a service stripe for every 500 XP, so there is always something ahead
+  const top = i === RANK_XP.length - 1, stripes = top ? Math.floor((xp - RANK_XP[i]) / STRIPE) : 0
+  const from = RANK_XP[i] + stripes * STRIPE, to = top ? from + STRIPE : RANK_XP[i + 1]
+  return { level: i + 1, name: RANKS[i], stripes, from, to, next: top ? `stripe ${stripes + 1}` : RANKS[i + 1], part: (xp - from) / (to - from) }
 }
 
 export const dayKey = (d = new Date(now())) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(d)
-const addDays = (k: string, n: number) => {
-  const d = new Date(`${k}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-const weekday = (k: string) => new Date(`${k}T12:00:00Z`).getUTCDay()
-const monday = (k: string) => addDays(k, -((weekday(k) + 6) % 7))
-
-/** School days in a row. Weekends don't count against you, and one missed school day a week is forgiven. */
-export function streak(days: string[], today = dayKey()) {
-  const have = new Set(days)
-  let n = 0
-  let k = today
-  const missed = new Set<string>()
-  if (!have.has(k)) k = addDays(k, -1)
-  for (let i = 0; i < 400; i++, k = addDays(k, -1)) {
-    if (have.has(k)) n++
-    else if (weekday(k) === 0 || weekday(k) === 6) continue
-    else if (n > 0 && !missed.has(monday(k))) missed.add(monday(k))
-    else break
-  }
-  return n
-}
+/** Which week a day is in, counted from Monday. */
+const weekOf = (k: string) => Math.floor((Math.round(Date.parse(`${k}T00:00:00Z`) / 864e5) + 3) / 7)
+/**
+ * Weeks with some work in them. A week off never takes one away: Transition Year students are out on
+ * work experience, trips and exams for weeks at a time, and a count that resets would only punish that.
+ */
+export const activeWeeks = (days: string[]) => new Set(days.map(weekOf)).size
+export const thisWeek = (days: string[], today = dayKey()) => days.some((d) => weekOf(d) === weekOf(today))
 
 export type Quest = { id: string; text: string; need: number; count: string; xp: number }
 const QUESTS: Quest[] = [
@@ -52,6 +41,8 @@ const QUESTS: Quest[] = [
   { id: 'reflect', text: 'Write a reflection', need: 1, count: 'reflect', xp: 10 },
   { id: 'better', text: 'Beat one of your own best runs', need: 1, count: 'better', xp: 15 },
   { id: 'pass', text: 'Pass 2 challenges', need: 2, count: 'pass', xp: 15 },
+  { id: 'match', text: 'Play 2 matches in the Arena', need: 2, count: 'match', xp: 10 },
+  { id: 'course', text: 'Finish a Test Drive course', need: 1, count: 'course', xp: 10 },
 ]
 export function questsFor(day: string): Quest[] {
   return QUESTS.map((q) => ({ q, h: hashText(`${day}${q.id}`) })).sort((a, b) => a.h - b.h).slice(0, 3).map((x) => x.q)
@@ -62,24 +53,6 @@ export const moduleDone = (p: Progress, id: string) => {
   return !!m && m.stages.every((_, i) => p.done[stageKey(m, i)])
 }
 export const modulesDone = (p: Progress) => MODULES.filter((m) => moduleDone(p, m.id)).length
-
-/** The longest streak there has ever been, so that a badge for one is kept after the streak ends. */
-export function bestStreak(days: string[]) {
-  const n = days.map((d) => Math.round(Date.parse(`${d}T00:00:00Z`) / 864e5)), have = new Set(n)
-  let best = 0
-  for (const from of n) {
-    let run = 0, missed = -1
-    for (let k = from; ; k--) {
-      const wd = (((k + 4) % 7) + 7) % 7, week = Math.floor((k + 3) / 7)
-      if (have.has(k)) run++
-      else if (wd === 0 || wd === 6) continue
-      else if (missed !== week) missed = week
-      else break
-    }
-    best = Math.max(best, run)
-  }
-  return best
-}
 
 // ---------- badges ----------
 /** A badge is won once and then improved. Each grade asks for more of the same skill. */
@@ -107,7 +80,7 @@ export const BADGES: Badge[] = [
   count('comeback', 'Comeback', (p) => Object.entries(p.done).filter(([k, d]) => k.startsWith('l:') && d.stars && (p.tries[k.slice(2)] ?? 0) >= 5).length, [1, 'Passed a challenge after five failed runs'], [3, 'Came back on three challenges'], [6, 'Came back on six. Nothing puts you off']),
   count('perfect', 'Clean Sheet', (p) => Object.values(p.done).filter((d) => d.stars === 3).length, [5, 'Three stars on five challenges'], [15, 'Three stars on 15 challenges'], [30, 'Three stars on 30 challenges']),
   count('stretch', 'Extra Mile', (p) => MODULES.filter((m) => m.stretch && p.done[`l:${m.stretch}`]).length, [4, 'Finished four stretch tasks'], [7, 'Finished seven stretch tasks'], [10, 'Finished every stretch task']),
-  count('streak5', 'Five in a Row', (p) => bestStreak(p.days), [5, 'Practised five school days in a row'], [10, 'Ten school days in a row'], [20, 'Twenty school days in a row']),
+  count('streak5', 'Regular', (p) => activeWeeks(p.days), [4, 'Worked on it in four different weeks'], [8, 'Eight different weeks'], [12, 'Twelve different weeks']),
   count('closer', 'Case Closed', (p) => keys(p.done, /^case:/), [10, 'Solved ten debugging cases'], [12, 'Solved twelve cases'], [14, 'Closed every case in the file']),
   make('fluent', 'Fluent', [{ line: 'Finished the Python path', need: 12, got: (p) => keys(p.done, /^l:p-/) }, { line: 'Collected 24 stars on the Python path', need: 24, got: pathStars }, { line: 'Three stars on every step of the Python path', need: 36, got: pathStars }]),
   make('pilot', 'Test Pilot', [{ line: 'Finished all nine Test Drive courses', need: 9, got: (p) => Object.keys(p.drives).filter((k) => !k.includes(':')).length }, { line: 'Silver or better on all nine courses', need: 18, got: (p) => starsOn(p, DRIVES, 2) }, { line: 'Gold on all nine courses', need: 27, got: (p) => starsOn(p, DRIVES, 3) }]),
@@ -115,7 +88,11 @@ export const BADGES: Badge[] = [
   count('copilot', 'Co-pilot', (p) => keys(p.done, /^goal:\w+:rule$/), [4, 'Drove four robots with rules you wrote'], [6, 'Drove six robots with your own rules'], [9, 'Drove all nine with your own rules']),
   count('steady', 'Steady Hands', (p) => keys(p.done, /^goal:\w+:clean$/), [6, 'Finished six courses without touching anything'], [8, 'Eight courses without a touch'], [9, 'All nine without a touch']),
   count('duel', 'Hands Against Code', (p) => keys(p.done, /^goal:race:/), [6, 'Beat six of your own programs by hand'], [10, 'Beat ten of your own programs'], [15, 'Beat 15 of your own programs']),
-  count('arena', 'Champion', (p) => ['football', 'sumo'].filter((g) => p.done[`goal:arena:${g}:champ:brain`]).length, [2, 'Beat the Champion at football and sumo with brains you wrote']),
+  make('arena', 'Champion', [
+    { line: 'Beat the Champion at football and sumo with brains you wrote', need: 2, got: (p) => ['football', 'sumo'].filter((g) => p.done[`goal:arena:${g}:champ:brain`]).length },
+    { line: 'Won 12 of 20 against one Champion. One win can be luck, and this is not', need: 1, got: (p) => ['football', 'sumo'].filter((g) => p.done[`goal:arena:${g}:champ:proven`]).length },
+    { line: 'Won 12 of 20 against both Champions', need: 2, got: (p) => ['football', 'sumo'].filter((g) => p.done[`goal:arena:${g}:champ:proven`]).length },
+  ]),
   count('mechanic', 'Inside Out', (p) => keys(p.done, /^parts:/), [9, 'Found the parts of all nine robots']),
   count('tester', 'Fair Test', (p) => keys(p.done, /^exp:/), [4, 'Finished all four experiments']),
   count('inquiry', 'Case Heard', (p) => (p.done['inq:corridor'] ? 1 : 0), [1, 'Closed The Inquiry']),
@@ -131,12 +108,12 @@ export function gradeOf(b: Badge, p: Progress) {
 /** What a badge looks like at a grade. One that can only be won once is black from the start. */
 export const lookOf = (b: Badge, grade: number) => (b.tiers.length === 1 ? 3 : Math.min(3, Math.max(1, grade))) as 1 | 2 | 3
 export const gradeName = (b: Badge, grade: number) => GRADES[lookOf(b, grade) - 1]
-/** The badges and grades nearest to being won, nearest first. Ones not started yet come last, in course order. */
+/** The badges and grades a week or so of work could reach: fewest things left first, and ones not started yet last. */
 export function nearly(p: Progress, n: number) {
   return BADGES.flatMap((b) => {
     const g = gradeOf(b, p), t = b.tiers[g]
     return t ? [{ b, grade: g + 1, got: Math.min(t.need, t.got(p)), need: t.need, line: t.line }] : []
-  }).map((x, i) => ({ ...x, i, part: x.got / x.need })).sort((a, b) => b.part - a.part || a.i - b.i).slice(0, n)
+  }).map((x, i) => ({ ...x, i, part: x.got / x.need, left: x.got ? x.need - x.got : 1000 })).sort((a, b) => a.left - b.left || b.part - a.part || a.i - b.i).slice(0, n)
 }
 
 export type Finish = { id: string; name: string; hex: string; rank: number }

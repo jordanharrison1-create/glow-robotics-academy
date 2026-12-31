@@ -1,6 +1,6 @@
 import { Waiting } from '../ui/Asks.tsx'
 import { useEffect, useState } from 'react'
-import { BADGES, dayKey, moduleDone, modulesDone, nearly, questsFor, rankOf, streak, totalXp } from '../../content/game.ts'
+import { BADGES, dayKey, moduleDone, modulesDone, nearly, questsFor, activeWeeks, rankOf, totalXp } from '../../content/game.ts'
 import { CHECK, checkCount, endOpen } from '../../content/check.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import { MODULES, stageKey, type Module } from '../../content/modules.ts'
@@ -11,7 +11,7 @@ import { useProgress } from '../store.ts'
 import { FolderBand } from './FolderBand.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
-import { asset, Bar, cx, Ring, Segments, Shield } from '../ui/ui.tsx'
+import { asset, Bar, cx, Ring, Segments, Shield, Stripes } from '../ui/ui.tsx'
 import { FilmSlot, UnitCards } from '../ui/unit.tsx'
 
 export const nextStage = (p: Progress, m: Module) => { const i = m.stages.findIndex((_, k) => !p.done[stageKey(m, k)]); return i < 0 ? 0 : i }
@@ -32,7 +32,7 @@ export function Missions() {
   const xp = totalXp(p), r = rankOf(xp), day = dayKey()
   const next = MODULES.find((m) => !moduleDone(p, m.id) && m.n <= openTo) ?? null
   const counts = p.counts[day] ?? {}
-  const st = streak(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
+  const st = activeWeeks(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
   const got = BADGES.filter((b) => b.have(p)), quests = questsFor(day), near = nearly(p, 3)
   return (
@@ -41,8 +41,8 @@ export function Missions() {
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
       <a className="status" href="#portfolio">
         <Shield n={r.level} size={84} />
-        <span className="st-main"><span className="row spread"><b>{r.name}</b><span className="mono">{xp} XP{r.to ? ` of ${r.to}` : ''}</span></span><Segments part={r.part} /><small>{r.to ? `${r.to - xp} XP to ${rankOf(r.to).name}` : 'Top rank reached'}</small></span>
-        <span className="st-stat"><Icon id="flame" size={22} /><b>{st}</b><small>day{st === 1 ? '' : 's'} in a row</small></span>
+        <span className="st-main"><span className="row spread"><b>{r.name}{r.stripes > 0 && <Stripes n={r.stripes} />}</b><span className="mono">{xp} XP of {r.to}</span></span><Segments part={r.part} /><small>{r.to - xp} XP to {r.next}</small></span>
+        <span className="st-stat"><Icon id="flame" size={22} /><b>{st}</b><small>active week{st === 1 ? '' : 's'}</small></span>
         <span className="st-stat"><Icon id="star" size={22} /><b>{got.length}</b><small>of {BADGES.length} badges</small></span>
       </a>
       <h1 className="sr">{me ? `Missions, ${me.user!.name}` : 'Missions'}</h1>

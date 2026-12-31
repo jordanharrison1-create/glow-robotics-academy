@@ -36,8 +36,8 @@ export function ValueSheet({ stmt, slot, ctx, onDone, onClose }: { stmt: Stmt; s
   )
 }
 
-function Stepper({ v, set, slot, unit, label }: { v: number; set: (n: number) => void; slot: Slot; unit?: string; label: string }) {
-  const [min, max, picks, small, big] = LIMIT[slot] ?? LIMIT.cm!
+function Stepper({ v, set, slot, unit, label, fast }: { fast?: boolean; v: number; set: (n: number) => void; slot: Slot; unit?: string; label: string }) {
+  const [min, max, usual, small, big] = LIMIT[slot] ?? LIMIT.cm!, picks = fast ? [25, 50, 70, 90, 110] : usual
   const [text, setText] = useState<string | null>(null)
   const go = (n: number) => { setText(null); set(Math.min(max, Math.max(slot === 'v' ? -max : min, Math.round(n * 100) / 100))) }
   return (
@@ -64,7 +64,7 @@ function NumEdit({ e, set, ctx, slot, unit, words, label = 'Value' }: { e: Expr;
   return (
     <div>
       {kinds.length > 1 && <Seg label="Kind of value" value={kind} options={kinds} onChange={change} />}
-      {e.t === 'num' && <Stepper v={e.v} set={(v) => set(num(v))} slot={slot} unit={unit} label={label} />}
+      {e.t === 'num' && <Stepper v={e.v} set={(v) => set(num(v))} slot={slot} unit={unit} label={label} fast={ctx.site.quick && slot === 'v' && unit === 'cm per second'} />}
       {e.t === 'str' && <label className="field">Words (up to 24 letters)<input value={e.v} maxLength={24} onChange={(x) => set({ t: 'str', v: x.target.value })} /></label>}
       {e.t === 'var' && <div className="picks">{ctx.vars.map((v) => <button type="button" key={v} className="mono" aria-pressed={e.name === v} onClick={() => set({ t: 'var', name: v })}>{v}</button>)}</div>}
       {e.t === 'sensor' && <div className="picks">{(['distance', 'heading', 'timer', ...extra(ctx.site), ...(words ? ['colour'] : [])] as SensorName[]).map((s) => <button type="button" key={s} aria-pressed={e.s === s} onClick={() => set({ t: 'sensor', s })}>{exprWords({ t: 'sensor', s })}</button>)}</div>}
