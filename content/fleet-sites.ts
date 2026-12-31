@@ -118,3 +118,28 @@ export const bayStack = bay('bay-stack', {
   start: { x: 26, y: 62, h: 0 }, zones: [goal('pallet', 14, 38, 24, 20, 'Pallet', 'yellow')], obstacles: [ob('rack', 50, 4, 106, 18, 'shelving')],
   items: [62, 98, 134].map((x, i) => ({ name: `crate ${i + 1}`, x, y: 48, size: 9, colour: (['red', 'blue', 'green'] as const)[i] })),
 })
+
+// ---------- Second and third jobs for the same clients ----------
+/** Three houses along a street, not evenly spaced. The one that ordered has put its red mat out. */
+export const streetMats = (xs: number[], red: number) => street(`street-mats-${xs.join('-')}-${red}`, {
+  w: 210, h: 120, start: { x: 16, y: 94, h: 90 },
+  zones: xs.flatMap((x, i) => [mark(`mat ${i + 1}`, x - 13, 84, 26, 20, '', i === red ? 'red' : 'blue'), ...(i === red ? [goal('doorstep', x - 15, 44, 30, 26, 'Order')] : [])]),
+  obstacles: xs.map((x) => ob('house', x - 17, 8, 34, 30, 'house')),
+})
+/** Over the road, then along a row of doors. */
+export const streetRound = (y: number, wait: number) => street(`street-round-${y}-${wait}`, {
+  w: 210, h: 170, start: { x: 40, y: 156, h: 0 },
+  zones: [zone('road', 0, y - 46, 210, 42, { colour: 'black' }), line('stop line', 20, y, 40, 5, 'yellow'), ...[0, 1, 2].map((i) => goal(`door ${i + 1}`, 67 + i * 40, y - 81, 26, 26, String(i + 1)))],
+  obstacles: [person(34, y - 32, 46, 2, wait), ob('car', 130, y - 26, 44, 20, 'parked car'), ...[0, 1, 2].map((i) => ob('house', 64 + i * 40, 4, 32, 24, 'house')), ob('tree', 110, 144, 14, 14, 'tree')],
+})
+/** Three crates on the line. The damaged one has a red label. */
+export const bayCheck = (order: Colour[]) => bay(`bay-check-${order.join('-')}`, {
+  start: { x: 34, y: 80, h: 0 }, zones: [mark('line', 12, 34, 146, 26, 'Line', 'grey'), goal('repair bay', 12, 98, 146, 24, 'Repairs', 'yellow')], obstacles: [ob('rack', 20, 4, 130, 16, 'shelving')],
+  items: order.map((c, i) => ({ name: `crate ${i + 1}`, x: 34 + i * 40, y: 48, size: 9, colour: c })),
+})
+export const homeTable = home('home-table', {
+  start: { x: 30, y: 50, h: 0 }, zones: [goal('table', 12, 98, 146, 18, 'Table')], obstacles: [ob('kitchen', 12, 22, 146, 18, 'counter'), ob('table', 12, 98, 146, 18, 'table')],
+  items: [30, 66, 124].map((x, i) => ({ name: `cup ${i + 1}`, x, y: 35, z: 26, size: 6, colour: (['blue', 'yellow', 'green'] as const)[i], look: 'cup' as const })),
+})
+export const homeSpill = (x: number) => home(`home-spill-${x}`, { robot: 'cleaner', clean: 'white', w: 150, h: 60, start: { x: 12, y: 30, h: 90 }, zones: [goal('spill', x, 18, 26, 24, 'Spill', 'red')], obstacles: [] })
+export const homeDock = home('home-dock', { robot: 'cleaner', clean: 'white', w: 100, h: 100, start: { x: 9, y: 90, h: 0 }, zones: [goal('dock', 1, 82, 20, 17, 'Dock')], obstacles: [] })

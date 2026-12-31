@@ -22,7 +22,7 @@ export function useOpenTo() {
   return s?.pace === 'together' ? s.open : 99
 }
 // Counted by hand so this page doesn't load every job. tests/structure checks it.
-export const JOB_COUNT = 46
+export const JOB_COUNT = 52
 import { Near } from './Near.tsx'
 export const CASE_COUNT = 17
 const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$)/.test(k)

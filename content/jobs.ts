@@ -230,3 +230,17 @@ export const JOBS: Level[] = [
   ...FLEET_JOBS,
 ]
 export const GRADES = ['', 'Starter', 'Skilled', 'Expert']
+
+/** Three jobs for one client. The last one is quicker for anyone who kept the first two programs. */
+export type Contract = { id: string; client: string; title: string; line: string; jobs: [string, string, string] }
+export const CONTRACTS: Contract[] = [
+  { id: 'bakery', client: 'Local bakery', title: 'The bread round', line: 'Three doors, then a street where only one house ordered, then the whole round with a road in the way.', jobs: ['f-street-doors', 'f-street-mats', 'f-street-round'] },
+  { id: 'bay', client: 'Loading bay', title: 'A shift in the loading bay', line: 'Feed the line, pull out the damaged crate, then stack what is left.', jobs: ['f-worker-line', 'f-worker-check', 'f-worker-stack'] },
+  { id: 'family', client: 'Family home', title: 'Visitors at six', line: 'One cup, then the floor, then a table for three.', jobs: ['f-home-fetch', 'f-home-tidy', 'f-home-table'] },
+  { id: 'flat', client: 'Student flat', title: 'Getting the deposit back', line: 'Clean in rows, deal with the spill, then do it all on one battery.', jobs: ['f-clean-rows', 'f-clean-spill', 'f-clean-dock'] },
+  { id: 'power', client: 'Power station', title: 'Shutdown inspection', line: 'Over the steps, under the pipe, then a lane where nobody knows which comes next.', jobs: ['f-dog-stairs', 'f-dog-pipe', 'f-dog-lane'] },
+  { id: 'cell', client: 'Factory', title: 'Commission the arm', line: 'Move one part, move it past a guard, then sort parts nobody has told you about.', jobs: ['f-arm-first', 'f-arm-guard', 'f-arm-sort'] },
+  { id: 'survey', client: 'Wind farm', title: 'A week on the wind farm', line: 'Three directions, a loop round the tower, then a wall nobody measured.', jobs: ['f-drone-roof', 'f-drone-tower', 'f-drone-wall'] },
+  { id: 'grower', client: 'Vegetable grower', title: 'One season', line: 'Walk the rows, find the dry patch, then scout the whole field.', jobs: ['j-farm-lane', 'j-farm-dry', 'j-farm-scout'] },
+]
+export const contractOf = (job: string) => CONTRACTS.find((c) => c.jobs.includes(job))

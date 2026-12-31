@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { XP } from '../../content/game.ts'
-import { JOBS } from '../../content/jobs.ts'
+import { CONTRACTS, JOBS } from '../../content/jobs.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
 import type { SiteKind } from '../../engine/types.ts'
-import { useProgress } from '../store.ts'
+import { recordGoals, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { SiteMap } from '../lab/SiteMap.tsx'
 import { toneOf } from '../ui/tone.ts'
@@ -19,6 +19,8 @@ export function Jobs({ at }: { at: string }) {
   const done = useProgress((p) => p.done)
   const list = JOBS.filter((j) => j.sites[0].kind === place).sort((a, b) => a.job!.grade - b.job!.grade)
   const total = JOBS.filter((j) => done[`l:${j.id}`]).length
+  const here = CONTRACTS.filter((c) => JOBS.find((j) => j.id === c.jobs[0])!.sites[0].kind === place)
+  useEffect(() => { for (const c of CONTRACTS) if (c.jobs.every((j) => done[`l:${j}`])) recordGoals([`goal:contract:${c.id}`], XP.contract) }, [done])
   const n = PLACES.indexOf(place as (typeof PLACES)[number])
   return (
     <div className={`jobs c-${toneOf(n)}`}>
@@ -27,6 +29,9 @@ export function Jobs({ at }: { at: string }) {
         <div className="places" role="group" aria-label="Places">
           {PLACES.map((k, i) => <button key={k} className={`c-${toneOf(i)}`} aria-pressed={k === place} onClick={() => { setPlace(k); history.replaceState(null, '', `#jobs-${k}`) }}><img src={asset(`art/s/${k}.webp`)} alt="" loading="lazy" /><span>{SITE_KINDS[k].name}</span></button>)}
         </div>
+        {here.map((c) => { const got = c.jobs.filter((j) => done[`l:${j}`]).length; return (
+          <section key={c.id} className="contract"><div><p className="eyebrow">Contract: {c.client}</p><h2>{c.title}</h2><p>{c.line}</p><p className="mono">{got === 3 ? 'Finished' : `${got} of 3, +${XP.contract} XP for all three`}</p></div>
+            <ol>{c.jobs.map((j, i) => { const l = JOBS.find((x) => x.id === j)!, d = done[`l:${j}`]; return <li key={j} className={cx(d && 'done', !d && c.jobs.slice(0, i).every((x) => done[`l:${x}`]) && 'next')}><a href={`#level-${j}`}><b className="mono">{d ? <Icon id="check" size={18} /> : i + 1}</b><span>{l.title}<small>{l.job!.skill}</small></span></a></li> })}</ol></section>) })}
         <div className="tickets">
           {list.map((j) => {
             const d = done[`l:${j.id}`], g = j.job!.grade
