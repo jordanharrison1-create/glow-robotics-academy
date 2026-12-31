@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { lessonById, openNext, TIMES } from '../../content/lessons.ts'
+import { lessonById, minutesFor, openNext, SETTLE, SPARE, TIMES } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
 import { programOf } from '../../content/levels.ts'
 import { moduleById, MODULES } from '../../content/modules.ts'
@@ -23,12 +23,13 @@ export function Player({ id }: { id: string }) {
   const m = moduleById(id)!, l = lessonById(id)!
   // Coming back to a live lesson picks up where the class is
   const [i, setI] = useState(() => { const l = liveCount.get().live; return l?.m === id ? TIMES.findIndex((t) => t[0] === l.k) : 0 })
-  const [left, setLeft] = useState<number>(TIMES[i][2] * 60)
+  const { pupils, cls } = useClass(), mins = (n: number) => minutesFor(TIMES[n][0], cls?.settings.double)
+  const [left, setLeft] = useState<number>(() => mins(i) * 60)
   const [run, setRun] = useState(true)
   const [notes, setNotes] = useState(true)
   const [seen, setSeen] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
-  const [k, name, min] = TIMES[i]
+  const [k, name] = TIMES[i], min = mins(i)
   const live = useLive(id, k)
   useEffect(() => {
     if (!run) return
@@ -36,7 +37,7 @@ export function Player({ id }: { id: string }) {
     const t = setInterval(() => setLeft(Math.round((end - Date.now()) / 1000)), 500)
     return () => clearInterval(t)
   }, [run, i]) // eslint-disable-line react-hooks/exhaustive-deps
-  const to = (n: number) => { if (n < 0 || n >= TIMES.length) return; setI(n); setLeft(TIMES[n][2] * 60); setAnswer(null); setSeen(false) }
+  const to = (n: number) => { if (n < 0 || n >= TIMES.length) return; setI(n); setLeft(mins(n) * 60); setAnswer(null); setSeen(false) }
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,textarea,.blocks')) return; if (e.key === 'ArrowRight') to(i + 1); if (e.key === 'ArrowLeft') to(i - 1) }
     addEventListener('keydown', f)
@@ -44,11 +45,11 @@ export function Player({ id }: { id: string }) {
   })
   const board = k === 'share' ? l.share.ask : k === 'main' ? l.main.steps : null
   const next = MODULES[m.n + 1]
-  const { pupils } = useClass(), list = pupils ?? [], first = k === 'hook' ? starter(list, MODULES[m.n - 1]) : null
+  const list = pupils ?? [], first = k === 'hook' ? starter(list, MODULES[m.n - 1]) : null
   return (
     <div className="player">
       <div className="player-top">
-        <nav className="path" aria-label="Lesson parts">{TIMES.map(([kk, n, mm], j) => <button key={kk} aria-current={j === i ? 'step' : undefined} onClick={() => to(j)}>{n} <span className="mono">{mm}</span></button>)}</nav>
+        <nav className="path" aria-label="Lesson parts">{TIMES.map(([kk, n], j) => <button key={kk} aria-current={j === i ? 'step' : undefined} onClick={() => to(j)}>{n} <span className="mono">{mins(j)}</span></button>)}</nav>
         <div className="row"><LiveButtons l={live} /><button className={cx('timer mono', left < 0 && 'over')} onClick={() => setRun(!run)} ><Icon id={run ? 'pause' : 'play'} size={16} /><span className="sr">{run ? 'Pause the timer' : 'Start the timer'}, time left </span>{clock(left)}</button><button className="btn sm" onClick={() => setNotes(!notes)} aria-pressed={!notes}>{notes ? 'Hide my notes' : 'Show my notes'}</button></div>
       </div>
       {answer ? <div className="player-answer"><div className="row spread" style={{ padding: '10px 18px' }}><h2>{findLevel(answer)!.title}</h2><button className="btn sm" onClick={() => setAnswer(null)}><Icon id="back" size={16} />Back to the lesson</button></div><Answer id={answer} bare /></div> : (
@@ -69,6 +70,8 @@ export function Player({ id }: { id: string }) {
               <h2>Your notes</h2>
               {first && <FixCard m={first.m} n="Last week's mix-up" />}
               {k === 'hook' && <div className="brief"><h3>If you only read one thing</h3><p>{l.brief}</p></div>}
+              {k === 'hook' && <div><h3>Before this, {SETTLE.min} minutes</h3><p>{SETTLE.say}</p></div>}
+              {(k === 'hook' || k === 'main') && <div><h3>Who sits with whom</h3><p>{l.group}</p></div>}
               {!live.on && live.id && <div><h3>New: go live</h3><p>Press Go live and every student's screen follows this lesson. Eyes up pauses all of them while you talk.</p></div>}
               {live.on && live.demo && <div><h3>See what students see</h3><p>Open <a href="#home">the student side</a> in this demo. Your lesson stays live.</p></div>}
               <div><h3>Say</h3><p>Read the large text aloud, or put it in your own words.</p></div>
@@ -81,7 +84,7 @@ export function Player({ id }: { id: string }) {
               {k === 'share' && <div><h3>What good answers sound like</h3>{l.share.ask.map((q, n) => <details key={q}><summary>{q}</summary><p>{l.share.listen[n]}</p></details>)}</div>}
               {k === 'share' && <div><h3>Tip</h3><p>Wait five seconds after each question. Someone will fill the silence.</p></div>}
               {k === 'reflect' && <div><h3>Quick check first</h3><p>One question, on their own, no talking. Then show the answers and ask someone who changed their mind to say why.</p><h3 style={{ marginTop: 10 }}>If many get it wrong</h3><p>Leave it. A three-minute fix is ready for the start of the next class, with groups.</p></div>}
-              {k === 'reflect' && <div><h3>Before the bell</h3><p>Students press Save to my portfolio. You can read their reflections on the class page. {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
+              {k === 'reflect' && <div><h3>Before the bell</h3><p>{SPARE.min} minutes are left over on purpose. {SPARE.say} {next ? `Next time: ${next.title}.` : 'That was the last lesson. Certificates are in each portfolio.'}</p></div>}
               {(id === 'm0' || id === 'm11') && k === 'hook' && <div><h3>Before and after</h3><p>{id === 'm0' ? 'Ask students to do Before you start at the top of their Course list. It takes five minutes and works well as homework.' : 'Students can now repeat the ten questions from week one. The class page shows the growth.'}</p></div>}
               <div><h3>No Wi-Fi?</h3><p>Use <a href={`#teacher-print-offline-${id}`}>{l.offline.title}</a> instead. It needs: {l.offline.need.toLowerCase()}.</p></div>
             </aside>

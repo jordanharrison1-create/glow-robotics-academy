@@ -20,14 +20,14 @@ function StepGrid({ list, at, set }: { list: Pupil[]; at: number; set: (n: numbe
   const m = MODULES[at]
   const [code, setCode] = useState<{ s: Pupil; id: string } | null>(null)
   const keys = m.stages.map((_, i) => stageKey(m, i))
-  const on = list.map((s) => keys.findIndex((k) => !s.p.done[k])), started = list.filter((s) => keys.some((k) => s.p.done[k])).length, done = on.filter((x) => x < 0).length
+  const on = list.map((s) => keys.findIndex((k, i) => m.stages[i].when === 'class' && !s.p.done[k])), started = list.filter((s) => keys.some((k) => s.p.done[k])).length, done = on.filter((x) => x < 0).length
   const wait = keys.map((_, i) => list.filter((s, k) => on[k] === i && (i > 0 || part(s.p, m) > 0)).length), most = wait.indexOf(Math.max(...wait))
   return (
     <div className="card">
       {code && <CodeSheet s={code.s} id={code.id} onClose={() => setCode(null)} />}
       <div className="row spread"><div className="row"><button className="btn sm" onClick={() => set(null)}><Icon id="back" size={16} />All lessons</button><h2>{m.n + 1}. {m.title}</h2></div><div className="row"><button className="ib" disabled={!at} aria-label="Lesson before" onClick={() => set(at - 1)}><Icon id="back" /></button><button className="ib" disabled={at === MODULES.length - 1} aria-label="Lesson after" onClick={() => set(at + 1)}><Icon id="next" /></button></div></div>
       <p className="mute">{!started ? 'Nobody has started this lesson.' : `${done} of ${list.length} finished.${Math.max(...wait) > 1 ? ` The biggest group still working is on step ${most + 1}, ${stageName(m.stages[most])}.` : ''} A star count or a number of tries opens the student's code.`}</p>
-      <div className="scroll"><table className="heat steps-heat"><thead><tr><th>Student</th>{m.stages.map((s, i) => <th key={i}><small>{i + 1}</small>{stageName(s)}</th>)}</tr></thead><tbody>
+      <div className="scroll"><table className="heat steps-heat"><thead><tr><th>Student</th>{m.stages.map((s, i) => <th key={i}><small>{s.when === 'class' ? i + 1 : s.when === 'time' ? 'Extra' : 'Home'}</small>{stageName(s)}</th>)}</tr></thead><tbody>
         {list.map((s, k) => <tr key={s.id}><td><a href={`#teacher-student-${s.id}`}>{s.name}</a></td>{m.stages.map((g, i) => {
           const d = s.p.done[keys[i]], id = g.k === 'level' ? g.id : '', tries = id ? s.p.tries[id] ?? 0 : 0, here = on[k] === i && part(s.p, m) > 0, bad = !d && tries >= 4
           const inner = d ? (id && d.stars ? <>{d.stars}<Icon id="star" size={13} fill /></> : <Icon id="check" size={15} />) : tries ? `${tries} tr${tries === 1 ? 'y' : 'ies'}` : here ? 'Here' : ''

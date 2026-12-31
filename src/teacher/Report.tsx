@@ -17,13 +17,13 @@ import { caseCount, part, starCount, useClass, type Pupil } from './data.ts'
 
 const CAN: [string, (id: string) => boolean][] = [
   ['Puts instructions in the right order', (x) => /^m2-(fix|corner)/.test(x)], ['Uses loops to avoid repeating code', (x) => x === 'm3-repeat' || /^j-(port-lap|ward-round|trk)/.test(x)],
-  ['Breaks a big job into smaller blocks', (x) => x === 'm4-block'], ['Uses sensors to react to the surroundings', (x) => /^m5-/.test(x)], ['Writes programs that make decisions', (x) => x === 'm6-dog' || x === 'm6-both' || x === 'm6-stretch'],
-  ['Reads and changes Python', (x) => /^m8-/.test(x)], ['Builds a robot that works without a set route', (x) => /^m9-auto/.test(x)], ['Solves a problem in three unseen places with one program', (x) => x === 'boss'],
+  ['Breaks a big job into smaller blocks', (x) => x === 'm4-block'], ['Corrects a program that uses a sensor', (x) => /^m5-(stop|street)/.test(x)], ['Writes a sensor program from nothing', (x) => x === 'm5-stretch' || x === 'm5-dock' || /^j-(farm-gate|farm-dry|ward-trolley|port-barrier)/.test(x)], ['Writes programs that make decisions', (x) => x === 'm6-dog' || x === 'm6-both' || x === 'm6-stretch'],
+  ['Reads and changes Python', (x) => /^m8-/.test(x)], ['Writes a Python program from a blank page', (x) => x === 'p-own'], ['Finishes a program for a robot with no set route', (x) => /^m9-auto/.test(x)], ['Solves a problem in three unseen places with one program', (x) => x === 'boss'],
 ]
 function ReportPaper({ s, cls }: { s: Pupil; cls: ClassInfo }) {
   const p = s.p, passed = Object.keys(p.done).filter((k) => k.startsWith('l:')).map((k) => k.slice(2))
   const can = CAN.filter(([, f]) => passed.some(f)), q = Object.entries(p.quiz).filter(([k]) => !isCheck(k) && !k.startsWith('exit')).map(([, x]) => x), both = checkCount(p, 'end') === CHECK.length && checkCount(p, 'start') === CHECK.length
-  const notes = MODULES.filter((m) => p.reflect[m.id]).slice(-2)
+  const notes = MODULES.filter((m) => p.reflect[m.id]?.text && p.folder[`quote:${m.id}`]?.text === 'yes').slice(-2)
   const hard = Object.entries(p.tries).filter(([k, n]) => p.done[`l:${k}`] && n >= 4 && findLevel(k)).sort((a, b) => b[1] - a[1])[0]
   const all = evidence(p), sites = Math.max(0, ...Object.values(p.proof))
   return (

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { BADGES, dayKey, moduleDone, modulesDone, nearly, questsFor, activeWeeks, rankOf, totalXp } from '../../content/game.ts'
 import { CHECK, checkCount, endOpen } from '../../content/check.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
-import { MODULES, stageKey, type Module } from '../../content/modules.ts'
+import { coreOf, MODULES, nextStep, type Module } from '../../content/modules.ts'
 import type { Progress } from '../../engine/progress.ts'
 import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
@@ -14,7 +14,7 @@ import { toneOf } from '../ui/tone.ts'
 import { asset, Bar, cx, Ring, Segments, Shield, Stripes } from '../ui/ui.tsx'
 import { FilmSlot, UnitCards } from '../ui/unit.tsx'
 
-export const nextStage = (p: Progress, m: Module) => { const i = m.stages.findIndex((_, k) => !p.done[stageKey(m, k)]); return i < 0 ? 0 : i }
+export const nextStage = (p: Progress, m: Module) => nextStep(p.done, m)
 export function useOpenTo() {
   const s = useBackend((b) => student(b)?.class.settings)
   return s?.pace === 'together' ? s.open : 99
@@ -51,7 +51,7 @@ export function Missions() {
           <a className="shot big" href={`#${next.id}-${nextStage(p, next) + 1}`}>
             <i className="corners" aria-hidden="true" />
             <img src={asset(`art/${next.id}.webp`)} alt="" />
-            <div className="in"><p className="kick mono"><b>{String(next.n + 1).padStart(2, '0')}</b><i>/</i>{nextStage(p, next) ? 'Carry on' : `Week ${next.n + 1}`}</p><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={next.stages.filter((_, i) => p.done[stageKey(next, i)]).length / next.stages.length} label="Progress in this module" />}<span className="btn main slant go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="arrow" size={20} /></span></div>
+            <div className="in"><p className="kick mono"><b>{String(next.n + 1).padStart(2, '0')}</b><i>/</i>{nextStage(p, next) ? 'Carry on' : `Week ${next.n + 1}`}</p><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={coreOf(next).filter((s) => p.done[s.key!]).length / coreOf(next).length} label="Progress in this module" />}<span className="btn main slant go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="arrow" size={20} /></span></div>
           </a>
         ) : (
           <a className="shot big" href="#portfolio"><i className="corners" aria-hidden="true" /><img src={asset('art/unit/exo.webp')} alt="" /><div className="in"><p className="kick mono"><b>12</b><i>/</i>All done</p><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
@@ -76,9 +76,9 @@ export function Missions() {
         {(checkCount(p, 'start') < CHECK.length || (endOpen(p) && checkCount(p, 'end') < CHECK.length)) && <a className="check-cta c-amber" href="#check"><b className="mono">{checkCount(p, 'start') < CHECK.length ? '0' : '12'}</b><span><b>{checkCount(p, 'start') < CHECK.length ? 'Before you start' : 'How far have you come?'}</b><small>Ten quick questions. No mark, and "I don't know" is fine.</small></span><Icon id="next" /></a>}
         <ol className="weeks">
           {MODULES.map((m) => {
-            const done = m.stages.filter((_, i) => p.done[stageKey(m, i)]).length
-            const full = done === m.stages.length, locked = m.n > openTo
-            const body = <><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : `${done}/${m.stages.length}`}</span></>
+            const core = coreOf(m), done = core.filter((s) => p.done[s.key!]).length, more = m.stages.filter((s) => s.when !== 'class' && p.done[s.key!]).length
+            const full = done === core.length, locked = m.n > openTo
+            const body = <><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : full && more ? `+${more}` : `${done}/${core.length}`}</span></>
             return <li key={m.id} data-rise className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
         </ol>

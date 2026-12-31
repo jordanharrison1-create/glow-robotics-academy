@@ -84,6 +84,6 @@ export const IDEAS: Record<string, Idea> = {
     knobs: [slide('t', 'Turn at each edge', 180, 60, 180, 5, '°')],
     code: (v) => `while True:\n    robot.forward()\n    while robot.colour() == "green":\n        pass\n    robot.stop()\n    robot.drive(-5)\n    robot.turn(${v.t})`, ok: (s) => s.coverage >= 80 && s.status !== 'water',
     read: (s) => [['Mowed', `${Math.floor(s.coverage)}%`], ['Pool', s.status === 'water' ? 'Touched it' : 'Dry']],
-    learn: 'Turn straight round and it goes over the same strip. A neat 90° settles into a pattern and misses patches. An awkward angle keeps sending it somewhere new. Real robot mowers use the same trick.', answer: [{ t: 115 }],
+    learn: 'Turn straight round and it goes over the same strip. At 90 it settles into a loop. Some angles escape and others find a loop of their own, and two that are 5 apart can behave very differently. You only find out by testing.', answer: [{ t: 115 }],
   },
 }

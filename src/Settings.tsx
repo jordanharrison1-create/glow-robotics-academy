@@ -3,6 +3,7 @@ import { family, student, teacher, useBackend } from './api/client.ts'
 import { signOut } from './api/sync.ts'
 import { setSettings, settings } from './store.ts'
 import { Icon } from './ui/icons.tsx'
+import { readPage } from './ui/read.ts'
 import { CopyButton, Seg, Sheet, Switch } from './ui/ui.tsx'
 
 export function Settings({ onClose }: { onClose: () => void }) {
@@ -11,11 +12,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const saved = useBackend((b) => b.saved), [stuck, setStuck] = useState('')
   const leave = (everywhere = false) => void signOut('', everywhere).then(onClose, (e: Error) => setStuck(e.message))
   const read = () => {
-    speechSynthesis.cancel()
-    const el = document.getElementById('main')
-    const u = new SpeechSynthesisUtterance((el?.innerText ?? '').slice(0, 4000))
-    u.lang = 'en-IE'
-    speechSynthesis.speak(u)
+    readPage()
     onClose()
   }
   return (

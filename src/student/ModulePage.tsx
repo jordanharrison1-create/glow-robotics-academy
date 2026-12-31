@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BADGES, gradeName, gradeOf, lookOf, moduleDone, XP } from '../../content/game.ts'
 import { level, programOf } from '../../content/levels.ts'
-import { MODULES, PARTS, stageKey, STAGE_NAME, type Module, type PartId, type Question, type Stage } from '../../content/modules.ts'
+import { coreOf, MODULES, nextStep, PARTS, stageKey, STAGE_NAME, WHEN, type Module, type PartId, type Question, type Stage } from '../../content/modules.ts'
 import { toPython } from '../../engine/python.ts'
 import { Blocks } from '../editor/Blocks.tsx'
 import { PyView } from '../editor/Python.tsx'
 import { Lab } from '../lab/Lab.tsx'
 import { Stage as View } from '../lab/Stage.tsx'
 import { useRun } from '../lab/useRun.ts'
-import { completeStage, countRun, patchProgress, saveReflection, settings, useProgress } from '../store.ts'
+import { completeStage, countRun, patchProgress, saveNote, saveReflection, settings, useProgress } from '../store.ts'
 import { FolderBand } from './FolderBand.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
@@ -26,21 +26,30 @@ import { pageFor } from '../../content/handbook.ts'
 import { TRACES } from '../../content/traces.ts'
 import { OpenRun, PlanForm, Present } from './Project.tsx'
 import { useOpenTo } from './Missions.tsx'
+import { AfterView, PlantView, PrintView, RealView, StripView, VoteView } from './ClassSteps.tsx'
+import { NEXT_JOBS } from '../../content/steps.ts'
+import { canRead, readPage } from '../ui/read.ts'
+import { student, useBackend } from '../api/client.ts'
+
+const nameOf = (s: Stage) => (s.k === 'level' ? s.role : STAGE_NAME[s.k])
 
 export function ModulePage({ m, at }: { m: Module; at: number }) {
   const p = useProgress((x) => x)
   const openTo = useOpenTo()
   const i = Math.min(m.stages.length, Math.max(0, at))
-  const next = () => go(`${m.id}-${i + 2}`)
+  // The class steps lead into each other. Anything after them is a choice, so it leads back to the last page.
+  const next = () => { speechSynthesis?.cancel(); go(`${m.id}-${m.stages[i]?.when === 'class' && m.stages[i + 1]?.when === 'class' ? i + 2 : m.stages.length + 1}`) }
+  const workshop = useBackend((b) => !!student(b)?.class.settings.workshop)
   const nav = useRef<HTMLElement>(null), [film, setFilm] = useState(false)
   useEffect(() => { const a = nav.current?.querySelector<HTMLElement>('[aria-current]'); if (a) nav.current!.scrollLeft = a.offsetLeft - 60 }, [i, m.id])
   if (m.n > openTo) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Not open yet</h1><p>Your class is working through this together. Your teacher opens each module when it is time.</p><a className="btn main" href="#home">Back to missions</a></div>
+  const FINISH = <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}><span className="nm">Finish</span></a>
   return (
     <div className="with-path">
       <nav ref={nav} className="path steps" aria-label={`Steps in ${m.title}`}>
         <button className="film-chip" onClick={() => setFilm(true)}><Icon id="play" size={15} /><span className="nm">Intro video</span></button>
-        {m.stages.map((s, k) => { const d = !!p.done[stageKey(m, k)]; return <a key={k} href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}<span className="nm">{s.k === 'level' ? s.role : STAGE_NAME[s.k]}</span>{d && <span className="sr"> done</span>}</a> })}
-        <a href={`#${m.id}-${m.stages.length + 1}`} aria-current={i === m.stages.length ? 'step' : undefined}><span className="nm">Finish</span></a>
+        {canRead() && <button className="film-chip" onClick={() => readPage()}><Icon id="speaker" size={15} /><span className="nm">Read aloud</span></button>}
+        {m.stages.map((s, k) => { if (s.k === 'passport' && !workshop) return null; const d = !!p.done[stageKey(m, k)], cut = k > 0 && s.when !== m.stages[k - 1].when; return <Fragment key={k}>{cut && s.when === 'time' && FINISH}{cut && <span className="when">{WHEN[s.when!]}</span>}<a href={`#${m.id}-${k + 1}`} aria-current={k === i ? 'step' : undefined} className={d ? 'done' : ''}>{d && <Icon id="check" size={15} />}<span className="nm">{nameOf(s)}</span>{d && <span className="sr"> done</span>}</a></Fragment> })}
       </nav>
       {film && <Sheet title={m.title} onClose={() => setFilm(false)} wide><FilmSlot id={m.id} wide open /></Sheet>}
       {i === m.stages.length ? <Finish m={m} /> : <StageView key={`${m.id}${i}`} m={m} s={m.stages[i]} k={stageKey(m, i)} next={next} />}
@@ -50,12 +59,18 @@ export function ModulePage({ m, at }: { m: Module; at: number }) {
 
 function StageView({ m, s, k, next }: { m: Module; s: Stage; k: string; next: () => void }) {
   const [done, setDone] = useState<{ score: number; cm: number } | null>(null)
-  if (s.k === 'level') return <Lab level={level(s.id)!} onNext={next} step={`Step ${m.stages.indexOf(s) + 1} of ${m.stages.length}`} />
+  if (s.k === 'level') return <Lab level={level(s.id)!} onNext={next} step={s.when === 'class' ? `Step ${m.stages.indexOf(s) + 1} of ${coreOf(m).length}` : WHEN[s.when!]} />
   if (s.k === 'boss') return <Boss next={next} />
   if (s.k === 'case') return <CaseView c={caseById(s.id)!} onDone={next} doneLabel="Next" />
+  if (s.k === 'strip') return <StripView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
+  if (s.k === 'vote') return <VoteView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
+  if (s.k === 'plant') return <PlantView m={m} onDone={() => { completeStage(k, XP.idea * 2); next() }} />
+  if (s.k === 'print') return <PrintView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
+  if (s.k === 'real') return <RealView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
+  if (s.k === 'after') return <AfterView m={m} onDone={() => { completeStage(k, XP.plan); next() }} />
   if (s.k === 'watch') return <Watch s={s} onDone={() => { completeStage(k, XP.watch); next() }} />
   if (s.k === 'recall') return <Recall m={m} onDone={() => { completeStage(k, XP.recall); next() }} />
-  if (s.k === 'idea') return <IdeaView m={m} onDone={() => { completeStage(k, XP.idea); next() }} />
+  if (s.k === 'idea') return <IdeaView m={m} onDone={(won) => { if (won) completeStage(k, XP.idea); next() }} />
   if (s.k === 'world') return <RealWorldView m={m} onDone={() => { completeStage(k, XP.world); next() }} />
   if (s.k === 'trace') return <TraceView t={TRACES[m.id]} onDone={() => { completeStage(k, XP.trace); next() }} />
   if (s.k === 'exit') return <ExitCheck m={m} onDone={() => { completeStage(k, XP.exit); next() }} />
@@ -171,6 +186,7 @@ function Passport({ onDone }: { onDone: () => void }) {
 function Reflect({ m, s, k, next }: { m: Module; s: Extract<Stage, { k: 'reflect' }>; k: string; next: () => void }) {
   const old = useProgress((p) => p.reflect[m.id]?.text ?? '')
   const [t, setT] = useState(old)
+  const [quote, setQuote] = useState(useProgress((p) => p.folder[`quote:${m.id}`]?.text === 'yes'))
   const words = t.trim().split(/\s+/).filter(Boolean).length
   return (
     <div className={`flood c-${toneOf(m.n)}`}><div className="wrap narrow stack reflect">
@@ -178,15 +194,20 @@ function Reflect({ m, s, k, next }: { m: Module; s: Extract<Stage, { k: 'reflect
       <p style={{ fontSize: '1.1rem' }}>{s.prompt}</p>
       <div className="picks">{s.starters.map((x) => <button key={x} onClick={() => setT((o) => `${o.trimEnd()}${o.trim() ? ' ' : ''}${x} `)}>{x}...</button>)}</div>
       <label className="field">Your reflection<textarea value={t} onChange={(e) => setT(e.target.value)} maxLength={2000} /></label>
-      <p className="note">Only you and your teacher can read this. Leave out anything private, such as surnames, addresses or health details.</p>
-      <button className="btn main" disabled={words < 8} onClick={() => { saveReflection(m.id, k, t.trim()); next() }}>{words < 8 ? `${8 - words} more word${words === 7 ? '' : 's'} to save` : 'Save to my portfolio'}</button>
+      <label className="row tick-line"><input type="checkbox" checked={quote} onChange={(e) => setQuote(e.target.checked)} /><span>My teacher may quote this in a report or at a parent-teacher meeting</span></label>
+      <p className="note">Only you and your teacher can read this{quote ? ', unless your teacher quotes it as you agreed above' : ''}. Leave out anything private, such as surnames, addresses or health details.</p>
+      <button className="btn main" disabled={words < 8} onClick={() => { saveReflection(m.id, k, t.trim()); saveNote(`quote:${m.id}`, quote ? 'yes' : ''); next() }}>{words < 8 ? `${8 - words} more word${words === 7 ? '' : 's'} to save` : 'Save to my portfolio'}</button>
+      {s.when === 'class' ? null : <button className="btn quiet" onClick={() => { saveNote(`told:${m.id}`, 'yes'); completeStage(k, 5); next() }}>I talked it over with my teacher instead</button>}
     </div></div>
   )
 }
 function Finish({ m }: { m: Module }) {
   const p = useProgress((x) => x)
   const full = moduleDone(p, m.id)
-  const left = m.stages.map((_, i) => i).filter((i) => !p.done[stageKey(m, i)])
+  const workshop = useBackend((b) => !!student(b)?.class.settings.workshop)
+  const left = m.stages.map((_, i) => i).filter((i) => m.stages[i].when === 'class' && !p.done[stageKey(m, i)])
+  const more = (['time', 'home'] as const).map((w) => [w, m.stages.map((s, i) => [s, i] as const).filter(([s]) => s.when === w && (s.k !== 'passport' || workshop))] as const).filter(([, l]) => l.length)
+  const chip = (i: number) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{!!p.done[stageKey(m, i)] && <Icon id="check" size={15} />}{nameOf(m.stages[i])}</a>
   const nextM = MODULES[m.n + 1]
   const bdg = BADGES.find((b) => b.id === m.badge.id)!, grade = gradeOf(bdg, p)
   const stars = m.stages.reduce((a, s) => a + (s.k === 'level' ? (p.done[`l:${s.id}`]?.stars ?? 0) : 0), 0), max = m.stages.filter((s) => s.k === 'level').length * 3
@@ -195,11 +216,13 @@ function Finish({ m }: { m: Module }) {
     <div className={cx('flood end', `c-${toneOf(m.n)}`)}>{full && <img src={asset(`art/${m.id}.webp`)} alt="" className="end-art" />}<div className="wrap narrow intro">
       <div className="row won-medal"><Medal id={m.badge.id} size={176} look={lookOf(bdg, grade)} off={!full} /><div><p className="note">{full ? `${gradeName(bdg, grade)} badge` : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{full && bdg.tiers[grade] ? `For ${gradeName(bdg, grade + 1).toLowerCase()}: ${bdg.tiers[grade].line[0].toLowerCase()}${bdg.tiers[grade].line.slice(1)}. You have ${bdg.tiers[grade].got(p)} of ${bdg.tiers[grade].need} stars.` : m.badge.line}</p></div></div>
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
-      {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map((i) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{m.stages[i].k === 'level' ? (m.stages[i] as { role: string }).role : STAGE_NAME[m.stages[i].k]}</a>)}</div></div>}
+      {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map(chip)}</div></div>}
+      {full && NEXT_JOBS[m.id] && <div className="card"><h3>Pick a job</h3><p className="mute">Each one starts with an empty program. You only need one.</p><div className="row">{NEXT_JOBS[m.id].map(([id, t]) => <a key={id} className="btn sm" href={`#level-${id}`}>{!!p.done[`l:${id}`] && <Icon id="check" size={15} />}{t}</a>)}</div></div>}
+      {more.map(([w, l]) => <div key={w} className="card"><h3>{WHEN[w]}</h3><div className="row">{l.map(([, i]) => chip(i))}</div></div>)}
       {m.stretch && <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#level-${m.stretch}`}><div className="row spread"><div><h3>Stretch: {level(m.stretch)!.title}</h3><p className="mute">{level(m.stretch)!.brief}</p></div><span className="mono">{p.done[`l:${m.stretch}`] ? 'Done' : `+${XP.stretch} XP`}</span></div></a>}
       <a className="card" style={{ textDecoration: 'none', color: 'inherit' }} href={`#handbook-${m.id}`}><div className="row spread"><div><h3>Handbook: {pageFor(m.id)!.name}</h3><p className="mute">{pageFor(m.id)!.line}</p></div><Icon id="book" size={24} /></div></a>
       {full && <FolderBand />}
-      <div className="row">{left.length > 0 && <a className="btn main" href={`#${m.id}-${left[0] + 1}`}>Carry on<Icon id="next" size={18} /></a>}{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}<a className="btn" href="#home">Missions</a></div>
+      <div className="row">{left.length > 0 && <a className="btn main" href={`#${m.id}-${nextStep(p.done, m) + 1}`}>Carry on<Icon id="next" size={18} /></a>}{nextM ? <a className={cx('btn', full && 'main')} href={`#${nextM.id}-1`}>Next: {nextM.title}</a> : <a className="btn main" href="#portfolio">Go to my portfolio</a>}<a className="btn" href="#home">Missions</a></div>
     </div></div>
   )
 }

@@ -83,7 +83,7 @@ export const EXITS: Record<string, Exit> = {
   },
   m11: {
     q: 'A program passes in one building and fails in the next. What does that most likely mean?', options: ['The second building is too hard', 'The program was written for the first building', 'It needs to run again'], answer: 1, why: 'It used something that was only true in the first one, like a fixed distance. A general program uses what is true in both.',
-    wrong: [{ think: 'Failing in a new place is the place\'s fault', reply: 'The robot will meet buildings you have never seen. Look for a rule that is true in all of them.' }, null, { think: 'Results change by luck', reply: 'The same program in the same place gives the same result every time. Something in the program has to change.' }],
+    wrong: [{ think: 'Failing in a new place is the place\'s fault', reply: 'The robot will meet buildings you have never seen. Look for a rule that is true in all of them.' }, null, { think: 'Results change by luck', reply: 'Here, the same program in the same place gives the same result. A real robot varies a little from run to run, but not by a whole building. Something in the program has to change.' }],
     again: { q: 'Which line will work in the most buildings?', options: ['robot.drive(64)', 'Drive until the distance is under 10', 'Drive for 3 seconds'], answer: 1, why: 'The other two are numbers from one building. This one asks the building.' },
     fix: { say: 'Ask what is true everywhere.', do: 'List three classrooms. For each, how many steps from the door to the board? Now write one instruction that works in all three.', ask: 'What did you stop using?' },
   },

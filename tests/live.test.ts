@@ -13,8 +13,10 @@ test('every part of every lesson points students at a real step, and never backw
       assert.ok(g.stage >= last, `${m.id} ${k} goes back from ${last} to ${g.stage}`)
       last = g.stage
     }
-    assert.equal(m.stages[stageOf(m, 'reflect')].k, 'exit')
-    assert.equal(m.stages[stageOf(m, 'share')].k, 'world')
+    assert.equal(m.stages[stageOf(m, 'reflect')].k, m.id === 'm11' ? 'reflect' : 'exit')
+    // Nobody is moved off their own work while the class is talking
+    assert.equal(stageOf(m, 'share'), stageOf(m, 'main'))
+    for (const [k] of TIMES) assert.equal(m.stages[stageOf(m, k)].when, 'class', `${m.id} ${k}`)
     assert.ok(voteOf(m.id).options.length > 1)
   }
   assert.equal(cleanLive({ m: 'm99', k: 'main' }), null)

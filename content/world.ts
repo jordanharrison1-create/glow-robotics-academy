@@ -4,13 +4,13 @@
 export type RealWorld = { title: string; art: string; facts: [string, string][]; role: string; does: string; route: string; link?: [string, string]; ask: string; options: string[] }
 const SETU: [string, string] = ['Robotics and Automated Systems at SETU Carlow', 'https://setu.ie/courses/beng-in-robotics-and-automated-systems']
 const TUD: [string, string] = ['Automation Engineering and Robotics at TU Dublin', 'https://tudublin.ie/study/undergraduate/courses/automation-engineering-tu701/']
-const RAA: [string, string] = ['The Robotics and Automation Apprenticeship', 'https://www.lmetb.ie/wp-content/uploads/2024/09/LMETB-RAA-Occupational-Profile.pdf']
-const ATU: [string, string] = ['Automation and Robotics at ATU Galway', 'https://www.atu.ie/courses/bachelor-of-engineering-automation-and-robotics-add-on?lang=ga']
+const RAA: [string, string] = ['The Robotics and Automation Apprenticeship', 'https://www.lmetb.ie/wp-content/uploads/2026/04/RAA-Admissions-Policy.pdf']
+const ATU: [string, string] = ['Automation and Robotics at ATU Galway', 'https://www.atu.ie/courses/bachelor-of-engineering-automation-and-robotics']
 
 export const WORLD: Record<string, RealWorld> = {
   m0: {
     title: 'Robots that carry things', art: 'warehouse', facts: [['Where', 'Big online shops use fleets of small wheeled robots to bring shelves to the people who pack orders.'], ['Same idea', 'Each robot follows drive and turn instructions on a grid, just like your first program.']],
-    role: 'Automation technician', does: 'Keeps the robots running, finds faults and changes their programs when the job changes.', route: 'There is a two-year apprenticeship (NFQ Level 6) where you are paid while you train. You need to be 17 or over.', link: RAA,
+    role: 'Automation technician', does: 'Keeps the robots running, finds faults and changes their programs when the job changes.', route: 'There is a two-year apprenticeship (NFQ Level 6) where you are paid while you train. You need to be 17 or over, to be hired by an approved employer, and to have passed five Leaving Cert subjects including Maths and English, or a full QQI Level 5 award.', link: RAA,
     ask: 'Would you rather work beside a robot, or do the job without one?', options: ['Beside a robot', 'Without one', 'Depends on the job'],
   },
   m1: {
@@ -30,7 +30,7 @@ export const WORLD: Record<string, RealWorld> = {
   },
   m4: {
     title: 'Small pieces, big jobs', art: 'garden', facts: [['Where', 'Robots now paint the lines on sports pitches. The pitch is broken into straight lines and arcs, and each one is a small program.'], ['Same idea', 'You split the route round the pool into legs. They do the same with a penalty box.']],
-    role: 'Robotics engineer', does: 'Turns a messy real job into small steps a machine can do safely.', route: 'ATU in Galway runs a degree where second and third year are mostly spent working with a company.', link: ATU,
+    role: 'Robotics engineer', does: 'Turns a messy real job into small steps a machine can do safely.', route: 'ATU in Galway runs a three-year degree (NFQ Level 7) for people who already have an employer behind them. You apply through a company, not the CAO, and spend one day a week on campus.', link: ATU,
     ask: 'Which big job would you break up this way?', options: ['Studying for exams', 'Organising an event', 'Cleaning a room'],
   },
   m5: {
@@ -65,7 +65,7 @@ export const WORLD: Record<string, RealWorld> = {
   },
   m11: {
     title: 'What comes next', art: 'm11', facts: [['Where', 'Irish students show projects at the Young Scientist and Technology Exhibition in Dublin each January. Robots turn up every year.'], ['Same idea', 'A good project explains a problem, a test and a result. You have just practised that.']],
-    role: 'Whatever you choose', does: 'Nurses, farmers, builders and artists all work with people who write code. Knowing how it works puts you in the conversation.', route: 'If you liked this, look at Leaving Cert Computer Science, or enter a project next January.',
+    role: 'Whatever you choose', does: 'Nurses, farmers, builders and artists all work with people who write code. Knowing how it works puts you in the conversation.', route: 'If you liked this, look at Leaving Cert Computer Science, or enter a project for the January after next. Entries usually close in late September, so start before the summer.',
     ask: 'What will you do with this?', options: ['Keep coding', 'Use it in another subject', 'I know what it is now'],
   },
 }

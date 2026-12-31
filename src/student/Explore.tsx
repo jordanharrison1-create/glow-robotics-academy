@@ -5,11 +5,14 @@ import type { Module } from '../../content/modules.ts'
 import { recallFor, type Q } from '../../content/recall.ts'
 import { WORLD } from '../../content/world.ts'
 import { toPython } from '../../engine/python.ts'
+import { hashText } from '../../engine/maths.ts'
 import { runAll, type Sim } from '../../engine/sim.ts'
 import { Blocks } from '../editor/Blocks.tsx'
 import { PyView } from '../editor/Python.tsx'
 import { SiteMap, type MapHandle } from '../lab/SiteMap.tsx'
+import { shuffled } from '../../content/exit.ts'
 import { answerQuiz, progress, settings } from '../store.ts'
+import { Note } from './Note.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { toneOf } from '../ui/tone.ts'
 import { burst } from '../ui/motion.ts'
@@ -19,11 +22,11 @@ import { asset, cx } from '../ui/ui.tsx'
 const isSlide = (k: Knob): k is Extract<Knob, { min: number }> => 'min' in k
 
 /** Change a number, see the whole run at once. */
-export function IdeaView({ m, onDone }: { m: Module; onDone: () => void }) {
+export function IdeaView({ m, onDone }: { m: Module; onDone: (won: boolean) => void }) {
   const d = IDEAS[m.id]
   return <IdeaBench key={m.id} d={d} python={m.n >= 8} onDone={onDone} />
 }
-export function IdeaBench({ d, python, onDone, doneLabel = 'Next' }: { d: Idea; python?: boolean; onDone?: () => void; doneLabel?: string }) {
+export function IdeaBench({ d, python, onDone, doneLabel = 'Next' }: { d: Idea; python?: boolean; onDone?: (won: boolean) => void; doneLabel?: string }) {
   const [v, setV] = useState<Vals>(() => Object.fromEntries(d.knobs.map((k) => [k.id, k.start])))
   const [met, setMet] = useState<Set<string>>(new Set())
   const [won, setWon] = useState(false)
@@ -59,7 +62,7 @@ export function IdeaBench({ d, python, onDone, doneLabel = 'Next' }: { d: Idea; 
         {d.read && <div className="reads">{d.read(sim, v).map(([n, x]) => <div key={n}><small>{n}</small><b className="mono">{x}</b></div>)}</div>}
         <div className="code-card">{python ? <PyView code={py.text} /> : <Blocks program={prog} blocks={[]} site={site} />}</div>
         <div role="status">{won ? <div className="won" ref={wonRef}><b><Icon id="check" size={20} />That works</b><p>{d.learn}</p></div> : <p className="note">{ok && need ? 'Works here. Now try the other one with the same number.' : sim.events.some((e) => e.type === 'bump') ? 'It bumps into something.' : sim.status === 'water' ? 'It is in the pool.' : sim.status === 'edge' ? 'It drives off the edge.' : 'Not there yet.'}</p>}</div>
-        {onDone && <button className={cx('btn', won ? 'main' : 'quiet')} onClick={onDone}>{won ? doneLabel : 'Skip for now'}<Icon id="next" size={18} /></button>}
+        {onDone && <button className={cx('btn', won ? 'main' : 'quiet')} onClick={() => onDone(won)}>{won ? doneLabel : 'Skip for now'}<Icon id="next" size={18} /></button>}
       </div>
     </div>
   )
@@ -89,20 +92,21 @@ export function Recall({ m, onDone }: { m: Module; onDone: () => void }) {
   const [qs] = useState<Q[]>(() => recallFor(m.n, progress.get()))
   const [i, setI] = useState(0)
   const [pick, setPick] = useState<number>()
-  const [first, setFirst] = useState<boolean[]>([])
+  const [text, setText] = useState('')
   const q = qs[i]
   if (!q) return null
-  const done = pick !== undefined
-  const choose = (k: number) => { setPick(k); setFirst([...first, k === q.answer]); answerQuiz(q.id, k === q.answer) }
+  const done = pick !== undefined, typed = q.options.every((o) => /^\d+/.test(o))
+  const choose = (k: number) => { setPick(k); answerQuiz(q.id, k === q.answer) }
   return (
     <div className={`wrap intro recall c-${toneOf(m.n)}`}>
       <img src={asset(`art/${m.id}.webp`)} alt="" />
       <p className="eyebrow">Warm-up, {i + 1} of {qs.length}</p>
       <h1>{q.q}</h1>
       {q.code && <div className="code-card">{m.n >= 8 || q.m >= 8 ? <PyView code={q.code} /> : <Blocks program={programOf(q.code)} blocks={[]} site={IDEAS.m0.site({})} />}</div>}
-      <div className="opts">{q.options.map((o, k) => <button key={o} className={cx('opt', done && k === q.answer && 'right', done && k === pick && k !== q.answer && 'wrong')} disabled={done} onClick={() => choose(k)}>{o}{done && (k === q.answer || k === pick) && <Icon id={k === q.answer ? 'check' : 'x'} />}</button>)}</div>
-      <div role="status">{done && <p className="why"><b>{pick === q.answer ? 'Yes. ' : 'Not quite. '}</b>{q.why}</p>}</div>
-      {done && <button className="btn main" autoFocus onClick={() => { if (i + 1 < qs.length) { setI(i + 1); setPick(undefined) } else onDone() }}>{i + 1 < qs.length ? 'Next question' : 'Start the module'}<Icon id="next" size={18} /></button>}
+      {typed ? <form className="typed" onSubmit={(e) => { e.preventDefault(); const n = parseInt(text, 10); if (!done && Number.isFinite(n)) { const k = q.options.findIndex((o) => parseInt(o, 10) === n); choose(k < 0 ? 99 : k) } }}><label className="field">Your answer<input className="mono" inputMode="numeric" autoComplete="off" maxLength={5} value={text} disabled={done} onChange={(e) => setText(e.target.value)} /></label>{!done && <button className="btn main" type="submit" disabled={!/\d/.test(text)}>Check</button>}</form>
+        : <div className="opts">{shuffled(q.options, hashText(`${q.id}${m.n}`)).map((k) => [q.options[k], k] as const).map(([o, k]) => <button key={o} className={cx('opt', done && k === q.answer && 'right', done && k === pick && k !== q.answer && 'wrong')} disabled={done} onClick={() => choose(k)}>{o}{done && (k === q.answer || k === pick) && <Icon id={k === q.answer ? 'check' : 'x'} />}</button>)}</div>}
+      <div role="status">{done && <p className="why"><b>{pick === q.answer ? 'Yes. ' : typed ? `It is ${q.options[q.answer]}. ` : 'Not quite. '}</b>{q.why}</p>}</div>
+      {done && <button className="btn main" autoFocus onClick={() => { if (i + 1 < qs.length) { setI(i + 1); setPick(undefined); setText('') } else onDone() }}>{i + 1 < qs.length ? 'Next question' : 'Start the module'}<Icon id="next" size={18} /></button>}
     </div>
   )
 }
@@ -119,7 +123,7 @@ export function RealWorldView({ m, onDone }: { m: Module; onDone: () => void }) 
           {w.facts.map(([n, t]) => <div key={n} data-rise className="fact"><h2>{n}</h2><p>{t}</p></div>)}
           <div className="card ask"><h2>{w.ask}</h2><div className="picks">{w.options.map((o) => <button key={o} aria-pressed={pick === o} onClick={() => setPick(o)}>{o}</button>)}</div><p className="note" role="status">{pick ? 'Compare with the person beside you. Can you change their mind in one minute?' : 'No right answer here. Pick one and be ready to defend it.'}</p></div>
         </div>
-        <aside className="card career"><p className="eyebrow">Who does this</p><h2>{w.role}</h2><p>{w.does}</p><h3>How people get there</h3><p className="mute">{w.route}</p>{w.link && <a href={w.link[1]} target="_blank" rel="noreferrer">{w.link[0]}</a>}</aside>
+        <aside className="card career"><p className="eyebrow">Who does this</p><h2>{w.role}</h2><p>{w.does}</p><h3>How people get there</h3><p className="mute">{w.route}</p>{w.link && <a href={w.link[1]} target="_blank" rel="noreferrer">{w.link[0]}</a>}<Note k={`job:${m.id}`} label="Would you like this job? Say why, or why not" hint="One honest sentence. This is what goes in your TY folder, not that you opened the page." rows={2} max={400} need={6} /></aside>
       </div>
       <div className="wrap"><button className="btn main" onClick={onDone}>Next<Icon id="next" size={18} /></button></div>
     </div>

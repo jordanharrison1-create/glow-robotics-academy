@@ -3,7 +3,7 @@ import { InquiryGuide } from '../student/Inquiry.tsx'
 import { lazy, useState, type ReactNode } from 'react'
 import { moduleDone } from '../../content/game.ts'
 import { sayDate } from '../../content/calendar.ts'
-import { LESSONS, lessonById, TIMES } from '../../content/lessons.ts'
+import { LESSONS, lessonById, SETTLE, SPARE, TIMES } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
 import { JC_CODING, LC_NOTE } from '../../content/curriculum.ts'
@@ -133,7 +133,7 @@ function LessonList({ pupils }: { pupils: { p: Parameters<typeof part>[0] }[] })
 }
 function Lessons() {
   const { pupils } = useClass()
-  return <div className="wrap"><h1>Lessons</h1><p className="mute" style={{ margin: '8px 0 20px', maxWidth: '62ch' }}>Twelve classes of 40 minutes. Nothing to prepare and no coding knowledge needed. With only 10 weeks, teach 1 with 2, and 11 with 12.</p><LessonList pupils={pupils ?? []} /></div>
+  return <div className="wrap"><h1>Lessons</h1><p className="mute" style={{ margin: '8px 0 20px', maxWidth: '62ch' }}>Each one is 30 minutes of teaching inside a 40-minute class. Allow about 15 minutes to read it and try it as a student first. No coding knowledge needed.</p><LessonList pupils={pupils ?? []} /></div>
 }
 
 function Ladder({ id }: { id: string }) {
@@ -144,12 +144,12 @@ function LessonPage({ id }: { id: string }) {
   const m = moduleById(id)!, l = lessonById(id)!
   return (
     <div className="wrap">
-      <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>40 minutes. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
+      <div className={`hero-tile c-${toneOf(m.n)}`}><img src={asset(`art/${m.id}.webp`)} alt="" /><div><p className="kick mono"><b>{String(m.n + 1).padStart(2, '0')}</b><i>/</i>{m.classes ? `${m.classes} classes` : 'One class'}. {m.idea}</p><h1>{m.title}</h1><p>{l.goal}</p><div className="row"><a className="btn main" href={`#teacher-play-${id}`}><Icon id="play" size={18} />Start lesson</a><a className="btn" href={`#${id}-1`}>Try it as a student</a></div></div></div>
       <div className="two even sec brief-row"><div className="card tone c-lime"><h2>If you only read one thing</h2><p>{l.brief}</p></div><div className="card"><h2>Short of time?</h2><p>{l.short}</p></div></div>
       <div className="two sec">
         <div className="stack"><div className="card">
-          <h2>The 40 minutes</h2>
-          <ul className="plan-line">{TIMES.map(([k, n, min]) => <li key={k}><b className="mono">{min} min</b><span><b>{n}</b><br />“{l[k].say}”</span></li>)}</ul>
+          <h2>The 40 minutes</h2><p><b>Groups:</b> {l.group}</p>
+          <ul className="plan-line"><li><b className="mono">{SETTLE.min} min</b><span><b>Settle</b><br />{SETTLE.say}</span></li>{TIMES.map(([k, n, min]) => <li key={k}><b className="mono">{min} min</b><span><b>{n}</b><br />“{l[k].say}”</span></li>)}<li><b className="mono">{SPARE.min} min</b><span><b>In hand</b><br />{SPARE.say}</span></li></ul>
         </div>
         <div className="card"><h2>Help, and more</h2><Ladder id={id} /></div></div>
         <div className="stack">

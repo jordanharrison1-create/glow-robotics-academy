@@ -32,6 +32,7 @@ function Bench({ e }: { e: Experiment }) {
   const [say, setSay] = useState('')
   const c = +s, here = pts.filter((q) => q.x === x && q.s === c), once = steady(e, c), kinds = new Set(pts.filter((q) => q.s === c).map((q) => q.x)).size
   const most = new Set(pts.filter((q) => q.s === 0).map((q) => q.x)).size, ready = most >= e.need
+  const each = e.each ?? 3
   const save = (l: Point[], g = guess) => saveNote(`expd:${e.id}`, pack(l), g)
   const map = useRef<HTMLDivElement>(null)
   const runAt = (at: number, n: number, from: Point[]) => { const r = trialOf(e, at, c, n); setLast({ ...r, n }); return [...from, { x: at, y: r.y, s: c }].slice(-MOST) }
@@ -42,7 +43,7 @@ function Bench({ e }: { e: Experiment }) {
     tick()
   }
   // The ones not tried yet, so nobody taps the same button seventeen times
-  const rest = () => { let l = pts; for (const v of e.x.values) { const n = l.filter((q) => q.x === v && q.s === c).length; if (once ? !n : n < 3) for (let i = n; i < (once ? 1 : 3); i++) l = runAt(v, i, l) } save(l); chime() }
+  const rest = () => { let l = pts; for (const v of e.x.values) { const n = l.filter((q) => q.x === v && q.s === c).length; if (once ? !n : n < each) for (let i = n; i < (once ? 1 : each); i++) l = runAt(v, i, l) } save(l); chime() }
   const choose = (i: number) => { setPick(i); saveNote(`exp:${e.id}`, note?.text ?? '', String(i)); if (i === e.best) tick() }
   const words = (note?.text ?? '').trim().split(/\s+/).filter(Boolean).length, done = finished(p, e.id) && claim === e.best
   useEffect(() => { if (done && !p.done[`exp:${e.id}`]) completeStage(`exp:${e.id}`, XP.exp) }, [done]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,7 +62,7 @@ function Bench({ e }: { e: Experiment }) {
           <div>
             {e.also && <div className="knob"><span>{e.also.name}</span><Seg label={e.also.name} value={s} onChange={(v) => { setS(v); setLast(null); setSay('') }} options={[['0', e.also.options[0]], ['1', e.also.options[1]]]} /></div>}
             <div role="group" aria-label={e.x.name}><p style={{ fontWeight: 650 }}>{e.x.name}{e.x.unit && `, ${e.x.unit}`}</p><div className="xs">{e.x.values.map((v) => <button key={v} aria-pressed={x === v} onClick={() => { setX(v); setSay('') }}>{v}{pts.some((q) => q.x === v && q.s === c) && <i><span className="sr">, tested</span></i>}</button>)}</div></div>
-            <div className="row"><button className="btn main" disabled={full} onClick={go}><Icon id="play" size={18} />{here.length && !once ? 'Run it again' : 'Run the test'}</button>{kinds >= 3 && !full && e.x.values.some((v) => pts.filter((q) => q.x === v && q.s === c).length < (once ? 1 : 3)) && <button className="btn" onClick={rest}>{once ? 'Run the rest' : 'Three runs of each'}</button>}</div>
+            <div className="row"><button className="btn main" disabled={full} onClick={go}><Icon id="play" size={18} />{here.length && !once ? 'Run it again' : 'Run the test'}</button>{kinds >= 3 && !full && e.x.values.some((v) => pts.filter((q) => q.x === v && q.s === c).length < (once ? 1 : each)) && <button className="btn" onClick={rest}>{once ? 'Run the rest' : `${each === 3 ? 'Three' : 'Ten'} runs of each`}</button>}</div>
             <p className="note" role="status">{say || (full ? 'That is as many results as this page holds.' : !pts.length ? 'Pick a value and run it. Then try a very different one.' : here.length > 1 && !once ? `${here.length} runs at ${x}${e.x.unit}. Average ${mean(here.map((q) => q.y)).toFixed(1)} ${e.y.unit}.` : '')}</p>
             <div className="exp-map" ref={map}><div className="tapmap">{last ? <Ghost sim={last.sim} label={`${e.y.name}: ${last.y} ${e.y.unit}`} /> : <p>The run shows here</p>}</div>{last && <p className="exp-read">{e.y.name}<b>{last.y} {e.y.unit}</b></p>}</div>
           </div>

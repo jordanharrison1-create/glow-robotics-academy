@@ -22,7 +22,7 @@ export type Experiment = {
   site: (x: number, s: number) => Site
   code: (x: number, s: number) => string
   /** Results differ from run to run, as they would with a real robot, so more than one is needed. */
-  noisy?: boolean; maxTime?: number; hold?: (s: number) => number
+  noisy?: boolean; /** Runs of each value before the averages can be trusted. */ each?: number; maxTime?: number; hold?: (s: number) => number
   /** `brake` is how far it rolled after it last held its top speed. */
   read: (s: Sim, x: number, brake: number) => number
   /** Enough results to say something: this many different values. */
@@ -67,12 +67,12 @@ export const EXPERIMENTS: Experiment[] = [
   {
     id: 'drift', title: 'Small errors add up', art: 'm3', opens: 'Goes with week 4',
     ask: 'Real wheels slip a little. After several laps of a square, how far is the robot from where it began?',
-    x: { name: 'Laps', unit: '', values: [1, 2, 3, 4, 5, 6, 8] }, y: { name: 'Distance from the start', unit: 'cm', max: 16 }, same: ['The size of the square', 'The program, apart from one number', 'The floor'],
+    x: { name: 'Laps', unit: '', values: [1, 2, 3, 4, 6, 8] }, y: { name: 'Distance from the start', unit: 'cm', max: 16 }, same: ['The size of the square', 'The program, apart from one number', 'The floor'],
     guess: { q: 'What happens as it does more laps?', options: ['It stays about as accurate', 'It tends to finish further away', 'It gets better with practice'], right: 1 },
-    site: () => ({ ...S.trackMark, id: 'exp-drift', name: 'Test floor', w: 140, h: 140, zones: [S.zone('start', 37, 87, 16, 16, { colour: 'white', role: 'mark', label: 'Start' })], start: { x: 45, y: 95, h: 0 } }), code: (x) => lap(x), noisy: true, maxTime: 150,
+    site: () => ({ ...S.trackMark, id: 'exp-drift', name: 'Test floor', w: 140, h: 140, zones: [S.zone('start', 37, 87, 16, 16, { colour: 'white', role: 'mark', label: 'Start' })], start: { x: 45, y: 95, h: 0 } }), code: (x) => lap(x), noisy: true, each: 10, maxTime: 150,
     read: (s) => Math.hypot(s.x - s.site.start.x, s.y - s.site.start.y), need: 5,
     claims: ['More laps, usually further from the start', 'The number of laps makes no difference', 'It is exactly the same every time'], best: 0,
-    reply: ['Yes. No single run proves it, but the averages climb.', 'Run each one a few times and compare the averages for 1 and 8.', 'Run the same number of laps twice. The dots don\'t land on each other.'],
+    reply: ['Yes. No single run proves it, and three runs of each can still fool you. With ten, the averages climb.', 'Run each one ten times and compare the averages for 1 and 8.', 'Run the same number of laps twice. The dots don\'t land on each other.'],
     why: 'Each slip is tiny, but the robot never finds out about it, so the next lap starts from the wrong place. The errors pile up. A sensor that checks for a line or a wall each lap would stop that.',
     real: 'Self-driving cars and ships have the same problem, so they keep checking against landmarks or satellites.', subject: 'Science: random error and averages. Geography: navigation',
   },

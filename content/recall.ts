@@ -33,8 +33,12 @@ export const BANK: Q[] = [
   q('i1', 8, 'What does the robot show?', ['5', '8', 'steps'], 1, 'It starts at 5 and 3 is added.', 'steps = 5\nsteps += 3\nrobot.show(steps)'),
   q('i2', 8, 'In Python, what do the spaces at the start of a line mean?', ['Nothing', 'This line belongs to the line above with the colon', 'It is a comment'], 1, 'Blocks show it with a gap. Python shows it with four spaces.'),
   q('i3', 8, 'What is wrong with this line?', ['Nothing', 'The colon is missing', 'range is spelled wrong'], 1, 'A line that starts a loop needs a colon at the end.', 'for i in range(4)'),
-  q('j1', 9, 'Why does a robot mower use an odd angle to turn?', ['It looks better', 'So it does not repeat the same lines', 'It saves battery'], 1, 'A neat angle settles into a pattern and misses patches.'),
+  q('j1', 9, 'A mower turns 110 at every edge and does well. What about 115?', ['It will do well too', 'You have to test it', 'It will do badly'], 1, 'Close angles can behave very differently. One escapes and the next finds a loop.'),
   q('j2', 9, 'What makes a robot autonomous?', ['It is fast', 'It decides using sensors, with nobody steering', 'It is connected to Wi-Fi'], 1, 'It has rules and sensors in place of a route.'),
+  q('j3', 9, 'What does "while True" do?', ['Runs once if something is true', 'Runs for ever', 'Waits for a sensor'], 1, 'In blocks it is called forever.'),
+  q('k1', 10, 'Which is the best start to a project?', ['A robot nobody has built', 'A person and what they find hard', 'The most sensors'], 1, 'Start with the need. The robot comes after it.'),
+  q('k2', 10, 'Which test could fail?', ['It works well', 'It brings the cup without a spill, 4 times out of 5', 'People like it'], 1, 'A test you can fail is the only kind that tells you anything.'),
+  q('k3', 10, 'Your own test failed. What goes in the folder?', ['Nothing', 'What failed and what you changed', 'A run that worked'], 1, 'What you changed because of it is the best evidence there is.'),
 ]
 /** Two questions from earlier modules: one never seen or got wrong, if there is one, and one other. */
 export function recallFor(m: number, p: Progress): Q[] {

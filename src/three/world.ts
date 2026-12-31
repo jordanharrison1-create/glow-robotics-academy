@@ -525,6 +525,9 @@ export class World {
       const m = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false }))
       m.position.y = 0.006
       this.scene.add(m)
+    }
+    {
+      // The pool, or a floor that has flooded
       const water = s.zones.find((z) => z.role === 'water')
       if (water) {
         const [x, z, w, d] = [this.px(water.x + water.w / 2), this.pz(water.y + water.h / 2), water.w * U, water.h * U]
@@ -533,7 +536,7 @@ export class World {
         this.scene.add(wm)
         this.movers.push(flow)
         const e = 0.05
-        for (const [ww, dd, xx, zz] of [[w + e * 2, e, x, z - d / 2 - e / 2], [w + e * 2, e, x, z + d / 2 + e / 2], [e, d, x - w / 2 - e / 2, z], [e, d, x + w / 2 + e / 2, z]] as const) b.box('coping', ww, 0.045, dd, xx, 0.022, zz)
+        for (const [ww, dd, xx, zz] of [[w + e * 2, e, x, z - d / 2 - e / 2], [w + e * 2, e, x, z + d / 2 + e / 2], [e, d, x - w / 2 - e / 2, z], [e, d, x + w / 2 + e / 2, z]] as const) if (s.kind === 'garden') b.box('coping', ww, 0.045, dd, xx, 0.022, zz)
       }
     }
     if (s.kind === 'garden' || s.kind === 'wind') {

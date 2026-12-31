@@ -5,7 +5,7 @@ import { CASES } from '../../content/cases.ts'
 import { moduleDone, totalXp } from '../../content/game.ts'
 import { LESSONS } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
-import { MODULES, stageKey, type Module } from '../../content/modules.ts'
+import { coreOf, MODULES, stageKey, type Module } from '../../content/modules.ts'
 import { rng } from '../../engine/maths.ts'
 import { emptyProgress, type Progress } from '../../engine/progress.ts'
 import { teacher, useBackend, type ClassInfo } from '../api/client.ts'
@@ -28,7 +28,7 @@ export function useDemo() {
   return !t && (s === 'demo' || on)
 }
 
-const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true }, retainUntil: '' }
+const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true, workshop: true, course: 'twelve', double: false }, retainUntil: '' }
 export const demoClass = makeStore(DEMO_CLASS)
 function demoPupils(): Pupil[] {
   const names = ['Aoife', 'Ben', 'Ciara', 'Daniel', 'Ella', 'Fionn', 'Grace', 'Hugo', 'Isla', 'Jack', 'Kamila', 'Liam', 'Maya', 'Noah']
@@ -90,7 +90,7 @@ export function useClass() {
 }
 
 // ---------- reading the class ----------
-export const part = (p: Progress, m: Module) => m.stages.filter((_, i) => p.done[stageKey(m, i)]).length / m.stages.length
+export const part = (p: Progress, m: Module) => coreOf(m).filter((s) => p.done[s.key!]).length / coreOf(m).length
 /** Four or more failed runs on something not yet passed. */
 export function stuckOn(p: Progress) {
   return Object.entries(p.tries).filter(([id, n]) => n >= 4 && !p.done[`l:${id}`] && !id.startsWith('league')).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, title: findLevel(id)?.title ?? 'Boss mission', hints: p.hints[id] ?? 0 }))

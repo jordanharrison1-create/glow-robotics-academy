@@ -5,7 +5,7 @@ import { EXPERIMENTS, unpack } from './experiments.ts'
 import { findLevel } from './find.ts'
 import { moduleDone, modulesDone } from './game.ts'
 import { trial, GROUND_SITES } from './ground.ts'
-import { MODULES, stageKey } from './modules.ts'
+import { coreOf, MODULES, stageKey } from './modules.ts'
 import { robotInfo } from './robots.ts'
 import { WORLD } from './world.ts'
 
@@ -33,6 +33,9 @@ export type Evidence = { key: string; t: number; title: string; line: string; di
 const stageOf = (k: string) => MODULES.flatMap((m) => m.stages.flatMap((s, i) => (s.k === k ? [{ m, key: stageKey(m, i) }] : [])))
 const secs = (n: number) => `${n.toFixed(1)} seconds`
 
+/** Python steps where the student types lines of their own, not only a number or an order. */
+const PY_WRITTEN = ['p-for', 'p-while', 'p-var', 'p-store', 'p-i', 'p-mod', 'p-count', 'p-own', 'm8-stack', 'm8-stretch']
+
 /** Everything a student could point to, oldest first. Nothing here is guessed: each line comes from a saved result. */
 export function evidence(p: Progress): Evidence[] {
   const out: Evidence[] = []
@@ -40,7 +43,7 @@ export function evidence(p: Progress): Evidence[] {
   const passes = Object.entries(p.done).filter(([k]) => k.startsWith('l:')).map(([k, d]) => ({ id: k.slice(2), t: d.t, stars: d.stars ?? 0 })).sort((a, b) => a.t - b.t)
   const run = (id: string) => (p.best[id]?.py ? id : undefined)
   if (passes[0]) add({ key: 'first', t: passes[0].t, title: 'First program', line: `Passed ${findLevel(passes[0].id)?.title ?? 'a first challenge'}.`, dims: ['learner'], kind: 'first', run: run(passes[0].id), big: 1 })
-  for (const m of MODULES) if (moduleDone(p, m.id)) add({ key: `mod.${m.id}`, t: Math.max(...m.stages.map((_, i) => p.done[stageKey(m, i)].t)), title: `Finished ${m.title}`, line: `${m.idea}.`, dims: ['learner'], kind: 'module', run: m.stages.flatMap((s) => (s.k === 'level' && run(s.id) ? [s.id] : [])).pop() })
+  for (const m of MODULES) if (moduleDone(p, m.id)) add({ key: `mod.${m.id}`, t: Math.max(...coreOf(m).map((s) => p.done[s.key!].t)), title: `Finished ${m.title}`, line: `${m.idea}.`, dims: ['learner'], kind: 'module', run: m.stages.flatMap((s) => (s.k === 'level' && run(s.id) ? [s.id] : [])).pop() })
   for (const x of passes) {
     const n = p.tries[x.id] ?? 0, l = findLevel(x.id)
     if (l && n >= 4) add({ key: `hard.${x.id}`, t: x.t, title: `Kept going on ${l.title}`, line: `Passed it on try ${n}.`, dims: ['growth'], kind: 'hard', run: run(x.id), big: Math.min(9, n) })
@@ -58,14 +61,17 @@ export function evidence(p: Progress): Evidence[] {
   }
   for (const e of EXPERIMENTS) { const n = p.folder[`exp:${e.id}`], s = p.done[`exp:${e.id}`]; if (n?.text && s) add({ key: `exp.${e.id}`, t: s.t, title: `Experiment: ${e.title}`, line: `${unpack(p.folder[`expd:${e.id}`]?.text).length} results. Finding: ${e.claims[e.best].toLowerCase()}.`, dims: ['learner', 'growth'], kind: 'proof', big: 7 }) }
   if (p.done['inq:corridor']) add({ key: 'inquiry', t: p.done['inq:corridor'].t, title: 'The Inquiry', line: 'Worked out why a robot hit somebody, fixed it, and said what had to change.', dims: ['civic', 'learner', 'career'], kind: 'people', big: 9 })
-  for (const { m, key } of stageOf('world')) if (p.done[key] && WORLD[m.id]) add({ key: `world.${m.id}`, t: p.done[key].t, title: WORLD[m.id].title, line: m.id === 'm11' ? 'Looked at where this could go after school.' : `Looked at the work of ${/^[aeiou]/i.test(WORLD[m.id].role) ? 'an' : 'a'} ${WORLD[m.id].role.toLowerCase()} and how people get into it.`, dims: ['career'], kind: 'world' })
-  for (const { key } of stageOf('meet')) if (p.done[key]) add({ key: 'meet', t: p.done[key].t, title: 'Interviewed a user', line: 'Asked questions until the real need came out.', dims: ['civic'], kind: 'people', big: 3 })
-  for (const { key } of stageOf('plan')) if (p.done[key] && p.plan) add({ key: 'plan', t: p.done[key].t, title: 'Designed a robot for a real need', line: p.plan.user ? `For: ${p.plan.user}` : 'A team project.', dims: ['civic', 'career'], kind: 'people', big: 9 })
-  for (const { key } of stageOf('present')) if (p.done[key]) add({ key: 'present', t: p.done[key].t, title: 'Presented to the class', line: 'Explained the project and took questions.', dims: ['civic', 'learner'], kind: 'people', big: 7 })
+  for (const { m, key } of stageOf('world')) if (p.done[key] && WORLD[m.id] && wrote(p, `job:${m.id}`, 6)) add({ key: `world.${m.id}`, t: p.done[key].t, title: WORLD[m.id].title, line: `${WORLD[m.id].role}. In their own words: ${p.folder[`job:${m.id}`].text.slice(0, 160)}`, dims: ['career'], kind: 'world' })
+  for (const { key } of stageOf('meet')) if (p.done[key]) add({ key: 'meet', t: p.done[key].t, title: 'Practised an interview', line: 'Asked a made-up person questions until the real need came out.', dims: ['civic'], kind: 'people', big: 3 })
+  if (wrote(p, 'real:who', 2) && wrote(p, 'real:said', 12) && p.done['m10:real']) add({ key: 'real', t: p.folder['real:said'].t, title: 'Interviewed somebody real', line: `${p.folder['real:who'].text}. ${p.folder['real:said'].text.slice(0, 160)}`, dims: ['civic', 'learner'], kind: 'people', big: 9 })
+  if (wrote(p, 'real:after', 10)) add({ key: 'after', t: p.folder['real:after'].t, title: 'Changed a design after a test', line: `${{ yes: 'The team’s own test passed.', part: 'The team’s own test partly passed.', no: 'The team’s own test failed.' }[p.folder['real:after'].a ?? ''] ?? ''} ${p.folder['real:after'].text.slice(0, 160)}`.trim(), dims: ['civic', 'growth'], kind: 'people', big: 9 })
+  for (const { key } of stageOf('plan')) if (p.done[key] && p.plan) add({ key: 'plan', t: p.done[key].t, title: (wrote(p, 'real:said', 12) ? 'Designed a robot for somebody real' : 'Designed a robot for a practice brief'), line: p.plan.user ? `For: ${p.plan.user}` : 'A team project.', dims: ['civic', 'career'], kind: 'people', big: 9 })
+  for (const { key } of stageOf('present')) if (p.done[key] && wrote(p, 'pres:q', 4)) add({ key: 'present', t: p.done[key].t, title: 'Presented to the class', line: `Asked by the class: ${p.folder['pres:q'].text.slice(0, 120)}`, dims: ['civic', 'learner'], kind: 'people', big: 7 })
   const jobs = passes.filter((x) => findLevel(x.id)?.job), clients = [...new Set(jobs.map((x) => findLevel(x.id)!.job!.client))]
   if (jobs.length) add({ key: 'jobs', t: jobs[jobs.length - 1].t, title: `${jobs.length} job${jobs.length === 1 ? '' : 's'} from the board`, line: `Programs for: ${clients.slice(0, 4).join(', ').toLowerCase()}${clients.length > 4 ? ' and more' : ''}.`, dims: ['career'], kind: 'job', run: run(jobs[jobs.length - 1].id), big: jobs.length >= 5 ? 4 : 1 })
   const py = passes.filter((x) => x.id.startsWith('p-') || findLevel(x.id)?.module === 8)
-  if (py.length) add({ key: 'python', t: py[0].t, title: 'Wrote Python', line: `${py.length} challenge${py.length === 1 ? '' : 's'} passed in a text language.`, dims: ['learner', 'career'], kind: 'python', run: run(py[py.length - 1].id), big: 5 })
+  const own = py.filter((x) => PY_WRITTEN.includes(x.id))
+  if (py.length) add({ key: 'python', t: py[0].t, title: own.length ? 'Wrote Python' : 'Read and changed Python', line: own.some((x) => x.id === 'p-own') ? 'Including one program from a blank page.' : own.length ? `Wrote lines of ${own.length} program${own.length === 1 ? '' : 's'} in a text language.` : `${py.length} challenge${py.length === 1 ? '' : 's'} passed in a text language.`, dims: ['learner', 'career'], kind: 'python', run: run(py[py.length - 1].id), big: 5 })
   return out.sort((a, b) => a.t - b.t)
 }
 

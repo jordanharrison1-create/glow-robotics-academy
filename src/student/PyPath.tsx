@@ -17,7 +17,7 @@ export function PyPath() {
   return (
     <div className="wrap">
       <section className="py-hero"><i className="corners" aria-hidden="true" /><img src={asset('art/unit/arm.webp')} alt="" />
-        <div><p className="kick mono"><b>Python path</b><i>/</i>{n} of {PY_PATH.length} done</p><h1>From one command to a blank page</h1><p>Twelve short steps, at your own pace. In the first ones the lines are ready and you put them in order. By the last, you write the program yourself.</p>
+        <div><p className="kick mono"><b>Python path</b><i>/</i>{n} of {PY_PATH.length} done</p><h1>From one command to a blank page</h1><p>Twelve short steps, at your own pace. You put lines in order first, then finish programs that are half written. By the last step you write the whole thing yourself.</p>
           {next ? <a className="btn main" href={`#level-${next.level.id}`}>{n ? `Carry on: ${next.level.title}` : 'Start step 1'}<Icon id="next" size={18} /></a> : <p><b>All twelve done.</b> The league and the job board both take Python.</p>}
         </div>
         <ol className="py-spine" aria-hidden="true">{PY_PATH.map((s, i) => <li key={s.level.id} className={cx(done[`l:${s.level.id}`] && 'on', s === next && 'now')}>{i + 1}</li>)}</ol>

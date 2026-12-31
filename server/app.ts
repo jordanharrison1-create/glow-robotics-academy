@@ -26,8 +26,8 @@ import { cleanName, nameAllowed, textAllowed } from './names.ts'
 /** families: parents may sign in with a code. start and days: the timetable, which gives each lesson a date. */
 // join: open to anyone with the code, only with a login card or a school account, or closed to anyone new.
 // shared: students in this class pass tablets round, so sign-ins are short unless someone says the device is their own.
-type Settings = { league: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean }
-const DEFAULTS: Settings = { league: true, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true }
+type Settings = { league: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean; workshop: boolean; course: 'six' | 'twelve' | 'year'; double: boolean }
+const DEFAULTS: Settings = { league: true, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true, workshop: false, course: 'twelve', double: false }
 const DEVICE_COOKIE = 'glow_dev'
 /** After a licence ends, everyone it covered has this long to finish up and keep copies. */
 const GRACE_DAYS = 30
@@ -45,6 +45,9 @@ function changeSettings(s: Settings, x: unknown): Settings {
   if (typeof n.league === 'boolean') out.league = n.league
   if (typeof n.families === 'boolean') out.families = n.families
   if (typeof n.shared === 'boolean') out.shared = n.shared
+  if (typeof n.workshop === 'boolean') out.workshop = n.workshop
+  if (typeof n.double === 'boolean') out.double = n.double
+  if (n.course === 'six' || n.course === 'twelve' || n.course === 'year') out.course = n.course
   if (n.join === 'open' || n.join === 'cards' || n.join === 'closed') out.join = n.join
   if (n.pace === 'together' || n.pace === 'own') out.pace = n.pace
   if (Number.isInteger(n.open) && n.open! >= 0 && n.open! < MODULES.length) out.open = n.open!

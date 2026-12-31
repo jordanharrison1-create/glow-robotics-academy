@@ -123,5 +123,6 @@ export type Check =
   | { k: 'did'; what: 'light' | 'beep' | 'touch' | 'grab' | 'land'; zone?: string; colour?: string; n?: number; high?: [number, number]; /** Each one this far from the others, in cm. */ apart?: number }
   /** The number on the screen has to be how many steps of this many cm the robot took. */
   | { k: 'tally'; cm: number }
+  | { k: 'shows'; value: string }
   | { k: 'gap'; min: number; max: number }
   | { k: 'real' }

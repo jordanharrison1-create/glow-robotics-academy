@@ -119,6 +119,15 @@ export function mazePath(seed: number, cols: number, rows: number, len: number):
     if (path.length === len && turns >= 3) return path
   }
 }
+/** The boss building. Yellow tape marks a floor that has flooded, straight ahead of the second turn. A wall sensor never sees it. */
+export const flooded = (): Site => {
+  const s = maze('dark-building', 'rescue', [[1, 4], [1, 3], [0, 3], [0, 2], [0, 1], [1, 1], [2, 1], [2, 2], [3, 2]], 0, 'Damaged building')
+  const top = s.obstacles.findIndex((o) => o.x === 0 && o.y === 0), o = s.obstacles[top]
+  return {
+    ...s, obstacles: [...s.obstacles.filter((_, i) => i !== top), { ...o, x: 36, w: o.w - 36 }],
+    zones: [...s.zones, zone('flooded floor', 0, 0, 36, 31, { colour: 'blue', role: 'water', label: 'Flood' }), zone('yellow tape line', 2, 37, 32, 4, { colour: 'yellow', role: 'line' })],
+  }
+}
 export const rescueMaze = maze('rescue-maze', 'rescue', [[0, 3], [0, 2], [0, 1], [1, 1], [2, 1], [2, 2], [3, 2], [4, 2]], 0, 'Search and rescue')
 export const rescueMaze2 = maze('rescue-maze-2', 'rescue', [[3, 3], [3, 2], [2, 2], [1, 2], [1, 1], [1, 0], [2, 0], [3, 0]], 0, 'Search and rescue')
 

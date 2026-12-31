@@ -65,8 +65,9 @@ export function checkLabel(c: Check): string {
     case 'maxBlocks': return c.n === 1 ? "Just 1 block" : `${c.n} blocks or fewer`
     case 'maxTime': return `${c.s} seconds or less`
     case 'did': if (c.what === 'grab' || c.what === 'land') return `${c.what === 'land' ? 'Land' : 'Pick something up'}${c.zone ? ` at ${the(c.zone)}` : ''}`
-      return c.what === 'touch' ? 'Touch the dock with the bumper' : `${c.what === 'light' ? `Turn the light ${c.colour ?? 'on'}` : c.n ? `Beep ${c.n} times` : 'Beep'}${c.zone ? ` at ${the(c.zone)}` : ''}`
+      return c.what === 'touch' ? 'Touch the dock with the bumper' : `${c.what === 'light' ? `Turn the light ${c.colour ?? 'on'}${c.n ? ` ${c.n} times` : ''}` : c.n ? `Beep ${c.n} times` : 'Beep'}${c.zone ? ` at ${the(c.zone)}` : ''}`
     case 'tally': return 'Show the right number of steps'
+    case 'shows': return 'Show the right answer'
     case 'gap': return `Stop ${c.min} to ${c.max} cm from what's ahead`
     case 'real': return 'Still works with real-world wobble'
   }
@@ -146,12 +147,13 @@ export function runCheck(c: Check, s: Sim, goal: Goal): CheckResult {
       if (c.what === 'grab') return { ok, msg: `The robot didn't pick anything up${where}.` }
       if (c.what === 'land') return { ok, msg: s.z > 2 ? `The drone is still ${Math.round(s.z)} cm up in the air. Bring it down to land${where}.` : `The drone didn't land${where}.` }
       if (c.high && !ok && s.events.some((e) => e.type === c.what)) return { ok, msg: `The ${c.what} happened at ${Math.round(s.events.find((e) => e.type === c.what && (e.z < c.high![0] || e.z > c.high![1]))?.z ?? 0)} cm high. It needs to be ${c.high[0]} to ${c.high[1]} cm up.` }
-      return { ok, msg: c.what === 'touch' ? "The bumper never touched the dock." : c.what === 'light' ? `The light needs to ${c.colour ? `turn ${c.colour}` : 'come on'}${where}.` : c.n && hits.length ? `The robot beeped ${hits.length === 1 ? 'once' : `${hits.length} times`}. It needs to beep ${c.n} times.` : `The robot didn't beep${where}.` }
+      return { ok, msg: c.what === 'touch' ? "The bumper never touched the dock." : c.what === 'light' ? `The light needs to ${c.colour ? `turn ${c.colour}` : 'come on'}${where}${c.n ? ` ${c.n} times. It came on ${hits.length === 1 ? 'once' : `${hits.length} times`}` : ''}.` : c.n && hits.length ? `The robot beeped ${hits.length === 1 ? 'once' : `${hits.length} times`}. It needs to beep ${c.n} times.` : `The robot didn't beep${where}.` }
     }
     case 'tally': {
       const n = Math.round(Math.sqrt((s.x - s.site.start.x) ** 2 + (s.y - s.site.start.y) ** 2) / c.cm)
       return { ok: s.screen !== '' && Number(s.screen) === n, msg: s.screen === '' ? 'The robot never showed a number.' : `The robot shows ${s.screen}, but it took ${n} steps of ${c.cm} cm.` }
     }
+    case 'shows': return { ok: s.screen === c.value, msg: s.screen === '' ? 'Nothing was shown. Use robot.show() with the name of your total.' : `It shows ${s.screen}, which is not the right answer. Follow the first three times round the loop on paper.` }
     case 'gap': return { ok: s.distance >= c.min && s.distance <= c.max, msg: `The robot stopped ${Math.round(s.distance)} cm away. Aim for ${c.min} to ${c.max} cm.` }
     case 'real': {
       for (const seed of [11, 22, 33]) {

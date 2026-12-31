@@ -1,7 +1,7 @@
 import { now } from '../engine/clock.ts'
 import { hashText } from '../engine/maths.ts'
 import type { Progress } from '../engine/progress.ts'
-import { MODULES, stageKey } from './modules.ts'
+import { coreOf, MODULES } from './modules.ts'
 
 // XP, ranks, streaks, quests, badges and unlocks. It should feel like a sports app, not a children's game.
 
@@ -50,7 +50,7 @@ export function questsFor(day: string): Quest[] {
 
 export const moduleDone = (p: Progress, id: string) => {
   const m = MODULES.find((x) => x.id === id)
-  return !!m && m.stages.every((_, i) => p.done[stageKey(m, i)])
+  return !!m && coreOf(m).every((s) => p.done[s.key!])
 }
 export const modulesDone = (p: Progress) => MODULES.filter((m) => moduleDone(p, m.id)).length
 
@@ -72,7 +72,7 @@ export const BADGES: Badge[] = [
   ...MODULES.map((m) => {
     const own = m.stages.flatMap((x) => (x.k === 'level' ? [`l:${x.id}`] : [])), all = [...own, ...(m.stretch ? [`l:${m.stretch}`] : [])], two = own.length ? own : all
     return make(m.badge.id, m.badge.name, [
-      { line: m.badge.line, need: m.stages.length, got: (p) => m.stages.filter((_, i) => p.done[stageKey(m, i)]).length },
+      { line: m.badge.line, need: coreOf(m).length, got: (p) => coreOf(m).filter((s) => p.done[s.key!]).length },
       { line: 'Two stars or better on every challenge in this module', need: two.length * 2, got: (p) => starsOn(p, two, 2) },
       { line: m.stretch ? 'Three stars on every challenge, and on the stretch task' : 'Three stars on every challenge in this module', need: all.length * 3, got: (p) => starsOn(p, all, 3) },
     ])

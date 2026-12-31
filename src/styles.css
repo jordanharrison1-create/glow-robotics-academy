@@ -1093,3 +1093,12 @@ ul.plain { list-style: none; padding: 0; display: grid; gap: 10px }
 /* Test Drive: longer messages, and the button the next obstacle needs */
 .drive .moment.line { white-space: normal; width: max-content; max-width: min(88vw, 420px); text-align: center; line-height: 1.25 } .drive .moment.line.on { animation-duration: 3s }
 .drive[data-need='climb'] .pad-r [data-b='climb'], .drive[data-need='crouch'] .pad-r [data-b='crouch'] { background: var(--yellow); color: #22262d; scale: 1.12 }
+
+/* ---------- Class steps ---------- */
+.path .when { flex: none; align-self: center; margin: 0 4px 0 14px; padding-left: 14px; border-left: 1px solid var(--line); font-size: .78rem; font-weight: 650; color: var(--mute); white-space: nowrap }
+.tick-line { align-items: flex-start; flex-wrap: nowrap; gap: 10px } .tick-line input { width: 22px; height: 22px; flex: none; margin-top: 2px }
+.votes { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px } .votes li { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line) }
+.votes .picks button { flex: 1 1 140px } .votes li:last-child { border: 0 }
+.pass-on { min-height: 60dvh; align-content: center; justify-items: start }
+.typed { display: grid; gap: 12px; max-width: 280px } .xcheck .mono, .typed input { font-size: 1.2rem }
+@media (max-width: 859px) { .path .when { width: 1px; height: 22px; padding: 0; margin: 0 8px; overflow: hidden; text-indent: 20px } }

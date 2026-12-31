@@ -29,16 +29,16 @@ export const flyFirst: Level = {
 export const streetCross: Level = {
   id: 'm5-street', module: 5, title: 'Cross when it is clear', sites: [F.streetCross(94, 3), F.streetCross(100, 6)], blocks: [...GO, 'drive', 'light', 'beep'],
   brief: 'New robot: a delivery robot on a real street. Stop at the yellow line, wait until the way ahead is clear, then cross to the door. The line and the person are different in each street.',
-  start: KERB, easier: `${KERB}\nwhile robot.distance() < 20:\n    pass\nrobot.drive(80)`, checks: [{ k: 'end', zone: 'front door' }, nobump, { k: 'uses', what: 'sensor:colour' }, { k: 'uses', what: 'sensor:distance' }], stars: [{ k: 'maxBlocks', n: 5 }, { k: 'maxTime', s: 14 }],
+  start: KERB, easier: `${KERB}\nwhile robot.distance() < 20:\n    pass\nrobot.drive(80)`, checks: [{ k: 'end', zone: 'front door' }, nobump, { k: 'uses', what: 'sensor:colour' }, { k: 'uses', what: 'sensor:distance' }], stars: [{ k: 'real' }, { k: 'maxTime', s: 14 }],
   hints: ['Two questions, two sensors. Which one sees the yellow line, and which one sees a person?', 'After it stops, it needs a second wait until block. What is the distance when nobody is there?', 'Wait until distance is more than 60, then drive 80.'],
   model: `${KERB}\nwhile robot.distance() <= 60:\n    pass\nrobot.drive(80)`,
   wrong: ['robot.drive(106)', `${KERB}\nrobot.drive(80)`, `${KERB}\nwhile robot.distance() > 60:\n    pass\nrobot.drive(80)`],
 }
 export const dogDecide: Level = {
   id: 'm6-dog', module: 6, title: 'Over or under', sites: [F.plantLane(['step', 'pipe']), F.plantLane(['pipe', 'step'])], blocks: ['stance', ...GO, 'drive', 'right', 'left', 'light', 'beep', 'repeat', 'if', 'ifelse'],
-  brief: 'New robot: a robot dog in a power plant. It meets a step and a low pipe, but the order changes. If what is ahead is low, climb it. Otherwise, crouch under it.',
-  start: dogLane(2, 'climb', 'climb'), checks: [{ k: 'end', zone: 'control room' }, { k: 'uses', what: 'if' }, { k: 'uses', what: 'sensor:ahead' }], stars: [nobump, { k: 'maxBlocks', n: 11 }],
-  hints: ['Run it and watch the "Height ahead" reading at each obstacle. What is different about them?', 'The step is 14 cm high. The pipe is 30 cm high with a gap under it. Which half of the if block is wrong?', 'In the "if not" half, change the legs from climb to crouch.'],
+  brief: 'New robot: a robot dog in a power plant. It meets a step and a low pipe, but the order changes. It already walks up to each one and stops. Write the decision it is missing: climb over the low one, crouch under the high one, then stand up again.',
+  start: 'for i in range(2):\n    robot.forward()\n    while robot.distance() >= 10:\n        pass\n    robot.stop()\n    robot.drive(34)\nrobot.drive(14)', easier: dogLane(2, 'climb', 'climb'), checks: [{ k: 'end', zone: 'control room' }, { k: 'uses', what: 'if' }, { k: 'uses', what: 'sensor:ahead' }], stars: [nobump, { k: 'real' }],
+  hints: ['Run it and watch the "Height ahead" reading at each obstacle. What is different about them?', 'The step is 14 cm high. The pipe is 30 cm high with a gap under it. Put an if, else block after stop, and test the height ahead against a number between them.', 'If height ahead is less than 20, legs to climb. If not, legs to crouch. After the drive inside the loop, set the legs back to walk.'],
   model: dogLane(2, 'climb', 'crouch'), wrong: [dogLane(2, 'climb', 'climb'), dogLane(2, 'crouch', 'climb'), 'robot.stance("climb")\nrobot.drive(112)'],
 }
 export const armStack: Level = {
@@ -54,7 +54,7 @@ export const armStack: Level = {
 export const homeMeds: Level = {
   id: 'm10-help', module: 10, title: 'The right box', sites: [F.homeMeds(['blue', 'green', 'red']), F.homeMeds(['green', 'red', 'blue'])], blocks: [...HANDS, ...DATA], stretch: true,
   brief: 'New robot: a humanoid helper. Someone with sore knees needs the red box from the counter, and it is not always in the same place. Find it, pick it up and bring it to the armchair.',
-  easier: 'while robot.colour() != "red":\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)', checks: [{ k: 'placed', zone: 'armchair', colour: 'red' }], stars: [nobump, { k: 'maxBlocks', n: 8 }],
+  easier: 'while robot.colour() != "red":\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)', checks: [{ k: 'placed', zone: 'armchair', colour: 'red' }], stars: [nobump, { k: 'real' }],
   hints: ['How can the robot tell which box is in front of it?', 'Repeat until colour is red: turn right, walk to the next box, turn left. The boxes are 36 cm apart.', 'After the loop: pick up, turn right 180, walk 46, let go.'],
   model: 'while robot.colour() != "red":\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)\nrobot.grab()\nrobot.turn(180)\nrobot.drive(46)\nrobot.release()',
   wrong: ['robot.grab()\nrobot.turn(180)\nrobot.drive(46)\nrobot.release()', 'for i in range(2):\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)\nrobot.grab()\nrobot.turn(180)\nrobot.drive(46)\nrobot.release()', 'while robot.colour() != "red":\n    robot.turn(90)\n    robot.drive(36)\n    robot.turn(-90)\nrobot.grab()\nrobot.turn(180)\nrobot.drive(46)'],
@@ -84,14 +84,14 @@ export const FLEET_JOBS: Level[] = [
   job({
     id: 'f-drone-wall', grade: 3, title: 'How high is high enough?', client: 'Survey team', skill: 'Loops with a sensor', sites: [F.windWall(30), F.windWall(62), F.windWall(94)], blocks: [...FLY, ...DATA, ...GO],
     brief: 'Nobody measured the wall, and it is different at every site. Rise a little at a time until the distance sensor can see over it, then cross and land.',
-    checks: [{ k: 'did', what: 'land', zone: 'landing pad' }, { k: 'uses', what: 'sensor:distance' }], stars: [nobump, { k: 'maxBlocks', n: 5 }],
+    checks: [{ k: 'did', what: 'land', zone: 'landing pad' }, { k: 'uses', what: 'sensor:distance' }], stars: [nobump, { k: 'real' }],
     hints: ['What does the distance sensor say when the wall is in front? What does it say once the drone is above it?', 'Repeat until distance is more than 100: fly up 10.', 'Up 10, repeat until distance is more than 100 (up 10), fly 92, down 150. Down stops by itself when it lands.'],
     model: 'robot.up(10)\nwhile robot.distance() <= 100:\n    robot.up(10)\nrobot.drive(92)\nrobot.down(150)', wrong: ['robot.up(40)\nrobot.drive(92)\nrobot.down(150)', 'robot.up(120)\nrobot.drive(92)\nrobot.down(150)', 'robot.up(10)\nwhile robot.distance() > 100:\n    robot.up(10)\nrobot.drive(92)\nrobot.down(150)'],
   }),
   job({
     id: 'f-drone-pads', grade: 3, title: 'Find the right pad', client: 'Farm co-op', skill: 'Repeat until', sites: [F.windPads(['blue', 'blue', 'red']), F.windPads(['blue', 'red', 'blue'])], blocks: [...FLY, ...DATA, ...GO],
     brief: 'One of three pads is red today. The colour sensor on a drone looks straight down. Fly along the row until it sees red, then land there.',
-    checks: [{ k: 'did', what: 'land', zone: 'red pad' }, { k: 'uses', what: 'sensor:colour' }], stars: [nobump, { k: 'maxBlocks', n: 5 }],
+    checks: [{ k: 'did', what: 'land', zone: 'red pad' }, { k: 'uses', what: 'sensor:colour' }], stars: [nobump, { k: 'real' }],
     hints: ['How far apart are the pads? What should the drone check at each one?', 'Fly to pad 1 first. Then repeat until colour is red: fly to the next one.', 'Up 30, fly 36, repeat until colour is red (fly 34), down 30.'],
     model: 'robot.up(30)\nrobot.drive(36)\nwhile robot.colour() != "red":\n    robot.drive(34)\nrobot.down(30)', wrong: ['robot.up(30)\nrobot.drive(70)', 'robot.up(30)\nrobot.drive(36)\nwhile robot.colour() == "red":\n    robot.drive(34)', 'robot.drive(36)\nwhile robot.colour() != "red":\n    robot.drive(34)\nrobot.down(30)'],
   }),
@@ -113,14 +113,14 @@ export const FLEET_JOBS: Level[] = [
   job({
     id: 'f-dog-patrol', grade: 2, title: 'Gauge patrol', client: 'Safety officer', skill: 'Loops and if', sites: [F.plantPatrol(['green', 'red', 'green']), F.plantPatrol(['green', 'green', 'red'])], blocks: [...WALK, 'beep', 'light', 'repeat', 'if', 'ifelse'],
     brief: 'Walk past three gauges. A red one means trouble, and it is a different gauge each day. Beep at the red one and stay quiet at the others.',
-    checks: [{ k: 'did', what: 'beep' }, { k: 'uses', what: 'if' }, { k: 'visit', zones: ['gauge 1', 'gauge 2', 'gauge 3'] }], stars: [{ k: 'maxBlocks', n: 4 }, { k: 'maxTime', s: 9 }],
+    checks: [{ k: 'did', what: 'beep' }, { k: 'uses', what: 'if' }, { k: 'visit', zones: ['gauge 1', 'gauge 2', 'gauge 3'] }], stars: [{ k: 'real' }, { k: 'maxTime', s: 9 }],
     hints: ['The gauges are the same distance apart. Which block does the same thing three times?', 'Inside the loop: walk to the next gauge, then check the colour.', 'Repeat 3: walk 40, if colour is red, beep.'],
     model: 'for i in range(3):\n    robot.drive(40)\n    if robot.colour() == "red":\n        robot.beep()', wrong: ['robot.drive(120)\nrobot.beep()', 'for i in range(3):\n    robot.drive(40)\nif robot.colour() == "red":\n    robot.beep()', 'for i in range(3):\n    robot.drive(20)\n    if robot.colour() == "red":\n        robot.beep()'],
   }),
   job({
     id: 'f-dog-lane', grade: 3, title: 'Three in a row', client: 'Rescue service', skill: 'Decisions in a loop', sites: [F.plantLane(['pipe', 'step', 'pipe']), F.plantLane(['step', 'step', 'pipe'])], blocks: [...WALK, ...GO, ...DATA],
     brief: 'Three obstacles, and nobody can tell you what order they come in. One program has to handle every order.',
-    start: DOG_GO, checks: [{ k: 'end', zone: 'control room' }, { k: 'uses', what: 'if' }], stars: [nobump, { k: 'maxBlocks', n: 11 }],
+    start: DOG_GO, checks: [{ k: 'end', zone: 'control room' }, { k: 'uses', what: 'if' }], stars: [nobump, { k: 'real' }],
     hints: ['At each obstacle the dog needs to look, decide, cross and stand up again. How many times?', 'If height ahead is less than 20, climb. If not, crouch. Then walk 34 to clear it.', 'Repeat 3: start walking, wait until distance is less than 10, stop, if height ahead is less than 20 climb, else crouch, walk 34, legs walk. After the loop, walk 14.'],
     model: dogLane(3, 'climb', 'crouch'), wrong: [dogLane(2, 'climb', 'crouch'), dogLane(3, 'crouch', 'climb'), 'robot.stance("crouch")\nrobot.drive(150)'],
   }),
@@ -142,7 +142,7 @@ export const FLEET_JOBS: Level[] = [
   job({
     id: 'f-arm-sort', grade: 3, title: 'Sort by colour', client: 'Recycling plant', skill: 'Decisions and variables', sites: [F.armSort(['red', 'blue', 'blue', 'red']), F.armSort(['blue', 'red', 'red', 'red'])], blocks: [...ARM, ...DATA], maxTime: 120,
     brief: 'Four parts arrive in a pile, in any order. Red goes in the left tray, blue goes in the right. Nobody will tell you the order.',
-    start: 'for i in range(4):\n    robot.down(robot.distance())\n    robot.grab()\n    robot.up(60)', checks: [{ k: 'placed', zone: 'red tray', colour: 'red', n: 2 }, { k: 'uses', what: 'if' }, { k: 'placed', zone: 'blue tray', colour: 'blue' }], stars: [nobump, { k: 'maxBlocks', n: 14 }],
+    start: 'for i in range(4):\n    robot.down(robot.distance())\n    robot.grab()\n    robot.up(60)', checks: [{ k: 'placed', zone: 'red tray', colour: 'red', n: 2 }, { k: 'uses', what: 'if' }, { k: 'placed', zone: 'blue tray', colour: 'blue' }], stars: [nobump, { k: 'real' }],
     hints: ['The start of the program uses the gap below as the distance to go down, so it always reaches the top part. What comes after the grab?', 'Put the turn in a variable: 90 for blue, and -90 if the colour is red. Then you can undo it with 0 - side.', 'side = 90, if colour is red: side = -90. Turn side, down distance, release, up 60, turn 0 - side.'],
     model: 'for i in range(4):\n    robot.down(robot.distance())\n    robot.grab()\n    robot.up(60)\n    side = 90\n    if robot.colour() == "red":\n        side = -90\n    robot.turn(side)\n    robot.down(robot.distance())\n    robot.release()\n    robot.up(60)\n    robot.turn(0 - side)', wrong: ['for i in range(4):\n    robot.down(robot.distance())\n    robot.grab()\n    robot.up(60)\n    robot.turn(90)\n    robot.down(robot.distance())\n    robot.release()\n    robot.up(60)\n    robot.turn(-90)', 'for i in range(4):\n    robot.down(robot.distance())\n    robot.grab()\n    robot.up(60)\n    side = 90\n    if robot.colour() == "blue":\n        side = -90\n    robot.turn(side)\n    robot.down(robot.distance())\n    robot.release()\n    robot.up(60)\n    robot.turn(0 - side)', 'side = 90\nif robot.colour() == "red":\n    side = -90\nrobot.down(robot.distance())\nrobot.grab()\nrobot.up(60)\nrobot.turn(side)\nrobot.release()'],
   }),
@@ -189,7 +189,7 @@ export const FLEET_JOBS: Level[] = [
   job({
     id: 'f-street-busy', grade: 3, title: 'Busy afternoon', client: 'Grocery shop', skill: 'Waiting for the world', sites: [F.streetBusy(3, 5), F.streetBusy(5, 3)], blocks: ['drive', 'back', 'right', 'left', ...GO, ...DATA],
     brief: 'A person and a cyclist both cross your path, and their timing changes. Get to the door without anyone having to jump out of the way.',
-    checks: [{ k: 'end', zone: 'front door' }, nobump, { k: 'uses', what: 'sensor:distance' }], stars: [{ k: 'maxBlocks', n: 5 }, { k: 'maxTime', s: 20 }],
+    checks: [{ k: 'end', zone: 'front door' }, nobump, { k: 'uses', what: 'sensor:distance' }], stars: [{ k: 'real' }, { k: 'maxTime', s: 20 }],
     hints: ['Where is it safe to wait? How do you know the way is clear?', 'Drive up near the first crossing, wait until distance is more than 40, then cross. The second crossing is the same.', 'Drive 22. Repeat 2: wait until distance is more than 40, drive 52.'],
     model: 'robot.drive(22)\nfor i in range(2):\n    while robot.distance() <= 40:\n        pass\n    robot.drive(52)', wrong: ['robot.drive(126)', 'robot.drive(22)\nrobot.wait(3)\nrobot.drive(104)', 'robot.drive(22)\nfor i in range(2):\n    while robot.distance() > 40:\n        pass\n    robot.drive(52)'],
   }),

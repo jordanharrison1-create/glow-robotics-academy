@@ -11,6 +11,7 @@ import { SiteMap } from '../lab/SiteMap.tsx'
 import { patchProgress, useProgress } from '../store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { asset } from '../ui/ui.tsx'
+import { Note } from './Note.tsx'
 import { runAll } from '../../engine/sim.ts'
 import { parsePython } from '../../engine/python.ts'
 
@@ -24,15 +25,16 @@ export const blank: Plan = { team: '', user: '', need: '', job: '', steps: '', s
 
 export function PlanForm({ onDone }: { onDone: () => void }) {
   const saved = useProgress((p) => p.plan)
-  const [f, setF] = useState<Plan>(saved ?? blank)
+  const real = useProgress((p) => p.folder['real:who']?.text ?? ''), said = useProgress((p) => p.folder['real:said']?.text ?? '')
+  const [f, setF] = useState<Plan>(saved ?? { ...blank, user: real, need: said.slice(0, 600) })
   const set = (p: Partial<Plan>) => setF({ ...f, ...p })
   const ok = f.user.trim().length > 7 && f.need.trim().length > 7 && f.test.trim().length > 7
   useEffect(() => { const t = setTimeout(() => f !== saved && (f.user || f.need || f.team) && patchProgress({ plan: { ...f, t: now() } }), 900); return () => clearTimeout(t) }, [f]) // eslint-disable-line react-hooks/exhaustive-deps
   const s = PROJECT_SITES[f.site] ?? PROJECT_SITES[blank.site]
   return (
     <div className="flood c-amber plan"><div className="wrap stack">
-      <div className="plan-top"><div><h1>Plan your robot</h1><p>Start with a person, not a robot. Work in a team of two to four on one device.</p></div><img src={asset('art/unit/humanoid.webp')} alt="" /></div>
-      <div className="picks">{NEEDS.map(([n, user, need]) => <button key={n} onClick={() => set({ user, need })}>Idea: {n}</button>)}</div>
+      <div className="plan-top"><div><h1>Plan your robot</h1><p>{real ? 'Start with the person you talked to. We have filled in what you wrote, so put it in your own team’s words.' : 'Start with a person, not a robot. Work in a team of two to four on one device.'}</p></div><img src={asset('art/unit/humanoid.webp')} alt="" /></div>
+      {!real && <div className="picks">{NEEDS.map(([n, user, need]) => <button key={n} onClick={() => set({ user, need })}>Idea: {n}</button>)}</div>}
       <div className="two even">
         <div className="stack">
           <label className="field">Who is it for?<textarea value={f.user} onChange={(e) => set({ user: e.target.value })} maxLength={300} placeholder="Describe a type of person. Don't use a real name." /></label>
@@ -81,13 +83,14 @@ export function Present({ onDone }: { onDone: () => void }) {
   const me = useBackend(student)
   const [others, setOthers] = useState<{ id: string; plan: Plan }[] | null>(null)
   useEffect(() => { if (me) api<{ projects: { id: string; plan: Plan }[] }>('/api/class/projects').then((r) => setOthers(r.projects), () => null) }, [me])
+  const asked = useProgress((p) => (p.folder['pres:q']?.text ?? '').trim().split(/\s+/).length >= 4)
   if (!plan) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>Nothing to show yet</h1><p>Your project starts in Robots for People. Plan it there, then come back to present it.</p><a className="btn main" href={`#m10-${moduleById('m10')!.stages.findIndex((s) => s.k === 'plan') + 1}`}>Go to Robots for People</a></div>
   return (
     <div className="wrap stack">
       <div><h1>Showcase</h1><p className="mute">Two minutes a team. Say who it is for, what they need, what you tried first and what you changed.</p></div>
       <div className="two even">
         <PlanCard plan={plan} />
-        <div className="card"><h3>Questions to answer</h3><ol><li>Who did you design it for?</li><li>Show the run. What is the robot deciding?</li><li>What went wrong, and how did you find it?</li><li>What would a real version need that ours does not have?</li></ol><h3>If you are listening</h3><p>Give one thing that works well and one question. Be specific.</p><button className="btn main" onClick={onDone}>We have presented<Icon id="next" size={18} /></button></div>
+        <div className="card"><h3>Questions to answer</h3><ol><li>Who did you design it for?</li><li>Show the run. What is the robot deciding?</li><li>What went wrong, and how did you find it?</li><li>What would a real version need that ours does not have?</li></ol><h3>If you are listening</h3><p>Give one thing that works well and one question. Be specific.</p><Note k="pres:q" label="After you have presented: what were you asked, and what did you say?" rows={3} max={600} need={8} /><p className="note">Your folder says you presented once this has a real question in it.</p><button className="btn main" disabled={!asked} onClick={onDone}>We have presented<Icon id="next" size={18} /></button></div>
       </div>
       {others && others.length > 0 && <section className="sec"><h2>From your class</h2><div className="cards">{others.map((o) => <PlanCard key={o.id} plan={o.plan} />)}</div></section>}
     </div>
