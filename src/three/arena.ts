@@ -19,8 +19,8 @@ export const TEAM = ['#fcbf1a', '#3fb4ee'] as const
 const DECK = 0.62 // how high the sumo ring stands
 type Pose = { x: number; y: number; h: number }
 type Unit = { root: T.Group; body: RobotModel; ride: Ride | null; ring: T.Mesh; kind: Player; was: Pose & { v: number }; fall: number; vy: number; tilt: number; push: number }
-type Snap = { bots: [Pose, Pose]; ball: { x: number; y: number; z: number } }
-export const snap = (m: Match): Snap => ({ bots: m.bots.map((b) => ({ x: b.x, y: b.y, h: b.h })) as [Pose, Pose], ball: { x: m.ball.x, y: m.ball.y, z: m.ball.z } })
+type Snap = { bots: Pose[]; ball: { x: number; y: number; z: number } }
+export const snap = (m: Match): Snap => ({ bots: m.bots.map((b) => ({ x: b.x, y: b.y, h: b.h })), ball: { x: m.ball.x, y: m.ball.y, z: m.ball.z } })
 
 const canvas = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t }
 
@@ -88,7 +88,7 @@ export class Arena {
   private r: T.WebGLRenderer
   private scene = new T.Scene()
   private cam = new T.PerspectiveCamera(46, 1, 0.1, 90)
-  private units: [Unit, Unit]
+  private units: Unit[]
   private ball: T.Mesh | null = null
   private mark: T.Mesh | null = null
   private fx = new Particles()
@@ -129,7 +129,7 @@ export class Arena {
   private mats: T.Material[] = []
   onStep?: (who: number, hard: number) => void
 
-  constructor(el: HTMLCanvasElement, game: Game, kinds: [Player, Player], level: Level, still: boolean, finish: string, kit: Partial<ArenaKit> = {}) {
+  constructor(el: HTMLCanvasElement, game: Game, kinds: Player[], level: Level, still: boolean, finish: string, kit: Partial<ArenaKit> = {}) {
     this.kit = { ...this.kit, ...kit }
     this.game = game; this.level = level; this.still = still
     const low = (this.low = level !== 'high')
@@ -157,7 +157,7 @@ export class Arena {
     this.led = new T.MeshBasicMaterial({ map: this.ledArt, color: '#ffffff' })
     if (game === 'football') this.pitch(); else this.dohyo()
     this.hall()
-    this.units = kinds.map((k, i) => this.unit(k, i, i ? '#2f86c4' : finish)) as [Unit, Unit]
+    this.units = kinds.map((k, i) => this.unit(k, i, i & 1 ? '#2f86c4' : finish))
     this.scene.add(this.fx.mesh)
     if (!low) { this.mirror = new Mirror(this.air); this.lens = new Lens(r, true) }
   }
@@ -310,7 +310,7 @@ export class Arena {
     body.root.traverse((o) => { if (o instanceof T.Mesh) o.castShadow = this.level !== 'low' && !(o.material as T.Material).transparent })
     body.root.rotation.order = 'YXZ'
     root.add(body.root)
-    const ring = new T.Mesh(new T.RingGeometry(0.5, 0.545, 48, 1, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[i], transparent: true, opacity: 0.85, depthWrite: false }))
+    const ring = new T.Mesh(new T.RingGeometry(0.5, 0.545, 48, 1, 0.35, Math.PI * 2 - 0.7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: TEAM[i & 1], transparent: true, opacity: 0.85, depthWrite: false }))
     ring.position.y = 0.012 + i * 0.002
     ring.rotation.y = -Math.PI
     root.add(ring)
@@ -423,7 +423,7 @@ export class Arena {
         h.v = gone ? h.v - dt * 5 : 0
         h.y = gone ? Math.max(-DECK - 0.02, h.y + h.v * dt) : jump ? 0 : Math.min(0, h.y + dt * 1.6)
         h.m.position.y = DECK + h.y
-        ;(h.m.material as T.MeshStandardMaterial).emissiveIntensity = gone ? Math.max(0, 0.6 + h.y) : near * 0.75
+        ;(h.m.material as T.MeshStandardMaterial).emissiveIntensity = gone ? (h.y <= -DECK ? 0 : Math.max(0, 0.6 + h.y)) : near * 0.75
       }
     }
     for (const n of this.nets) {

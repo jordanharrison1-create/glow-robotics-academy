@@ -32,8 +32,9 @@ export function Jobs({ at }: { at: string }) {
         {here.map((c) => { const got = c.jobs.filter((j) => done[`l:${j}`]).length; return (
           <section key={c.id} className="contract"><div><p className="eyebrow">Contract: {c.client}</p><h2>{c.title}</h2><p>{c.line}</p><p className="mono">{got === 3 ? 'Finished' : `${got} of 3, +${XP.contract} XP for all three`}</p></div>
             <ol>{c.jobs.map((j, i) => { const l = JOBS.find((x) => x.id === j)!, d = done[`l:${j}`]; return <li key={j} className={cx(d && 'done', !d && c.jobs.slice(0, i).every((x) => done[`l:${x}`]) && 'next')}><a href={`#level-${j}`}><b className="mono">{d ? <Icon id="check" size={18} /> : i + 1}</b><span>{l.title}<small>{l.job!.skill}</small></span></a></li> })}</ol></section>) })}
+        {here.length > 0 && list.length > 3 && <h2 className="sec-t">Other jobs here</h2>}
         <div className="tickets">
-          {list.map((j) => {
+          {list.filter((j) => !here.some((c) => c.jobs.includes(j.id))).map((j) => {
             const d = done[`l:${j.id}`], g = j.job!.grade
             return (
               <a key={j.id} data-rise className="ticket" href={`#level-${j.id}`}>

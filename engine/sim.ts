@@ -48,7 +48,7 @@ export type Ev = {
 export type Sample = { t: number; x: number; y: number; h: number; d: number; v: number; c: Colour; id: string; z?: number; hold?: number; st?: string }
 export type Thing = Item & { z: number }
 export type Status = 'running' | 'done' | 'timeout' | 'water' | 'edge' | 'error'
-export type SimOptions = { real?: boolean; seed?: number; maxTime?: number; /** How well the brakes hold, 1 on a dry floor. Experiments use it. */ hold?: number }
+export type SimOptions = { /** Real-world wobble: true for the usual amount, or a number for that many times it. */ real?: boolean | number; seed?: number; maxTime?: number; /** How well the brakes hold, 1 on a dry floor. Experiments use it. */ hold?: number }
 type Val = number | string | boolean
 
 export class RobotError extends Error {
@@ -150,7 +150,7 @@ export class Sim {
   lawnTotal = 0
   mown = 0
   maxTime: number
-  private real: boolean
+  private real: number
   private hold: number
   private zip = SLOW
   private rand: () => number
@@ -192,7 +192,7 @@ export class Sim {
       this.z = ARM.z
       this.swing()
     }
-    this.real = !!opt.real
+    this.real = Number(opt.real ?? 0)
     this.hold = opt.hold ?? 1
     this.rand = rng(opt.seed ?? 1)
     this.maxTime = opt.maxTime ?? 120
@@ -683,10 +683,10 @@ export class Sim {
   }
 
   private slip(size = 0.06) {
-    return this.real ? 1 + (this.rand() - 0.5) * size : 1
+    return this.real ? 1 + (this.rand() - 0.5) * size * this.real : 1
   }
   private noisy(d: number) {
-    return this.real ? Math.max(0, d + (this.rand() - 0.5) * 2) : d
+    return this.real ? Math.max(0, d + (this.rand() - 0.5) * 2 * this.real) : d
   }
   private say(s: string) {
     if (this.log.length < 200) this.log.push(s)

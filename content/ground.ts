@@ -83,7 +83,7 @@ export const trial = (id: string) => TRIALS.find((t) => t.id === id)
 const goalOf = (t: Trial): Goal => ({ checks: t.checks, maxTime: t.maxTime, early: t.early }) as Goal
 
 /** One run on one site, with the wheels slipping and the sensors wobbling as they do on a real robot. */
-export function attempt(t: Trial, site: Site, p: Program, seed: number, real = true) {
+export function attempt(t: Trial, site: Site, p: Program, seed: number, real: boolean | number = true) {
   const g = goalOf(t), s = new Sim(site, p, { maxTime: t.maxTime, real, seed }), stop = stopEarly(g)
   let n = 0
   while (s.status === 'running') { s.step(); if (stop && ++n % 25 === 0 && stop(s)) break }
@@ -91,7 +91,7 @@ export function attempt(t: Trial, site: Site, p: Program, seed: number, real = t
 }
 const models = new Map<string, Program>()
 /** A site our own answer can do, so nobody is ever asked for the impossible. */
-export function siteFor(t: Trial, seed: number, real = true): Site {
+export function siteFor(t: Trial, seed: number, real: boolean | number = true): Site {
   const model = models.get(t.id) ?? programOf(t.model)
   models.set(t.id, model)
   for (let k = 0; ; k++) {
@@ -110,5 +110,7 @@ export function groundLevel(id: string, day: string): Level | undefined {
   }
 }
 export const GROUND_SITES = 100
+/** The long game: each round of a hundred has more wobble than the last. Every site can still be done, because ours does it first. */
+export const ROUGH = [1, 1.4, 1.8, 2.3, 3]
 /** 3 for 98 or more, 2 for 85, 1 for 60. */
 export const groundStars = (n: number) => (n >= 98 ? 3 : n >= 85 ? 2 : n >= 60 ? 1 : 0)

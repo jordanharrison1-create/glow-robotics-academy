@@ -3,10 +3,10 @@ import type { Level } from '../../content/levels.ts'
 import { programOf } from '../../content/levels.ts'
 import { raceOf } from '../../content/race.ts'
 import { XP } from '../../content/game.ts'
-import { checkLabel, gapOf, judgeRun, runCheck, type Gap, type Verdict } from '../../engine/judge.ts'
+import { checkLabel, gapOf, judgeRun, runCheck, stopEarly, type Gap, type Verdict } from '../../engine/judge.ts'
 import { countBlocks, emptyProgram, fitsBlocks } from '../../engine/program.ts'
 import { parsePython, PythonError, toPython } from '../../engine/python.ts'
-import type { Sim } from '../../engine/sim.ts'
+import { runAll, type Sim } from '../../engine/sim.ts'
 import type { Program } from '../../engine/types.ts'
 import { Blocks } from '../editor/Blocks.tsx'
 import { Arrange } from '../editor/Arrange.tsx'
@@ -207,6 +207,10 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
   const goRef = useRef(go)
   goRef.current = () => go()
 
+  // A run that goes on past ten seconds offers four times the speed, once
+  const [long, setLong] = useState(false)
+  useEffect(() => { if (!busy || run.speed !== 1) return setLong(false); const t = setTimeout(() => setLong(true), 10_000); return () => clearTimeout(t) }, [busy, run.speed, run.index])
+
   const coach = quiet || best || live || result ? null : COACH[level.id]?.({ tries, edited }) ?? null
 
   return (
@@ -242,6 +246,7 @@ export function Lab({ level, onNext, nextLabel = 'Next', onPass, base = XP.level
           <>
             <button className="btn quiet" onClick={() => { run.reset(); setResult(null) }}><Icon id="stop" size={16} />Reset</button>
             <button className="btn quiet speed mono" onClick={() => run.setSpeed(run.speed === 0.5 ? 1 : run.speed === 1 ? 2 : run.speed === 2 ? 4 : run.speed === 4 ? 8 : 0.5)} aria-label={`Speed ${run.speed} times. Tap to change.`}>{run.speed === 0.5 ? '½' : run.speed}×</button>
+            {long && <button className="btn quiet mono" onClick={() => run.setSpeed(4)}><Icon id="next" size={16} />4×</button>}
             {busy ? <button className="btn main" onClick={run.pause}><Icon id="pause" size={18} />Pause</button> : <><button className="btn quiet" onClick={step}><Icon id="step" size={18} />Step</button><button className="btn main" onClick={run.resume}><Icon id="play" size={18} />Go on</button></>}
           </>
         ) : (
@@ -285,6 +290,11 @@ function Result({ run, r, level, onNext, nextLabel, onAgain, onReplay, onHint, r
   const ref = useRef<HTMLDivElement>(null)
   const back = run.at !== null
   const canRace = useMemo(() => !!race && r.v.pass && !!raceOf(level, program, { key: 'x', name: '', back: '' }), [race, r, level, program])
+  // Only after a pass, and only when it is not the same program
+  const pure = level.id.startsWith('p-'), other = useMemo(() => {
+    if (!r.v.pass || !level.model.trim() || /^(s|g|league)-|^boss/.test(level.id)) return null
+    try { const p = programOf(level.model); if (toPython(p).text === program) return null; return { blocks: countBlocks(p), time: Math.round(level.sites.reduce((a, s) => a + runAll(s, p, { maxTime: level.maxTime }, stopEarly(level)).t, 0) * 10) / 10 } } catch { return null }
+  }, [r, level, program])
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   return (
     <div className={cx('result', r.v.pass ? 'ok' : 'no', back && 'rw')} ref={ref} tabIndex={-1} role="group" aria-label="Result">
@@ -293,6 +303,7 @@ function Result({ run, r, level, onNext, nextLabel, onAgain, onReplay, onHint, r
           <div className="res-head"><Stars n={r.stars} size={30} /><div><h3>{r.stars === 3 ? 'Clean run' : level.sites.length > 1 ? 'Every site passed' : 'Mission passed'}</h3><p className="mono">{r.time.toFixed(1)} s · {r.blocks} {level.id.startsWith('p-') ? 'command' : 'block'}{r.blocks === 1 ? '' : 's'}{r.better ? ' · new best' : ''}</p>{r.was !== undefined && Math.abs(r.was - r.time) > 0.04 && <p className="mono">{Math.abs(r.was - r.time).toFixed(1)} s {r.time < r.was ? 'quicker' : 'slower'} than your best</p>}</div></div>
           <ul className="checks">{r.stars3.map((c) => <li key={c.label} className={c.ok ? 'ok' : ''}><Icon id={c.ok ? 'check' : 'star'} size={16} />{c.label}</li>)}</ul>
           <div className="res-btns"><button className="btn quiet" onClick={onAgain}>{r.stars < 3 ? 'Improve it' : 'Close'}</button><button className="btn quiet" onClick={onReplay} aria-label="Watch the film of this run" title="Watch the film"><Icon id="video" size={18} /></button>{onNext && <button className="btn main" onClick={onNext}>{nextLabel}<Icon id="next" size={18} /></button>}</div>
+          {other && <details className="other-way"><summary>Another way to do it<span className="mono">{other.blocks} {pure ? 'command' : 'block'}{other.blocks === 1 ? '' : 's'}, {other.time.toFixed(1)} s</span></summary><pre>{level.model}</pre><p>{other.blocks < r.blocks ? 'It is shorter than yours. What did it leave out?' : other.time < r.time - 0.4 ? 'It is quicker than yours. Where does it save time?' : 'Yours is as good or better. What does each one do that the other does not?'}</p></details>}
           {canRace && <a className="race-it" href={race}><Icon id="wheel" size={20} /><span>Now race your program by hand</span><Icon id="arrow" size={18} /></a>}
         </>
       ) : (

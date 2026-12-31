@@ -44,9 +44,30 @@ const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180
 const to = (dx: number, dy: number) => Math.atan2(dx, -dy) / rad
 const rnd = (seed: number) => { let s = (seed * 48271 + 11) % 2147483647; return () => (s = (s * 48271) % 2147483647) / 2147483647 }
 
+/** A change to the rules for one week, so last week's brain may need another look. */
+export type RuleId = 'heavy' | 'wet' | 'tired' | 'small'
+export const RULES: Record<RuleId, { name: string; line: string; think: string }> = {
+  heavy: { name: 'Heavy ball', line: 'The ball weighs twice as much. Kicks die sooner and nudges hardly move it.', think: 'How close do you need to be now before a shot is worth it?' },
+  wet: { name: 'Wet floor', line: 'Half the grip and longer braking. Robots slide past where they meant to stop.', think: 'Which line needs to start earlier, because stopping takes longer?' },
+  tired: { name: 'Tired batteries', line: 'Batteries fill at a third of the usual rate. A boost has to count.', think: 'When is a boost worth it, if you only get two or three?' },
+  small: { name: 'Small ring', line: 'The ring starts at two thirds of its size, and drops away sooner.', think: 'How much room can you leave at the edge when there is less of it?' },
+}
+const TURNS: Record<Game, RuleId[]> = { football: ['heavy', 'wet', 'tired'], sumo: ['small', 'wet', 'tired'] }
+/** This week's rule. Weeks are named by their Monday. */
+export const ruleFor = (game: Game, week: string): RuleId => TURNS[game][Math.floor(Date.parse(`${week}T12:00:00Z`) / 6048e5) % TURNS[game].length]
+/** The rival that matters to a robot: the only one, or in two a side the nearer of the two. */
+const rivalOf = (m: Match, i: number): Bot => {
+  const l = m.bots, b = l[i], p = l[1 - (i & 1)]
+  if (l.length < 4) return p
+  const q = l[3 - (i & 1)]
+  return Math.hypot(p.x - b.x, p.y - b.y) <= Math.hypot(q.x - b.x, q.y - b.y) ? p : q
+}
+
 export class Match {
   game: Game
-  bots: [Bot, Bot]
+  /** Two, or four for two a side. Even ones attack the right-hand goal and odd ones the left. */
+  bots: Bot[]
+  readonly rule: RuleId | null
   ball: Ball = { x: 0, y: 0, z: BALL, vx: 0, vy: 0, vz: 0 }
   t = 0
   /** Since the last kick-off. */
@@ -63,26 +84,27 @@ export class Match {
   private under: [number, number] = [0, 0]
   private touched = -9
   private roll: () => number
-  constructor(game: Game, kinds: [Player, Player], seed = 1) {
+  constructor(game: Game, kinds: Player[], seed = 1, rule: RuleId | null = null) {
     this.game = game
+    this.rule = rule
     this.roll = rnd(seed)
     const b = (kind: Player): Bot => ({ kind, x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, v: 0, charge: 0.5, power: false, rest: 0, tipped: 0, bite: 1, flat: false })
-    this.bots = [b(kinds[0]), b(kinds[1])]
+    this.bots = kinds.map(b)
     this.place()
   }
   /** How far out the ring still goes. */
-  get ring() { return RING.r - (RING.r - RING.small) * clamp((this.since - RING.from) / (RING.to - RING.from), 0, 1) }
+  get ring() { const k = this.rule === 'small', r = k ? RING.r * 0.68 : RING.r, from = k ? 8 : RING.from; return r - (r - RING.small) * clamp((this.since - from) / (RING.to - RING.from), 0, 1) }
   /** Seconds left on the clock. */
   get left() { return Math.max(0, this.game === 'football' ? (this.golden ? LAST.football + EXTRA : LAST.football) - this.t : LAST.sumo - this.since) }
   private place() {
     const f = this.game === 'football', d = f ? 74 : 34, k = this.roll() - 0.5
-    this.bots.forEach((b, i) => { const e = i ? 1 : -1; Object.assign(b, { x: e * d, y: f ? (this.roll() - 0.5) * 50 : (this.roll() - 0.5) * 44, h: (i ? 270 : 90) + (this.roll() - 0.5) * (f ? 30 : 90), vx: 0, vy: 0, w: 0, v: 0, power: false, rest: 0, tipped: 0 }) })
+    this.bots.forEach((b, i) => { const e = i & 1 ? 1 : -1, far = i > 1; Object.assign(b, { x: e * (far ? d * 1.5 : d), y: far ? (i & 1 ? 1 : -1) * (30 + this.roll() * 20) : f ? (this.roll() - 0.5) * 50 : (this.roll() - 0.5) * 44, h: (i & 1 ? 270 : 90) + (this.roll() - 0.5) * (f ? 30 : 90), vx: 0, vy: 0, w: 0, v: 0, power: false, rest: 0, tipped: 0 }) })
     // Never quite the same start twice, and never fairer to one side than the other
     Object.assign(this.ball, { x: 0, y: f ? k * 26 : 0, z: f ? 34 : BALL, vx: 0, vy: 0, vz: 0 })
     this.since = 0; this.last = -1; this.under = [0, 0]; this.touched = -9
   }
   private say(k: ArenaEvent['k'], who: number, hard: number, x: number, y: number) { if (this.events.length < 4000) this.events.push({ t: this.t, k, who, hard, x, y }) }
-  step(push: [Push, Push]) {
+  step(push: Push[]) {
     // After the last whistle things only roll to a stop
     if (this.over) { this.bots.forEach((b, i) => this.drive(b, REST, i)); if (this.game === 'football') this.rollBall(); return }
     if (this.hold > 0) {
@@ -95,7 +117,8 @@ export class Match {
     this.meet()
     if (this.game === 'football') {
       // Turn about, so neither side always has the last touch
-      for (const i of (Math.round(this.t / TICK) & 1 ? [0, 1] : [1, 0])) this.touch(this.bots[i], i, push[i])
+      const order = this.bots.map((_, i) => i)
+      for (const i of (Math.round(this.t / TICK) & 1 ? order : order.reverse())) this.touch(this.bots[i], i, push[i])
       this.rollBall()
       if (Math.abs(this.ball.x) > FIELD.w / 2 + BALL && Math.abs(this.ball.y) < FIELD.goal) this.point(this.ball.x > 0 ? 0 : 1, 'goal')
       else if (this.t >= LAST.football && !this.golden) { if (this.score[0] === this.score[1]) this.golden = true; else this.end() } else if (this.golden && this.t >= LAST.football + EXTRA) this.end()
@@ -121,11 +144,11 @@ export class Match {
   private drive(b: Bot, p: Push, i: number) {
     const F = TUNE[b.kind], P = POWER[b.kind], sumo = this.game === 'sumo'
     b.power = p.boost && (b.power ? b.charge > 0 : b.charge > 0.12)
-    b.charge = clamp(b.charge + (b.power ? -1 / P.last : P.fill * 1.6) * TICK, 0, 1)
+    b.charge = clamp(b.charge + (b.power ? -1 / P.last : P.fill * (this.rule === 'tired' ? 0.5 : 1.6)) * TICK, 0, 1)
     if (b.charge <= 0.001) b.flat = true; else if (b.charge > 0.33) b.flat = false
     b.rest = Math.max(0, b.rest - TICK)
     b.tipped = Math.max(0, b.tipped - TICK)
-    this.under[i] = Math.max(0, this.under[i] * (1 - TICK / 4) + (b.tipped > 0 ? TICK : 0))
+    if (i < 2) this.under[i] = Math.max(0, this.under[i] * (1 - TICK / 4) + (b.tipped > 0 ? TICK : 0))
     if (sumo) b.bite += (1 - b.bite) * 1.1 * TICK + (this.roll() - 0.5) * SLIP
     const weak = (b.tipped > 0 ? 0.22 : 1) * (sumo ? b.bite * (b.flat ? 0.86 : 1) : 1), q = b.power ? { top: Math.max(1.3, P.top), pull: Math.max(1.6, P.pull) } : { top: 1, pull: 1 }
     const s = Math.sin(b.h * rad), c = Math.cos(b.h * rad)
@@ -135,10 +158,11 @@ export class Match {
     const was = v
     v = soft(v, clamp(p.go, -1, 1) * F.top * q.top * (p.go < 0 ? 0.65 : 1), F.pull * q.pull * weak * (sumo ? 1.25 * TRIM[b.kind] : 1) * (0.3 + 0.7 * Math.min(1, Math.abs(p.go))),
       // Being shoved back, wheels grip no harder than they can push
-      sumo && p.go * v < 0 ? F.pull * TRIM[b.kind] * q.pull * weak * 1.35 * Math.abs(p.go) : F.brake * weak)
+      sumo && p.go * v < 0 ? F.pull * TRIM[b.kind] * q.pull * weak * 1.35 * Math.abs(p.go) : F.brake * weak * (this.rule === 'wet' ? 0.5 : 1))
     if (Math.abs(p.go) < 0.3 || p.go * v < 0) b.charge = Math.min(1, b.charge + (Math.max(0, Math.abs(was) - Math.abs(v)) / F.top) * 0.16)
     // Tyres hold sideways only so hard, so a robot can be shoved along
-    side -= clamp(side * Math.min(1, F.grip * TICK), -200 * weak * TICK, 200 * weak * TICK)
+    const hold = this.rule === 'wet' ? 0.45 : 1
+    side -= clamp(side * Math.min(1, F.grip * hold * TICK), -200 * weak * hold * TICK, 200 * weak * hold * TICK)
     b.h += b.w * TICK
     const s1 = Math.sin(b.h * rad), c1 = Math.cos(b.h * rad), k = 0.45 // some of the movement comes round with the nose
     const ox = s * v + c * side, oy = -c * v + s * side, nx = s1 * v + c1 * side, ny = -c1 * v + s1 * side
@@ -166,8 +190,9 @@ export class Match {
     return hit
   }
   /** The two robots run into each other. */
-  private meet() {
-    const [a, b] = this.bots, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, deep = BOT * 2 - d
+  private meet() { for (let i = 0; i < this.bots.length; i++) for (let j = i + 1; j < this.bots.length; j++) this.bump(this.bots[i], this.bots[j]) }
+  private bump(a: Bot, b: Bot) {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, deep = BOT * 2 - d
     if (deep <= 0) return
     this.touched = this.since
     const nx = dx / d, ny = dy / d, ma = MASS[a.kind], mb = MASS[b.kind], m = ma + mb
@@ -193,28 +218,28 @@ export class Match {
       b.rest = 0.45
       if (d < BOT + BALL + 9 && off < 60 && o.z < tall) {
         // Mostly where the robot is facing, a little where the ball is
-        this.last = i
+        this.last = i & 1
         // Standing nearly still, it is a chip: slower, and high enough to go over the robot in front
-        const chip = Math.abs(b.v) < 14, s = Math.sin(b.h * rad), c = -Math.cos(b.h * rad), x = s * 0.75 + (dx / d) * 0.25, y = c * 0.75 + (dy / d) * 0.25, l = Math.hypot(x, y), hard = chip ? 128 : 165 + Math.max(0, b.v) * 0.7
-        o.vx = (x / l) * hard; o.vy = (y / l) * hard; o.vz = chip ? 152 : 62 + Math.max(0, b.v) * 0.25
+        const chip = Math.abs(b.v) < 14, s = Math.sin(b.h * rad), c = -Math.cos(b.h * rad), x = s * 0.75 + (dx / d) * 0.25, y = c * 0.75 + (dy / d) * 0.25, l = Math.hypot(x, y), heavy = this.rule === 'heavy' ? 0.84 : 1, hard = (chip ? 128 : 165 + Math.max(0, b.v) * 0.7) * heavy
+        o.vx = (x / l) * hard; o.vy = (y / l) * hard; o.vz = (chip ? 152 : 62 + Math.max(0, b.v) * 0.25) * heavy
         this.say('kick', i, 1, o.x, o.y)
         return
       }
     }
     const deep = BOT + BALL - d
     if (deep <= 0 || o.z > tall) return
-    this.last = i
+    this.last = i & 1
     const nx = dx / d, ny = dy / d
     o.x += nx * deep; o.y += ny * deep
     const v = (b.vx - o.vx) * nx + (b.vy - o.vy) * ny
-    if (v > 0) { o.vx += nx * v * 1.25; o.vy += ny * v * 1.25; if (v > 45) o.vz += v * 0.16; b.vx -= nx * v * 0.05; b.vy -= ny * v * 0.05; if (v > 20) this.say('wall', i, Math.min(0.6, v / 160), o.x, o.y) }
+    if (v > 0) { const lift = this.rule === 'heavy' ? 1.16 : 1.25; o.vx += nx * v * lift; o.vy += ny * v * lift; if (v > 45) o.vz += v * 0.16; b.vx -= nx * v * 0.05; b.vy -= ny * v * 0.05; if (v > 20) this.say('wall', i, Math.min(0.6, v / 160), o.x, o.y) }
   }
   private rollBall() {
     const o = this.ball
     o.vz -= G * TICK
     o.x += o.vx * TICK; o.y += o.vy * TICK; o.z += o.vz * TICK
     if (o.z < BALL) { o.z = BALL; o.vz = o.vz < -24 ? -o.vz * 0.58 : 0 }
-    if (o.z <= BALL + 0.5) { const k = Math.exp(-0.75 * TICK), v = Math.hypot(o.vx, o.vy), r = v > 0 ? Math.max(0, v - 5 * TICK) / v : 0; o.vx *= k * r; o.vy *= k * r }
+    if (o.z <= BALL + 0.5) { const k = Math.exp(-(this.rule === 'heavy' ? 1.1 : 0.75) * TICK), v = Math.hypot(o.vx, o.vy), r = v > 0 ? Math.max(0, v - 5 * TICK) / v : 0; o.vx *= k * r; o.vy *= k * r }
     if (o.z > FIELD.high * 2.4) { o.z = FIELD.high * 2.4; o.vz = Math.min(0, o.vz) }
     const W = FIELD.w / 2
     if (Math.abs(o.x) > W - BALL && Math.abs(o.y) < FIELD.goal) {
@@ -258,7 +283,7 @@ export const TOOLS: Record<Game, { senses: ArenaSense[]; acts: ArenaAct[] }> = {
   sumo: { senses: ['edge', 'foe', 'facing', 'cover', 'theirs', 'charge'], acts: ['ram', 'rush', 'centre', 'back', 'turn'] },
 }
 export function feel(m: Match, i: number, s: ArenaSense): number {
-  const b = m.bots[i], r = m.bots[1 - i], o = m.ball, e = i ? -1 : 1, W = FIELD.w / 2
+  const b = m.bots[i], r = rivalOf(m, i), o = m.ball, e = i & 1 ? -1 : 1, W = FIELD.w / 2
   const ang = (p: Bot, x: number, y: number) => Math.abs(wrap(to(x - p.x, y - p.y) - p.h))
   switch (s) {
     case 'ball': return Math.max(0, Math.hypot(o.x - b.x, o.y - b.y) - BOT - BALL)
@@ -279,7 +304,7 @@ const steer = (b: Bot, x: number, y: number, fast = 1, stop = 0): Push => {
   return { go: d < stop ? 0 : (Math.abs(a) > 100 ? 0 : Math.max(0.12, Math.cos(a * rad)) * fast) * (stop ? Math.min(1, (d - stop) / 25 + 0.25) : 1), turn: d < stop ? 0 : clamp(a / 32, -1, 1), boost: false, kick: false }
 }
 export function doIt(m: Match, i: number, a: ArenaAct): Push {
-  const b = m.bots[i], r = m.bots[1 - i], o = m.ball, e = i ? -1 : 1, W = FIELD.w / 2, H = FIELD.h / 2
+  const b = m.bots[i], r = rivalOf(m, i), o = m.ball, e = i & 1 ? -1 : 1, W = FIELD.w / 2, H = FIELD.h / 2
   const lead = Math.min(0.7, Math.hypot(o.x - b.x, o.y - b.y) / 160), bx = clamp(o.x + o.vx * lead, -W + 6, W - 6), by = clamp(o.y + o.vy * lead, -H + 6, H - 6)
   const gx = e * W - o.x, gy = -o.y * 0.9, gl = Math.hypot(gx, gy) || 1, inside = (x: number, y: number, k: number, l: number) => [clamp(x, -W + k, W - k), clamp(y, -H + l, H - l)] as const
   switch (a) {
@@ -379,8 +404,8 @@ export class Mind {
   }
 }
 /** Plays a whole match between two brains at once, for trying ideas out and for the tests. */
-export function playOut(game: Game, a: { kind: Player; brain: Brain; pace?: number; slow?: number }, b: typeof a, seed = 1): Match {
-  const m = new Match(game, [a.kind, b.kind], seed), x = new Mind(a.brain, a.pace, a.slow), y = new Mind(b.brain, b.pace, b.slow)
+export function playOut(game: Game, a: { kind: Player; brain: Brain; pace?: number; slow?: number }, b: typeof a, seed = 1, rule: RuleId | null = null): Match {
+  const m = new Match(game, [a.kind, b.kind], seed, rule), x = new Mind(a.brain, a.pace, a.slow), y = new Mind(b.brain, b.pace, b.slow)
   for (let i = 0; i < 50 * 400 && !m.over; i++) m.step([x.push(m, 0), y.push(m, 1)])
   return m
 }

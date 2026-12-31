@@ -27,6 +27,9 @@ import { cleanName, nameAllowed, textAllowed } from './names.ts'
 /** families: parents may sign in with a code. start and days: the timetable, which gives each lesson a date. */
 // join: open to anyone with the code, only with a login card or a school account, or closed to anyone new.
 // shared: students in this class pass tablets round, so sign-ins are short unless someone says the device is their own.
+/** The day of the week in Ireland, Monday as 1. */
+const irishDay = () => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', weekday: 'short' }).format(new Date())) + 1
+
 type Settings = { league: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean; workshop: boolean; course: 'six' | 'twelve' | 'year'; double: boolean }
 const DEFAULTS: Settings = { league: true, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true, workshop: false, course: 'twelve', double: false }
 const DEVICE_COOKIE = 'glow_dev'
@@ -443,7 +446,11 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         const rows = db.prepare('SELECT l.id, l.student_id, l.time, l.blocks, l.bumps, s.name FROM league l JOIN students s ON s.id = l.student_id WHERE l.class_id = ? AND l.week = ?').all(s.classId, week) as { id: string; student_id: string; time: number; blocks: number; bumps: number; name: string }[]
         const people = [...new Set(rows.map((r) => r.student_id))]
         const re = db.prepare('SELECT r.entry_id, r.student_id, r.kind FROM reactions r JOIN league l ON l.id = r.entry_id WHERE l.class_id = ? AND l.week = ?').all(s.classId, week) as { entry_id: string; student_id: string; kind: string }[]
-        return ok({ rows: rows.map((r) => {
+        // One number from everyone else, and only from Wednesday: a time to chase, never whose it is or how it was done.
+        const half = week !== weekOf() || irishDay() >= 3
+        const best = half ? (db.prepare('SELECT MIN(time) AS t, COUNT(DISTINCT class_id) AS n FROM league WHERE week = ?').get(week) as { t: number | null; n: number }) : null
+        const size = (db.prepare('SELECT COUNT(*) AS n FROM students WHERE class_id = ?').get(s.classId) as { n: number }).n
+        return ok({ total: { done: people.length, of: size }, best: best && best.n >= 3 ? best.t : null, half, rows: rows.map((r) => {
           const mine = re.filter((x) => x.entry_id === r.id), reacts: Record<string, number> = {}
           for (const x of mine) reacts[x.kind] = (reacts[x.kind] ?? 0) + 1
           return { id: r.id, who: people.indexOf(r.student_id), name: r.name, time: r.time, blocks: r.blocks, bumps: r.bumps, me: r.student_id === s.id, reacts, mine: mine.find((x) => x.student_id === s.id)?.kind ?? null }

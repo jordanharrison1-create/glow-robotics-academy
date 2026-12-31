@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dayKey, XP } from '../../content/game.ts'
-import { attempt, GROUND_SITES, groundLevel, groundStars, siteFor, trial, TRIALS, type Trial } from '../../content/ground.ts'
+import { attempt, GROUND_SITES, groundLevel, groundStars, ROUGH, siteFor, trial, TRIALS, type Trial } from '../../content/ground.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import { judgeRun, type Goal } from '../../engine/judge.ts'
 import { parsePython } from '../../engine/python.ts'
@@ -22,14 +22,14 @@ export function Ground() {
   const p = useProgress((x) => x)
   return (
     <div className="wrap ground">
-      <header className="page-head"><p className="kick mono"><b>{Object.keys(p.proof).length} of {TRIALS.length}</b><i>/</i>New sites every day</p><h1>Proving Ground</h1><p className="lead">Anyone can write a program that works once. Here the site is different every time. Write yours, then send it out to {GROUND_SITES} places it has never seen and count how many it gets through.</p></header>
+      <header className="page-head"><p className="kick mono"><b>{TRIALS.filter((t) => p.proof[t.id] !== undefined).length} of {TRIALS.length}</b><i>/</i>New sites every day</p><h1>Proving Ground</h1><p className="lead">Anyone can write a program that works once. Here the site is different every time. Write yours, then send it out to {GROUND_SITES} places it has never seen and count how many it gets through.</p></header>
       <ol className="trials">
         {TRIALS.map((t) => {
-          const n = p.proof[t.id]
+          const n = p.proof[t.id], far = p.proof[`${t.id}+`]
           return (
             <li key={t.id} data-rise><a href={`#ground-${t.id}`}>
               <img src={asset(`art/unit/${t.robot}.webp`)} alt="" loading="lazy" />
-              <span className="txt"><small className="mono">{unit(t.robot).name}</small><b>{t.title}</b><span>{t.line}</span></span>
+              <span className="txt"><small className="mono">{unit(t.robot).name}</small><b>{t.title}</b><span>{t.line}</span>{far ? <small className="mono">Level {far + 1} of {ROUGH.length}</small> : null}</span>
               <span className="gauge" style={{ '--n': n ?? 0 } as React.CSSProperties} role="img" aria-label={n === undefined ? 'Not tested yet' : `${n} of ${GROUND_SITES} sites`}><b className="mono">{n ?? '–'}</b></span>
             </a></li>
           )
@@ -63,6 +63,9 @@ export function GroundTest({ id }: { id: string }) {
 function Test({ t }: { t: Trial }) {
   const [shots, setShots] = useState<Shot[]>([])
   const [round, setRound] = useState(0)
+  /** Which step of the long game this is. The first is the ordinary test, and only that one gives stars. */
+  const [step, setStep] = useState(0)
+  const far = useProgress((p) => p.proof[`${t.id}+`] ?? 0)
   const [see, setSee] = useState<number | null>(null)
   const [old, setOld] = useState<number | null>(null)
   const prog = useMemo(() => mine(t.id), [t.id])
@@ -79,20 +82,20 @@ function Test({ t }: { t: Trial }) {
       if (dead) return
       const until = performance.now() + 11
       do {
-        const seed = first + out.length, r = attempt(t, siteFor(t, seed), prog, seed)
+        const seed = first + out.length, r = attempt(t, siteFor(t, seed, ROUGH[step]), prog, seed, ROUGH[step])
         out.push({ ok: r.ok, seed, why: r.ok ? '' : judgeRun(r.sim, goal).headline, x: r.sim.x / r.sim.site.w, y: r.sim.y / r.sim.site.h })
       } while (out.length < GROUND_SITES && performance.now() < until)
       setShots([...out])
       if (out.length < GROUND_SITES) raf = requestAnimationFrame(go)
       else {
         const n = out.filter((x) => x.ok).length, s = groundStars(n)
-        setOld(recordProof(t.id, n, s))
+        if (!step) setOld(recordProof(t.id, n, s)); else if (n >= 85) recordProof(`${t.id}+`, step, 0)
         if (s > 1) win(); else chime()
       }
     }
     raf = requestAnimationFrame(go)
     return () => { dead = true; cancelAnimationFrame(raf) }
-  }, [t, prog, goal, round])
+  }, [t, prog, goal, round, step])
   const n = shots.filter((s) => s.ok).length, over = shots.length === GROUND_SITES, stars = groundStars(n)
   const why = useMemo(() => { const m = new Map<string, number>(); for (const s of shots) if (!s.ok) m.set(s.why, (m.get(s.why) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 3) }, [shots])
   if (!prog) return <div className="wrap narrow intro" style={{ minHeight: '60dvh' }}><h1>{t.title}</h1><p>Write a program for the three sites first. Then it can be tested on {GROUND_SITES} more.</p><a className="btn main" href={`#ground-${t.id}`}>Write it</a></div>
@@ -103,17 +106,18 @@ function Test({ t }: { t: Trial }) {
       <div className="gt">
         <section className="gt-main">
           <div className="score" aria-live="polite">
-            <b className="mono">{n}</b><span>of {over ? GROUND_SITES : shots.length} sites<small>{over ? (old !== null && old > 0 ? (n > old ? `Up from ${old}` : `Your best is ${Math.max(old, n)}`) : 'First test') : 'Testing'}</small></span>{over && <Stars n={stars} size={28} />}
+            <b className="mono">{n}</b><span>of {over ? GROUND_SITES : shots.length} sites<small>{over ? (step ? (far >= step ? 'Level passed' : 'Not yet') : old !== null && old > 0 ? (n > old ? `Up from ${old}` : `Your best is ${Math.max(old, n)}`) : 'First test') : 'Testing'}</small></span>{over && !step && <Stars n={stars} size={28} />}{step > 0 && <span className="pill mono">Level {step + 1} of {ROUGH.length}</span>}
           </div>
           <div className="sites" role="group" aria-label="Every site tested">
             {Array.from({ length: GROUND_SITES }, (_, i) => { const s = shots[i]; return s && !s.ok ? <button key={i} className={cx('no', see === i && 'on')} onClick={() => setSee(i)} aria-label={`Site ${i + 1}: ${s.why}. Watch it.`} /> : <i key={i} className={s ? 'ok' : ''} /> })}
           </div>
-          {over && <p className="verdict">{stars === 3 ? 'You could send this one to work.' : stars === 2 ? 'Reliable, with a weak spot. Open a yellow square to find it.' : stars === 1 ? 'It copes more often than not. Open a yellow square and see what beats it.' : 'It worked on some sites and not on others. Open a yellow square and see what was different.'}{need && ` Next star at ${need}.`}</p>}
-          <div className="row"><a className={cx('btn', stars < 3 && 'main')} href={`#ground-${t.id}`}><Icon id="edit" size={18} />Change the program</a><button className="btn quiet" disabled={!over} onClick={() => setRound(round + 1)}><Icon id="undo" size={18} />{GROUND_SITES} new sites</button><a className="btn ghost" href="#ground">All trials</a></div>
+          {over && step > 0 && <p className="verdict">{n >= 85 ? (step + 1 < ROUGH.length ? 'Still reliable. The next hundred are rougher.' : 'Nothing left to throw at it. That is a program you could sell.') : `85 of 100 opens the next level. The floor is ${ROUGH[step]} times as slippery as usual and the sensors are that much further out, so where does your program need more room?`}</p>}
+          {over && !step && <p className="verdict">{stars === 3 ? 'You could send this one to work.' : stars === 2 ? 'Reliable, with a weak spot. Open a yellow square to find it.' : stars === 1 ? 'It copes more often than not. Open a yellow square and see what beats it.' : 'It worked on some sites and not on others. Open a yellow square and see what was different.'}{need && ` Next star at ${need}.`}</p>}
+          <div className="row"><a className={cx('btn', n < 85 && 'main')} href={`#ground-${t.id}`}><Icon id="edit" size={18} />Change the program</a>{over && n >= 85 && step + 1 < ROUGH.length && <button className="btn main" onClick={() => setStep(step + 1)}>Next 100, rougher<Icon id="arrow" size={18} /></button>}<button className="btn quiet" disabled={!over} onClick={() => setRound(round + 1)}><Icon id="undo" size={18} />{GROUND_SITES} new sites</button><a className="btn ghost" href="#ground">All trials</a></div>
         </section>
         <section className="gt-side">
           {over && t.robot !== 'arm' && <Ends shots={shots} see={see} onSee={setSee} t={t} />}
-          {see !== null && shots[see] ? <Watch key={`${round}-${see}`} t={t} prog={prog} shot={shots[see]} at={see} /> : (
+          {see !== null && shots[see] ? <Watch key={`${round}-${see}`} t={t} prog={prog} shot={shots[see]} at={see} rough={ROUGH[step]} /> : (
             <div className="card">
               <h2>What went wrong</h2>
               {!over ? <p className="mute">Results come in as the runs finish.</p> : !why.length ? <p>Nothing. All {GROUND_SITES} runs passed.</p> : <ul className="whys">{why.map(([w, k]) => <li key={w}><b className="mono">{k}</b>{w}</li>)}</ul>}
@@ -145,11 +149,11 @@ function Ends({ shots, see, onSee, t }: { shots: Shot[]; see: number | null; onS
   )
 }
 /** One of the runs that failed, exactly as it happened. */
-function Watch({ t, prog, shot, at }: { t: Trial; prog: Program; shot: Shot; at: number }) {
-  const sites = useMemo<Site[]>(() => [siteFor(t, shot.seed)], [t, shot.seed])
+function Watch({ t, prog, shot, at, rough }: { rough: number; t: Trial; prog: Program; shot: Shot; at: number }) {
+  const sites = useMemo<Site[]>(() => [siteFor(t, shot.seed, rough)], [t, shot.seed, rough])
   const goal = useMemo(() => ({ checks: t.checks, maxTime: t.maxTime, early: t.early }) as Goal, [t])
   const run = useRun(sites, { goal }), start = useRef(run.start)
-  useEffect(() => { start.current(prog, { real: true, seed: shot.seed }) }, [prog, shot.seed])
+  useEffect(() => { start.current(prog, { real: rough, seed: shot.seed }) }, [prog, shot.seed, rough])
   return (
     <div className="watch">
       <div className="view"><Stage run={run} title={`Site ${at + 1}`} compact /></div>
