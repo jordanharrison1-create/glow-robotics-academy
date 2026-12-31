@@ -323,7 +323,7 @@ async function flows() {
   await go(t, 'teacher-year', 900)
   const box = t.getByLabel('Roisin, Interview')
   await box.fill('21')
-  await t.getByText('Saved', { exact: false }).last().waitFor({ timeout: 8000 })
+  await t.getByText('Saved.', { exact: true }).waitFor({ timeout: 8000 })
   await t.reload()
   await t.waitForSelector('.year-table')
   say((await t.getByLabel('Roisin, Interview').inputValue()) === '21', 'draft credits are saved a moment after typing')

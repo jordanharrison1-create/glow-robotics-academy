@@ -67,6 +67,10 @@ export const homeFetch = home('home-fetch', {
   zones: [goal('side table', 118, 60, 24, 14, '')], obstacles: [ob('table', 28, 60, 24, 14, 'table'), ob('table', 118, 60, 24, 14, 'side table'), ob('sofa', 100, 14, 60, 24, 'sofa')],
   items: [{ name: 'cup', x: 40, y: 69, z: 20, size: 6, colour: 'blue', look: 'cup' }],
 })
+export const relayHome = home('relay-home', {
+  start: { x: 32, y: 122, h: 0 }, zones: [goal('side table', 124, 62, 24, 14, '')], obstacles: [ob('table', 20, 76, 24, 14, 'table'), ob('table', 124, 62, 24, 14, 'side table'), ob('sofa', 58, 50, 50, 20, 'sofa')],
+  items: [{ name: 'medicine', x: 32, y: 85, z: 20, size: 7, colour: 'red', look: 'medicine' }],
+})
 export const homeTidy = home('home-tidy', {
   start: { x: 30, y: 100, h: 0 }, zones: [goal('toy box', 12, 106, 120, 20, 'Toy box', 'yellow')], obstacles: [ob('sofa', 40, 6, 80, 22, 'sofa')],
   items: [['ball', 30, 'red'], ['car', 70, 'blue'], ['block', 110, 'green']].map(([n, x, c]) => ({ name: n as string, x: x as number, y: 46, size: 7, colour: c as Colour, look: 'toy' as const })),

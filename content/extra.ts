@@ -95,6 +95,23 @@ export const EXTRAS: Extra[] = [
     ],
   },
   {
+    id: 'night', title: 'Rescue night', line: 'A hospital with no power. Twelve dark rooms, thirty minutes, and the whole class on the same side.', time: 'One class', classes: 1, after: 6, pic: 'art/rescue.webp',
+    goal: 'Students divide a big job between them, use everything they have learned so far and finish it together.',
+    need: ['A device for each student or pair', 'The board, for the building and the clock'],
+    brief: ['A storm has cut the power to a hospital. Each room needs a different robot and a different program, and its lights come back when anybody in the class solves it.', 'Nobody can do twelve rooms in half an hour. A class can.'],
+    steps: ['Look at the building together. Which rooms look quick? Which will need two people?', 'Agree who takes which room, and write it down.', 'Solve yours. When its lights come on, look for the room that needs help, not the easiest one left.', 'When it is over, say what you would share out differently.'],
+    asks: [
+      { k: 'room', label: 'Which room did you take, and why you?', need: 6, starters: ['I took', 'We thought'] },
+      { k: 'help', label: 'When did somebody help you, or you help them?', need: 8 },
+      { k: 'next', label: 'How would you share out the rooms next time?', need: 8, starters: ['Next time'] },
+    ],
+    links: [['Open the building', '#night']],
+    plan: [['5', 'Share it out', 'Put the building up with the lights on. Students choose rooms and you write a name beside each one, on paper.'], ['25', 'Cut the power', 'Start the clock. Rooms light up on the board as they are solved. Walk to the dark ones.'], ['5', 'The last rooms', 'Call out what is still dark and ask who will move. This is the best five minutes of the class.'], ['5', 'Talk', 'What did we share out badly? Who moved, and what made them?']],
+    listen: ['“That one is done. Who needs a hand?”', 'Somebody explaining their room to the person taking it over.', 'A room given up on in good time, instead of too late.'],
+    record: 'Worked with the whole class to bring twelve rooms back, and took responsibility for one of them.', dims: ['civic', 'learner'],
+    sheets: [{ title: 'Who takes which room', boxes: [['Top floor: roof, radio mast, ward 3, family room', 2], ['First floor: east corridor, stores, kitchen, laboratory', 2], ['Ground floor: front door, generator room, pipe tunnel, old wing', 2], ['Who is free to help, and when', 2], ['What we would do differently', 2]] }],
+  },
+  {
     id: 'arena', title: 'Arena league day', line: 'Your brain against every other brain in the class. You can change one thing between rounds.', time: 'One class', classes: 1, after: 7, pic: 'art/arena-football.webp',
     goal: 'Students predict how a set of rules will behave, change one rule at a time and explain why.',
     need: ['A class set of devices, one for each team', 'The board, for the knockout'],

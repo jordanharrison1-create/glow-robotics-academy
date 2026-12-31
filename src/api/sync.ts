@@ -242,7 +242,7 @@ export const addStudents = (c: string, names: string[]) => api<{ added: string[]
 export const newClassCode = (c: string) => api<{ class: ClassInfo }>(`/api/classes/${c}/code`, { body: {} }).then((r) => loadClasses().then(() => r.class.code))
 export const newFamilyCodes = (c: string) => api(`/api/classes/${c}/families`, { body: {} })
 export const newCard = (c: string, s: string) => api<{ comeback: string }>(`/api/classes/${c}/students/${s}/reset`, { body: {} })
-export const saveMarks = (c: string, s: string, marks: unknown) => api(`/api/classes/${c}/students/${s}/marks`, { method: 'PUT', body: { marks } })
+export const saveMarks = (c: string, s: string, marks: unknown) => api(`/api/classes/${c}/students/${s}/marks`, { method: 'PUT', body: { marks }, keepalive: true })
 export type Helper = { id: string; name: string; email: string | null }
 export const helpers = (c: string) => api<{ teachers: Helper[] }>(`/api/classes/${c}/teachers`).then((r) => r.teachers)
 export const shareClass = (c: string, email: string, give = false) => api<{ teachers?: Helper[] }>(`/api/classes/${c}/teachers`, { body: { email, give } })

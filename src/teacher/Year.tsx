@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { modulesDone } from '../../content/game.ts'
 import { parts, partsDone } from '../../content/folder.ts'
 import { MODULES } from '../../content/modules.ts'
@@ -19,6 +19,8 @@ const COLS = ['Course work', 'TY folder', 'Interview'] as const
 export function Year() {
   const { cls, pupils, demo } = useClass()
   const [mine, setMine] = useState<Record<string, (number | null)[]>>({}), [ownW, setOwnW] = useState<W | null>(null), [say, setSay] = useState(''), left = useRef(new Set<string>()), later = useRef(0), again = useRef<() => void>(() => {})
+  // Leaving the page, or closing it, saves what is still waiting
+  useEffect(() => { const now = () => { clearTimeout(later.current); again.current() }; addEventListener('pagehide', now); return () => { removeEventListener('pagehide', now); now() } }, [])
   if (!pupils) return <div className="wrap mute">Loading</div>
   if (!cls || !pupils.length) return <div className="wrap narrow intro"><h1>No students yet</h1><p>Folders and reports appear here once students have joined.</p><a className="btn main" href="#teacher-setup">Class set-up</a></div>
   const w: W = ownW ?? pupils.map((s) => s.marks).find(isMark)?.w ?? [40, 30, 30]

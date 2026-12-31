@@ -32,6 +32,7 @@ const Training = lazy(() => import('./Training.tsx').then((m) => ({ default: m.T
 const Extras = lazy(() => import('./Extra.tsx').then((m) => ({ default: m.Extras })))
 const ExtraGuide = lazy(() => import('./Extra.tsx').then((m) => ({ default: m.ExtraGuide })))
 const Cup = lazy(() => import('./Extra.tsx').then((m) => ({ default: m.Cup })))
+const NightBoard = lazy(() => import('./Night.tsx').then((m) => ({ default: m.NightBoard })))
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })))
 
 export function Teacher({ at }: { at: string }) {
@@ -57,6 +58,7 @@ export function Teacher({ at }: { at: string }) {
     if (kind === 'extras') return <Extras />
     if (kind === 'extra') return <ExtraGuide key={id} id={id} />
     if (kind === 'cup') return <Cup />
+    if (kind === 'night') return <NightBoard />
     if (kind === 'groups') return <Groups key={id} id={id} />
     if (kind === 'replay') return <Replay id={id} />
     if (kind === 'report') return <Report id={id} />
