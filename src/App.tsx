@@ -26,6 +26,9 @@ const Jobs = lazy(() => import('./student/Jobs.tsx').then((m) => ({ default: m.J
 const Robots = lazy(() => import('./student/Robots.tsx').then((m) => ({ default: m.Robots })))
 const Handbook = lazy(() => import('./student/Handbook.tsx').then((m) => ({ default: m.Handbook })))
 const Experiments = lazy(() => import('./student/Experiments.tsx').then((m) => ({ default: m.Experiments })))
+const ExtrasHome = lazy(() => import('./student/Extra.tsx').then((m) => ({ default: m.ExtrasHome })))
+const ExtraPage = lazy(() => import('./student/Extra.tsx').then((m) => ({ default: m.ExtraPage })))
+const RuleLab = lazy(() => import('./student/Extra.tsx').then((m) => ({ default: m.RuleLab })))
 const Inquiry = lazy(() => import('./student/Inquiry.tsx').then((m) => ({ default: m.Inquiry })))
 const PyPath = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyPath })))
 const PyStepPage = lazy(() => import('./student/PyPath.tsx').then((m) => ({ default: m.PyStepPage })))
@@ -70,6 +73,9 @@ function route(h: string): Page {
   if (h === 'check') return { el: <Check />, title: 'Before and after', tab: 'home', area: 'student' }
   if (h === 'handbook' || h.startsWith('handbook-')) return { el: <Handbook key={h} at={h.slice(9)} />, title: 'Handbook', tab: 'home', area: 'student' }
   if (h === 'experiments' || h.startsWith('experiments-')) return { el: <Experiments key={h} at={h.slice(12)} />, title: 'Experiments', tab: 'home', area: 'student' }
+  if (h === 'extras' || h.startsWith('extras-')) return { el: <ExtrasHome />, title: 'Choose your route', tab: 'home', area: 'student' }
+  if (h.startsWith('extra-')) return { el: <ExtraPage key={h} id={h.slice(6)} />, title: 'More classes', tab: 'home', area: 'student' }
+  if (h === 'level-x-hearing') return { el: <RuleLab />, title: 'Keep the rule', tab: 'home', area: 'student', lab: true }
   if (h === 'inquiry') return { el: <Inquiry />, title: 'The Inquiry', tab: 'debug', area: 'student' }
   if (h === 'python') return { el: <PyPath />, title: 'Python path', tab: 'home', area: 'student' }
   const step = PY_LEVELS.find((x) => `level-${x.id}` === h)

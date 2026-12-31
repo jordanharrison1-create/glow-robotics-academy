@@ -2,7 +2,8 @@ import { LADDER } from '../../content/ladder.ts'
 import { InquiryGuide } from '../student/Inquiry.tsx'
 import { lazy, useState, type ReactNode } from 'react'
 import { moduleDone } from '../../content/game.ts'
-import { sayDate } from '../../content/calendar.ts'
+import { iso, sayDate } from '../../content/calendar.ts'
+import { courseFor, dateOf, nextOn } from '../../content/course.ts'
 import { LESSONS, lessonById, SETTLE, SPARE, TIMES } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
 import { MODULES, moduleById } from '../../content/modules.ts'
@@ -18,7 +19,7 @@ import { Answer, Player } from './Player.tsx'
 import { SignIn } from '../pages/SignIn.tsx'
 import { ClassPage, StudentPage } from './ClassPage.tsx'
 import { FixCard, Groups, starter } from './Quick.tsx'
-import { NewClass, planFor, Setup } from './Setup.tsx'
+import { NewClass, Setup } from './Setup.tsx'
 import { currentModule, demoOn, isLive, part, stuckOn, suggest, useClass, useDemo } from './data.ts'
 const Print = lazy(() => import('./Print.tsx').then((m) => ({ default: m.Print })))
 const Replay = lazy(() => import('./Replay.tsx').then((m) => ({ default: m.Replay })))
@@ -28,6 +29,9 @@ const Report = lazy(() => import('./Report.tsx').then((m) => ({ default: m.Repor
 const StudentFolder = lazy(() => import('./Report.tsx').then((m) => ({ default: m.StudentFolder })))
 const Year = lazy(() => import('./Year.tsx').then((m) => ({ default: m.Year })))
 const Training = lazy(() => import('./Training.tsx').then((m) => ({ default: m.Training })))
+const Extras = lazy(() => import('./Extra.tsx').then((m) => ({ default: m.Extras })))
+const ExtraGuide = lazy(() => import('./Extra.tsx').then((m) => ({ default: m.ExtraGuide })))
+const Cup = lazy(() => import('./Extra.tsx').then((m) => ({ default: m.Cup })))
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })))
 
 export function Teacher({ at }: { at: string }) {
@@ -50,6 +54,9 @@ export function Teacher({ at }: { at: string }) {
     if (kind === 'class') return <ClassPage />
     if (kind === 'student') return <StudentPage id={id} />
     if (kind === 'inquiry') return <InquiryGuide />
+    if (kind === 'extras') return <Extras />
+    if (kind === 'extra') return <ExtraGuide key={id} id={id} />
+    if (kind === 'cup') return <Cup />
     if (kind === 'groups') return <Groups key={id} id={id} />
     if (kind === 'replay') return <Replay id={id} />
     if (kind === 'report') return <Report id={id} />
@@ -90,7 +97,7 @@ function Today() {
   const admin = useBackend(teacher)?.admin
   const list = pupils ?? []
   const m = currentModule(list, cls)
-  const l = LESSONS[m.n], due = cls && planFor(cls.settings)[m.n]?.date
+  const l = LESSONS[m.n], due = cls && dateOf(cls.settings, m.id), plan = cls ? courseFor(cls.settings) : [], nextUp = cls && nextOn(plan, iso(new Date()))
   const stuck = list.map((s) => ({ s, on: stuckOn(s.p)[0] })).filter((x) => x.on)
   const done = list.filter((s) => moduleDone(s.p, m.id))
   const tips = suggest(list, m), first = starter(list, MODULES[m.n - 1])
@@ -102,6 +109,7 @@ function Today() {
     <div className="wrap">
       <div className="row spread" style={{ marginBottom: 16 }}><h1>{cls ? cls.name : 'Welcome'}</h1><div className="row">{admin && <a className="btn sm" href="#teacher-admin">Admin</a>}<a className="btn sm" href="#teacher-setup"><Icon id="users" size={18} />{cls ? 'Class set-up' : 'Make a class'}</a></div></div>
       {err && <p className="note warn">{err}</p>}
+      {nextUp && nextUp.m !== m.id && <div className="card row spread next-up"><span><small className="mono">Next on your plan, {sayDate(nextUp.slot!.date, true)}</small><b>{nextUp.title}</b><span className="mute">{nextUp.line}</span></span><span className="row">{(nextUp.more ?? [['Open the plan', nextUp.href] as [string, string]]).map(([t, h]) => <a key={h} className="btn sm" href={`#${h}`}>{t}</a>)}</span></div>}
       <div className="two">
         <div className={`shot big wide c-${toneOf(m.n)}`}>
           <img src={asset(`art/${m.id}.webp`)} alt="" />
@@ -120,7 +128,7 @@ function Today() {
       {first && <section className="sec"><h2>Start with this</h2><div className="two even"><FixCard m={first.m} n={`Before ${m.title}`} /><div className="card"><h3>Why</h3><p><b className="mono big-n">{first.r.n - first.r.right}</b> of {first.r.n} missed the quick check in {first.m.title}. Most of them think this: <b>{first.w.think.toLowerCase()}</b>.</p>{first.r.fixed > 0 && <p className="mute">{first.r.fixed} got it on a second go.</p>}<div className="row"><a className="btn main" href={`#teacher-groups-${first.m.id}`}><Icon id="users" size={18} />Groups for this class</a></div></div></div></section>}
       {tips.length > 0 && <section className="sec"><h2>Worth doing next</h2><div className="cards">{tips.map((t) => <div key={t.text} className="card"><p>{t.text}</p><a className="btn sm" style={{ justifySelf: 'start' }} href={t.href}>{t.link}</a></div>)}</div></section>}
       <section className="sec quick">
-        {([['inquiry', 'users', 'The Inquiry', 'A robot hit somebody. Five roles, one hearing and a fix, in one class'], ['year', 'folder', 'End of the year', 'Folders, interview sheets, reports and a helper for your school\'s credits'], ['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
+        {([['extras', 'users', 'More classes', 'The Inquiry, the AI lesson, a hearing, a real client, the class cup and ten more'], ['year', 'folder', 'End of the year', 'Folders, interview sheets, reports and a helper for your school\'s credits'], ['replay', 'play', 'Class replay', 'Run every student\'s answer at the same time and talk about the differences'], ['training', 'bolt', 'New to this?', 'Ten minutes, hands on. Enough to teach lesson one'], ['print-module', 'print', 'TY module descriptor', 'Ready for your TY plan, with outcomes and features of quality']] as const).map(([h, ic, n, t], i) => <a key={h} data-rise href={`#teacher-${h}`} className={`c-${toneOf(i)}`}><Icon id={ic} size={26} /><b>{n}</b><span>{t}</span></a>)}
         <a data-rise href="#studio" className="c-blue"><Icon id="wrench" size={26} /><b>Mission Studio</b><span>Build a challenge of your own and set it for the class</span></a>
       </section>
       <section className="sec"><div className="sec-head"><h2>From us to you</h2></div><FilmSlot id="teachers" wide /></section>

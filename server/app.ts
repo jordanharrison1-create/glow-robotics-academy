@@ -60,7 +60,7 @@ function familyView(r: { id: string; name: string; class: string; settings: stri
   const p = honest(progressOf(r.progress), checkedOf(r.checked)), s = settingsOf(r.settings), done = MODULES.filter((m) => moduleDone(p, m.id))
   return {
     id: r.id, name: r.name, class: r.class, done: done.map((m) => m.id), rank: rankOf(totalXp(p)).name, badges: BADGES.filter((b) => b.have(p)).map((b) => b.id), grades: Object.fromEntries(BADGES.map((b) => [b.id, gradeOf(b, p)] as const).filter(([, g]) => g)),
-    drives: Object.entries(p.drives).filter(([k]) => !k.includes(':')).map(([kind, time]) => ({ kind, time })), start: s.start, days: s.days,
+    drives: Object.entries(p.drives).filter(([k]) => !k.includes(':')).map(([kind, time]) => ({ kind, time })), course: s.course, start: s.start, days: s.days,
   }
 }
 const today = () => new Date().toISOString().slice(0, 10)

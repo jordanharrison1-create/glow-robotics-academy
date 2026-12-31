@@ -5,6 +5,9 @@ import { CASES } from '../../content/cases.ts'
 import { moduleDone, totalXp } from '../../content/game.ts'
 import { LESSONS } from '../../content/lessons.ts'
 import { findLevel } from '../../content/find.ts'
+import { itemsFor } from '../../content/course.ts'
+import { cupKey } from '../../content/cup.ts'
+import { brainCode, FOES, PLAYERS, SHELF, type Game } from '../../engine/arena.ts'
 import { coreOf, MODULES, stageKey, type Module } from '../../content/modules.ts'
 import { rng } from '../../engine/maths.ts'
 import { emptyProgress, type Progress } from '../../engine/progress.ts'
@@ -61,9 +64,12 @@ function demoPupils(): Pupil[] {
       p.folder = { 'goal:1': { text: 'Try five times before I ask for help', a: 'growth', t }, ...(i % 2 ? { 'review:1': { text: 'Sample review of the goal by the student.', a: 'met', t } } : {}), ...(i % 3 ? { 'dim:growth': { text: say, t }, 'dim:learner': { text: say, t } } : {}), ...(i % 4 === 1 ? { overall: { text: say, t }, 'pick:first': { text: 'Sample reason for choosing this one.', a: '1', t } } : {}) }
     }
     CHECK.forEach((s, k) => { p.quiz[checkKey('start', s.id)] = { ok: r() * 100 < [64, 55, 50, 22, 14, 66, 26, 34, 10, 24][k], t: now - 45 * 864e5 } })
+    p.folder = { ...p.folder, ...(i % 4 !== 3 ? { [cupKey('football')]: { text: demoCode('football', i), t: now } } : {}), ...(i % 3 ? { [cupKey('sumo')]: { text: demoCode('sumo', i), t: now } } : {}), ...(i % 5 !== 4 ? { route: { text: '', a: ['coder', 'designer', 'investigator', 'designer', ''][i % 5], t: now } } : {}) }
     return { id: `demo-${i}`, name, comeback: 'SAMPLE', family: 'HOME-SAMP-LE00', account: false, lastSeen: now - (i === 9 ? 9 * 864e5 : (i * 37 % 50) * 6e4), p }
   })
 }
+/** The made-up class writes brains like the ones on the shelf. */
+function demoCode(g: Game, i: number) { const all = [...FOES[g].slice(0, 3), ...SHELF[g]], f = all[(i * 5 + (i >> 2)) % all.length]; return brainCode(g, PLAYERS[(i * 5 + 2) % PLAYERS.length], f.brain) }
 let demoCache: Pupil[] | null = null
 
 export function useClass() {
@@ -96,11 +102,11 @@ export function stuckOn(p: Progress) {
   return Object.entries(p.tries).filter(([id, n]) => n >= 4 && !p.done[`l:${id}`] && !id.startsWith('league')).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, n, title: findLevel(id)?.title ?? 'Boss mission', hints: p.hints[id] ?? 0 }))
 }
 export const isLive = (x: Pupil) => !!x.lastSeen && Date.now() - x.lastSeen < 10 * 6e4
-/** Today's lesson: the first module that fewer than six in ten students have finished. */
+/** Today's lesson: the first module in this class's course that fewer than six in ten students have finished. */
 export function currentModule(pupils: Pupil[], cls: ClassInfo | null): Module {
   if (!pupils.length) return MODULES[0]
-  const m = MODULES.find((x) => pupils.filter((s) => moduleDone(s.p, x.id)).length < pupils.length * 0.6) ?? MODULES[MODULES.length - 1]
-  return cls?.settings.pace === 'together' && cls.settings.open < m.n ? MODULES[cls.settings.open] : m
+  const own = new Set(itemsFor(cls?.settings.course).map((x) => x.m)), l = MODULES.filter((x) => own.has(x.id))
+  return l.find((x) => pupils.filter((s) => moduleDone(s.p, x.id)).length < pupils.length * 0.6) ?? l[l.length - 1]
 }
 export function slips(pupils: Pupil[]) {
   const all: Record<string, { level: string; what: string; who: Set<string> }> = {}

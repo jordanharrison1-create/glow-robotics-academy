@@ -126,3 +126,5 @@ export type Check =
   | { k: 'shows'; value: string }
   | { k: 'gap'; min: number; max: number }
   | { k: 'real' }
+  /** Never faster than this, in cm a second. */
+  | { k: 'limit'; max: number }

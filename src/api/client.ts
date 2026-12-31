@@ -12,7 +12,7 @@ export type Me =
   | { user: { kind: 'teacher'; id: string; name: string; email: string | null; status: 'pending' | 'approved' | 'denied'; admin: boolean; school: string | null } }
   | { user: { kind: 'student'; id: string; name: string; classId: string; shared: boolean }; class: { name: string; settings: ClassSettings }; comeback: string; family: string | null; nudge: { text: string; t: number } | null }
   | { user: { kind: 'family' } }
-export type Kid = { id: string; name: string; class: string; done: string[]; rank: string; badges: string[]; grades?: Record<string, number>; drives: { kind: string; time: number }[]; start: string; days: number[] }
+export type Kid = { id: string; name: string; class: string; done: string[]; rank: string; badges: string[]; grades?: Record<string, number>; drives: { kind: string; time: number }[]; start: string; days: number[]; course?: ClassSettings['course'] }
 export type RosterEntry = { id: string; name: string; comeback: string; family: string | null; account: boolean; lastSeen: number | null; state: unknown; /** Stars our own run of each saved program earned. */ checked: Record<string, number>; marks: unknown }
 /** Something to settle before the student carries on. */
 export type AskUser = { kind: 'who'; name: string } | { kind: 'guest'; steps: number; writing: number } | { kind: 'held'; id: string; name: string; cls: string; steps: number; writing: number }

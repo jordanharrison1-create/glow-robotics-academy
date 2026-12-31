@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { calendarFile, DAYS, iso, pastSummer, planDates, sayDate, type Slot } from '../../content/calendar.ts'
-import { lessonById } from '../../content/lessons.ts'
+import { calendarFile, DAYS, iso, pastSummer, sayDate } from '../../content/calendar.ts'
+import { courseFor, COURSES, spareFor, type Course, type Dated } from '../../content/course.ts'
 import { MODULES } from '../../content/modules.ts'
 import { teacher, useBackend, type ClassSettings } from '../api/client.ts'
 import { addStudents, createClass, deleteClass, helpers, newClassCode, newFamilyCodes, setActiveClass, shareClass, unshareClass, updateClass, type Helper } from '../api/sync.ts'
@@ -14,8 +14,6 @@ import { demoClass, useClass } from './data.ts'
 
 const today = () => iso(new Date())
 const namesIn = (t: string) => t.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean)
-/** Which lessons go on which dates. The dates past the twelfth lesson are not needed. */
-export const planFor = (s: Pick<ClassSettings, 'start' | 'days'>) => planDates(s.start, s.days, MODULES.length)
 
 function Timetable({ start, days, set }: { start: string; days: number[]; set: (p: { start?: string; days?: number[] }) => void }) {
   return (
@@ -25,18 +23,23 @@ function Timetable({ start, days, set }: { start: string; days: number[]; set: (
     </>
   )
 }
-function PlanList({ slots, open }: { slots: Slot[]; open?: number }) {
-  if (!slots.length) return <p className="mute">Choose a first lesson and at least one day to see the dates.</p>
+function CoursePick({ course, double, set }: { course: Course; double: boolean; set: (p: { course?: Course; double?: boolean }) => void }) {
+  return <><div className="course-pick" role="radiogroup" aria-label="Length of the course">{COURSES.map((c) => <button type="button" key={c.id} role="radio" aria-checked={course === c.id} onClick={() => set({ course: c.id })}><b>{c.name}</b><small>{c.line}</small></button>)}</div><Switch on={double} onChange={(v) => set({ double: v })} label="Double classes" line="Plans about 70 minutes of teaching, with a break and one longer piece of making" /></>
+}
+function PlanList({ plan, open, course }: { plan: Dated[]; open?: number; course: Course }) {
+  const dated = plan.some((x) => x.slot), spare = spareFor(course)
   return (
     <>
-      <ol className="dated">{MODULES.map((m, i) => slots[i] && <li key={m.id} className={cx(open === i && 'now')}>{slots[i].after && <em>After {slots[i].after}</em>}<span className="mono">{sayDate(slots[i].date)}</span><b>{m.title}</b></li>)}</ol>
-      {pastSummer(slots) && <p className="note warn">This runs past the end of May. Start sooner or add a second day.</p>}
-      <p className="note">Dates miss out the Department of Education's standard holidays. Check them against your own school calendar.</p>
+      {!dated && <p className="mute">Choose a first lesson and at least one day to see the dates.</p>}
+      <ol className="dated">{plan.map((x) => <li key={x.key} className={cx(open !== undefined && x.m === MODULES[open]?.id && 'now')}>{x.slot?.after && <em>After {x.slot.after}</em>}<span className="mono">{x.slot ? sayDate(x.slot.date) : x.n + 1}</span><a href={`#${x.href}`}>{x.title}</a></li>)}</ol>
+      {spare.length > 0 && <p className="note">For home, or for students who want more: {spare.map((m) => m.title).join(', ')}.</p>}
+      {pastSummer(plan.flatMap((x) => x.slot ?? [])) && <p className="note warn">This runs past the end of May. Start sooner or add a second day.</p>}
+      {dated && <p className="note">Dates miss out the Department of Education's standard holidays. Check them against your own school calendar.</p>}
     </>
   )
 }
-function saveCalendar(name: string, slots: Slot[]) {
-  const text = calendarFile(name, slots.map((s, i) => ({ date: s.date, title: `${i + 1}. ${MODULES[i].title}`, note: `${lessonById(MODULES[i].id)!.goal} ${location.origin}/#teacher-lesson-${MODULES[i].id}` })), new Date().toISOString().replace(/[-:]|\.\d+/g, ''))
+function saveCalendar(name: string, plan: Dated[]) {
+  const text = calendarFile(name, plan.flatMap((x) => (x.slot ? [{ date: x.slot.date, title: `${x.n + 1}. ${x.title}`, note: `${x.line}. ${location.origin}/#${x.href}` }] : [])), new Date().toISOString().replace(/[-:]|\.\d+/g, ''))
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }))
   a.download = `${name.replace(/[^\w -]/g, '') || 'class'}.ics`
@@ -47,12 +50,12 @@ function saveCalendar(name: string, slots: Slot[]) {
 export function NewClass() {
   const { demo, cls } = useClass()
   const [name, setName] = useState(''), [start, setStart] = useState(today()), [days, setDays] = useState<number[]>([]), [names, setNames] = useState(''), [families, setFamilies] = useState(false), [cards, setCards] = useState(true)
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const slots = planFor({ start, days }), list = namesIn(names), last = slots.at(-1)
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [course, setCourse] = useState<Course>('twelve'), [double, setDouble] = useState(false), [workshop, setWorkshop] = useState(false)
+  const plan = courseFor({ start, days, course }), list = namesIn(names), last = plan.at(-1)?.slot
   const make = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return setErr('Give the class a name first')
-    const settings = { start: days.length ? start : '', days, families, join: list.length && cards ? 'cards' as const : 'open' as const }
+    const settings = { start: days.length ? start : '', days, families, course, double, workshop, join: list.length && cards ? 'cards' as const : 'open' as const }
     if (demo) { demoClass.set({ ...demoClass.get(), name: name.trim(), settings: { ...demoClass.get().settings, ...settings } }); toast('Sample class updated', 'The made-up students stay in it'); return go('teacher-setup') }
     setBusy(true); setErr('')
     try {
@@ -72,12 +75,12 @@ export function NewClass() {
       <form className="two new-class" onSubmit={make} noValidate>
         <ol className="make">
           <li className="card"><h2>Name</h2><label className="field">Class name<input maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setErr('') }} placeholder="TY Tuesday" /></label></li>
-          <li className="card"><h2>Timetable</h2><Timetable start={start} days={days} set={(p) => { if (p.start !== undefined) setStart(p.start); if (p.days) setDays(p.days) }} /></li>
+          <li className="card"><h2>Timetable</h2><CoursePick course={course} double={double} set={(p) => { if (p.course) setCourse(p.course); if (p.double !== undefined) setDouble(p.double) }} /><Timetable start={start} days={days} set={(p) => { if (p.start !== undefined) setStart(p.start); if (p.days) setDays(p.days) }} /><Switch on={workshop} onChange={setWorkshop} label="They had the Glow Group workshop" line="Adds a short step that links what they built with real robots to the ones here" /></li>
           <li className="card"><h2>Students</h2><p className="mute">Leave this empty and students add themselves with the class code. Or paste first names here and print a login card for each one, so nobody loses their work.</p><label className="field">First names, one on each line<textarea rows={5} value={names} onChange={(e) => setNames(e.target.value)} placeholder={'Aoife K\nAoife M\nBen'} /><small>{list.length ? `${list.length} name${list.length === 1 ? '' : 's'}. ` : ''}First names only. Add one letter if two are the same.</small></label>{list.length > 0 && <Switch on={cards} onChange={setCards} label="Login cards only" line="Each student signs in with the code on their own card, so nobody can take a classmate's name. Turn this off to let them type their names." />}</li>
           <li className="card"><h2>Families</h2><Switch on={families} onChange={setFamilies} label="Let parents follow along" line="Each student gets a family code. A parent sees modules finished, rank and badges. They never see reflections, code or other students. Tell students before you switch it on." /></li>
           <li className="make-go">{err && <p className="note warn" role="alert">{err}</p>}<button className="btn main" disabled={busy}>{busy ? 'Making it' : 'Make the class'}<Icon id="next" size={18} /></button></li>
         </ol>
-        <aside className="card plan-side"><p className="kick mono">Your plan</p><h2>{name.trim() || 'New class'}</h2>{last && <p>Twelve lessons, finishing {sayDate(last.date, true)}.</p>}<PlanList slots={slots} /></aside>
+        <aside className="card plan-side"><p className="kick mono">Your plan</p><h2>{name.trim() || 'New class'}</h2>{last && <p>{plan.length} classes, finishing {sayDate(last.date, true)}.</p>}<PlanList plan={plan} course={course} /></aside>
       </form>
     </div>
   )
@@ -88,7 +91,7 @@ export function Setup() {
   const classes = useBackend((b) => b.classes), t = useBackend(teacher)
   const [err, setErr] = useState(''), [del, setDel] = useState(false), [names, setNames] = useState(''), [said, setSaid] = useState('')
   if (!cls) return <NewClass />
-  const s = cls.settings, list = pupils ?? [], never = list.filter((x) => !x.lastSeen).length, slots = planFor(s)
+  const s = cls.settings, list = pupils ?? [], never = list.filter((x) => !x.lastSeen).length, plan = courseFor(s)
   const set = (p: Partial<ClassSettings>) => { if (demo) return demoClass.set({ ...cls, settings: { ...s, ...p } }); void updateClass(cls.id, { settings: p }).then(() => setErr(''), (e: Error) => setErr(e.message)) }
   const add = async (e: FormEvent) => {
     e.preventDefault()
@@ -126,14 +129,16 @@ export function Setup() {
             <p className="mute">{s.pace === 'together' ? 'Everyone works up to the lesson you have opened. Starting a lesson opens it.' : 'Every module is open. Students use hints and read-aloud to work by themselves, inside your class.'}</p>
             {s.pace === 'together' && <label className="field">Open up to<select value={s.open} onChange={(e) => set({ open: +e.target.value })}>{MODULES.map((m) => <option key={m.id} value={m.n}>{m.n + 1}. {m.title}</option>)}</select></label>}
             <Switch on={s.shared} onChange={(shared) => set({ shared })} label="Students share devices" line="Signs each student out after class unless they say the device is their own" />
+            <Switch on={s.workshop} onChange={(workshop) => set({ workshop })} label="They had the Glow Group workshop" line="Adds a short step that links what they built with real robots to the ones here" />
             <Switch on={s.league} onChange={(league) => set({ league })} label="Robot League" line="A weekly mission with a class-only board" />
           </div>
         </div>
         <div className="stack">
           <div className="card">
-            <div className="row spread"><h2>Term plan</h2>{slots.length > 0 && <button className="btn sm" onClick={() => saveCalendar(cls.name, slots)}><Icon id="flag" size={16} />Add to my calendar</button>}</div>
+            <div className="row spread"><h2>Term plan</h2>{plan[0].slot && <button className="btn sm" onClick={() => saveCalendar(cls.name, plan)}><Icon id="flag" size={16} />Add to my calendar</button>}</div>
+            <CoursePick course={s.course} double={s.double} set={(p) => set(p)} />
             <div className="plan-pick"><Timetable start={s.start} days={s.days} set={(p) => set(p)} /></div>
-            <PlanList slots={slots} open={s.pace === 'together' ? s.open : undefined} />
+            <PlanList plan={plan} course={s.course} open={s.pace === 'together' ? s.open : undefined} />
           </div>
           {!demo && <Helpers id={cls.id} own={cls.own !== false} onGone={() => void updateClass(cls.id, {})} />}
           {!demo && cls.own !== false && <div className="card"><h2>Data</h2><p className="mute">Everything in this class is deleted on {new Date(cls.retainUntil).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}. You can delete it sooner.</p>{del ? <div className="row"><button className="btn warn" onClick={() => void deleteClass(cls.id).then(() => setDel(false), (e: Error) => setErr(e.message))}>Delete {cls.name} and all its work</button><button className="btn" onClick={() => setDel(false)}>Keep it</button></div> : <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDel(true)}>Delete this class</button>}</div>}

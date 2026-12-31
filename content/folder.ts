@@ -2,6 +2,7 @@ import type { Progress } from '../engine/progress.ts'
 import { CASES } from './cases.ts'
 import { courseOf, MEDALS } from './drive.ts'
 import { EXPERIMENTS, unpack } from './experiments.ts'
+import { askKey, EXTRAS } from './extra.ts'
 import { findLevel } from './find.ts'
 import { moduleDone, modulesDone } from './game.ts'
 import { trial, GROUND_SITES } from './ground.ts'
@@ -61,6 +62,7 @@ export function evidence(p: Progress): Evidence[] {
   }
   for (const e of EXPERIMENTS) { const n = p.folder[`exp:${e.id}`], s = p.done[`exp:${e.id}`]; if (n?.text && s) add({ key: `exp.${e.id}`, t: s.t, title: `Experiment: ${e.title}`, line: `${unpack(p.folder[`expd:${e.id}`]?.text).length} results. Finding: ${e.claims[e.best].toLowerCase()}.`, dims: ['learner', 'growth'], kind: 'proof', big: 7 }) }
   if (p.done['inq:corridor']) add({ key: 'inquiry', t: p.done['inq:corridor'].t, title: 'The Inquiry', line: 'Worked out why a robot hit somebody, fixed it, and said what had to change.', dims: ['civic', 'learner', 'career'], kind: 'people', big: 9 })
+  for (const x of EXTRAS) { const d = p.done[`x:${x.id}`]; if (d) { const own = [...x.asks].reverse().find((a) => !a.opts && p.folder[askKey(x, a)]?.text); add({ key: `x.${x.id}`, t: d.t, title: x.title, line: `${x.record}${own ? ` In their own words: ${p.folder[askKey(x, own)].text.slice(0, 140)}` : ''}`, dims: x.dims, kind: x.dims[0] === 'career' ? 'world' : 'people', big: ['client', 'hearing', 'primary'].includes(x.id) ? 9 : 6 }) } }
   for (const { m, key } of stageOf('world')) if (p.done[key] && WORLD[m.id] && wrote(p, `job:${m.id}`, 6)) add({ key: `world.${m.id}`, t: p.done[key].t, title: WORLD[m.id].title, line: `${WORLD[m.id].role}. In their own words: ${p.folder[`job:${m.id}`].text.slice(0, 160)}`, dims: ['career'], kind: 'world' })
   for (const { key } of stageOf('meet')) if (p.done[key]) add({ key: 'meet', t: p.done[key].t, title: 'Practised an interview', line: 'Asked a made-up person questions until the real need came out.', dims: ['civic'], kind: 'people', big: 3 })
   if (wrote(p, 'real:who', 2) && wrote(p, 'real:said', 12) && p.done['m10:real']) add({ key: 'real', t: p.folder['real:said'].t, title: 'Interviewed somebody real', line: `${p.folder['real:who'].text}. ${p.folder['real:said'].text.slice(0, 160)}`, dims: ['civic', 'learner'], kind: 'people', big: 9 })

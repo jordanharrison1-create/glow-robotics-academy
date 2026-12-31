@@ -70,6 +70,7 @@ export function checkLabel(c: Check): string {
     case 'shows': return 'Show the right answer'
     case 'gap': return `Stop ${c.min} to ${c.max} cm from what's ahead`
     case 'real': return 'Still works with real-world wobble'
+    case 'limit': return `Never go faster than ${c.max} cm a second`
   }
 }
 
@@ -155,6 +156,7 @@ export function runCheck(c: Check, s: Sim, goal: Goal): CheckResult {
     }
     case 'shows': return { ok: s.screen === c.value, msg: s.screen === '' ? 'Nothing was shown. Use robot.show() with the name of your total.' : `It shows ${s.screen}, which is not the right answer. Follow the first three times round the loop on paper.` }
     case 'gap': return { ok: s.distance >= c.min && s.distance <= c.max, msg: `The robot stopped ${Math.round(s.distance)} cm away. Aim for ${c.min} to ${c.max} cm.` }
+    case 'limit': return { ok: s.fastest <= c.max + 0.5, msg: `It reached ${Math.round(s.fastest)} cm a second. The rule says ${c.max}. Set the speed before it moves.` }
     case 'real': {
       for (const seed of [11, 22, 33]) {
         const r = runAll(s.site, p, { real: true, seed, maxTime: goal.maxTime }, stopEarly(goal))

@@ -124,6 +124,8 @@ export class Sim {
   private moving: boolean
   private vz = 0
   v = 0
+  /** The fastest it has gone so far. */
+  fastest = 0
   w = 0
   speed = DEFAULT_SPEED
   light = ''
@@ -764,6 +766,7 @@ export class Sim {
       if (c?.k === 'wait' && (c.rem -= DT) <= 1e-9) this.cmd = null
       if (c?.k === 'brake' && this.v === 0) this.cmd = null
     }
+    if (Math.abs(this.v) > this.fastest) this.fastest = Math.abs(this.v)
     this.tick++
     this.t = this.tick / 50
     this.afterMove()

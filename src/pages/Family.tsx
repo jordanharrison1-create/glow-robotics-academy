@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { planDates, sayDate } from '../../content/calendar.ts'
+import { sayDate } from '../../content/calendar.ts'
+import { AI_RULE } from '../../content/extra.ts'
+import { dateOf, spareFor } from '../../content/course.ts'
 import { courseOf } from '../../content/drive.ts'
 import { openSnap, TALK, talkFor, type Snap } from '../../content/family.ts'
 import { HOW } from '../../content/folder.ts'
@@ -43,7 +45,7 @@ function Home({ kids, sample }: { kids: Kid[]; sample?: boolean }) {
 
 function Page({ s, bad, kid }: { s: Snap | null; bad?: boolean; kid?: Kid }) {
   const talk = talkFor(s?.done ?? []), drive = s?.drives[0], when = s && new Date(`${s.when}T12:00:00Z`).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })
-  const next = kid && MODULES.find((m) => !kid.done.includes(m.id)), date = kid && next && planDates(kid.start, kid.days, MODULES.length)[next.n]?.date, due = date && date >= dayKey() ? date : null
+  const spare = new Set(kid ? spareFor(kid.course).map((m) => m.id) : []), next = kid && MODULES.find((m) => !kid.done.includes(m.id) && !spare.has(m.id)), date = kid && next && dateOf(kid, next.id), due = date && date >= dayKey() ? date : null
   return (
     <div className="wrap family">
       {bad && !s && <p className="note warn">That link looks incomplete. Ask for it again, or read about the course below.</p>}
@@ -53,7 +55,7 @@ function Page({ s, bad, kid }: { s: Snap | null; bad?: boolean; kid?: Kid }) {
             : <><h1>Robots, code and a year with room in it</h1><p className="lead">What your teenager is doing in this course, what they will have to show for it, and how to get more than "fine" when you ask.</p><div className="row"><a className="btn main" href="#parent">I have a family code</a><a className="btn" href="#family-sample">See a sample page</a></div></>}
         </div></section>
 
-      {kid && <section className="sec"><h2>The course so far</h2><ol className="fam-road">{MODULES.map((m) => { const d = kid.done.includes(m.id), here = m === next; return <li key={m.id} className={cx(d && 'done', here && 'here')}><i>{d ? <Icon id="check" size={16} /> : m.n + 1}</i><b>{m.title}</b>{here && <small>{due ? `Next, ${sayDate(due)}` : 'Next'}</small>}<span className="sr">{d ? 'Finished' : ''}</span></li> })}</ol>
+      {kid && <section className="sec"><h2>The course so far</h2><ol className="fam-road">{MODULES.map((m) => { const d = kid.done.includes(m.id), here = m === next; return <li key={m.id} className={cx(d && 'done', here && 'here')}><i>{d ? <Icon id="check" size={16} /> : m.n + 1}</i><b>{m.title}</b>{here && <small>{due ? `Next, ${sayDate(due)}` : 'Next'}</small>}{spare.has(m.id) && !d && <small>Optional</small>}<span className="sr">{d ? 'Finished' : ''}</span></li> })}</ol>
         {kid.badges.length > 0 && <ul className="fam-medals">{BADGES.filter((b) => kid.badges.includes(b.id)).map((b) => <li key={b.id}><Medal id={b.id} look={lookOf(b, kid.grades?.[b.id] ?? 1)} size={120} /><b>{b.name}</b><small>{b.tiers[Math.max(1, kid.grades?.[b.id] ?? 1) - 1].line}</small></li>)}</ul>}</section>}
 
       <section className="sec"><h2>Ask them this</h2><p className="lead">{s ? 'These go with what they did most recently.' : 'You do not need to know any code. You need to be curious.'}</p>
@@ -68,9 +70,11 @@ function Page({ s, bad, kid }: { s: Snap | null; bad?: boolean; kid?: Kid }) {
 
       <section className="sec fam-cards">
         {kid && <div className="card"><h2>What you won't see here</h2><p>Reflections, programs, how many tries something took, and anything about other students. That is on purpose: people learn more when they can get things wrong in peace.</p><p>{kid.name} can choose to send you a page with goals and favourite moments. Ask about the TY folder.</p></div>}
-        <div className="card"><h2>What it is for</h2><p>Transition Year asks students to grow in four areas: as a person, as a learner, in their community and in thinking about work. Students keep a portfolio, and many schools finish the year with a short interview about it.</p><p>This course fills one part of that portfolio with real evidence: programs, faults they traced, a design for a real person, goals they set and their own reflections.</p></div>
+        <div className="card"><h2>What it is for</h2><p>Transition Year asks students to grow in four areas: as a person, as a learner, in their community and in thinking about work. Students keep a portfolio, and many schools finish the year with a short interview about it.</p><p>This course fills one part of that portfolio with real evidence: programs, faults they traced, a design for somebody they talked to, goals they set and their own reflections.</p></div>
         <div className="card"><h2>What it is not</h2><p>It is not an exam, and there are no State marks for it. The school decides how it counts towards its own TY certificate. The course prepares students for Leaving Certificate Computer Science. It does not replace it.</p></div>
         <div className="card"><h2>How to help</h2><ul><li>Ask to see something work, then ask what went wrong first.</li><li>Leave the fixing to them, even if you can code.</li><li>Fifteen minutes is enough. It works on a phone, tablet or laptop.</li><li>Before the interview, let them practise one answer on you.</li></ul></div>
+        <div className="card"><h2>Chatbots and homework</h2><p>The Academy has no chatbot in it. Your teenager may well use one somewhere else, so this is what we ask of students:</p><ul>{AI_RULE.lines.slice(0, 3).map((l) => <li key={l}>{l}</li>)}</ul><p>A good question at home: “Show me one line and tell me why it is there.”</p></div>
+        <div className="card"><h2>Come and see it</h2><p>The course ends with each team presenting what they made. Many schools invite families. Ask the teacher when it is on.</p></div>
         <div className="card"><h2>Their data</h2><p>{kid ? 'We hold nothing about you. The code opens this page and that is all it does. If it gets lost, the teacher can change it, and the old one stops at once.' : s ? 'Everything on this page is inside the link itself. It is not saved on our server, and anyone with the link can read it, so treat it like a photo.' : 'We hold a first name or nickname, the class, progress and what they write. No surname, email or photo, no adverts and no open chat.'} Class data is deleted on 30 September after the school year.</p><a href="#privacy">Privacy notice</a></div>
       </section>
       <div className="row no-print"><PrintButton />{s && !kid && <a className="btn" href="#family">About the course</a>}</div>

@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { BADGES, dayKey, moduleDone, modulesDone, nearly, questsFor, activeWeeks, rankOf, totalXp } from '../../content/game.ts'
 import { CHECK, checkCount, endOpen } from '../../content/check.ts'
 import { SITE_KINDS } from '../../content/sites.ts'
+import { itemsFor, spareFor } from '../../content/course.ts'
 import { coreOf, MODULES, nextStep, type Module } from '../../content/modules.ts'
+import { ROUTES, routeOf } from '../../content/extra.ts'
 import type { Progress } from '../../engine/progress.ts'
 import { api, student, useBackend } from '../api/client.ts'
 import { seenNudge } from '../api/sync.ts'
@@ -30,7 +32,8 @@ export function Missions() {
   const me = useBackend(student)
   const openTo = useOpenTo()
   const xp = totalXp(p), r = rankOf(xp), day = dayKey()
-  const next = MODULES.find((m) => !moduleDone(p, m.id) && m.n <= openTo) ?? null
+  const course = me?.class.settings.course, spare = new Set(me ? spareFor(course).map((m) => m.id) : []), week = (m: Module) => { const i = itemsFor(course).findIndex((x) => x.m === m.id); return me && i >= 0 ? i + 1 : m.n + 1 }
+  const left = MODULES.filter((m) => !moduleDone(p, m.id) && m.n <= openTo), next = left.find((m) => !spare.has(m.id)) ?? left[0] ?? null
   const counts = p.counts[day] ?? {}
   const st = activeWeeks(p.days), jobsDone = Object.keys(p.done).filter(isJob).length
   const pySteps = Object.keys(p.done).filter((k) => k.startsWith('l:p-')).length
@@ -51,7 +54,7 @@ export function Missions() {
           <a className="shot big" href={`#${next.id}-${nextStage(p, next) + 1}`}>
             <i className="corners" aria-hidden="true" />
             <img src={asset(`art/${next.id}.webp`)} alt="" />
-            <div className="in"><p className="kick mono"><b>{String(next.n + 1).padStart(2, '0')}</b><i>/</i>{nextStage(p, next) ? 'Carry on' : `Week ${next.n + 1}`}</p><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={coreOf(next).filter((s) => p.done[s.key!]).length / coreOf(next).length} label="Progress in this module" />}<span className="btn main slant go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="arrow" size={20} /></span></div>
+            <div className="in"><p className="kick mono"><b>{String(next.n + 1).padStart(2, '0')}</b><i>/</i>{nextStage(p, next) ? 'Carry on' : (spare.has(next.id) ? 'At home' : `Week ${week(next)}`)}</p><h2>{next.title}</h2><p>{next.hook}</p>{nextStage(p, next) > 0 && <Bar part={coreOf(next).filter((s) => p.done[s.key!]).length / coreOf(next).length} label="Progress in this module" />}<span className="btn main slant go">{nextStage(p, next) ? 'Carry on' : 'Start'}<Icon id="arrow" size={20} /></span></div>
           </a>
         ) : (
           <a className="shot big" href="#portfolio"><i className="corners" aria-hidden="true" /><img src={asset('art/unit/exo.webp')} alt="" /><div className="in"><p className="kick mono"><b>12</b><i>/</i>All done</p><h2>{openTo < 99 && modulesDone(p) < 12 ? 'You are up to date' : 'Course complete'}</h2><p>{openTo < 99 && modulesDone(p) < 12 ? 'Your teacher opens the next module. Until then, try a stretch task or the league.' : 'Collect your certificate from your portfolio.'}</p></div></a>
@@ -78,11 +81,12 @@ export function Missions() {
           {MODULES.map((m) => {
             const core = coreOf(m), done = core.filter((s) => p.done[s.key!]).length, more = m.stages.filter((s) => s.when !== 'class' && p.done[s.key!]).length
             const full = done === core.length, locked = m.n > openTo
-            const body = <><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : full && more ? `+${more}` : `${done}/${core.length}`}</span></>
+            const body = <><b className="wk"><img src={asset(`art/s/${m.id}.webp`)} alt="" loading="lazy" /><i>{full ? <Icon id="check" size={15} /> : m.n + 1}</i></b><span><b>{m.title}</b><small>{spare.has(m.id) ? 'At home, if you want more' : m.idea}</small></span><span className="mono">{locked ? <Icon id="lock" size={18} /> : full && more ? `+${more}` : `${done}/${core.length}`}</span></>
             return <li key={m.id} data-rise className={`c-${toneOf(m.n)}`}>{locked ? <div className="lock">{body}</div> : <a className={cx(m === next && 'now', !done && m !== next && 'todo')} href={`#${m.id}-${nextStage(p, m) + 1}`}>{body}</a>}</li>
           })}
         </ol>
       </section>
+      {(modulesDone(p) >= 5 || routeOf(p)) && <a className="drive-cta sec" href="#extras"><Icon id="route" size={30} /><span><b>{routeOf(p) ? `Your route: ${ROUTES.find((r) => r.id === routeOf(p))!.name}` : 'Choose your route'}</b><small>{routeOf(p) ? ROUTES.find((r) => r.id === routeOf(p))!.steps.find((s) => !s.done(p))?.t ?? 'Finished. Have a look at the other two' : 'Coder, Investigator or Designer. For the second half of the year.'}</small></span><Icon id="arrow" /></a>}
       <div className="sec"><FolderBand /></div>
       <section className="sec">
         <div className="sec-head"><h2>Think like an engineer</h2></div>
