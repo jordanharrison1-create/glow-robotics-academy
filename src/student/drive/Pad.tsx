@@ -9,17 +9,18 @@ import { buttonsFor, type Button, type Controls } from './controls.ts'
 const R = 50
 
 /** The sticks appear wherever a thumb lands, so nobody has to look for them. If the thumb runs on, the stick follows it. */
-function Thumb({ c, which, label }: { c: Controls; which: 'pad' | 'pad2'; label: string }) {
+function Thumb({ c, which, label, far }: { c: Controls; which: 'pad' | 'pad2'; label: string; /** For the person across the table: on a tall screen their end is drawn upside down. */ far?: boolean }) {
   const box = useRef<HTMLDivElement>(null), ring = useRef<HTMLDivElement>(null), knob = useRef<HTMLElement>(null)
   const from = useRef<{ id: number; x: number; y: number } | null>(null), edge = useRef(false)
+  const turned = () => !!far && matchMedia('(orientation: portrait)').matches
   const set = (dx: number, dy: number) => {
     const l = Math.hypot(dx, dy), k = l > R ? R / l : 1
     c[which] = { x: (dx * k) / R, y: (dy * k) / R }
     // A light tap when the stick reaches the end of its travel, so full speed can be felt
     if (l >= R !== edge.current) { edge.current = l >= R; if (edge.current) c.buzz(6) }
-    if (knob.current) knob.current.style.transform = `translate(${dx * k}px, ${dy * k}px)`
+    if (knob.current) { const q = turned() ? -k : k; knob.current.style.transform = `translate(${dx * q}px, ${dy * q}px)` }
   }
-  const place = (x: number, y: number) => { const b = box.current!.getBoundingClientRect(), r = ring.current!; r.style.left = `${x - b.left}px`; r.style.top = `${y - b.top}px` }
+  const place = (x: number, y: number) => { const b = box.current!.getBoundingClientRect(), r = ring.current!, t = turned(); r.style.left = `${t ? b.right - x : x - b.left}px`; r.style.top = `${t ? b.bottom - y : y - b.top}px` }
   const end = (e: React.PointerEvent) => { if (from.current?.id !== e.pointerId) return; from.current = null; set(0, 0); ring.current?.classList.remove('on'); if (ring.current) ring.current.style.left = ring.current.style.top = '' }
   return (
     <div className={`pad-z ${which}`} ref={box} onContextMenu={(e) => e.preventDefault()}
@@ -41,6 +42,25 @@ function Thumb({ c, which, label }: { c: Controls; which: 'pad' | 'pad2'; label:
       }}
       onPointerUp={end} onPointerCancel={end}>
       <div className="ring" ref={ring}><i ref={knob} /><small>{label}</small></div>
+    </div>
+  )
+}
+
+/** Two people, one screen. Each has an end of it: left and right when it is wide, bottom and top when it is tall. */
+export function DuoPad({ pads, buttons }: { pads: [Controls, Controls]; buttons: Button[] }) {
+  return (
+    <div className="pad duo-pad">
+      {pads.map((c, i) => (
+        <div key={i} className={`seat s${i}`}>
+          <Thumb c={c} which="pad" label={`Player ${i + 1}`} far={i === 1} />
+          <div className={cx('seat-b', `n${buttons.length}`)}>{buttons.map((b) => (
+            <button key={b.id} className={b.id === 'boost' ? 'own' : 'main'} tabIndex={-1} onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); c.used = 'touch'; c.touch.add(b.id); c.buzz(12); e.currentTarget.classList.add('on') }}
+              onPointerUp={(e) => { c.touch.delete(b.id); e.currentTarget.classList.remove('on') }}
+              onPointerCancel={(e) => { c.touch.delete(b.id); e.currentTarget.classList.remove('on') }}><Icon id={b.icon} size={24} fill={b.icon === 'bolt'} /><span>{b.name}</span></button>
+          ))}</div>
+        </div>
+      ))}
     </div>
   )
 }

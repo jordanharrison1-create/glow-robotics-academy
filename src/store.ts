@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { cleanProgress, emptyProgress, type Best, type Progress } from '../engine/progress.ts'
 import { countBlocks } from '../engine/program.ts'
 import type { Program } from '../engine/types.ts'
-import { BADGES, dayKey, FINISHES, gradeName, gradeOf, lookOf, ROBOT_PARTS, questsFor, rankOf, totalXp, XP } from '../content/game.ts'
+import { BADGES, dayKey, gradeName, gradeOf, lookOf, newAt, questsFor, rankOf, totalXp, XP } from '../content/game.ts'
 
 // Everything the student has done, kept on this device first. api/sync.ts copies it to the school's
 // server when there is one. Settings stay on the device and are never uploaded.
@@ -84,7 +84,7 @@ function change(f: (p: Progress) => Progress) {
   for (const x of BADGES) { const was = gradeOf(x, a), now = gradeOf(x, b); if (now > was) toast(was ? `${x.name} is now ${gradeName(x, now).toLowerCase()}` : `Badge: ${x.name}`, x.tiers[now - 1].line, 'badge', { id: x.id, look: lookOf(x, now) }) }
   const r0 = rankOf(totalXp(a)), r1 = rankOf(totalXp(b))
   if (r1.level > r0.level) {
-    const won = [...FINISHES, ...ROBOT_PARTS].filter((x) => x.rank > r0.level && x.rank <= r1.level).map((x) => x.name)
+    const won = Array.from({ length: r1.level - r0.level }, (_, i) => newAt(r0.level + 1 + i)).flat()
     // The result lands first, then the rank takes the screen
     setTimeout(() => toast(`Rank ${r1.level}: ${r1.name}`, won.length ? `Unlocked for your robot: ${won.join(', ')}` : 'Every new rank takes more than the last.', 'rank'), 1700)
   }

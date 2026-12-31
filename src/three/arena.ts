@@ -25,10 +25,10 @@ export const snap = (m: Match): Snap => ({ bots: m.bots.map((b) => ({ x: b.x, y:
 const canvas = (w: number, h: number, f: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t }
 
 /** Sports floor: dark rubber in panels, with lines painted on it. */
-function pitchArt(low: boolean) {
+function pitchArt(low: boolean, floor: string) {
   const k = low ? 4 : 7, W = (FIELD.w + 60) * k, H = FIELD.h * k
   return canvas(W, H, (g) => {
-    g.fillStyle = '#2a2f35'; g.fillRect(0, 0, W, H)
+    g.fillStyle = floor; g.fillRect(0, 0, W, H)
     for (let i = 0; i < (low ? 4000 : 26000); i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.09)'; g.fillRect(Math.random() * W, Math.random() * H, 2, 2) }
     g.translate(W / 2, H / 2); g.scale(k, k)
     for (let x = -160; x < 160; x += 40) { g.fillStyle = (x / 40) % 2 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,.07)'; g.fillRect(x, -100, 40, 200) }
@@ -42,7 +42,7 @@ function pitchArt(low: boolean) {
     TEAM.forEach((c, i) => { const e = i ? 1 : -1; g.fillStyle = c + '2e'; g.beginPath(); g.arc(e * 160, 0, 62, e > 0 ? Math.PI / 2 : -Math.PI / 2, e > 0 ? Math.PI * 1.5 : Math.PI / 2); g.fill(); g.fillRect(e > 0 ? 160 : -190, -FIELD.goal, 30, FIELD.goal * 2); line(c, 2, () => g.arc(e * 160, 0, 62, e > 0 ? Math.PI / 2 : -Math.PI / 2, e > 0 ? Math.PI * 1.5 : Math.PI / 2)); line(c, 2.4, () => { g.moveTo(e * 160, -FIELD.goal); g.lineTo(e * 160, FIELD.goal) }) })
     line('#e9ebec', 2, () => { g.moveTo(0, -100); g.lineTo(0, 100) })
     line('#e9ebec', 2, () => g.arc(0, 0, 34, 0, 7))
-    g.fillStyle = '#2a2f35'; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill()
+    g.fillStyle = floor; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill()
     line('#fcbf1a', 1.6, () => { for (let i = 0; i <= 6; i++) { const a = (i * Math.PI) / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 13, Math.sin(a) * 13) } })
     g.fillStyle = '#e9ebec'; g.beginPath(); g.arc(0, 0, 2.4, 0, 7); g.fill()
     for (const x of [-80, 80]) for (const y of [-55, 55]) line('#ffffff66', 1.2, () => { g.moveTo(x - 5, y); g.lineTo(x + 5, y); g.moveTo(x, y - 5); g.lineTo(x, y + 5) })
@@ -76,7 +76,13 @@ const seat = () => {
 }
 const chevrons = () => { const t = canvas(256, 32, (g) => { g.fillStyle = '#15181c'; g.fillRect(0, 0, 256, 32); g.fillStyle = '#fff'; for (let x = 0; x < 256; x += 32) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x + 10, 4); g.lineTo(x + 22, 16); g.lineTo(x + 10, 28); g.lineTo(x, 28); g.lineTo(x + 12, 16); g.fill() } }); t.wrapS = T.RepeatWrapping; return t }
 
+/** The floor's colour, what the student's robot does when it wins, and its number. */
+type ArenaKit = { floor: string; win: string; plate: number }
+
 export class Arena {
+  private kit: ArenaKit = { floor: '#2a2f35', win: 'none', plate: 0 }
+  /** Seconds since the last whistle. */
+  private after = 0
   view: View = 'behind'
   onSlow?: (l: Level) => void
   private r: T.WebGLRenderer
@@ -123,7 +129,8 @@ export class Arena {
   private mats: T.Material[] = []
   onStep?: (who: number, hard: number) => void
 
-  constructor(el: HTMLCanvasElement, game: Game, kinds: [Player, Player], level: Level, still: boolean, finish: string) {
+  constructor(el: HTMLCanvasElement, game: Game, kinds: [Player, Player], level: Level, still: boolean, finish: string, kit: Partial<ArenaKit> = {}) {
+    this.kit = { ...this.kit, ...kit }
     this.game = game; this.level = level; this.still = still
     const low = (this.low = level !== 'high')
     this.lift = game === 'sumo' ? DECK : 0
@@ -162,7 +169,7 @@ export class Arena {
   private put(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, to: T.Object3D = this.scene, cast = false) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = this.level !== 'low'; to.add(o); return o }
 
   private pitch() {
-    const W = (FIELD.w / 2) * U, H = (FIELD.h / 2) * U, C = FIELD.cut * U, G = FIELD.goal * U, art = pitchArt(this.low)
+    const W = (FIELD.w / 2) * U, H = (FIELD.h / 2) * U, C = FIELD.cut * U, G = FIELD.goal * U, art = pitchArt(this.low, this.kit.floor)
     this.floor = this.put(new T.PlaneGeometry(W * 2 + 60 * U, H * 2).rotateX(-Math.PI / 2), this.low ? this.mat('#ffffff', 0.6, 0, { map: art }) : shiny(this.mat('#ffffff', 0.5, 0.05, { map: art }), this.air, { gloss: 0.3, pools: 0 }))
     this.put(new T.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), this.mat('#121418', 0.9), 0, -0.02)
     // The boards: a steel foot, a strip of moving light, a rail, and clear sheet above
@@ -208,8 +215,8 @@ export class Arena {
     this.scene.add(g)
   }
   private dohyo() {
-    const R = RING.r * U
-    this.put(new T.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), (this.low ? this.mat('#20242a', 0.7) : shiny(this.mat('#1d2126', 0.4, 0.2), this.air, { gloss: 0.4, pools: 0 })))
+    const R = RING.r * U, own = this.kit.floor === '#2a2f35' ? null : new T.Color(this.kit.floor), hue = (plain: string, k: number) => (own ? `#${own.clone().multiplyScalar(k).getHexString()}` : plain)
+    this.put(new T.PlaneGeometry(70, 70).rotateX(-Math.PI / 2), (this.low ? this.mat(hue('#20242a', 0.6), 0.7) : shiny(this.mat(hue('#1d2126', 0.6), 0.4, 0.2), this.air, { gloss: 0.4, pools: 0 })))
     this.floor = this.put(new T.CylinderGeometry(0.02, 0.02, 0.01), this.mat('#000000'), 0, -1)
     // The ring is a middle and nine steel hoops around it. The hoops go down one after another
     const n = 9, step = (RING.r - RING.small) / n
@@ -220,12 +227,12 @@ export class Arena {
       for (let i = 0; i < 26; i++) { const x = Math.random() * 512, y = Math.random() * 256, r = 14 + Math.random() * 60, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(30,34,40,${Math.random() * 0.3})`); q.addColorStop(1, 'rgba(30,34,40,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2) }
       for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(250,252,255,${0.15 + Math.random() * 0.4})`; g.lineWidth = 0.4 + Math.random() * 0.8; const x = Math.random() * 512, y = Math.random() * 256, a = Math.random() * 7, l = 6 + Math.random() * 40; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke() }
     }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); return t }
-    const plate = worn(2, 2), hoopT = worn(6, 0.5), black = this.mat('#3a4048', 0.42, 0.55, { map: plate })
+    const plate = worn(2, 2), hoopT = worn(6, 0.5), black = this.mat(hue('#3a4048', 1.9), 0.42, 0.55, { map: plate })
     this.put(new T.CylinderGeometry(RING.small * U - 0.006, RING.small * U - 0.006, DECK, 72), black, 0, DECK / 2, 0, this.scene, true)
     this.put(new T.RingGeometry(RING.small * U * 0.55, RING.small * U * 0.62, 6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#fcbf1a' }), 0, DECK + 0.004)
     for (let i = 0; i < n; i++) {
       const a = (RING.small + step * i) * U + 0.006, b = (RING.small + step * (i + 1)) * U - 0.006, v = (x: number, y: number) => new T.Vector2(x, y)
-      const m = this.put(new T.LatheGeometry([v(a, -DECK), v(a, -0.006), v(a + 0.006, 0), v(b - 0.006, 0), v(b, -0.006), v(b, -DECK)].reverse(), this.low ? 64 : 120), this.mat(i % 2 ? '#434a53' : '#3a4048', 0.42, 0.55, { map: hoopT, emissive: '#ff3a26', emissiveIntensity: 0, side: T.DoubleSide }), 0, DECK, 0, this.scene, true)
+      const m = this.put(new T.LatheGeometry([v(a, -DECK), v(a, -0.006), v(a + 0.006, 0), v(b - 0.006, 0), v(b, -0.006), v(b, -DECK)].reverse(), this.low ? 64 : 120), this.mat(i % 2 ? hue('#434a53', 2.2) : hue('#3a4048', 1.9), 0.42, 0.55, { map: hoopT, emissive: '#ff3a26', emissiveIntensity: 0, side: T.DoubleSide }), 0, DECK, 0, this.scene, true)
       this.rings.push({ m, in: RING.small + step * i, y: 0, v: 0 })
     }
     for (const e of [-1, 1]) this.put(new T.BoxGeometry(0.05, 0.004, 0.62), new T.MeshBasicMaterial({ color: TEAM[e > 0 ? 1 : 0] }), e * 34 * U * 0.62, DECK + 0.003, 0)
@@ -307,12 +314,24 @@ export class Arena {
     ring.position.y = 0.012 + i * 0.002
     ring.rotation.y = -Math.PI
     root.add(ring)
+    // The number sits on the floor behind the robot, in the gap in its ring, and turns with it
+    if (!i && this.kit.plate) {
+      const t = canvas(192, 112, (g) => { g.fillStyle = '#fcbf1a'; g.fillRect(0, 0, 192, 112); g.strokeStyle = '#14171b'; g.lineWidth = 6; g.strokeRect(8, 8, 176, 96); g.fillStyle = '#14171b'; g.font = '700 84px Goldman, Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(this.kit.plate), 96, 61) })
+      const n = new T.Mesh(new T.PlaneGeometry(0.36, 0.21).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t })); n.position.set(0, 0.004, 0.55); ring.add(n)
+    }
     // A soft patch of shade under it, so it never looks as if it floats
     const patch = new T.Mesh(new T.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.soft(), transparent: true, opacity: 0.5, depthWrite: false }))
     patch.position.y = 0.008
     root.add(patch)
     this.scene.add(root)
     return { root, body, ride: ['rover', 'courier', 'mower'].includes(kind) ? new Ride(body.root, body.axles ?? body.wheels, 'track') : null, ring, kind, was: { x: 0, y: 0, h: 0, v: 0 }, fall: 0, vy: 0, tilt: 0, push: 0 }
+  }
+  /** The student's robot shows off for a second and a half after a win. */
+  private dance(u: Unit, t: number) {
+    const k = Math.min(1, t / 1.6), soft = k * k * (3 - 2 * k)
+    if (this.kit.win === 'spin') u.root.rotation.y = soft * Math.PI * 4
+    else if (this.kit.win === 'hop') u.root.position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.22 * (1 - k * 0.5)
+    else if (this.kit.win === 'sway') { const s = Math.sin(k * Math.PI * 6) * Math.sin(k * Math.PI); u.root.rotation.y = s * 0.7; u.root.position.x += s * 0.1 }
   }
   private softT: T.Texture | null = null
   private soft() { return (this.softT ??= canvas(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 6, 64, 64, 62); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.5, 'rgba(0,0,0,.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128) })) }
@@ -355,6 +374,7 @@ export class Arena {
   /** Draws the match `k` of the way from one step to the next. */
   draw(m: Match, was: Snap, k: number, dt: number) {
     this.time += dt
+    this.after = m.over ? this.after + dt : 0
     const mix = (a: number, b: number) => a + (b - a) * k, turn = (a: number, b: number) => a + ((((b - a + 180) % 360) + 360) % 360 - 180) * k
     const jump = this.first
     this.units.forEach((u, i) => {
@@ -373,6 +393,7 @@ export class Arena {
       if (this.still) { /* sits flat */ } else u.ride?.tick(d, px, pz, -q, u.push, w, v)
       u.body.tick?.({ dt: d, t: this.still ? 0 : this.time, busy: true, v, w, z: 0, reach: 45, stance: 'walk', hold: 0, held: 0, at: [px, pz, -q], ground: () => 0, land: (fx, fz, s) => { this.onStep?.(i, u.kind === 'dog' ? 0.3 : 0.8); if (!this.still && this.level !== 'low') this.fx.burst({ n: u.kind === 'dog' ? 2 : 5, at: [fx, this.lift + 0.02, fz], spread: 0.08, up: 0.25, out: 0.35 + s * 0.15, colour: '#9aa1a8', life: 0.4, size: 0.04, fall: 0.2, grow: 0.12 }) } })
       u.root.rotation.set(0, 0, 0)
+      if (!i && m.over?.won === 0 && !this.still && this.kit.win !== 'none' && !out) this.dance(u, this.after)
       if (u.tilt) u.root.rotateOnWorldAxis(new T.Vector3(pz, 0, -px).normalize().negate(), -u.tilt)
       ;(u.ring.material as T.MeshBasicMaterial).opacity = out ? 0 : 0.85
       u.ring.rotation.y = -q

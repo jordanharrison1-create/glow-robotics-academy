@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { now } from '../../engine/clock.ts'
 import { useRevive } from '../ui/lost.ts'
-import { FINISHES, XP } from '../../content/game.ts'
+import { FINISHES, KIT, kitOf, type KitPart, PLATE_RANK, rankOf, totalXp, XP } from '../../content/game.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import { brainCode, brainPython, cleanBrain, DOES, FEELS, FIELD, FOES, Match, MAX_LINES, Mind, PLAYERS, playOut, readCode, REST, SHELF, STARTER, TICK, TOOLS, type ArenaAct, type ArenaSense, type Brain, type Game, type Player, type Push, whyLost } from '../../engine/arena.ts'
 import { student, useBackend } from '../api/client.ts'
-import { ls, levelNow, recordGoals, recordMatch, saveNote, settings, toast, useProgress } from '../store.ts'
+import { ls, levelNow, patchProgress, recordGoals, recordMatch, saveNote, settings, toast, useProgress } from '../store.ts'
 import type { Arena as Hall, View } from '../three/arena.ts'
 import { Icon } from '../ui/icons.tsx'
-import { beat, cheer, footfall, go as goSound, knock, miss, motor, tick as click, wakeSound, win } from '../ui/sound.ts'
+import { beat, cheer, footfall, go as goSound, horn, knock, miss, motor, tick as click, wakeSound, win } from '../ui/sound.ts'
 import { asset, cx, Sheet } from '../ui/ui.tsx'
 import { cupKey, readShow } from '../../content/cup.ts'
 import { Controls } from './drive/controls.ts'
-import { Pad } from './drive/Pad.tsx'
+import { DuoPad, Pad } from './drive/Pad.tsx'
 
 // The Arena: robot football and robot sumo. A student plays by hand, or writes a brain and watches it play.
 
@@ -22,12 +23,12 @@ const GAMES: Record<Game, { name: string; line: string; how: string; foot: strin
 const isGame = (g: string): g is Game => g === 'football' || g === 'sumo'
 const goal = (g: Game, foe: string, by: By) => `goal:arena:${g}:${foe}:${by}`
 type By = 'hand' | 'brain'
-type Kept = { kind: Player; by: By; foe: string; code: string; brains: Record<Game, Brain> }
+type Kept = { kind: Player; by: By; /** Two people on one device, and the second one's robot. */ two: boolean; kind2: Player; foe: string; code: string; brains: Record<Game, Brain> }
 const KEY = 'glow-arena'
 const load = (): Kept => {
   let k: Partial<Kept> = {}
   try { k = JSON.parse(ls.get(KEY) ?? '{}') as Partial<Kept> } catch { /* start afresh */ }
-  return { kind: PLAYERS.includes(k.kind as Player) ? k.kind! : 'rover', by: k.by === 'brain' ? 'brain' : 'hand', foe: typeof k.foe === 'string' ? k.foe : 'rookie', code: typeof k.code === 'string' ? k.code : '', brains: { football: cleanBrain(k.brains?.football, 'football'), sumo: cleanBrain(k.brains?.sumo, 'sumo') } }
+  return { kind: PLAYERS.includes(k.kind as Player) ? k.kind! : 'rover', by: k.by === 'brain' ? 'brain' : 'hand', two: k.two === true, kind2: PLAYERS.includes(k.kind2 as Player) ? k.kind2! : 'dog', foe: typeof k.foe === 'string' ? k.foe : 'rookie', code: typeof k.code === 'string' ? k.code : '', brains: { football: cleanBrain(k.brains?.football, 'football'), sumo: cleanBrain(k.brains?.sumo, 'sumo') } }
 }
 const robot = (k: string) => ROBOTS.find((r) => r.kind === k)!
 
@@ -67,19 +68,23 @@ const VIEWS: [View, string][] = [['behind', 'Behind your robot'], ['side', 'From
 
 /** `show` is a match between two brains from the class cup, played exactly as the cup played it. */
 function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullable<ReturnType<typeof readShow>> }) {
-  const [kept, setKept] = useState<Kept>(() => { const k = load(); if (show) return { ...k, kind: show.a.kind, by: 'brain', foe: 'code', code: '', brains: { ...k.brains, [game]: show.a.brain } }; return sent && readCode(sent)?.game === game ? { ...k, foe: 'code', code: sent } : k })
+  const [kept, setKept] = useState<Kept>(() => { const k = load(); if (show) return { ...k, two: false, kind: show.a.kind, by: 'brain', foe: 'code', code: '', brains: { ...k.brains, [game]: show.a.brain } }; return sent && readCode(sent)?.game === game ? { ...k, two: false, foe: 'code', code: sent } : k })
   const save = (k: Partial<Kept>) => !show && setKept((o) => { const n = { ...o, ...k }; ls.set(KEY, JSON.stringify(n)); return n })
   const friend = useMemo(() => { if (show) return show.b; const r = kept.code ? readCode(kept.code) : null; return r?.game === game ? r : null }, [kept.code, game, show])
-  const foe = kept.foe === 'code' && friend ? { id: 'code', name: show?.names[1] ?? 'Classmate', line: 'A brain somebody sent you.', kind: friend.kind, brain: friend.brain, pace: 1, slow: 2 } : [...FOES[game], ...SHELF[game]].find((f) => f.id === kept.foe) ?? FOES[game][0]
+  const two = kept.two, by: By = two ? 'hand' : kept.by
+  const foe = two ? { id: 'two', name: 'Player 2', line: '', kind: kept.kind2, brain: STARTER[game], pace: 1, slow: 2 } : kept.foe === 'code' && friend ? { id: 'code', name: show?.names[1] ?? 'Classmate', line: 'A brain somebody sent you.', kind: friend.kind, brain: friend.brain, pace: 1, slow: 2 } : [...FOES[game], ...SHELF[game]].find((f) => f.id === kept.foe) ?? FOES[game][0]
   const brain = kept.brains[game]
-  const [phase, setPhase] = useState<Phase>('ready'), [n, setN] = useState(3), [sheet, setSheet] = useState<'brain' | 'code' | 'controls' | null>(null), [res, setRes] = useState<Result | null>(null)
+  const [phase, setPhase] = useState<Phase>('ready'), [n, setN] = useState(3), [sheet, setSheet] = useState<'brain' | 'code' | 'controls' | 'kit' | null>(null), [res, setRes] = useState<Result | null>(null)
   const [view, setView] = useState(0), [speed, setSpeed] = useState(1), [used, setUsed] = useState<Controls['used']>(() => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'))
   const done = useProgress((p) => p.done), look = useProgress((p) => p.look), finish = FINISHES.find((f) => f.id === look.finish)?.hex ?? '#d8382c'
+  const rank = useProgress((p) => rankOf(totalXp(p)).level), kit = kitOf(look.kit, rank), kitKey = `${kit.floor}${kit.win}${kit.plate}`
+  const kitRef = useRef(kit.horn); kitRef.current = kit.horn
   const root = useRef<HTMLDivElement>(null), hud = useRef<HTMLDivElement>(null), say = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), arrow = useRef<HTMLDivElement>(null)
-  const controls = useMemo(() => new Controls('rover'), [])
+  const controls = useMemo(() => new Controls('rover'), []), second = useMemo(() => { const c = new Controls('rover'); c.seat = 1; return c }, [])
+  controls.seat = two ? 0 : undefined
   const live = useRef({ m: new Match(game, [kept.kind, foe.kind]), mine: null as Mind | null, theirs: null as Mind | null, seed: 1, seen: 0, share: [] as number[], kicks: 0, /** Watching a match again, stopping whenever another line takes over. */ stops: false, freeze: 0, shown: -2, held: 0 })
-  const now = useRef<{ phase: Phase; speed: number; by: By; view: View; brain: Brain }>({ phase: 'ready', speed: 1, by: kept.by, view: 'behind', brain })
-  now.current = { phase, speed, by: kept.by, view: VIEWS[view][0], brain }
+  const cur = useRef<{ phase: Phase; speed: number; by: By; two: boolean; view: View; brain: Brain }>({ phase: 'ready', speed: 1, by, two, view: 'behind', brain })
+  cur.current = { phase, speed, by, two, view: two ? 'above' : VIEWS[view][0], brain }
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined), over = useRef<() => void>(() => {})
 
   const moment = useCallback((text: string, tone: string) => {
@@ -98,14 +103,14 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
     l.mine = new Mind(brain); l.theirs = new Mind(foe.brain, foe.pace, foe.slow)
     l.seen = 0; l.share = Array.from({ length: brain.lines.length + 1 }, () => 0); l.kicks = 0
   }, [game, kept.kind, foe.id, foe.kind, brain]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (now.current.phase === 'ready') fresh() }, [fresh])
+  useEffect(() => { if (cur.current.phase === 'ready') fresh() }, [fresh])
 
   over.current = () => {
     const l = live.current, m = l.m, won = m.over!.won, tot = l.share.reduce((a, b) => a + b, 0) || 1
     const again = l.stops
     if (!again && !show) recordMatch()
-    const got = won === 0 && foe.id !== 'code' && !again ? recordGoals([goal(game, foe.id, kept.by)], kept.by === 'brain' ? XP.brain : XP.hand) : []
-    if (won === 0) { win(); cheer(1) } else miss()
+    const got = won === 0 && foe.id !== 'code' && !two && !again ? recordGoals([goal(game, foe.id, kept.by)], kept.by === 'brain' ? XP.brain : XP.hand) : []
+    if (won === 0 || (two && won === 1)) { win(); cheer(1) } else miss()
     timer.current = setTimeout(() => { setRes({ won, score: [...m.score], fresh: got.length > 0, share: l.share.map((x) => x / tot), kicks: l.kicks, why: whyLost(m, 0) }); setPhase('over') }, 1700)
   }
 
@@ -120,7 +125,7 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
       const put = (k: string, v: string) => { const e = hud.current?.querySelector(`[data-k="${k}"]`); if (e && e.textContent !== v) e.textContent = v }
       const loop = (t: number) => {
         raf = requestAnimationFrame(loop)
-        const dt = Math.min(0.1, (t - last) / 1000), l = live.current, o = now.current
+        const dt = Math.min(0.1, (t - last) / 1000), l = live.current, o = cur.current
         last = t
         if (document.hidden) return
         if (l.m !== of) { of = l.m; was = snap?.(l.m); acc = 0; hall?.cue({ t: 0, k: 'restart', who: -1, hard: 0, x: 0, y: 0 }, l.m) }
@@ -131,18 +136,18 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
           for (let i = 0; acc >= TICK && i < 40 && l.freeze <= 0; i++, acc -= TICK) {
             was = snap?.(m)
             const b = m.bots[0], mine = o.by === 'brain' ? l.mine!.push(m, 0) : byStick(controls, b.h, hall?.up ?? 90, game)
-            m.step([m.over ? REST : mine, m.over ? REST : l.theirs!.push(m, 1)])
+            m.step([m.over ? REST : mine, m.over ? REST : o.two ? byStick(second, m.bots[1].h, hall?.up ?? 90, game) : l.theirs!.push(m, 1)])
             if (l.stops && !m.hold && !m.over) {
               // Only a line that stays in charge for a fifth of a second is worth stopping for
               const at = l.mine!.line
               l.held = at === l.shown ? 0 : l.held + 1
-              if (l.held > 10) { l.shown = at; l.held = 0; l.freeze = 1.5; acc = 0; const b = now.current.brain; moment(at < 0 ? `Otherwise: ${DOES[b.other].name}` : `Line ${at + 1}: ${DOES[b.lines[at].then].name}`, 'line') }
+              if (l.held > 10) { l.shown = at; l.held = 0; l.freeze = 1.5; acc = 0; const b = cur.current.brain; moment(at < 0 ? `Otherwise: ${DOES[b.other].name}` : `Line ${at + 1}: ${DOES[b.lines[at].then].name}`, 'line') }
             }
             if (o.by === 'brain' && !m.hold && !m.over) l.share[l.mine!.line < 0 ? l.share.length - 1 : l.mine!.line]++
             while (l.seen < m.events.length) {
               const e = m.events[l.seen++]
               hall?.cue(e, m)
-              if (e.k === 'goal' || e.k === 'out') { cheer(e.who ? 0.5 : 0.9); controls.buzz(e.who ? 60 : [30, 40, 60]); moment(show ? `${e.k === 'goal' ? 'Goal: ' : 'Out: '}${show.names[e.k === 'goal' ? e.who : 1 - e.who]}` : e.k === 'goal' ? (e.who ? 'Goal against' : 'Goal') : e.who ? 'You are out' : 'It is out', e.who ? 'bad' : 'good') }
+              if (e.k === 'goal' || e.k === 'out') { cheer(e.who ? 0.5 : 0.9); if (!e.who && !show) horn(kitRef.current); controls.buzz(e.who ? 60 : [30, 40, 60]); moment(show || o.two ? `${e.k === 'goal' ? 'Goal: ' : 'Out: '}${(show?.names ?? ['Player 1', 'Player 2'])[e.k === 'goal' ? e.who : 1 - e.who]}` : e.k === 'goal' ? (e.who ? 'Goal against' : 'Goal') : e.who ? 'You are out' : 'It is out', e.who ? 'bad' : 'good') }
               else if (e.k === 'kick') { knock(3, 'ball'); if (!e.who) { l.kicks++; controls.buzz(12) } } else if (e.k === 'post') { knock(3, 'can'); cheer(0.25) }
               else if (e.k === 'clash') { knock(0.6 + e.hard * 2.4, 'steel'); if (o.by === 'hand') controls.buzz(Math.round(8 + e.hard * 26)) } else if (e.k === 'wall') knock(e.hard * 1.6, 'ball')
               else if (e.k === 'over') over.current()
@@ -153,13 +158,13 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
         const b = m.bots[0], s = Math.ceil(m.left)
         put('time', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); put('me', String(m.score[0])); put('them', String(m.score[1]))
         const e = root.current
-        if (e) { e.style.setProperty('--charge', b.charge.toFixed(3)); e.classList.toggle('power', b.power); e.classList.toggle('ready-boost', b.charge > 0.12); e.classList.toggle('golden', m.golden) }
+        if (e) { if (o.two) e.style.setProperty('--charge2', m.bots[1].charge.toFixed(3)); e.style.setProperty('--charge', b.charge.toFixed(3)); e.classList.toggle('power', b.power); e.classList.toggle('ready-boost', b.charge > 0.12); e.classList.toggle('golden', m.golden) }
         const li = playing && o.by === 'brain' ? l.mine!.line : -2
         if (li !== line) { line = li; hud.current?.querySelectorAll('.h-rules li').forEach((q, i, all) => q.classList.toggle('on', li === i || (li === -1 && i === all.length - 1))) }
         motor(playing && !m.over ? b.v : 0, b.kind)
         beat(playing ? 2 + (m.golden ? 2 : 0) + (b.power ? 1 : 0) : 0)
         if (hall) { hall.view = o.view; hall.draw(m, was!, playing ? Math.min(1, acc / TICK) : 1, o.phase === 'paused' ? 0 : dt * slowmo) } else plan?.(m)
-        const q = playing && game === 'football' && o.by === 'hand' ? hall?.ballAt() : null, ar = arrow.current
+        const q = playing && game === 'football' && o.by === 'hand' && !o.two ? hall?.ballAt() : null, ar = arrow.current
         if (ar) {
           ar.hidden = !q || q.seen
           if (q && !q.seen) { const k = 0.8 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.01), ax = Math.max(-0.86, Math.min(0.86, q.x * k)), ay = Math.max(controls.used === 'touch' ? 0.05 : -0.5, Math.min(0.5, q.y * k)); ar.style.left = `${50 + ax * 50}%`; ar.style.top = `${50 - ay * 50}%`; ar.style.rotate = `${Math.atan2(q.x, q.y)}rad` }
@@ -172,10 +177,10 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
       if (gone) return
       if (!w.webglWorks()) return setFlat(true)
       try {
-        watch(el, () => { controls.clear(); if (now.current.phase === 'drive') setPhase('paused') })
-        const h = (hall = new a.Arena(el, game, [kept.kind, foe.kind], level ?? levelNow(w.guessLevel), !motion, finish))
+        watch(el, () => { controls.clear(); second.clear(); if (cur.current.phase === 'drive') setPhase('paused') })
+        const h = (hall = new a.Arena(el, game, [kept.kind, foe.kind], level ?? levelNow(w.guessLevel), !motion, finish, show ? {} : kit))
         h.onSlow = (l) => { if (settings.get().quality === 'auto') { ls.set('glow-quality', l); setLevel(l) } }
-        h.onStep = (who, heavy) => { if (now.current.phase === 'drive') footfall(heavy, who ? 0.5 : 1) }
+        h.onStep = (who, heavy) => { if (cur.current.phase === 'drive') footfall(heavy, who ? 0.5 : 1) }
         ;(el as unknown as { arena: Hall }).arena = h
         ro = new ResizeObserver(() => h.size(el.parentElement!.clientWidth, el.parentElement!.clientHeight))
         ro.observe(el.parentElement!)
@@ -185,14 +190,15 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
       } catch { setFlat(true) }
     }).catch(() => setFlat(true))
     return () => { gone = true; cancelAnimationFrame(raf); ro?.disconnect(); hall?.dispose(); motor(0); beat(0) }
-  }, [game, kept.kind, foe.kind, flat, level, quality, motion, finish, controls, moment, gl.n, watch])
+  }, [game, kept.kind, foe.kind, flat, level, quality, motion, finish, kitKey, controls, moment, gl.n, watch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => controls.attach(), [controls])
+  useEffect(() => (two ? second.attach() : undefined), [second, two])
   useEffect(() => { const t = setInterval(() => setUsed(controls.used), 400); return () => { clearInterval(t); clearTimeout(timer.current) } }, [controls])
-  useEffect(() => { const f = () => { if (document.hidden && now.current.phase === 'drive') { controls.clear(); setPhase('paused') } }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [controls])
+  useEffect(() => { const f = () => { if (document.hidden && cur.current.phase === 'drive') { controls.clear(); second.clear(); setPhase('paused') } }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f) }, [controls])
 
   const begin = (again = false) => {
-    wakeSound(); clearTimeout(timer.current); fresh(again === true); controls.clear(); setRes(null); setSheet(null)
+    wakeSound(); clearTimeout(timer.current); fresh(again === true); controls.clear(); second.clear(); setRes(null); setSheet(null)
     ;(document.activeElement as HTMLElement | null)?.blur?.()
     setPhase('count')
     const down = (k: number) => { setN(k); if (k) { click(); timer.current = setTimeout(() => down(k - 1), 520) } else { goSound(); controls.buzz(40); setPhase('drive'); timer.current = setTimeout(() => setN(-1), 600) } }
@@ -201,26 +207,27 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
   controls.onRestart = () => begin()
   const [copied, setCopied] = useState(false), mine = brainCode(game, kept.kind, brain)
   const copy = () => { void navigator.clipboard?.writeText(mine).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }).catch(() => null) }
-  const touch = used === 'touch' && kept.by === 'hand', G = GAMES[game]
+  const touch = used === 'touch' && by === 'hand', G = GAMES[game]
   const at = FOES[game].findIndex((f) => f.id === foe.id), nextFoe = at >= 0 ? FOES[game][at + 1] : undefined
   const again = (f?: string) => { if (f) { save({ foe: f }); setPhase('ready'); setRes(null) } else begin() }
 
   return (
-    <div className={cx('drive', 'arena', `ph-${phase}`, touch && 'touch', `by-${kept.by}`)} ref={root}>
-      <div className="arena-stage"><canvas key={flat ? 'plan' : `${kept.kind}${foe.kind}${level ?? ''}${quality}${motion}${finish}${gl.n}`} ref={canvas} role="img" aria-label={`${G.name}. ${robot(kept.kind).name} against ${foe.name}.`} />{gl.away && <div className="stage-wait" role="status"><span className="spin" />The 3D view stopped. Starting it again.</div>}</div>
+    <div className={cx('drive', 'arena', `ph-${phase}`, touch && 'touch', `by-${by}`, two && 'is-two')} ref={root}>
+      <div className="arena-stage"><canvas key={flat ? 'plan' : `${kept.kind}${foe.kind}${level ?? ''}${quality}${motion}${finish}${kitKey}${gl.n}`} ref={canvas} role="img" aria-label={`${G.name}. ${robot(kept.kind).name} against ${foe.name}.`} />{gl.away && <div className="stage-wait" role="status"><span className="spin" />The 3D view stopped. Starting it again.</div>}</div>
       <div className="drive-hud" ref={hud} aria-hidden={phase !== 'drive'}>
-        <div className="h-score mono"><b data-k="me">0</b><span data-k="time">1:30</span><b data-k="them">0</b><small>{show ? show.names[0] : kept.by === 'brain' ? 'Your brain' : 'You'}</small><small>{foe.name}</small></div>
-        {kept.by === 'hand' && <div className="h-speed"><span className="cells-bar"><i /></span><small>Battery</small></div>}
-        {kept.by === 'brain' && <ul className="h-rules">{brain.lines.map((l, i) => <li key={i}><i />{DOES[l.then].name}<small>{FEELS[l.when].name} {l.op === '<' ? 'under' : 'over'} {l.n}{FEELS[l.when].unit}</small></li>)}<li><i />{DOES[brain.other].name}<small>otherwise</small></li></ul>}
+        <div className="h-score mono"><b data-k="me">0</b><span data-k="time">1:30</span><b data-k="them">0</b><small>{show ? show.names[0] : two ? 'Player 1' : by === 'brain' ? 'Your brain' : 'You'}</small><small>{foe.name}</small></div>
+        {by === 'hand' && !two && <div className="h-speed"><span className="cells-bar"><i /></span><small>Battery</small></div>}
+        {by === 'brain' && <ul className="h-rules">{brain.lines.map((l, i) => <li key={i}><i />{DOES[l.then].name}<small>{FEELS[l.when].name} {l.op === '<' ? 'under' : 'over'} {l.n}{FEELS[l.when].unit}</small></li>)}<li><i />{DOES[brain.other].name}<small>otherwise</small></li></ul>}
       </div>
       <div className="next-arrow ball-arrow" ref={arrow} hidden aria-hidden="true"><Icon id="up" size={30} /></div>
       <div className="moment mono" ref={say} aria-hidden="true" />
       <div className="stage-tools">
-        <button onClick={() => setView((view + 1) % VIEWS.length)} aria-label={`Camera: ${VIEWS[view][1].toLowerCase()}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>
-        {phase === 'drive' && <button onClick={() => { controls.clear(); setPhase('paused') }} aria-label="Pause"><Icon id="pause" /></button>}
-        {phase === 'drive' && kept.by === 'brain' && <button className="mono" onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)} aria-label={`Speed: ${speed} times. Tap to change.`}>{speed}×</button>}
+        {!two && <button onClick={() => setView((view + 1) % VIEWS.length)} aria-label={`Camera: ${VIEWS[view][1].toLowerCase()}. Tap to change.`} title="Change camera"><Icon id="camera" /></button>}
+        {phase === 'drive' && <button onClick={() => { controls.clear(); second.clear(); setPhase('paused') }} aria-label="Pause"><Icon id="pause" /></button>}
+        {phase === 'drive' && by === 'brain' && <button className="mono" onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)} aria-label={`Speed: ${speed} times. Tap to change.`}>{speed}×</button>}
       </div>
-      {(phase === 'drive' || phase === 'count') && kept.by === 'hand' && <Pad c={controls} kind="rover" look={(dx) => (canvas.current as unknown as { arena?: Hall })?.arena?.orbit(-dx * 0.006)} buttons={game === 'football' ? [{ id: 'main', name: 'Kick', icon: 'target' }, { id: 'boost', name: 'Boost', icon: 'bolt' }] : [{ id: 'boost', name: 'Boost', icon: 'bolt' }]} />}
+      {(phase === 'drive' || phase === 'count') && two && touch && <DuoPad pads={[controls, second]} buttons={game === 'football' ? [{ id: 'main', name: 'Kick', icon: 'target' }, { id: 'boost', name: 'Boost', icon: 'bolt' }] : [{ id: 'boost', name: 'Boost', icon: 'bolt' }]} />}
+      {(phase === 'drive' || phase === 'count') && by === 'hand' && !two && <Pad c={controls} kind="rover" look={(dx) => (canvas.current as unknown as { arena?: Hall })?.arena?.orbit(-dx * 0.006)} buttons={game === 'football' ? [{ id: 'main', name: 'Kick', icon: 'target' }, { id: 'boost', name: 'Boost', icon: 'bolt' }] : [{ id: 'boost', name: 'Boost', icon: 'bolt' }]} />}
       {(phase === 'count' || (phase === 'drive' && n === 0)) && <div className="count" aria-live="assertive"><b key={n}>{n || 'Go'}</b></div>}
 
       {phase === 'ready' && show && <div className="drive-card small"><p className="kick mono"><b>Class cup</b></p><h2>{show.names[0]} against {show.names[1]}</h2><p>{robot(show.a.kind).name} and {robot(show.b.kind).name.toLowerCase()}. Who wins, and why?</p><button className="btn main wide" onClick={() => begin()} autoFocus><Icon id="play" size={18} />Start the match</button><a className="btn ghost wide" href="#teacher-cup">Back to the cup</a></div>}
@@ -228,18 +235,23 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
       {phase === 'ready' && !show && (
         <div className="drive-card setup arena-setup">
           <div className="setup-top"><div><p className="kick mono"><b>Arena</b></p><h1>{G.name}</h1></div></div>
-          <p>{G.how}</p>
-          <div className="rivals ar-by" role="group" aria-label="Who drives your robot">{(['hand', 'brain'] as By[]).map((b) => <button key={b} aria-pressed={kept.by === b} onClick={() => save({ by: b })}><b><Icon id={b === 'hand' ? 'hand' : 'chip'} size={18} />{b === 'hand' ? 'You drive' : 'Your brain'}</b></button>)}</div>
-          <div className="ar-bots" role="radiogroup" aria-label="Your robot">{PLAYERS.map((k) => <button key={k} role="radio" aria-checked={kept.kind === k} aria-label={robot(k).name} title={robot(k).name} onClick={() => save({ kind: k })}><img src={asset(`art/unit/${k}-s.webp`)} alt="" /></button>)}</div>
-          <div className="rivals" role="group" aria-label="Who to play">{FOES[game].map((f) => <button key={f.id} aria-pressed={foe.id === f.id} onClick={() => save({ foe: f.id })}><b>{f.name}</b><small className="ar-wins">{(['hand', 'brain'] as By[]).map((b) => <Icon key={b} id={b === 'hand' ? 'hand' : 'chip'} size={14} />).filter((_, i) => done[goal(game, f.id, i ? 'brain' : 'hand')])}{!done[goal(game, f.id, 'hand')] && !done[goal(game, f.id, 'brain')] && 'Not beaten'}</small></button>)}<button aria-pressed={foe.id === 'code'} onClick={() => (friend && foe.id !== 'code' ? save({ foe: 'code' }) : setSheet('code'))}><b>Classmate</b><small>{friend ? robot(friend.kind).name : 'By code'}</small></button></div>
+          <p>{two && game === 'football' ? 'Score in the other end. Level at the end? The next goal wins.' : G.how}</p>
+          <div className="rivals ar-by" role="group" aria-label="Who drives your robot">{(['hand', 'brain'] as By[]).map((b) => <button key={b} aria-pressed={!two && kept.by === b} onClick={() => save({ by: b, two: false })}><b><Icon id={b === 'hand' ? 'hand' : 'chip'} size={18} />{b === 'hand' ? 'You drive' : 'Your brain'}</b></button>)}<button aria-pressed={two} onClick={() => save({ two: true })}><b><Icon id="users" size={18} />Two players</b></button></div>
+          {two && <p className="note">Two people, one screen. {used === 'keys' ? <>Player 1 has <b>W A S D</b> and left Shift. Player 2 has the <b>arrows</b> and right Shift.{game === 'football' && <> Kick is <b>Space</b> and <b>Enter</b>.</>}</> : 'Hold it flat between you. Player 1 has the left or bottom end, Player 2 the other.'}</p>}
+          {two && <h2 className="ar-who p1">Player 1</h2>}
+          <div className="ar-bots" role="radiogroup" aria-label={two ? 'Player 1, robot' : 'Your robot'}>{PLAYERS.map((k) => <button key={k} role="radio" aria-checked={kept.kind === k} aria-label={robot(k).name} title={robot(k).name} onClick={() => save({ kind: k })}><img src={asset(`art/unit/${k}-s.webp`)} alt="" /></button>)}</div>
+          {two && <><h2 className="ar-who p2">Player 2</h2><div className="ar-bots" role="radiogroup" aria-label="Player 2, robot">{PLAYERS.map((k) => <button key={k} role="radio" aria-checked={kept.kind2 === k} aria-label={robot(k).name} title={robot(k).name} onClick={() => save({ kind2: k })}><img src={asset(`art/unit/${k}-s.webp`)} alt="" /></button>)}</div></>}
+          {!two && <><div className="rivals" role="group" aria-label="Who to play">{FOES[game].map((f) => <button key={f.id} aria-pressed={foe.id === f.id} onClick={() => save({ foe: f.id })}><b>{f.name}</b><small className="ar-wins">{(['hand', 'brain'] as By[]).map((b) => <Icon key={b} id={b === 'hand' ? 'hand' : 'chip'} size={14} />).filter((_, i) => done[goal(game, f.id, i ? 'brain' : 'hand')])}{!done[goal(game, f.id, 'hand')] && !done[goal(game, f.id, 'brain')] && 'Not beaten'}</small></button>)}<button aria-pressed={foe.id === 'code'} onClick={() => (friend && foe.id !== 'code' ? save({ foe: 'code' }) : setSheet('code'))}><b>Classmate</b><small>{friend ? robot(friend.kind).name : 'By code'}</small></button></div>
           <details className="ar-shelf" open={SHELF[game].some((f) => f.id === foe.id)}><summary>Beat this brain<span className="mono">{SHELF[game].filter((f) => done[goal(game, f.id, 'hand')] || done[goal(game, f.id, 'brain')]).length} of {SHELF[game].length}</span></summary><div className="rivals" role="group" aria-label="Brains to beat">{SHELF[game].map((f) => <button key={f.id} aria-pressed={foe.id === f.id} onClick={() => save({ foe: f.id })}><b>{f.name}</b><small>{done[goal(game, f.id, 'hand')] || done[goal(game, f.id, 'brain')] ? 'Beaten' : 'One weakness'}</small></button>)}</div></details>
-          <p className="note ar-foe">{foe.line}{'weak' in foe && (done[goal(game, foe.id, 'hand')] || done[goal(game, foe.id, 'brain')]) ? ` ${(foe as { weak: string }).weak}` : ''}</p>
-          <button className="btn main wide" onClick={() => begin()} autoFocus><Icon id="play" size={18} />{kept.by === 'brain' ? 'Watch it play' : 'Start'}</button>
-          <div className="row two-up"><button className="btn quiet grow" onClick={() => setSheet('brain')}><Icon id="chip" size={18} />Edit brain<b className="mono">{brain.lines.length + 1}</b></button><button className="btn quiet grow" onClick={() => setSheet('controls')}><Icon id="wheel" size={18} />Controls</button></div>
+          <p className="note ar-foe">{foe.line}{'weak' in foe && (done[goal(game, foe.id, 'hand')] || done[goal(game, foe.id, 'brain')]) ? ` ${(foe as { weak: string }).weak}` : ''}</p></>}
+          <button className="btn main wide" onClick={() => begin()} autoFocus><Icon id="play" size={18} />{by === 'brain' ? 'Watch it play' : 'Start'}</button>
+          {!two && <div className="row two-up"><button className="btn quiet grow" onClick={() => setSheet('brain')}><Icon id="chip" size={18} />Edit brain<b className="mono">{brain.lines.length + 1}</b></button><button className="btn quiet grow" onClick={() => setSheet('controls')}><Icon id="wheel" size={18} />Controls</button></div>}
+          <button className="btn quiet wide" onClick={() => setSheet('kit')}><Icon id="flag" size={18} />Your arena kit{kit.plate ? <b className="mono">{kit.plate}</b> : null}</button>
         </div>
       )}
       {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={() => setPhase('drive')}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={() => begin()}>Start again</button>{!show && <button className="btn quiet wide" onClick={() => { setPhase('ready'); fresh() }}>Change the match</button>}<a className="btn ghost wide" href={show ? '#teacher-cup' : '#arena'}>{show ? 'Back to the cup' : 'The Arena'}</a></div>}
-      {phase === 'over' && res && !show && (
+      {phase === 'over' && res && two && <div className="drive-card small" role="group" aria-label="Result"><h2 className="mono">{res.score[0]} : {res.score[1]}</h2><p><b>{res.won < 0 ? 'A draw.' : `Player ${res.won + 1} wins.`}</b> {game === 'sumo' ? 'What did the winner do just before the last push?' : 'Which goal decided it, and could it have been stopped?'}</p><button className="btn main wide" onClick={() => begin()}><Icon id="undo" size={18} />Rematch</button><button className="btn quiet wide" onClick={() => { save({ kind: kept.kind2, kind2: kept.kind }); setPhase('ready'); setRes(null) }}>Swap robots</button><button className="btn quiet wide" onClick={() => { setPhase('ready'); fresh() }}>Change match</button><a className="btn ghost wide" href="#arena">The Arena</a></div>}
+      {phase === 'over' && res && !show && !two && (
         <div className="drive-card over arena-over" role="group" aria-label="Result">
           <div className="result-top"><h2 className="mono">{res.score[0]} : {res.score[1]}</h2><p><b>{res.won === 0 ? `You beat ${foe.id === 'code' ? 'your classmate' : `the ${foe.name}`}` : res.won === 1 ? `${foe.name} wins` : 'A draw'}</b>{res.fresh ? ` ${kept.by === 'brain' ? 'With a brain you wrote.' : 'By hand.'} New win.` : ''}</p></div>
           {res.won !== 0 && res.why && <p className="note why-lost">{kept.by === 'brain' ? res.why.replace(/^You touched/, 'Your robot touched').replace(/^You were/, 'Your robot was').replace('you drove', 'it drove').replace('Nobody pushed you', 'Nobody pushed it') : res.why}</p>}
@@ -252,6 +264,7 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
       )}
       {sheet === 'brain' && <BrainSheet game={game} kind={kept.kind} foe={foe} brain={brain} mine={mine} copied={copied} copy={copy} onChange={(b) => save({ brains: { ...kept.brains, [game]: b } })} onClose={() => setSheet(null)} onPlay={() => { save({ by: 'brain' }); setSheet(null); setPhase('ready'); setRes(null) }} />}
       {sheet === 'code' && <CodeSheet game={game} had={kept.code} onClose={() => setSheet(null)} onUse={(code) => { save({ code, foe: 'code' }); setSheet(null) }} />}
+      {sheet === 'kit' && <KitSheet rank={rank} onClose={() => setSheet(null)} />}
       {sheet === 'controls' && <Sheet title="Controls" onClose={() => setSheet(null)}><p>Push the way you want to go on the screen. The robot turns itself and drives there.{game === 'sumo' && ' Pull back and it reverses, with its nose still towards the other robot.'}</p><dl className="keys">{(used === 'keys' ? [['W A S D', 'Drive that way'], ...(game === 'football' ? [['Space', 'Kick']] : []), ['Shift', 'Boost'], ['R', 'Start again']] : used === 'gamepad' ? [['Left stick', 'Drive that way'], ...(game === 'football' ? [['A button', 'Kick']] : []), ['X button', 'Boost']] : [['Stick', 'Drive that way'], ...(game === 'football' ? [['Kick', 'When the ball is in front of you']] : []), ['Boost', 'Spends the battery'], ['Drag the picture', 'Look round']]).map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl><p className="note">Braking and turning back charge the battery. {game === 'football' ? 'A kick goes where the robot is facing. Stand still and kick, and the ball goes up, over the robot in front. A shot off the boards goes round it.' : 'Boost just as you touch, not before. Run the battery flat and you push weakly until a third of it is back.'}</p><button className="btn main wide" onClick={() => setSheet(null)}>Done</button></Sheet>}
     </div>
   )
@@ -266,6 +279,19 @@ function byStick(c: Controls, h: number, up: number, game: Game): Push {
   return { go: Math.abs(a) > 105 ? 0 : Math.max(0.14, Math.cos((a * Math.PI) / 180)) * l, turn: Math.max(-1, Math.min(1, a / 26)), boost: !!s.boost, kick }
 }
 const handTip = (g: Game, r: Result) => g === 'football' ? (r.won === 0 ? 'Good. Could you write down what you did, so a robot could do it without you?' : r.kicks < 3 ? 'You hardly kicked. Get behind the ball, face the goal, then press Kick.' : 'Get back behind the ball before you go for it again. From the wrong side you can only help the other robot.') : r.won === 0 ? 'Good. What did you look at before you pushed? That is the first line of a brain.' : 'Go round it. From the side it can hardly push back.'
+
+/** Horn, floor, win move and number: for show, never for an advantage. Most of it opens with rank. */
+function KitSheet({ rank, onClose }: { rank: number; onClose: () => void }) {
+  const look = useProgress((p) => p.look), k = kitOf(look.kit, rank)
+  const set = (part: KitPart, v: string) => patchProgress({ look: { ...look, kit: { ...look.kit, [part]: v }, t: now() } })
+  return (
+    <Sheet title="Your arena kit" onClose={onClose}>
+      <p>For show only. It never makes a robot faster or stronger, and ranks open the rest.</p>
+      {(['horn', 'floor', 'win'] as const).map((part) => <section key={part}><h3>{KIT[part].name}</h3><div className="picks">{KIT[part].list.map((x) => { const on = part === 'floor' ? k.floor === x.hex : k[part] === x.id, shut = rank < x.rank; return <button key={x.id} className={cx(x.hex && 'swatch')} disabled={shut} aria-pressed={on} onClick={() => { set(part, x.id); if (part === 'horn') { wakeSound(); horn(x.id) } }}>{x.hex && <i style={{ background: x.hex }} />}{x.name}{shut && <small className="mono">Rank {x.rank}</small>}</button> })}</div></section>)}
+      <section><h3>Your number</h3>{rank < PLATE_RANK ? <p className="note">Opens at rank {PLATE_RANK}.</p> : <label className="field">From 1 to 99. Leave it empty for none.<input className="mono" inputMode="numeric" maxLength={2} defaultValue={k.plate || ''} onChange={(e) => set('plate', e.target.value.replace(/\D/g, ''))} style={{ maxWidth: 120 }} /></label>}</section>
+    </Sheet>
+  )
+}
 
 /** Puts this brain in for the class cup, which the teacher runs. Anybody can change theirs until then. */
 function CupEnter({ game, mine }: { game: Game; mine: string }) {

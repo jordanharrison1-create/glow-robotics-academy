@@ -23,6 +23,24 @@ export function tone(freqs: number[], len = 0.12, vol = 0.05) {
 export const beep = () => tone([880], 0.14, 0.08)
 export const win = () => tone([523, 659, 784, 1047], 0.16, 0.05)
 
+/** Goal horns, opened by rank. Each is two or three saw notes with a filter on, a little out of tune, as real ones are. */
+const HORNS: Record<string, { f: number[]; len: number; cut: number; slide?: number; again?: number }> = {
+  air: { f: [370, 466, 554], len: 0.9, cut: 2600 }, siren: { f: [520, 524], len: 0.5, cut: 1900, slide: 1.6, again: 3 }, ship: { f: [98, 147, 196.8], len: 1.7, cut: 620 },
+}
+export function horn(id: string) {
+  const h = HORNS[id]
+  if (!h || !settings.get().sound || !ctx) return
+  try {
+    for (let r = 0; r < (h.again ?? 1); r++) for (const f of h.f) {
+      const t = ctx.currentTime + r * h.len, o = ctx.createOscillator(), q = ctx.createBiquadFilter(), g = ctx.createGain()
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); if (h.slide) o.frequency.exponentialRampToValueAtTime(f * h.slide, t + h.len * 0.9)
+      q.type = 'lowpass'; q.frequency.value = h.cut
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.075, t + 0.05); g.gain.setValueAtTime(0.075, t + h.len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + h.len)
+      o.connect(q).connect(g).connect(ctx.destination); o.start(t); o.stop(t + h.len + 0.02)
+    }
+  } catch { /* no sound on this device */ }
+}
+
 export const thud = () => { tone([90, 60], 0.12, 0.14); noise(0.09, 900, 0.05) }
 export const splash = () => noise(0.7, 1800, 0.08)
 export const tick = () => tone([1320], 0.05, 0.02)

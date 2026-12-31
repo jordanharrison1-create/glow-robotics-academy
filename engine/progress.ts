@@ -19,7 +19,7 @@ export type Progress = {
   daily: Record<string, number>
   counts: Record<string, Record<string, number>>
   plan: Plan | null
-  look: { finish: string; part: string; t: number }
+  look: { finish: string; part: string; /** Horn, floor, win move and number for the Arena. */ kit?: Partial<Record<'horn' | 'floor' | 'win' | 'plate', string>>; t: number }
   passport: string[]
   /** The first answer to each question: right or not, which one (a), and how sure they were (c, 0 to 2). */
   quiz: Record<string, { ok: boolean; t: number; a?: number; c?: number }>
@@ -69,7 +69,7 @@ export function cleanProgress(raw: unknown): Progress {
     daily: mapOf(r.daily, (x) => numb(x, 500), 300),
     counts: mapOf(r.counts, (x) => mapOf(x, (n) => numb(n, 1e5), 20), 60),
     plan: r.plan ? { team: text(p.team, 40), user: text(p.user, 300), need: text(p.need, 600), job: text(p.job, 600), steps: text(p.steps, 1000), sensors: Array.isArray(p.sensors) ? p.sensors.filter((x): x is string => typeof x === 'string').slice(0, 5) : [], test: text(p.test, 600), site: text(p.site, 20), zone: text(p.zone, 40), py: text(p.py, 6000), t: numb(p.t) } : null,
-    look: { finish: text(look.finish, 20) || 'coral', part: text(look.part, 20) || 'none', t: numb(look.t) },
+    look: { finish: text(look.finish, 20) || 'coral', part: text(look.part, 20) || 'none', ...(look.kit ? { kit: Object.fromEntries(['horn', 'floor', 'win', 'plate'].flatMap((k) => { const v = text(obj(look.kit)[k], 12); return v ? [[k, v]] : [] })) } : {}), t: numb(look.t) },
     passport: Array.isArray(r.passport) ? r.passport.filter((x): x is string => typeof x === 'string').slice(0, 12) : [],
     quiz: mapOf(r.quiz, (x) => ({ ok: obj(x).ok === true, t: numb(obj(x).t), ...(typeof obj(x).a === 'number' ? { a: numb(obj(x).a, 9) } : {}), ...(typeof obj(x).c === 'number' ? { c: numb(obj(x).c, 2) } : {}) }), 160),
     last: mapOf(r.last, (x) => ({ py: text(obj(x).py, 4000), t: numb(obj(x).t) }), 40),

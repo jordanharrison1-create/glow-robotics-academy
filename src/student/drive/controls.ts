@@ -7,6 +7,11 @@ import { settings } from '../../store.ts'
 // Each one gives the same thing, a Stick, so the robot never knows which it was.
 
 const KEYS: Record<string, string> = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyE: 'up', KeyQ: 'down', Space: 'main', KeyC: 'second', ShiftLeft: 'boost', ShiftRight: 'boost' }
+/** Two people at one keyboard: letters for the first, arrows for the second. */
+const SEAT: Record<string, string>[] = [
+  { KeyW: 'fwd', KeyS: 'back', KeyA: 'left', KeyD: 'right', Space: 'main', KeyQ: 'main', ShiftLeft: 'boost', KeyE: 'boost' },
+  { ArrowUp: 'fwd', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'main', Period: 'main', ShiftRight: 'boost', Slash: 'boost' },
+]
 export type Held = Set<string>
 
 /** A small dead zone, so a resting thumb does nothing, then gentle near the middle and full at the edge. */
@@ -47,25 +52,28 @@ export class Controls {
   look = { x: 0, y: 0 }
   private kind: RobotKind
   private wasBack = false
+  /** Set when two people share the device: which of them this is, from 0. */
+  seat?: 0 | 1
   constructor(kind: RobotKind) { this.kind = kind }
   attach() {
     const down = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(el.tagName)) return
-      if (e.code === 'KeyR' && !e.repeat) return this.onRestart?.()
-      const k = KEYS[e.code]
-      if (!k || (e.code === 'Space' && /BUTTON|A/.test(el.tagName))) return
+      if (e.code === 'KeyR' && !e.repeat && this.seat === undefined) return this.onRestart?.()
+      const k = this.keyOf(e.code)
+      if (!k || (/Space|Enter/.test(e.code) && /BUTTON|A/.test(el.tagName))) return
       if (/Arrow/.test(e.code) && el.closest('.drive-card')) return // the card scrolls with the arrow keys
       e.preventDefault()
       this.used = 'keys'
       this.keys.add(k)
     }
-    const up = (e: KeyboardEvent) => { const k = KEYS[e.code]; if (k) this.keys.delete(k) }
+    const up = (e: KeyboardEvent) => { const k = this.keyOf(e.code); if (k) this.keys.delete(k) }
     addEventListener('keydown', down)
     addEventListener('keyup', up)
     addEventListener('blur', this.clear)
     return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', this.clear) }
   }
+  private keyOf(code: string) { return (this.seat === undefined ? KEYS : SEAT[this.seat])[code] as string | undefined }
   clear = () => { this.keys.clear(); this.touch.clear(); this.pad = { x: 0, y: 0 }; this.pad2 = { x: 0, y: 0 } }
   buzz(ms: number | number[]) { if (settings.get().buzz && this.used !== 'keys') try { navigator.vibrate?.(ms) } catch { /* not on this device */ } }
   read(): Stick {
@@ -75,7 +83,9 @@ export class Controls {
     let main = on('main'), second = on('second'), boost = on('boost'), lift = n('up', 'down') || (two && lifts(this.kind) ? -shape(this.pad.y, 0.22) : 0)
     // A push that is nearly straight is meant to be straight
     if (this.used === 'touch' && !two && Math.abs(this.pad.y) > 0.6 && Math.abs(this.pad.x) < 0.2) s.turn = 0
-    const g = navigator.getGamepads?.().find((x) => x?.connected)
+    const all = (navigator.getGamepads?.() ?? []).filter((x) => x?.connected)
+    // One controller and two people: the second person takes it, and the first keeps the keys
+    const g = this.seat === undefined ? all[0] : all.length > 1 ? all[this.seat] : this.seat ? all[0] : undefined
     this.look.x = this.look.y = 0
     if (g) {
       const b = (i: number) => !!g.buttons[i]?.pressed, x = shape(g.axes[0] ?? 0, 0.18), y = shape(g.axes[1] ?? 0, 0.18), t = (g.buttons[7]?.value ?? 0) - (g.buttons[6]?.value ?? 0)

@@ -125,5 +125,28 @@ export const FINISHES: Finish[] = [
 export const ROBOT_PARTS = [
   { id: 'none', name: 'Standard', rank: 1 }, { id: 'beacon', name: 'Warning beacon', rank: 4 }, { id: 'bars', name: 'Roll bars', rank: 6 }, { id: 'mast', name: 'Sensor mast', rank: 8 },
 ]
+/** What a student brings to the Arena with their robot. Nothing here changes how it plays. */
+export type KitPart = 'horn' | 'floor' | 'win' | 'plate'
+export type Kit = Partial<Record<KitPart, string>>
+type KitItem = { id: string; name: string; rank: number; hex?: string }
+export const KIT: Record<KitPart, { name: string; one: string; list: KitItem[] }> = {
+  horn: { name: 'Goal horn', one: 'goal horn', list: [{ id: 'none', name: 'Crowd only', rank: 1 }, { id: 'air', name: 'Air horn', rank: 2 }, { id: 'siren', name: 'Siren', rank: 5 }, { id: 'ship', name: 'Ship\'s horn', rank: 8 }] },
+  floor: { name: 'Arena floor', one: 'arena floor', list: [{ id: 'slate', name: 'Slate', rank: 1, hex: '#2a2f35' }, { id: 'blue', name: 'Court blue', rank: 3, hex: '#1b4470' }, { id: 'clay', name: 'Clay', rank: 6, hex: '#6d3326' }, { id: 'green', name: 'Pine green', rank: 7, hex: '#1f4a38' }, { id: 'black', name: 'Blackout', rank: 10, hex: '#101113' }] },
+  win: { name: 'When you win', one: 'win move', list: [{ id: 'none', name: 'Stand still', rank: 1 }, { id: 'spin', name: 'Two spins', rank: 4 }, { id: 'hop', name: 'Three hops', rank: 7 }, { id: 'sway', name: 'Side to side', rank: 9 }] },
+  plate: { name: 'Number', one: 'number', list: [] },
+}
+/** A number to race under, from 1 to 99. */
+export const PLATE_RANK = 2
+const KITS = (Object.keys(KIT) as KitPart[]).flatMap((k) => KIT[k].list.map((x) => ({ ...x, part: k })))
+/** The kit somebody has picked, with anything their rank has not opened left out. */
+export function kitOf(kit: Kit | undefined, rank: number) {
+  const pick = (k: KitPart) => KIT[k].list.find((x) => x.id === kit?.[k] && x.rank <= rank) ?? KIT[k].list[0], n = Number(kit?.plate)
+  return { horn: pick('horn').id, floor: pick('floor').hex!, win: pick('win').id, plate: rank >= PLATE_RANK && Number.isInteger(n) && n > 0 && n < 100 ? n : 0 }
+}
+/** Everything that opens at a rank, with a short name for each. */
+export const newAt = (rank: number) => [
+  ...FINISHES.filter((x) => x.rank === rank).map((x) => x.name), ...ROBOT_PARTS.filter((x) => x.rank === rank).map((x) => x.name),
+  ...KITS.filter((x) => x.rank === rank).map((x) => `${x.name} (${KIT[x.part].one})`), ...(rank === PLATE_RANK ? ['Your own number'] : []),
+]
 /** What each rank opens for the student's own robot, in words. */
-export const opens = (rank: number) => (rank < 2 ? [] : [...FINISHES.filter((x) => x.rank === rank).map((x) => `New colour: ${x.name.toLowerCase()}`), ...ROBOT_PARTS.filter((x) => x.rank === rank).map((x) => `New part: ${x.name.toLowerCase()}`)])
+export const opens = (rank: number) => (rank < 2 ? [] : [...FINISHES.filter((x) => x.rank === rank).map((x) => `New colour: ${x.name.toLowerCase()}`), ...ROBOT_PARTS.filter((x) => x.rank === rank).map((x) => `New part: ${x.name.toLowerCase()}`), ...KITS.filter((x) => x.rank === rank).map((x) => `${KIT[x.part].one[0].toUpperCase()}${KIT[x.part].one.slice(1)}: ${x.name.toLowerCase()}`), ...(rank === PLATE_RANK ? ['Your own number'] : [])])
