@@ -1,3 +1,4 @@
+import { atan2Deg } from './maths.ts'
 import { allExprs, allStmts, countBlocks } from './program.ts'
 import { runAll, type Sim } from './sim.ts'
 import type { Check, StmtKind } from './types.ts'
@@ -18,7 +19,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 type Spot = { x: number; y: number }
 /** How far a place is from straight ahead, in degrees. Minus is to the left. */
 function bearing(from: Spot, facing: number, to: Spot) {
-  const a = (Math.atan2(to.x - from.x, from.y - to.y) * 180) / Math.PI - facing
+  const a = atan2Deg(to.x - from.x, from.y - to.y) - facing
   return ((((a + 180) % 360) + 360) % 360) - 180
 }
 function whereabouts(a: number) {
@@ -40,9 +41,9 @@ function target(s: Sim, goal: Goal): { name: string; at: Spot } | null {
 /** Was it pointing the wrong way, or did it go too far? The two need different fixes. */
 function overEdge(s: Sim, goal: Goal) {
   const to = target(s, goal), was = [...s.trace].reverse().find((p) => (p.x - s.x) ** 2 + (p.y - s.y) ** 2 > 36)
-  if (to && !s.turns && was && !s.visited.has(to.name) && Math.abs(bearing(was, (Math.atan2(s.x - was.x, was.y - s.y) * 180) / Math.PI, to.at)) > 50) return `${cap(the(to.name))} is a different way. Does the robot need to turn first, or go forwards instead of back?`
+  if (to && !s.turns && was && !s.visited.has(to.name) && Math.abs(bearing(was, atan2Deg(s.x - was.x, was.y - s.y), to.at)) > 50) return `${cap(the(to.name))} is a different way. Does the robot need to turn first, or go forwards instead of back?`
   if (!to || !was || s.visited.has(to.name)) return 'Look at the block that was running: did it go too far, or was it pointing the wrong way?'
-  const way = (Math.atan2(s.x - was.x, was.y - s.y) * 180) / Math.PI
+  const way = atan2Deg(s.x - was.x, was.y - s.y)
   return Math.abs(bearing(was, way, to.at)) > 50 ? `It was not heading for ${the(to.name)} at that point. Check the turn before it, and whether it was going forwards or back.` : `It was heading for ${the(to.name)} but went too far. Check the distance in the block that was running.`
 }
 const the = (s: string) => (/^(bay|bed|checkpoint|corner)|\d$/i.test(s) ? s : `the ${s}`)

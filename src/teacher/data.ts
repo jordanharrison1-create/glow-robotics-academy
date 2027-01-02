@@ -31,9 +31,9 @@ export function useDemo() {
   return !t && (s === 'demo' || on)
 }
 
-const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true, workshop: true, course: 'twelve', double: false, mission: '' }, retainUntil: '' }
+const DEMO_CLASS: ClassInfo = { id: 'demo', name: 'Sample class', code: 'GLOW-DEMO', settings: { league: true, matches: 'on', matchAll: false, crews: true, pace: 'together', open: 5, families: true, start: iso(new Date(Date.now() - 40 * 864e5)), days: [4], join: 'open', shared: true, workshop: true, course: 'twelve', double: false, mission: '' }, retainUntil: '' }
 export const demoClass = makeStore(DEMO_CLASS)
-function demoPupils(): Pupil[] {
+export function demoPupils(): Pupil[] {
   const names = ['Aoife', 'Ben', 'Ciara', 'Daniel', 'Ella', 'Fionn', 'Grace', 'Hugo', 'Isla', 'Jack', 'Kamila', 'Liam', 'Maya', 'Noah']
   const r = rng(11)
   const now = Date.now()
@@ -69,7 +69,7 @@ function demoPupils(): Pupil[] {
   })
 }
 /** The made-up class writes brains like the ones on the shelf. */
-function demoCode(g: Game, i: number) { const all = [...FOES[g].slice(0, 3), ...SHELF[g]], f = all[(i * 5 + (i >> 2)) % all.length]; return brainCode(g, PLAYERS[(i * 5 + 2) % PLAYERS.length], f.brain) }
+export function demoCode(g: Game, i: number) { const all = [...FOES[g].slice(0, 3), ...SHELF[g]], f = all[(i * 5 + (i >> 2)) % all.length]; return brainCode(g, PLAYERS[(i * 5 + 2) % PLAYERS.length], f.brain) }
 let demoCache: Pupil[] | null = null
 
 export function useClass() {

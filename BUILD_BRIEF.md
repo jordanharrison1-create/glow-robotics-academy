@@ -276,3 +276,14 @@ Jordan asked for everything in the education, games and engineering reviews to b
 - **Public pages** have real addresses with their own titles (`server/pages.ts`). Files carry a mark so nothing is downloaded twice.
 - **Browser tests.** `node scripts/browser-test.ts games` plays the new games. New pages go in `STUDENT` and `TEACHER` in that file.
 - **Not done, on purpose.** `server/app.ts` and `src/styles.css` are still single large files. Safari itself, a real Galaxy Tab A8, paper prints and a blind student's session can't be tried from here. Some games ideas are left: replaying a match, a last-hint lock for tests, limited test runs in a case.
+
+## Class matches, the class table and crews (2 January 2027)
+Jordan asked for finished modules to unlock playing classmates, and for a leaderboard, and approved the plan on 31 December 2026.
+- **Nothing that was open is locked.** Finishing a module's class steps opens one new way to play a classmate (`OPENINGS` in `content/matches.ts`). One of the two players having it is enough. It never gives a stronger robot.
+- **A match is two turns, not live.** One student plays and sends, the other answers when they sign in. An entry is a drive (the sticks, 50 times a second, in hundredths), a program or a brain. `score()` and `settle()` run on the device and again on the server (`server/matches.ts`), and must agree to the hundredth. That is why the engine has its own `sin`, `cos`, `exp` and `hypot` in `engine/maths.ts`: `Math.sin` is not the same in every browser. Don't put `Math.sin` back in `sim.ts`, `arena.ts` or `judge.ts`.
+- **Three goes at a drive**, on the same course with the same people in the same places. The count is kept on the device only, so it is a house rule, not a lock.
+- **Class table** (`#league`, `src/student/League.tsx`): this week, crews, and a page only the student sees. The server sends the top three, the student and the people beside them, and nobody else. No board under eight students. A run goes up only if the student puts it up. There is no all-year XP list, on purpose.
+- **Crews** (`content/crews.ts`, `server/crews.ts`): three points a week each at most, the crew's score is the average, mixed again every four weeks. Off until a teacher turns them on.
+- **Teacher**: `#teacher-crews`, `#teacher-crews-show` for the big screen, and the switches in class set-up.
+- **Preview**: with no server and nobody signed in, `src/api/sample.ts` answers in the server's place with a sample class. Names are made up and labelled, times are really run.
+- **Not built**: openings for modules 8 to 12, and live play on two devices. Both wait for a trial with a real class.

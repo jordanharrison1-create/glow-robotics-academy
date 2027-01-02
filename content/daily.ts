@@ -139,3 +139,22 @@ export function leagueMission(week: string): LeagueMission {
     model: `for i in range(3):\n    robot.drive(${s * 2})\n    robot.turn(90)\nrobot.drive(${s})`,
   }
 }
+
+// ---------- the class board ----------
+/** Below this many students everybody can work out who came last, so there is no board. */
+export const SMALL = 8
+export type BoardId = 'time' | 'blocks' | 'clean' | 'better'
+export type Run = { id: string; who: string; name: string; time: number; blocks: number; bumps: number }
+export type First = { who: string; time: number }
+/** Places on one board: everybody's best for it. `cut` is how much of a first time has gone, as a percentage. */
+export function places(runs: Run[], board: BoardId, firsts: First[] = []): (Run & { rank: number; cut?: number })[] {
+  const best = new Map<string, Run>(), less = (a: Run, b: Run) => (board === 'blocks' ? a.blocks - b.blocks || a.time - b.time : a.time - b.time || a.blocks - b.blocks)
+  for (const r of runs) { if (board === 'clean' && r.bumps) continue; const o = best.get(r.who); if (!o || less(r, o) < 0) best.set(r.who, r) }
+  let l: (Run & { cut?: number })[] = [...best.values()]
+  if (board === 'better') {
+    l = l.flatMap((r) => { const f = firsts.find((x) => x.who === r.who), cut = f ? Math.round(((f.time - r.time) / f.time) * 100) : 0; return cut > 0 ? [{ ...r, cut }] : [] }).sort((a, b) => b.cut! - a.cut! || less(a, b))
+  } else l.sort(less)
+  return l.map((r, i) => ({ ...r, rank: i + 1 }))
+}
+/** What one student is shown: the top three, themselves, and the person on either side. */
+export const around = <T extends { rank: number; who: string }>(l: T[], me: string): T[] => { const i = l.findIndex((r) => r.who === me); return l.filter((_, k) => k < 3 || (i >= 0 && Math.abs(k - i) <= 1)) }

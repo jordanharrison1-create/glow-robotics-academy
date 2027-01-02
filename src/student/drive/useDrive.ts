@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Course } from '../../../content/drive.ts'
+import { tidy } from '../../../content/matches.ts'
 import { assist, type Rule } from '../../../engine/copilot.ts'
 import { Drive } from '../../../engine/drive.ts'
 import type { Rival } from '../../../engine/pilot.ts'
@@ -34,7 +35,7 @@ class Echo {
 }
 export type Moment = { k: 'gate'; n: number; gap: number | null; clean: number } | { k: 'cell'; n: number } | { k: 'bump'; cost: number } | { k: 'bell' } | { k: 'held' } | { k: 'patches' }
 
-export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: boolean; rules: Rule[]; rival: Rival | null; onOver: (d: Drive) => void; onMoment?: (m: Moment) => void }) {
+export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: boolean; rules: Rule[]; rival: Rival | null; /** The same people in the same places every time, for a class match. */ crowd?: number; /** Called as a run starts. False stops it. */ onStart?: () => boolean; onOver: (d: Drive) => void; onMoment?: (m: Moment) => void }) {
   const [phase, setPhase] = useState<Phase>('ready')
   const [n, setN] = useState(3)
   const [film, setFilm] = useState(false)
@@ -55,7 +56,7 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
 
   const fresh = useCallback(() => {
     clearTimeout(timer.current)
-    const l = live.current, d = (drive.current = new Drive(c, 1 + Math.floor(Math.random() * 9999))), r = o.current.rival
+    const l = live.current, d = (drive.current = new Drive(c, o.current.crowd ?? 1 + Math.floor(Math.random() * 9999))), r = o.current.rival
     echo.current = r ? new Echo(c, r.trace) : null
     ruling.current = { on: [], ever: false }
     reel.current = { sticks: [], at: 0 }
@@ -64,6 +65,7 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
     setFilm(false)
   }, [c])
   const start = useCallback(() => {
+    if (o.current.onStart?.() === false) return
     fresh()
     controls.clear()
     if (o.current.quick) { setN(-1); return go('drive') }
@@ -121,7 +123,7 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
       l.acc -= DT
       if (l.acc < DT) l.was = wasAt(d.sim)
       const rung = d.sim.bellAt
-      const { stick, on } = assist(o.current.rules, d, hands?.(d) ?? mine)
+      const { stick: raw, on } = assist(o.current.rules, d, hands?.(d) ?? mine), stick = o.current.crowd ? tidy(raw) : raw
       ruling.current.on = on
       if (on.some(Boolean)) ruling.current.ever = true
       // A rule that says stop can hold a robot for good. Say so, once it has had time to be a surprise.
@@ -154,5 +156,5 @@ export function useDrive(c: Course, opt: { /** Skip the countdown. */ quick?: bo
   }
 
   const run = { live, state: phase === 'drive' || film ? 'running' : phase === 'over' ? 'done' : 'idle', index: 0, site: c.site, active: '', speed: 1, at: null, tick } as unknown as Run
-  return { run, phase, n, start, pause, resume, controls, drive, keep, ruling, film, replay }
+  return { run, phase, n, start, pause, resume, controls, drive, keep, ruling, film, replay, reel }
 }

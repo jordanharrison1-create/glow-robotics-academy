@@ -2,6 +2,7 @@
 //   npm run test:browser              everything
 //   npm run test:browser -- flows     one part: flows, layout, access, crawl or sync
 // Uses Playwright from this machine. Set PLAYWRIGHT_DIR if it is installed somewhere else.
+import { piloted, readSticks } from '../content/matches.ts'
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
@@ -396,8 +397,8 @@ async function flows() {
 }
 
 const SNAP = { name: 'Aoife', done: ['m0', 'm1', 'm5'], rank: 'Technician', when: '2027-01-11', moments: [{ title: 'Kept going on The square, the short way', line: 'Passed it on try 7.', why: 'I nearly gave up on this one.' }], goals: [{ text: 'Try five times before I ask for help', how: 'met' as const }], drives: [{ kind: 'rover', time: 31.4 }] }
-const STUDENT = ['', 'home', 'play', 'extras', 'extra-ai', 'extra-hearing', 'extra-client', 'extra-arena', 'extra-debate', 'level-x-hearing', 'case-c15', 'case-c16', 'case-c17', 'night', 'level-night-ward', 'relay', 'level-relay-air', 'build', 'build-hill', 'sabotage', 'bug-nothing', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
-const TEACHER = ['teacher', 'teacher-extras', 'teacher-night', 'teacher-extra-night', 'teacher-extra-hearing', 'teacher-extra-ai-print', 'teacher-cup', 'teacher-print-crib-m5', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
+const STUDENT = ['', 'home', 'play', 'extras', 'extra-ai', 'extra-hearing', 'extra-client', 'extra-arena', 'extra-debate', 'level-x-hearing', 'case-c15', 'case-c16', 'case-c17', 'night', 'level-night-ward', 'relay', 'level-relay-air', 'build', 'build-hill', 'sabotage', 'bug-nothing', 'm0-1', 'm0-2', 'm0-3', 'm0-4', 'm0-5', 'm0-6', 'm0-7', 'm1-1', 'm1-2', 'm3-2', 'm6-5', 'm7-3', 'm8-2', 'm8-5', 'm8-6', 'm2-5', 'm7-6', 'm9-2', 'm10-2', 'm10-3', 'm11-2', 'm11-3', 'm3-3', 'm3-7', 'handbook', 'handbook-m3', 'handbook-m8', 'experiments', 'experiments-brake', 'inquiry', 'jobs', 'jobs-hospital', 'robots', 'robots-dog', 'level-f-arm-sort', 'level-m10-help', 'level-m6-dog', 'case-c9', 'case-c12', 'debug', 'level-j-port-lap', 'python', 'check', 'level-p-maze', 'level-p-var', 'studio', 'play-WzEsIk92ZXIgdGhlIHJvb2Z0b3BzIiwiUGljayB1cCB0aGUgYm94LCBmbHkgaXQgb3ZlciB0aGUgaG91c2UgYW5kIHNldCBpdCBkb3duIG9uIHN0b3AgMS4gVGhlbiBsYW5kLiIsNywicyIsWzUwLDg1LDBdLFsxMCw5LDEzLDAsMSw3LDcsMCwwLDEsNiwwLDgsOCwxLDBdLDAsMCwicm9ib3QudXAoMjApXG5yb2JvdC5kcml2ZSgxNSlcbnJvYm90LmRvd24oMTApXG5yb2JvdC5ncmFiKClcbnJvYm90LnVwKDUwKVxucm9ib3QuZHJpdmUoNTApXG5yb2JvdC5kb3duKDQwKVxucm9ib3QucmVsZWFzZSgpXG5yb2JvdC50dXJuKDkwKVxucm9ib3QuZHJpdmUoMjIpXG5yb2JvdC5kb3duKDIwKSJd', 'play-WzFd', `play-${encodeMission(SAMPLES[1])}`, 'debug', 'stop', 'league', 'league-crews', 'league-you', 'matches', 'match-new', 'match-new-demo-6.sumo', 'match-s1', 'match-s3', 'portfolio', 'story', 'certificate', 'drive', 'drive-rover', 'drive-dog', 'arena', 'arena-football', 'arena-sumo', 'ground', 'ground-lane', 'ground-test-lane', 'folder', 'folder-goals', 'folder-growth', 'folder-civic', 'folder-moments', 'folder-back', 'folder-interview', 'folder-log', 'folder-share', 'folder-print', 'folder-show', 'family', `family-${packSnap(SNAP)}`, 'family-sample', 'join', 'join-GLOW-ABCDE', 'teacher-signin', 'parent', 'schools', 'privacy', 'privacy-students', 'speed']
+const TEACHER = ['teacher', 'teacher-crews', 'teacher-crews-show', 'teacher-extras', 'teacher-night', 'teacher-extra-night', 'teacher-extra-hearing', 'teacher-extra-ai-print', 'teacher-cup', 'teacher-print-crib-m5', 'teacher-groups', 'teacher-inquiry', 'teacher-replay', 'teacher-report-demo-2', 'teacher-training', 'teacher-print-module', 'teacher-play-m5', 'teacher-lessons', 'teacher-lesson-m3', 'teacher-play-m3', 'teacher-class', 'teacher-student-demo-2', 'teacher-setup', 'teacher-setup-new', 'teacher-print-cards', 'teacher-print-families', 'teacher-print', 'teacher-print-plan-m3', 'teacher-print-rubric', 'teacher-print-map', 'teacher-answer-m6-dog', 'teacher-year', 'teacher-folder-demo-1', 'teacher-interview-demo-1']
 const DONE = { v: 1, done: Object.fromEntries(['l:m0-first', 'm0:1', 'l:m0-bay4', 'm0:3', 'm0:4'].map((k) => [k, { t: 1, stars: 2 }])), xp: { a: 400 }, reflect: { m0: { text: 'The robot turned the other way and I had to think about which way it was facing.', t: 1 } }, best: { 'm0-first': { py: 'robot.drive(90)', time: 4.2, blocks: 1, stars: 3, t: 1 } }, plan: { team: 'Team One', user: 'An older person who lives alone', need: 'Help to carry a cup', job: '', steps: 'Drive, stop', sensors: ['Distance'], test: 'It works if nothing spills', site: 'home', zone: 'person', py: 'robot.drive(40)', t: 1 }, drives: { rover: 31.4 }, proof: { lane: 88 }, folder: { 'goal:1790000000000': { text: 'Try five times before I ask for help', a: 'growth', t: 1 }, 'review:1790000000000': { text: 'I counted, and it took seven.', a: 'part', t: 1 }, 'pick:first': { text: 'It was the first time anything I wrote moved.', a: '1', t: 1 }, 'dim:growth': { text: 'I used to delete everything when it went wrong. Now I change one number at a time and write down what happened, and that works better for me.', t: 1 }, 'log:2027-01-11.1': { text: 'Mower square', a: '60', t: 1 } } }
 const only = process.argv[3]?.split(',')
 async function pages(width: number, theme: string, each: (p: any, name: string) => Promise<void>) {
@@ -565,8 +566,54 @@ async function sync() {
   }
   await t.close()
 }
+/** A class match between two students on two devices, through a real server, and what the class and its teacher see of it. */
+async function classMatch() {
+  const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { t, code } = await makeClass(), id = (await api(t, '/api/classes')).body.classes[0].id
+  await api(t, `/api/classes/${id}`, { settings: { open: 11, matchAll: true, crews: true } }, 'PATCH')
+  const join = async (name: string) => { const p = await open(phone); await p.goto(base); await api(p, '/api/join', { code, name }); await p.reload(); await p.waitForFunction(() => localStorage['glow-dirty'] === '0', null, { timeout: 8000 }); return p }
+  const a = await join('Aoife'), b = await join('Ben'), press = (p: any, name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' }).or(p.getByRole('link', { name, exact: typeof name === 'string' })).first().click({ timeout: 10000 })
+  // Aoife drives the Quay sprint and sends it
+  await go(a, 'match-new', 700)
+  await press(a, 'Ben'); await press(a, 'Play your side')
+  await a.waitForTimeout(400)
+  const d = JSON.parse(await a.evaluate(() => localStorage['glow-match'])) as { seed: number; games: string[] }
+  const hands = (p: any, keen: number) => p.evaluate((l: unknown[]) => { (globalThis as any).glowHands = (x: any) => l[Math.min(l.length - 1, Math.round(x.sim.t * 50))] }, readSticks(piloted(d.games[0], d.seed, 0, keen)!, 20000)!)
+  const drive = async (p: any, keen: number) => { await hands(p, keen); await press(p, 'Play'); await press(p, 'Start'); await p.getByRole('group', { name: 'Result' }).waitFor({ timeout: 120000 }); await press(p, /Back to the match/) }
+  await drive(a, 0.8); await press(a, 'Send it to Ben')
+  await a.getByRole('heading', { name: 'Sent to Ben' }).waitFor({ timeout: 8000 })
+  say(await a.evaluate(() => !localStorage['glow-match']), 'a sent match is not left on the device')
+  // Ben is told, races her and wins
+  await go(b, 'home', 900)
+  say(/A classmate has challenged you/.test(await b.locator('main').innerText()), 'the missions page says somebody is waiting')
+  await go(b, 'matches', 700)
+  await b.locator('.cm-list a').first().click()
+  await press(b, 'Play my side'); await b.waitForTimeout(300)
+  await drive(b, 1); await press(b, 'Send my answer')
+  await b.getByRole('heading', { name: 'You beat Aoife' }).waitFor({ timeout: 8000 })
+  await press(b, 'That was close'); await b.waitForTimeout(400)
+  await go(a, 'matches', 900)
+  say(/Ben won/.test(await a.locator('.cm-list').innerText()), 'the sender sees how it ended')
+  await a.locator('.cm-list a').first().click()
+  await a.getByText('Ben says: that was close').waitFor({ timeout: 8000 })
+  const times = [await a.locator('.cm-table td.num').allInnerTexts(), (await b.locator('.cm-table td.num').allInnerTexts()).reverse()].map((l) => l.map((x: string) => x.replace(/[^\d.]/g, '')).join(' '))
+  say(times[0] === times[1] && times[0].length > 8, 'both are shown the same times', times.join(' / '))
+  // The rest of the class table, signed in
+  for (const h of ['league', 'league-crews', 'league-you', 'matches', 'match-new']) { await go(a, h, 700); say(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `#${h} fits a phone when signed in`) }
+  await go(a, 'league-crews', 700)
+  say(/Your three points/i.test(await a.locator('main').innerText()), 'a student sees their own crew points')
+  await go(t, 'teacher-crews', 900)
+  const desk = await t.locator('main').innerText()
+  say(/Aoife and Ben/.test(desk) && /Quay sprint/.test(desk), 'the teacher sees who played whom')
+  await go(t, 'teacher-crews-show', 900)
+  say(!/Aoife|Ben/.test(await t.locator('main').innerText()), 'the big screen names no student')
+  await api(t, `/api/classes/${id}`, { settings: { matches: 'off' } }, 'PATCH')
+  await a.goto(base); await go(a, 'matches', 900)
+  say(/matches are off/i.test(await a.locator('main').innerText()), 'a teacher can switch matches off')
+  for (const p of [a, b, t]) await p.context().close()
+}
 /** The games added on 31 December 2026: each is played as far as a result. */
 async function games() {
+  await classMatch()
   const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, lvl = JOBS.find((j) => j.id === 'f-worker-check')!
   const p = await open(phone)
   await go(p, 'build-hill', 600)

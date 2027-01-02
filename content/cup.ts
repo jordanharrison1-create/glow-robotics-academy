@@ -43,7 +43,9 @@ export function decide(game: Game, l: Entry[], a: number, b: number, seed: numbe
 /** One cup match as a link, so it can be watched again exactly as it was played. */
 const safe = (n: string) => n.replace(/[.#%?&/]/g, ' ').trim().slice(0, 20)
 export const cupLink = (game: Game, g: Game1, l: Entry[]) => `#arena-show.${game}.${g.seed}.${l[g.a].code}.${l[g.b].code}.${safe(l[g.a].name)}.${safe(l[g.b].name)}`
+/** A game from a class match, as the same sort of link, with the way back to it. */
+export const gameLink = (game: Game, seed: number, a: string, b: string, an: string, bn: string, id: string) => `#arena-show.${game}.${seed}.${a}.${b}.${safe(an)}.${safe(bn)}.${id}`
 export function readShow(s: string) {
-  const [, game, seed, a, b, an, bn] = s.split('.'), x = readCode(a ?? ''), y = readCode(b ?? '')
-  return x && y && x.game === game && y.game === game && +seed > 0 ? { game: x.game, seed: +seed, a: x, b: y, names: [an || 'Home', bn || 'Away'] as [string, string] } : null
+  const [, game, seed, a, b, an, bn, back] = s.split('.'), x = readCode(a ?? ''), y = readCode(b ?? '')
+  return x && y && x.game === game && y.game === game && +seed > 0 ? { game: x.game, seed: +seed, a: x, b: y, names: [an || 'Home', bn || 'Away'] as [string, string], /** The class match it belongs to. */ back: back && /^[\w-]{1,40}$/.test(back) ? back : undefined } : null
 }

@@ -8,6 +8,7 @@ import { coreOf, MODULES, nextStep, type Module } from '../../content/modules.ts
 import { ROUTES, routeOf } from '../../content/extra.ts'
 import type { Progress } from '../../engine/progress.ts'
 import { api, student, useBackend } from '../api/client.ts'
+import { useWaiting } from '../api/play.ts'
 import { seenNudge } from '../api/sync.ts'
 import { partsDone } from '../../content/folder.ts'
 import { ls, useProgress } from '../store.ts'
@@ -30,7 +31,7 @@ const isJob = (k: string) => /^l:([jf]-|m2-corner$|m5-dock$|m6-both$|m8-deliver$
 
 export function Missions() {
   const p = useProgress((x) => x)
-  const me = useBackend(student)
+  const me = useBackend(student), wait = useWaiting()
   const openTo = useOpenTo()
   const xp = totalXp(p), r = rankOf(xp), day = dayKey()
   const course = me?.class.settings.course, spare = new Set(me ? spareFor(course).map((m) => m.id) : []), week = (m: Module) => { const i = itemsFor(course).findIndex((x) => x.m === m.id); return me && i >= 0 ? i + 1 : m.n + 1 }
@@ -46,6 +47,7 @@ export function Missions() {
       <Waiting />
       {me && modulesDone(p) > 0 && !kept && <div className="card row" style={{ marginBottom: 16 }}><Icon id="flag" /><span className="grow"><b>Write this down: <span className="mono">{me.comeback}</span></b><br />It is your comeback code. It gets you back in on any device, so keep it in your journal, not in a message.</span><button className="btn sm" onClick={() => { ls.set(`glow-kept:${me.user!.id}`, '1'); setKept(true) }}>I have it</button></div>}
       {me && (day.slice(5, 7) === '05' || day.slice(5, 7) === '06' || day.slice(5, 7) === '09') && partsDone(p) > 0 && <a className="card row" style={{ marginBottom: 16, textDecoration: 'none', color: 'inherit' }} href="#folder"><Icon id="folder" /><span className="grow"><b>Keep a copy of your folder</b><br />Everything here is deleted on 30 September. Print it or save it as a file while you still can.</span><Icon id="next" size={18} /></a>}
+      {wait.in > 0 && <a className="card row cm-note" href="#matches"><Icon id="flag" /><span className="grow"><b>{wait.in === 1 ? 'A classmate has challenged you' : `${wait.in} classmates have challenged you`}</b></span><span className="btn sm">See it</span></a>}
       {me?.nudge && <div className="card row" style={{ marginBottom: 16 }}><Icon id="speaker" /><span className="grow"><b>From your teacher:</b> {me.nudge.text}</span><button className="btn sm" onClick={() => void seenNudge()}>Got it</button></div>}
       <a className="status" href="#portfolio">
         <Shield n={r.level} size={84} />

@@ -7,8 +7,8 @@ import { JOBS } from '../../content/jobs.ts'
 import { ROBOTS } from '../../content/robots.ts'
 import { cleanRules, COPILOT, ACTS, SENSES, type Rule } from '../../engine/copilot.ts'
 import { toCode, type Draft, type Drive as DriveRun } from '../../engine/drive.ts'
-import { rival as makeRival } from '../../engine/pilot.ts'
-import { POWER } from '../../engine/sim.ts'
+import { rival as makeRival, type Rival } from '../../engine/pilot.ts'
+import { POWER, type Stick } from '../../engine/sim.ts'
 import { robotOf } from '../../engine/types.ts'
 import { Lab } from '../lab/Lab.tsx'
 import { Stage, type Course } from '../lab/Stage.tsx'
@@ -89,7 +89,11 @@ const RKEY = 'glow-rival', PKEY = (k: string) => `glow-copilot:${k}`
 /** A mission somebody has solved in code, driven by hand against that program. */
 export function HandRace({ race }: { race: Race }) { return <Course1 key={race.key} c={race} race={race} /> }
 
-function Course1({ c, race }: { c: CourseT; race?: Race }) {
+/** One game of a class match: the same course and the same people for both of them, and only so many goes. */
+export type Duel = { /** Whose run is beside yours. Nobody's, when you are the one sending the challenge. */ rival: Rival | null; name: string; crowd: number; best?: number; left: number; onStart: () => boolean; onRun: (sticks: Stick[]) => void; back: string }
+export function DuelRace({ c, duel }: { c: CourseT; duel: Duel }) { return <Course1 key={c.key} c={c} duel={duel} /> }
+
+function Course1({ c, race, duel }: { c: CourseT; race?: Race; duel?: Duel }) {
   const [end, setEnd] = useState<End | null>(null)
   const [cam, setCam] = useState(c.kind === 'arm' ? 2 : 0)
   const [sheet, setSheet] = useState<'copilot' | 'controls' | null>(null)
@@ -100,19 +104,22 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
 
   // Who to race. Left alone, it is whoever is one step ahead of you.
   const [against, setAgainst] = useState<RivalId>(() => (race ? 'code' : ls.get(RKEY) === 'none' ? 'none' : stars0 === 3 && loadBest(c.key) ? 'you' : stars0 >= 2 ? 'gold' : stars0 === 1 ? 'silver' : 'bronze'))
-  const rival = useMemo(() => (against === 'none' ? null : against === 'you' ? loadBest(c.key) : race || against === 'code' ? race!.against.run : makeRival(c, against === 'gold' ? c.times[0] - 0.1 : against === 'silver' ? c.times[1] - 0.1 : trainee(c, kept))), [c, against, end]) // eslint-disable-line react-hooks/exhaustive-deps
-  const who = against === 'you' ? 'You before' : against === 'none' ? '' : against === 'code' ? race!.against.name : RIVALS[against].name
+  const rival = useMemo(() => (duel ? duel.rival : against === 'none' ? null : against === 'you' ? loadBest(c.key) : race || against === 'code' ? race!.against.run : makeRival(c, against === 'gold' ? c.times[0] - 0.1 : against === 'silver' ? c.times[1] - 0.1 : trainee(c, kept))), [c, against, end, duel?.rival]) // eslint-disable-line react-hooks/exhaustive-deps
+  const who = duel ? duel.name : against === 'you' ? 'You before' : against === 'none' ? '' : against === 'code' ? race!.against.name : RIVALS[against].name
   const raced = useRef({ rival, who })
 
+  const duelRef = useRef(duel)
+  duelRef.current = duel
   const ownRef = useRef(own)
   ownRef.current = own
-  const keepRef = useRef<(d: DriveRun) => void>(() => {}), ruled = useRef<() => boolean>(() => false)
+  const keepRef = useRef<(d: DriveRun) => void>(() => {}), sent = useRef<Stick[]>([]), ruled = useRef<() => boolean>(() => false)
   const onOver = useCallback((d: DriveRun) => {
     const time = Math.round(d.time * 10) / 10, ok = d.over === 'done', stars = ok ? starsFor(c, time) : 0
     const code = ok && c.level ? toCode(inCode(c), d.sim.trace, d.sim.events) : null
     let old: number | undefined, fresh: string[] = []
     if (ok) {
       keepRef.current(d)
+      duelRef.current?.onRun([...sent.current])
       if (c.practice) { /* nothing is kept from a first go */ }
       else if (race) { old = ownRef.current; if (time < race.against.run.time) recordGoals([`goal:${c.key}`]) }
       else {
@@ -142,7 +149,7 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
   }, [c])
   useEffect(() => () => clearTimeout(gone.current), [])
 
-  const { run, phase, n, start, pause, resume, controls, drive, keep, ruling, film, replay } = useDrive(c, { rules, rival, onOver, onMoment })
+  const { run, phase, n, start, pause, resume, controls, drive, keep, ruling, film, replay, reel } = useDrive(c, { rules, rival, crowd: duel?.crowd, onStart: duel?.onStart, onOver: (d) => { sent.current = reel.current.sticks; onOver(d) }, onMoment })
   keepRef.current = keep
   ruled.current = () => ruling.current.ever
   const hud = useRef<HTMLDivElement>(null), arrow = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), world = useRef<World | null>(null)
@@ -209,11 +216,11 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
   const phaseRef = useRef(phase)
   phaseRef.current = phase
   const begin = () => { wakeSound(); raced.current = { rival, who }; setEnd(null); setSheet(null); (document.activeElement as HTMLElement | null)?.blur?.(); start() }
-  const home = race ? race.back : '#drive', homeName = race ? 'Back to the mission' : 'All courses'
+  const home = race ? race.back : duel ? duel.back : '#drive', homeName = race ? 'Back to the mission' : duel ? 'Back to the match' : 'All courses'
   const at = COURSES.indexOf(courseOf(c.kind)!), next = COURSES[(at + 1) % COURSES.length]
   const lab = DRIVE_LEVELS.find((l) => l.id === c.level) ?? JOBS.find((j) => robotOf(j.sites[0]) === c.kind)
   // The first screen is only Start. Conditions, rivals, goals and rules arrive once the course has been finished.
-  const full = !!race || !!c.mode || !!kept
+  const full = !duel && (!!race || !!c.mode || !!kept)
   const pick = (id: RivalId) => { setAgainst(id); if (!race) ls.set(RKEY, id === 'none' ? 'none' : '') }
 
   return (
@@ -230,27 +237,29 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
       <div className="next-arrow" ref={arrow} hidden aria-hidden="true"><Icon id="up" size={30} /></div>
       <div className="stage-tools">
         {!film && <button onClick={() => setCam((cam + 1) % CAMS.length)} aria-label={`Camera: ${CAMS[cam][1].toLowerCase()}. Tap to change.`} title="Change camera"><Icon id={CAMS[cam][0] === 'eye' ? 'eye' : 'camera'} /></button>}
-        {phase === 'drive' && <><button onClick={pause} aria-label="Pause"><Icon id="pause" /></button><button onClick={begin} aria-label="Start again"><Icon id="undo" /></button></>}
+        {phase === 'drive' && <><button onClick={pause} aria-label="Pause"><Icon id="pause" /></button>{(!duel || duel.left > 0) && <button onClick={begin} aria-label="Start again"><Icon id="undo" /></button>}</>}
       </div>
       {(phase === 'drive' || phase === 'count') && <Pad c={controls} kind={c.kind} look={look} />}
       {(phase === 'count' || (phase === 'drive' && n === 0)) && <div className="count" aria-live="assertive"><b key={n}>{n || 'Go'}</b></div>}
       {phase === 'ready' && (
         <div className="drive-card setup">
-          <div className="setup-top"><div><p className="kick mono"><b>{r.unit}</b><i>/</i>{r.name}</p><h1>{c.name}</h1></div>{kept && <span className="you"><Medalet n={stars0} size={30} /><b className="mono">{sec(kept)}</b></span>}</div>
+          <div className="setup-top"><div><p className="kick mono"><b>{r.unit}</b><i>/</i>{r.name}</p><h1>{c.name}</h1></div>{kept && !duel && <span className="you"><Medalet n={stars0} size={30} /><b className="mono">{sec(kept)}</b></span>}</div>
           <p>{c.mode ? MODES[c.mode].line : c.how}</p>
+          {duel && <p className="note">{duel.rival ? `${duel.name} did this in ${duel.rival.time.toFixed(2)} s and drives beside you.` : `${duel.name} will race the run you choose.`} {duel.left === 1 ? 'You have one go left.' : `You have ${duel.left} goes.`}{duel.best !== undefined && ` Your best so far is ${duel.best.toFixed(2)} s.`}</p>}
           {full && !race && <Conditions c={c} />}
           {full && <RivalPick c={c} value={against} onChange={pick} best={loadBest(c.key)?.time} code={race?.against} />}
           {full && !race && <Goals kind={c.kind} />}
           <button className="btn main wide" onClick={begin} autoFocus><Icon id="play" size={18} />Start</button>
-          {!full && !c.practice && c.key === 'rover' && <a className="btn quiet wide" href="#drive-practice">Try five gates first</a>}
+          {!full && !duel && !c.practice && c.key === 'rover' && <a className="btn quiet wide" href="#drive-practice">Try five gates first</a>}
           <div className="row two-up">
-            {full && COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}><Icon id="branch" size={18} />Co-pilot{rules.length ? <b className="mono">{rules.length}</b> : null}</button>}
+            {(full || (duel && !!kept)) && COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}><Icon id="branch" size={18} />Co-pilot{rules.length ? <b className="mono">{rules.length}</b> : null}</button>}
             <button className="btn quiet grow" onClick={() => setSheet('controls')}><Icon id="wheel" size={18} />Controls</button>
           </div>
         </div>
       )}
-      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={resume}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={begin}>Start again</button><div className="row two-up">{COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}>Co-pilot</button>}<button className="btn quiet grow" onClick={() => setSheet('controls')}>Controls</button></div><a className="btn ghost wide" href={home}>{homeName}</a></div>}
-      {phase === 'over' && end && <Finish race={race} home={home} homeName={homeName} c={c} end={end} raced={raced.current} again={begin} next={next} lab={lab?.id} copilot={COPILOT[c.kind] && !rules.length ? () => setSheet('copilot') : undefined} />}
+      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={resume}><Icon id="play" size={18} />Carry on</button>{(!duel || duel.left > 0) && <button className="btn quiet wide" onClick={begin}>Start again</button>}<div className="row two-up">{COPILOT[c.kind] && <button className="btn quiet grow" onClick={() => setSheet('copilot')}>Co-pilot</button>}<button className="btn quiet grow" onClick={() => setSheet('controls')}>Controls</button></div><a className="btn ghost wide" href={home}>{homeName}</a></div>}
+      {phase === 'over' && end && duel && <DuelEnd duel={duel} end={end} again={begin} />}
+      {phase === 'over' && end && !duel && <Finish race={race} home={home} homeName={homeName} c={c} end={end} raced={raced.current} again={begin} next={next} lab={lab?.id} copilot={COPILOT[c.kind] && !rules.length ? () => setSheet('copilot') : undefined} />}
       {sheet === 'copilot' && <CoPilot c={c} rules={rules} onChange={saveRules} onClose={() => setSheet(null)} />}
       {sheet === 'controls' && <ControlSheet c={c} used={used} onClose={() => setSheet(null)} />}
     </div>
@@ -259,6 +268,20 @@ function Course1({ c, race }: { c: CourseT; race?: Race }) {
 
 /** The Trainee is always just quicker than your last best, so there is somebody within reach until the first silver. */
 const trainee = (c: CourseT, best?: number) => (best ? Math.max(c.times[1], Math.min(c.times[2] * 0.85, best * 0.96)) : c.times[2] * 0.85)
+
+function DuelEnd({ duel, end, again }: { duel: Duel; end: End; again: () => void }) {
+  const ref = useRef<HTMLDivElement>(null), ok = end.over === 'done', time = Math.round(end.d.time * 100) / 100, gap = ok && duel.rival ? time - duel.rival.time : null
+  useEffect(() => ref.current?.focus({ preventScroll: true }), [])
+  return (
+    <div className="drive-card small" ref={ref} tabIndex={-1} role="group" aria-label="Result">
+      <h2 className={ok ? 'mono' : undefined}>{ok ? `${time.toFixed(2)} s` : end.over === 'wet' ? 'In the water' : 'Out of time'}</h2>
+      <p>{!ok ? 'That one does not count, because it did not finish.' : gap === null ? `${time <= (duel.best ?? time) ? 'This is the run to send.' : `Your ${duel.best!.toFixed(2)} s is still the one to send.`}` : Math.abs(gap) < 0.005 ? `Exactly level with ${duel.name}.` : `${Math.abs(gap).toFixed(2)} s ${gap < 0 ? 'quicker' : 'slower'} than ${duel.name}.`}{end.bumps ? ` ${end.bumps} bump${end.bumps === 1 ? '' : 's'} cost you ${end.fine} s.` : ''}</p>
+      {(ok || duel.best !== undefined) && <a className="btn main wide" href={duel.back}>Back to the match<Icon id="arrow" size={18} /></a>}
+      {duel.left > 0 && <button className={cx('btn wide', ok || duel.best !== undefined ? 'quiet' : 'main')} onClick={again}><Icon id="undo" size={18} />{duel.left === 1 ? 'Go again, the last one' : `Go again, ${duel.left} left`}</button>}
+      {!ok && duel.best === undefined && <a className="btn ghost wide" href={duel.back}>Back to the match</a>}
+    </div>
+  )
+}
 
 /** One thing worth doing next, picked from what just happened. */
 function tipFor(c: CourseT, e: End): string {

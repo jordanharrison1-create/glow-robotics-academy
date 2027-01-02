@@ -155,7 +155,7 @@ function Ask({ kind, s, classId, demo, onClose }: { kind: 'delete' | 'rename' | 
       onClose(true)
     } catch (e) { setErr((e as Error).message) }
   }
-  if (kind === 'delete') return <Sheet title={`Delete ${s.name}?`} onClose={() => onClose(false)}><p>This deletes their progress, reflections and league runs from our server now. It can't be undone.</p>{err && <p className="note warn">{err}</p>}<div className="row"><button className="btn warn" onClick={() => void go2()}>Delete for good</button><button className="btn" onClick={() => onClose(false)}>Keep</button></div></Sheet>
+  if (kind === 'delete') return <Sheet title={`Delete ${s.name}?`} onClose={() => onClose(false)}><p>This deletes their progress, reflections, league runs and matches from our server now. It can't be undone.</p>{err && <p className="note warn">{err}</p>}<div className="row"><button className="btn warn" onClick={() => void go2()}>Delete for good</button><button className="btn" onClick={() => onClose(false)}>Keep</button></div></Sheet>
   return (
     <Sheet title={kind === 'rename' ? 'Rename student' : `Message to ${s.name}`} onClose={() => onClose(false)}>
       <form onSubmit={(e) => { e.preventDefault(); void go2() }}>
