@@ -1,4 +1,4 @@
-import { cosDeg, rng, round1, sinDeg, wrap } from './maths.ts'
+import { atan2Deg, cos, cosDeg, hypot, rng, round1, sin, sinDeg, wrap } from './maths.ts'
 import { COLOUR_WORDS, nearest } from './python.ts'
 import { robotOf, twoLegs } from './types.ts'
 import type { Colour, Def, Expr, Item, Obstacle, Program, Rect, RobotKind, Site, Stmt } from './types.ts'
@@ -281,7 +281,7 @@ export class Sim {
   mingle(seed: number) {
     this.site.obstacles.forEach((o, i) => {
       if (!o.move) return
-      const r = Math.abs(Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1
+      const r = Math.abs(sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1
       this.lag[i] = -r * (o.move.every + o.move.wait) * 2
     })
     if (this.moving) this.shift()
@@ -824,7 +824,7 @@ export class Sim {
       // Let go near a part and the wrist settles over it, the way a good hoist does
       const i = this.itemNear(9), b = this.site.start
       if (i) {
-        const e = wrap((Math.atan2(i.x - b.x, b.y - i.y) * 180) / Math.PI - this.h), r = Math.hypot(i.x - b.x, i.y - b.y) - this.reach, h = this.h, k = this.reach
+        const e = wrap(atan2Deg(i.x - b.x, b.y - i.y) - this.h), r = hypot(i.x - b.x, i.y - b.y) - this.reach, h = this.h, k = this.reach
         this.h += Math.max(-24 * DT, Math.min(24 * DT, e * 0.12))
         this.reach = Math.min(ARM.max, Math.max(ARM.min, this.reach + Math.max(-14 * DT, Math.min(14 * DT, r * 0.12))))
         if (this.hit(b.x + sinDeg(this.h) * this.reach, b.y - cosDeg(this.h) * this.reach, BODY.arm.r)) { this.h = h; this.reach = k } else this.swing()
@@ -871,7 +871,7 @@ export class Sim {
         const [a, b] = ok(dx, 0) && Math.abs(dx) >= Math.abs(dy) * 0.12 ? [dx, 0] : ok(0, dy) ? [0, dy] : [0, 0]
         this.x += a * 0.8
         this.y += b * 0.8
-        const kept = Math.hypot(a, b) / (Math.hypot(dx, dy) || 1)
+        const kept = hypot(a, b) / (hypot(dx, dy) || 1)
         // A scrape costs speed. A square hit costs all of it.
         this.v *= kept > 0.5 ? 0.97 : kept > 0.15 ? 0.86 : -0.12
         this.side *= 0.5
@@ -911,14 +911,14 @@ export class Sim {
     if (this.t < this.bellAt) return false
     this.bellAt = this.t + BELL.rest
     this.quiet = this.t + BELL.hush
-    this.near = new Set(this.solids.flatMap((o, i) => (o.move && o.kind === 'person' && Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) < BELL.far ? [i] : [])))
+    this.near = new Set(this.solids.flatMap((o, i) => (o.move && o.kind === 'person' && hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) < BELL.far ? [i] : [])))
     return true
   }
   /** Which way the wind pushes at this moment. It comes in gusts and swings about, but is the same on every run. */
   get gust(): [number, number] {
     if (!this.wind || this.z < 3) return [0, 0]
-    const k = this.wind * (0.55 + 0.45 * Math.sin(this.t * 1.1) * Math.sin(this.t * 0.37 + 1)), a = 0.9 + Math.sin(this.t * 0.23) * 0.7
-    return [Math.cos(a) * k, Math.sin(a) * k]
+    const k = this.wind * (0.55 + 0.45 * sin(this.t * 1.1) * sin(this.t * 0.37 + 1)), a = 0.9 + sin(this.t * 0.23) * 0.7
+    return [cos(a) * k, sin(a) * k]
   }
   /** How much sideways slip there is, in cm/s. */
   get sideways() { return Math.abs(this.side) }
@@ -926,8 +926,8 @@ export class Sim {
   private close() {
     const i = this.kind === 'arm' ? this.itemNear(10) : null
     if (i && this.z - (i.z + i.size) <= 16) {
-      this.reach = Math.min(ARM.max, Math.max(ARM.min, Math.hypot(i.x - this.site.start.x, i.y - this.site.start.y)))
-      const was = this.h, to = (Math.atan2(i.x - this.site.start.x, this.site.start.y - i.y) * 180) / Math.PI
+      this.reach = Math.min(ARM.max, Math.max(ARM.min, hypot(i.x - this.site.start.x, i.y - this.site.start.y)))
+      const was = this.h, to = atan2Deg(i.x - this.site.start.x, this.site.start.y - i.y)
       this.h = was + wrap(to - was)
       this.z = i.z + i.size
       this.swing()

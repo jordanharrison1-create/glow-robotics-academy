@@ -28,6 +28,7 @@ import { TRACES } from '../../content/traces.ts'
 import { OpenRun, PlanForm, Present } from './Project.tsx'
 import { useOpenTo } from './Missions.tsx'
 import { AfterView, PlantView, PrintView, RealView, StripView, VoteView } from './ClassSteps.tsx'
+import { openingFor } from '../../content/matches.ts'
 import { NEXT_JOBS } from '../../content/steps.ts'
 import { canRead, readPage } from '../ui/read.ts'
 import { student, useBackend } from '../api/client.ts'
@@ -206,6 +207,7 @@ function Finish({ m }: { m: Module }) {
   const p = useProgress((x) => x)
   const full = moduleDone(p, m.id)
   const workshop = useBackend((b) => !!student(b)?.class.settings.workshop)
+  const opened = useBackend((b) => student(b)?.class.settings.matches) === 'off' ? undefined : openingFor(m.id)
   const left = m.stages.map((_, i) => i).filter((i) => m.stages[i].when === 'class' && !p.done[stageKey(m, i)])
   const more = (['time', 'home'] as const).map((w) => [w, m.stages.map((s, i) => [s, i] as const).filter(([s]) => s.when === w && (s.k !== 'passport' || workshop))] as const).filter(([, l]) => l.length)
   const chip = (i: number) => <a key={i} className="btn sm" href={`#${m.id}-${i + 1}`}>{!!p.done[stageKey(m, i)] && <Icon id="check" size={15} />}{nameOf(m.stages[i])}</a>
@@ -217,6 +219,7 @@ function Finish({ m }: { m: Module }) {
     <div className={cx('flood end', `c-${toneOf(m.n)}`)}>{full && <img src={asset(`art/${m.id}.webp`)} alt="" className="end-art" />}<div className="wrap narrow intro">
       <div className="row won-medal"><Medal id={m.badge.id} size={176} look={lookOf(bdg, grade)} off={!full} /><div><p className="note">{full ? `${gradeName(bdg, grade)} badge` : 'Badge'}</p><h1>{m.badge.name}</h1><p className="mute">{full && bdg.tiers[grade] ? `For ${gradeName(bdg, grade + 1).toLowerCase()}: ${bdg.tiers[grade].line[0].toLowerCase()}${bdg.tiers[grade].line.slice(1)}. You have ${bdg.tiers[grade].got(p)} of ${bdg.tiers[grade].need} stars.` : m.badge.line}</p></div></div>
       {max > 0 && <p className="mono">{stars} of {max} stars in this module</p>}
+      {opened && <a className={cx('card cm-opened', !full && 'not')} href={full ? `#match-new.${opened.id}` : '#matches'}><img src={asset(opened.pic)} alt="" /><span><small className="mono">{full ? 'This opened' : 'Finish the class steps to open'}</small><b>{opened.name}</b><span>{opened.line}</span></span>{full ? <span className="btn main sm">Try it on a classmate<Icon id="arrow" size={16} /></span> : <Icon id="lock" size={22} />}</a>}
       {!full && <div className="card"><h3>Still to do</h3><div className="row">{left.map(chip)}</div></div>}
       {full && NEXT_JOBS[m.id] && <div className="card"><h3>Pick a job</h3><p className="mute">Each one starts with an empty program. You only need one.</p><div className="row">{NEXT_JOBS[m.id].map(([id, t]) => <a key={id} className="btn sm" href={`#level-${id}`}>{!!p.done[`l:${id}`] && <Icon id="check" size={15} />}{t}</a>)}</div></div>}
       {more.map(([w, l]) => <div key={w} className="card"><h3>{WHEN[w]}</h3><div className="row">{l.map(([, i]) => chip(i))}</div></div>)}

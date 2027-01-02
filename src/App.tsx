@@ -54,6 +54,10 @@ const Daily = lazy(() => import('./student/Predict.tsx').then((m) => ({ default:
 const Case = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.CasePage })))
 const DebugHome = lazy(() => import('./student/Case.tsx').then((m) => ({ default: m.DebugHome })))
 const League = lazy(() => import('./student/League.tsx').then((m) => ({ default: m.League })))
+const Matches = lazy(() => import('./student/Matches.tsx').then((m) => ({ default: m.Matches })))
+const MatchNew = lazy(() => import('./student/Matches.tsx').then((m) => ({ default: m.MatchNew })))
+const MatchPlay = lazy(() => import('./student/Matches.tsx').then((m) => ({ default: m.MatchPlay })))
+const MatchPage = lazy(() => import('./student/Matches.tsx').then((m) => ({ default: m.MatchPage })))
 const PlayHome = lazy(() => import('./student/PlayHome.tsx').then((m) => ({ default: m.PlayHome })))
 const Portfolio = lazy(() => import('./student/Portfolio.tsx').then((m) => ({ default: m.Portfolio })))
 const Folder = lazy(() => import('./student/Folder.tsx').then((m) => ({ default: m.Folder })))
@@ -118,7 +122,11 @@ function route(h: string): Page {
   if (h.startsWith('bug-')) return { el: <BugLab key={h} code={h.slice(4)} />, title: 'Debugging Detective', tab: 'debug', area: 'student', lab: true }
   if (h === 'debug') return { el: <DebugHome />, title: 'Debugging Detective', tab: 'debug', area: 'student' }
   if (h === 'stop') return { el: <Daily />, title: 'Where Will It Stop?', tab: 'play', area: 'student', lab: true }
-  if (h === 'league' || h === 'league-play') return { el: <League playing={h === 'league-play'} />, title: 'Robot League', tab: 'play', area: 'student', lab: h === 'league-play' }
+  if (h === 'league' || h.startsWith('league-')) return { el: <League at={h.slice(7)} />, title: h === 'league-play' ? 'Robot League' : 'Class table', tab: 'play', area: 'student', lab: h === 'league-play' }
+  if (h === 'matches') return { el: <Matches />, title: 'Class matches', tab: 'play', area: 'student' }
+  if (/^match-new([-.]|$)/.test(h)) return { el: <MatchNew key={h} at={h.slice(9)} />, title: 'Challenge a classmate', tab: 'play', area: 'student' }
+  if (/^match-play(-\d)?$/.test(h)) return { el: <MatchPlay at={h.slice(10)} />, title: 'Class match', tab: 'play', area: 'student', lab: h !== 'match-play' }
+  if (h.startsWith('match-')) return { el: <MatchPage key={h} id={h.slice(6)} />, title: 'Class match', tab: 'play', area: 'student' }
   if (h === 'portfolio') return { el: <Portfolio />, title: 'Portfolio', tab: 'portfolio', area: 'student' }
   if (h === 'folder-show') return { el: <Present />, title: 'Present', tab: 'portfolio', area: 'student', lab: true }
   if (h === 'folder' || h.startsWith('folder-')) return { el: <Folder key={h} at={h.slice(7)} />, title: 'TY folder', tab: 'portfolio', area: 'student' }
@@ -131,7 +139,7 @@ function route(h: string): Page {
   if (h === 'speed') return { el: <Speed />, title: 'Speed test', area: 'site' }
   if (h === 'schools') return { el: <Schools />, title: 'For schools', area: 'site' }
   if (INFO.includes(h)) return { el: <Info key={h} page={h} />, title: 'About', area: 'site' }
-  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h.startsWith('teacher-groups') || h.startsWith('teacher-setup') ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
+  if (h.startsWith('teacher')) return { el: <Teacher at={h} />, title: 'Teacher', tab: h.startsWith('teacher-lesson') ? 'teacher-lessons' : h.startsWith('teacher-class') || h.startsWith('teacher-student') || h.startsWith('teacher-re') || h.startsWith('teacher-groups') || h.startsWith('teacher-setup') || h.startsWith('teacher-crews') ? 'teacher-class' : h.startsWith('teacher-print') ? 'teacher-print' : 'teacher', area: 'teacher', lab: /^teacher-(play|replay|training|answer)/.test(h) }
   return { el: <Missions />, title: 'Missions', tab: 'home', area: 'student' }
 }
 

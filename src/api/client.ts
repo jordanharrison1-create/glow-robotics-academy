@@ -1,10 +1,11 @@
 import { setOffset } from '../../engine/clock.ts'
 import { ls, makeStore } from '../store.ts'
+import type { BoardId } from '../../content/daily.ts'
 
 // One place that talks to the Academy server (server/). With no server behind the page, as in the
 // preview, everything runs on the device and is clearly labelled as a demo.
 
-export type ClassSettings = { league: boolean; pace: 'together' | 'own'; open: number; /** Parents may sign in with a code. */ families: boolean; /** The timetable: first lesson, and weekdays from 1 for Monday. */ start: string; days: number[]; /** Who can get in: anyone with the code, only with a login card or school account, or nobody new. */ join: 'open' | 'cards' | 'closed'; /** Students pass tablets round. */ shared: boolean; /** Glow Group ran the workshop with this class. */ workshop: boolean; /** Which lessons the plan uses. */ course: Course; /** Two classes back to back. */ double: boolean; /** The class Studio mission at the top this week. */ mission: string }
+export type ClassSettings = { league: boolean; /** Class matches: any time, only while a lesson is running, or not at all. */ matches: 'on' | 'lesson' | 'off'; /** Every kind of match is open, whatever has been finished. */ matchAll: boolean; crews: boolean; pace: 'together' | 'own'; open: number; /** Parents may sign in with a code. */ families: boolean; /** The timetable: first lesson, and weekdays from 1 for Monday. */ start: string; days: number[]; /** Who can get in: anyone with the code, only with a login card or school account, or nobody new. */ join: 'open' | 'cards' | 'closed'; /** Students pass tablets round. */ shared: boolean; /** Glow Group ran the workshop with this class. */ workshop: boolean; /** Which lessons the plan uses. */ course: Course; /** Two classes back to back. */ double: boolean; /** The class Studio mission at the top this week. */ mission: string }
 export type Course = 'six' | 'twelve' | 'year'
 export type ClassInfo = { id: string; name: string; code: string; settings: ClassSettings; retainUntil: string; students?: number; /** False for a class another teacher shared with me. */ own?: boolean }
 export type Me =
@@ -16,7 +17,9 @@ export type Kid = { id: string; name: string; class: string; done: string[]; ran
 export type RosterEntry = { id: string; name: string; comeback: string; family: string | null; account: boolean; lastSeen: number | null; state: unknown; /** Stars our own run of each saved program earned. */ checked: Record<string, number>; marks: unknown }
 /** Something to settle before the student carries on. */
 export type AskUser = { kind: 'who'; name: string } | { kind: 'guest'; steps: number; writing: number } | { kind: 'held'; id: string; name: string; cls: string; steps: number; writing: number }
-export type LeagueRow = { id: string; who: number; name: string; time: number; blocks: number; bumps: number; me: boolean; reacts: Record<string, number>; mine: string | null }
+export type LeagueRow = { id: string; rank: number; name: string; time: number; blocks: number; bumps: number; /** How much of their first time has gone, as a percentage. */ cut?: number; me: boolean; reacts: Record<string, number>; mine: string | null }
+export type LeagueView = { total: { done: number; of: number }; best: number | null; half: boolean; small: boolean; boards: Record<BoardId, LeagueRow[]>; you: { posted: boolean; first: number | null; time: number; blocks: number } | null }
+export type LeagueDesk = { rows: { id: string; name: string; time: number; blocks: number; first: number; posted: boolean }[]; of: number }
 export type Backend = { status: 'checking' | 'demo' | 'online' | 'offline'; config: { google: boolean; microsoft: boolean; devLogin: boolean } | null; me: Me | null; classes: ClassInfo[]; activeClass: string | null; saved: boolean; ask: AskUser | null }
 
 export const backend = makeStore<Backend>({ status: 'checking', config: null, me: null, classes: [], activeClass: null, saved: true, ask: null })

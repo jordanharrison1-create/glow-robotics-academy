@@ -130,7 +130,11 @@ export function Setup() {
             {s.pace === 'together' && <label className="field">Open up to<select value={s.open} onChange={(e) => set({ open: +e.target.value })}>{MODULES.map((m) => <option key={m.id} value={m.n}>{m.n + 1}. {m.title}</option>)}</select></label>}
             <Switch on={s.shared} onChange={(shared) => set({ shared })} label="Students share devices" line="Signs each student out after class unless they say the device is their own" />
             <Switch on={s.workshop} onChange={(workshop) => set({ workshop })} label="They had the Glow Group workshop" line="Adds a short step that links what they built with real robots to the ones here" />
-            <Switch on={s.league} onChange={(league) => set({ league })} label="Robot League" line="A weekly mission with a class-only board" />
+            <Switch on={s.league} onChange={(league) => set({ league })} label="Robot League" line="A weekly mission with a class-only board. Students choose whether their run goes up." />
+            <div className="field">Class matches<Seg label="Class matches" value={s.matches} onChange={(matches) => set({ matches })} options={[['on', 'Any time'], ['lesson', 'In lessons'], ['off', 'Off']]} /><small>{s.matches === 'off' ? 'Nobody can challenge anybody.' : s.matches === 'lesson' ? 'Students can play while you are running a lesson.' : 'Students challenge each other and answer in their own time. There are no messages.'}</small></div>
+            {s.matches !== 'off' && <Switch on={s.matchAll} onChange={(matchAll) => set({ matchAll })} label="Open every kind of match" line="Otherwise each module a student finishes opens a new one" />}
+            <Switch on={s.crews} onChange={(crews) => set({ crews })} label="Crews" line="Groups of three or four who share a score. New crews every four weeks." />
+            {(s.crews || s.matches !== 'off') && <a className="act" href="#teacher-crews"><Icon id="users" /><span><b>Crews and matches</b><small>Who is with whom, this week's League and recent matches</small></span><Icon id="next" size={18} /></a>}
           </div>
         </div>
         <div className="stack">

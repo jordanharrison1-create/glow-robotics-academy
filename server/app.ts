@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { goodDate } from '../content/calendar.ts'
 import { BADGES, gradeOf, moduleDone, rankOf, totalXp } from '../content/game.ts'
-import { leagueMission, validWeek, weekOf } from '../content/daily.ts'
+import { around, leagueMission, places, SMALL, validWeek, weekOf, type BoardId, type First, type Run } from '../content/daily.ts'
 import { MODULES, stageKey } from '../content/modules.ts'
 import { quote } from '../content/pricing.ts'
 import { judgeRun, stopEarly } from '../engine/judge.ts'
@@ -21,6 +21,8 @@ import { createSession, DAY_TTL, endAllSessions, endSession, extendSession, fini
 import { cleanMission, problem, solved } from '../content/studio.ts'
 import { liveRooms } from './live.ts'
 import { checker, honest, type Checked } from './check.ts'
+import { crewRooms, noteBeats } from './crews.ts'
+import { matchRooms } from './matches.ts'
 import { mailer } from './mail.ts'
 import { cleanName, nameAllowed, textAllowed } from './names.ts'
 
@@ -30,8 +32,8 @@ import { cleanName, nameAllowed, textAllowed } from './names.ts'
 /** The day of the week in Ireland, Monday as 1. */
 const irishDay = () => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Dublin', weekday: 'short' }).format(new Date())) + 1
 
-type Settings = { league: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean; workshop: boolean; course: 'six' | 'twelve' | 'year'; double: boolean; /** The Studio mission the teacher has put at the top this week. */ mission: string }
-const DEFAULTS: Settings = { league: true, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true, workshop: false, course: 'twelve', double: false, mission: '' }
+type Settings = { league: boolean; /** Class matches: any time, only while a lesson is running, or not at all. */ matches: 'on' | 'lesson' | 'off'; /** Every kind of match is open, whatever has been finished. */ matchAll: boolean; crews: boolean; pace: 'together' | 'own'; open: number; families: boolean; start: string; days: number[]; join: 'open' | 'cards' | 'closed'; shared: boolean; workshop: boolean; course: 'six' | 'twelve' | 'year'; double: boolean; /** The Studio mission the teacher has put at the top this week. */ mission: string }
+const DEFAULTS: Settings = { league: true, matches: 'on', matchAll: false, crews: false, pace: 'together', open: 0, families: false, start: '', days: [], join: 'open', shared: true, workshop: false, course: 'twelve', double: false, mission: '' }
 const DEVICE_COOKIE = 'glow_dev'
 /** After a licence ends, everyone it covered has this long to finish up and keep copies. */
 const GRACE_DAYS = 30
@@ -47,6 +49,9 @@ const progressOf = (s: string | null): Progress => (s ? cleanProgress(JSON.parse
 function changeSettings(s: Settings, x: unknown): Settings {
   const n = (x && typeof x === 'object' ? x : {}) as Partial<Settings>, out = { ...s }
   if (typeof n.league === 'boolean') out.league = n.league
+  if (n.matches === 'on' || n.matches === 'lesson' || n.matches === 'off') out.matches = n.matches
+  if (typeof n.matchAll === 'boolean') out.matchAll = n.matchAll
+  if (typeof n.crews === 'boolean') out.crews = n.crews
   if (typeof n.families === 'boolean') out.families = n.families
   if (typeof n.shared === 'boolean') out.shared = n.shared
   if (typeof n.workshop === 'boolean') out.workshop = n.workshop
@@ -93,7 +98,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   if (cfg.devLogin && !/^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(cfg.publicUrl)) throw new Error('DEV_LOGIN lets anyone in as a teacher, so it only works on localhost. Remove it.')
   // Generous, because a whole school can share one address.
   const joinLimit = limiter(600, 10 * 60_000), classLimit = limiter(150, 10 * 60_000), badCode = limiter(300, 10 * 60_000), badHere = limiter(15, 10 * 60_000), badBare = limiter(60, 10 * 60_000), pairLimit = limiter(10, 10 * 60_000)
-  const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000), postLimit = limiter(10, 10 * 60_000)
+  const leagueLimit = limiter(12, 60_000), quoteLimit = limiter(5, 60 * 60_000), signInLimit = limiter(60, 10 * 60_000), saveLimit = limiter(120, 60_000), postLimit = limiter(10, 10 * 60_000), matchLimit = limiter(20, 10 * 60_000)
   const FULL = cfg.sessionDays * 86_400_000, crashLimit = limiter(30, 10 * 60_000), pollLimit = limiter(60, 60_000)
   /** A long sign-in is remembered by the browser. A short one goes when the browser is closed. */
   const cookie = (sid: string, ttl = FULL) => setCookie(SESSION_COOKIE, sid, { maxAge: ttl < FULL ? undefined : Math.round(ttl / 1000), secure })
@@ -150,6 +155,9 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     db.prepare('UPDATE students SET progress = ?, last_seen = ?, rev = ? WHERE id = ?').run(JSON.stringify(p), Date.now(), nextRev(), id)
     checks.add(id, p, checkedOf((db.prepare('SELECT checked FROM students WHERE id = ?').get(id) as { checked: string | null }).checked))
   }
+  const standing = (id: string) => { const x = db.prepare('SELECT progress, checked FROM students WHERE id = ?').get(id) as { progress: string | null; checked: string | null }, c = checkedOf(x.checked); return { p: honest(progressOf(x.progress), c), c } }
+  const matches = matchRooms(db, (id) => standing(id).p), crews = crewRooms(db, standing)
+  const settingsFor = (classId: string) => settingsOf((db.prepare('SELECT settings FROM classes WHERE id = ?').get(classId) as { settings: string }).settings)
   const loadProgress = (id: string) => progressOf((db.prepare('SELECT progress FROM students WHERE id = ?').get(id) as { progress: string | null }).progress)
 
   type Door = { id: string; name: string; school_id: string | null; status: string; email: string | null; settings: string }
@@ -178,7 +186,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
   /** Everything we hold about one student, for them or for their teacher. */
   function copyOf(s: StudentRow, className: string) {
     const league = db.prepare('SELECT week, time, blocks, bumps, program, created_at FROM league WHERE student_id = ?').all(s.id) as { program: string }[]
-    return { exportedAt: new Date().toISOString(), name: s.name, class: className, comebackCode: s.comeback, familyCode: showFamily(s.family), schoolAccountLinked: !!s.account, joined: new Date(s.created_at).toISOString(), lastSeen: s.last_seen && new Date(s.last_seen).toISOString(), message: s.nudge ? JSON.parse(s.nudge) : null, progress: progressOf(s.progress), league: league.map((l) => ({ ...l, program: toPython(JSON.parse(l.program)).text })), missions: (db.prepare('SELECT mission FROM missions WHERE student_id = ?').all(s.id) as { mission: string }[]).map((r) => JSON.parse(r.mission)) }
+    return { exportedAt: new Date().toISOString(), name: s.name, class: className, comebackCode: s.comeback, familyCode: showFamily(s.family), schoolAccountLinked: !!s.account, joined: new Date(s.created_at).toISOString(), lastSeen: s.last_seen && new Date(s.last_seen).toISOString(), message: s.nudge ? JSON.parse(s.nudge) : null, progress: progressOf(s.progress), league: league.map((l) => ({ ...l, program: toPython(JSON.parse(l.program)).text })), classMatches: matches.copy(s.id), ...crews.copy(s.id), missions: (db.prepare('SELECT mission FROM missions WHERE student_id = ?').all(s.id) as { mission: string }[]).map((r) => JSON.parse(r.mission)) }
   }
   const named = (classId: string, name: string) => (db.prepare('SELECT * FROM students WHERE class_id = ?').all(classId) as StudentRow[]).find((s) => s.name.toLocaleLowerCase('en-IE') === name.toLocaleLowerCase('en-IE'))
   /** `seen` is empty for a student the teacher has added who has not signed in yet. */
@@ -244,6 +252,13 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     const r = c.length === 8 ? (db.prepare('SELECT s.id, s.name, s.progress, s.checked, c.name AS class, c.settings FROM students s JOIN classes c ON c.id = s.class_id WHERE s.family = ?').get(c) as { id: string; name: string; progress: string | null; checked: string | null; class: string; settings: string } | undefined) : undefined
     return r && settingsOf(r.settings).families ? [r] : []
   })
+
+  // ---------- the league, as the class board needs it ----------
+  function leagueTable(classId: string, week: string) {
+    const runs = db.prepare('SELECT l.id, l.student_id AS who, l.time, l.blocks, l.bumps, s.name FROM league l JOIN students s ON s.id = l.student_id WHERE l.class_id = ? AND l.week = ?').all(classId, week) as Run[]
+    const w = db.prepare('SELECT w.student_id AS who, w.first_time AS time, w.posted FROM league_weeks w JOIN students s ON s.id = w.student_id WHERE s.class_id = ? AND w.week = ?').all(classId, week) as (First & { posted: number })[]
+    return { runs, firsts: w as First[], posted: new Set(w.filter((x) => x.posted).map((x) => x.who)), size: (db.prepare('SELECT COUNT(*) AS n FROM students WHERE class_id = ?').get(classId) as { n: number }).n }
+  }
 
   // ---------- Mission Studio ----------
   type MissionRow = { id: string; student_id: string | null; mission: string; name: string | null }
@@ -373,11 +388,12 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         const sent = capTimes(cleanProgress(x.state), Date.now() + 60_000), after = mergeProgress(before, sent)
         if (JSON.stringify(after).length > MAX_PROGRESS) throw new HttpError(413, 'That is too large to save')
         save(s.id, after)
+        noteBeats(db, s.id, before, after)
         live.tally(s.classId)
         const partner = String(x.partner ?? '')
         if (partner) {
           const p = db.prepare('SELECT id FROM students WHERE class_id = ? AND comeback = ? AND id <> ?').get(s.classId, partner, s.id) as { id: string } | undefined
-          if (p) save(p.id, mergeProgress(loadProgress(p.id), newWork(before, after)))
+          if (p) { const was = loadProgress(p.id), is = mergeProgress(was, newWork(before, after)); save(p.id, is); noteBeats(db, p.id, was, is) }
         }
         // Most saves come from one device with everything in it, so there is nothing to send back.
         return ok(isDeepStrictEqual(after, sent) ? { same: true } : { state: after })
@@ -442,23 +458,30 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
     // ---------- league ----------
     if (a === 'league') {
       const s = requireStudent(who)
-      const cls = db.prepare('SELECT settings FROM classes WHERE id = ?').get(s.classId) as { settings: string }
-      if (!settingsOf(cls.settings).league) throw new HttpError(403, 'Your teacher has switched the league off')
+      if (!settingsFor(s.classId).league) throw new HttpError(403, 'Your teacher has switched the league off')
       if (!b && m === 'GET') {
         const week = url.searchParams.get('week')
         if (!validWeek(week)) throw new HttpError(400, 'Bad week')
-        const rows = db.prepare('SELECT l.id, l.student_id, l.time, l.blocks, l.bumps, s.name FROM league l JOIN students s ON s.id = l.student_id WHERE l.class_id = ? AND l.week = ?').all(s.classId, week) as { id: string; student_id: string; time: number; blocks: number; bumps: number; name: string }[]
-        const people = [...new Set(rows.map((r) => r.student_id))]
+        const t = leagueTable(s.classId, week), mine = t.runs.filter((r) => r.who === s.id), posted = t.posted.has(s.id)
         const re = db.prepare('SELECT r.entry_id, r.student_id, r.kind FROM reactions r JOIN league l ON l.id = r.entry_id WHERE l.class_id = ? AND l.week = ?').all(s.classId, week) as { entry_id: string; student_id: string; kind: string }[]
         // One number from everyone else, and only from Wednesday: a time to chase, never whose it is or how it was done.
         const half = week !== weekOf() || irishDay() >= 3
         const best = half ? (db.prepare('SELECT MIN(time) AS t, COUNT(DISTINCT class_id) AS n FROM league WHERE week = ?').get(week) as { t: number | null; n: number }) : null
-        const size = (db.prepare('SELECT COUNT(*) AS n FROM students WHERE class_id = ?').get(s.classId) as { n: number }).n
-        return ok({ total: { done: people.length, of: size }, best: best && best.n >= 3 ? best.t : null, half, rows: rows.map((r) => {
-          const mine = re.filter((x) => x.entry_id === r.id), reacts: Record<string, number> = {}
-          for (const x of mine) reacts[x.kind] = (reacts[x.kind] ?? 0) + 1
-          return { id: r.id, who: people.indexOf(r.student_id), name: r.name, time: r.time, blocks: r.blocks, bumps: r.bumps, me: r.student_id === s.id, reacts, mine: mine.find((x) => x.student_id === s.id)?.kind ?? null }
-        }) })
+        const small = t.size < SMALL, shown = small ? [] : t.runs.filter((r) => t.posted.has(r.who))
+        // A student is sent the top three and the people beside them. Nobody's device holds the bottom of the list.
+        const boards = Object.fromEntries((['time', 'blocks', 'clean', 'better'] as BoardId[]).map((k) => [k, around(places(shown, k, t.firsts), s.id).map((r) => {
+          const on = re.filter((x) => x.entry_id === r.id), reacts: Record<string, number> = {}
+          for (const x of on) reacts[x.kind] = (reacts[x.kind] ?? 0) + 1
+          return { id: r.id, rank: r.rank, name: r.name, time: r.time, blocks: r.blocks, bumps: r.bumps, cut: r.cut, me: r.who === s.id, reacts, mine: on.find((x) => x.student_id === s.id)?.kind ?? null }
+        })]))
+        const first = t.firsts.find((f) => f.who === s.id)?.time ?? null
+        return ok({ total: { done: new Set(t.runs.map((r) => r.who)).size, of: t.size }, best: best && best.n >= 3 ? best.t : null, half, small, boards, you: mine.length ? { posted, first, time: Math.min(...mine.map((r) => r.time)), blocks: Math.min(...mine.map((r) => r.blocks)) } : null })
+      }
+      if (b === 'post' && m === 'POST') {
+        // Whether this week's runs go on the class board is the student's own choice, and can be changed back.
+        const on = (await readJson(req)).on === true
+        if (!db.prepare('UPDATE league_weeks SET posted = ? WHERE student_id = ? AND week = ?').run(on ? 1 : 0, s.id, weekOf()).changes) throw new HttpError(404, 'Finish the mission first')
+        return ok()
       }
       if (!b && m === 'POST') {
         if (!leagueLimit(s.id)) throw new HttpError(429, 'Give it a minute before sending another run')
@@ -471,6 +494,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         if (!judgeRun(sim, mission).pass) throw new HttpError(400, 'That program does not finish the mission')
         const time = Math.round(sim.t * 100) / 100, bumps = sim.events.filter((e) => e.type === 'bump').length
         db.prepare('INSERT INTO league (id, class_id, student_id, week, program, time, blocks, bumps, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(newId(), s.classId, s.id, weekOf(), JSON.stringify(x.program), time, countBlocks(x.program), bumps, Date.now())
+        db.prepare('INSERT OR IGNORE INTO league_weeks (student_id, week, first_time, first_blocks) VALUES (?, ?, ?, ?)').run(s.id, weekOf(), time, countBlocks(x.program))
         // Keep only the runs that hold one of this student's three bests.
         const all = db.prepare('SELECT id, time, blocks, bumps FROM league WHERE student_id = ? AND week = ? ORDER BY created_at').all(s.id, weekOf()) as { id: string; time: number; blocks: number; bumps: number }[]
         const top = (l: typeof all, f: (p: (typeof all)[0], q: (typeof all)[0]) => number) => [...l].sort(f)[0]?.id
@@ -479,7 +503,7 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         return ok({ ok: true, time, blocks: countBlocks(x.program), bumps })
       }
       const entry = (id: unknown) => {
-        const e = db.prepare('SELECT id, student_id, program FROM league WHERE id = ? AND class_id = ?').get(String(id ?? ''), s.classId) as { id: string; student_id: string; program: string } | undefined
+        const e = db.prepare('SELECT l.id, l.student_id, l.program FROM league l JOIN league_weeks w ON w.student_id = l.student_id AND w.week = l.week AND w.posted = 1 WHERE l.id = ? AND l.class_id = ?').get(String(id ?? ''), s.classId) as { id: string; student_id: string; program: string } | undefined
         if (!e) throw new HttpError(404, 'That run is not on the board any more')
         return e
       }
@@ -495,6 +519,24 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
         return ok()
       }
     }
+
+    // ---------- class matches and crews ----------
+    if (a === 'matches') {
+      const s = requireStudent(who), r = settingsFor(s.classId)
+      if (!b && m === 'GET') return ok(matches.lobby(s.classId, s.id, r))
+      if (b === 'waiting' && m === 'GET') return ok(matches.waiting(s.classId, s.id, r))
+      if ((!b || c === 'answer') && m === 'POST') {
+        // Each one is a run or three on the server, so they are rationed.
+        if (!matchLimit(s.id)) throw new HttpError(429, 'That is a lot of matches. Give it a few minutes.')
+        const x = await readJson(req, 400_000)
+        return ok(b ? matches.answer(s.classId, s.id, r, b, x) : matches.send(s.classId, s.id, r, x))
+      }
+      if (b && !c && m === 'GET') return ok(matches.open(s.classId, s.id, b))
+      if (b && !c && m === 'DELETE') { matches.drop(s.classId, s.id, b); return ok() }
+      if (b && c === 'decline' && m === 'POST') { await readJson(req); matches.decline(s.classId, s.id, b); return ok() }
+      if (b && c === 'cheer' && m === 'POST') { matches.cheer(s.classId, s.id, b, (await readJson(req)).kind); return ok() }
+    }
+    if (path === '/api/crews' && m === 'GET') { const s = requireStudent(who); return ok(crews.view(s.classId, s.id, settingsFor(s.classId).crews)) }
 
     // ---------- teacher ----------
     if (path === '/api/classes') {
@@ -563,6 +605,24 @@ export function buildApp(cfg: Config, db: Db, fetchImpl?: typeof fetch) {
       if (c === 'live' && !d) {
         if (m === 'GET') return live.open(req, res, cls.id, null)
         if (m === 'PUT') { live.set(cls.id, (await readJson(req)).live); return ok() }
+      }
+      if (c === 'league' && m === 'GET') {
+        // The teacher sees everybody, posted or not.
+        const t = leagueTable(cls.id, weekOf())
+        return ok({ rows: places(t.runs, 'time').map((r) => ({ id: r.who, name: r.name, time: r.time, blocks: Math.min(...t.runs.filter((x) => x.who === r.who).map((x) => x.blocks)), first: t.firsts.find((f) => f.who === r.who)?.time ?? r.time, posted: t.posted.has(r.who) })), of: t.size })
+      }
+      if (c === 'crews') {
+        const desk = () => ok({ ...crews.desk(cls.id, settingsOf(cls.settings).crews), matches: matches.desk(cls.id) })
+        if (m === 'GET') return desk()
+        if (m === 'PUT') {
+          const x = await readJson(req), id = str(x.student, 60)
+          if (x.mix === true) { if (cls.n) crews.shuffle(cls.id); return desk() }
+          ownStudent(who, b, id)
+          if (typeof x.away === 'boolean') crews.away(id, x.away)
+          if (typeof x.paused === 'boolean') db.prepare('UPDATE students SET no_matches = ? WHERE id = ?').run(x.paused ? 1 : 0, id)
+          if (typeof x.crew === 'string' && !crews.move(cls.id, id, x.crew)) throw new HttpError(404, 'That crew is not there any more')
+          return desk()
+        }
       }
       if (c === 'studio') {
         if (!d && m === 'GET') return ok({ missions: missionsOf(cls.id, null), week: settingsOf(cls.settings).mission })

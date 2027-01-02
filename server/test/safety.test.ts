@@ -214,7 +214,7 @@ test('the class sees its total, its Proving Ground score and the mission of the 
   const week = weekOf()
   assert.equal((await call('/api/league', { as: a, body: { week, program: parsePython(leagueMission(week).model) } })).status, 200)
   const mine = (await call(`/api/league?week=${week}`, { as: b })).body, theirs = (await call(`/api/league?week=${week}`, { as: out })).body
-  assert.equal(mine.rows.length, 1); assert.equal(theirs.rows.length, 0)
+  assert.equal(mine.total.done, 1); assert.equal(theirs.total.done, 0)
   assert.notDeepEqual(mine.total, theirs.total)
   await call(`/api/classes/${c.id}/studio`, { as: t, body: { mission: SAMPLES[0] } })
   const id = (await call(`/api/classes/${c.id}/studio`, { as: t })).body.missions[0].id

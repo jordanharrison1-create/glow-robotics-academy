@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { KEEP_DAYS } from '../content/matches.ts'
 
 // SQLite keeps this simple: one file, and no database service to pay for.
 export type Db = DatabaseSync
@@ -40,6 +41,21 @@ export function openDb(path: string): Db {
       entry_id TEXT NOT NULL REFERENCES league(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, PRIMARY KEY (entry_id, student_id)
     );
+    CREATE TABLE IF NOT EXISTS league_weeks (
+      student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, week TEXT NOT NULL,
+      first_time REAL NOT NULL, first_blocks INTEGER NOT NULL, posted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (student_id, week)
+    );
+    CREATE TABLE IF NOT EXISTS matches (
+      id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      a_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, b_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      games TEXT NOT NULL, seed INTEGER NOT NULL, a TEXT, b TEXT, scores TEXT NOT NULL, ends TEXT, won INTEGER,
+      state TEXT NOT NULL DEFAULT 'open', a_cheer TEXT, b_cheer TEXT, a_seen INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, done_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS matches_class ON matches (class_id);
+    CREATE TABLE IF NOT EXISTS crews (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE, start TEXT NOT NULL, name TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS crew_members (crew_id TEXT NOT NULL REFERENCES crews(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, PRIMARY KEY (crew_id, student_id));
+    CREATE TABLE IF NOT EXISTS away (student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, week TEXT NOT NULL, PRIMARY KEY (student_id, week));
+    CREATE TABLE IF NOT EXISTS beats (student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE, week TEXT NOT NULL, level TEXT NOT NULL, PRIMARY KEY (student_id, week, level));
     CREATE TABLE IF NOT EXISTS missions (
       id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
       student_id TEXT REFERENCES students(id) ON DELETE CASCADE, mission TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -69,6 +85,7 @@ export function openDb(path: string): Db {
   add('students', 'checked', 'TEXT') // what our own runs of their programs earned. See check.ts
   add('students', 'rev', 'INTEGER NOT NULL DEFAULT 0') // goes up with every change, so a teacher's screen fetches only what is new
   add('students', 'marks', 'TEXT') // the teacher's marks and comments
+  add('students', 'no_matches', 'INTEGER NOT NULL DEFAULT 0') // the teacher has paused class matches for this student
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS students_family ON students (family); CREATE UNIQUE INDEX IF NOT EXISTS students_account ON students (class_id, account)')
   db.prepare('INSERT OR IGNORE INTO meta (k, v) VALUES (?, ?)').run('salt', randomBytes(32).toString('hex'))
   return db
@@ -83,6 +100,7 @@ export function purgeExpired(db: Db, now = new Date()) {
   db.prepare("DELETE FROM sessions WHERE kind = 'student' AND user_id NOT IN (SELECT id FROM students)").run()
   db.prepare("DELETE FROM sessions WHERE kind = 'teacher' AND user_id NOT IN (SELECT id FROM teachers)").run()
   db.prepare('DELETE FROM live_lessons WHERE until < ?').run(now.getTime())
+  db.prepare('DELETE FROM matches WHERE done_at < ?').run(now.getTime() - KEEP_DAYS * 86_400_000)
   db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(now.getTime() - 15 * 60_000)
   db.prepare('DELETE FROM invites WHERE created_at < ?').run(now.getTime() - 365 * 86_400_000)
   // Invoice requests are only needed until they are answered.

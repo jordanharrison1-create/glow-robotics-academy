@@ -16,7 +16,9 @@ The Academy handles data about people aged about 15 to 17, who are children in d
 | TY folder: goals, reviews, key moments, interview notes, practice log | Student | End-of-year portfolio and interview | Same |
 | Missions built in Mission Studio (a map, a name and up to 200 characters) | Student | Shared with the class if the student posts it | Same |
 | First answers to warm-up questions | Student | Shows the teacher what to go over again | Same |
-| League runs and fixed reactions | Student | Weekly class mission | Same |
+| League runs, whether the student put theirs on the board, and fixed reactions | Student | Weekly class mission | Same |
+| Class matches: who played whom, the drive, program or robot brain, the result and one of three fixed replies | Student | Playing a classmate in their own time | 14 days after the last move |
+| Crews: who is in which, weeks a teacher marked somebody away, and which weeks a student beat an earlier result | Teacher and the system | A shared score for three or four students | Crews are replaced every four weeks. The rest goes with the class |
 | Robot brain entered in the class cup (a short code) | Student, if they enter | Class tournament | Same |
 | Notes from talking to a real person about a design. The role only, never a name | Student, about a person outside the school | A project for a real need | Same |
 | Whether a reflection may be quoted by the teacher | Student | Their choice about who else hears it | Same |
@@ -53,7 +55,9 @@ Flow: browser, to one server in the EU, to one database file on that server. Hou
 | A page for home is passed on to others | Medium | Low | The student chooses what is on it. First name at most. It is held in the link after the #, which browsers do not send to the server, and nothing is stored | Low |
 | A student records their voice in interview practice | Low | Low | The sound stays in the page's memory. It is never uploaded or saved, and goes when the question changes | Low |
 | Marks are seen by a student or parent | Low | Medium | Kept with the class on the server and shown only to that class's teacher | Low |
-| Comparison in the league causes upset | Medium | Low | Class only, three ways to win, can be switched off, no comments | Low |
+| Comparison in the league causes upset | Medium | Low | Class only. A student chooses whether their run goes up. Others see only the top three, themselves and the people beside them, so nobody is shown who came last. No board in a class under eight. Most improved has its own list. Can be switched off, no comments | Low |
+| Class matches are used to pester or exclude somebody | Medium | Low | No messages, only challenges and three fixed replies. At most three open challenges to one person. A challenge can be turned down. The teacher sees who plays whom, can pause one student, limit matches to lessons or switch them off | Low |
+| A crew blames a member for a low score | Medium | Low | The class sees crew totals only, scores are averages, everybody can earn the same three points, a teacher can mark somebody away, and crews change every four weeks. Off until a teacher turns crews on | Low |
 | Stranger poses as a teacher | Low | High | Every teacher approved by hand into a school. Teachers see only their own classes | Low if checks are done properly |
 | Server or backup is breached | Low | Medium | Little data held, encrypted connections, sign-in tokens stored as hashes | Low |
 | Shared tablet shows someone else's work | Medium | Low | Students say whether a device is shared. On a shared one they are signed out when the browser closes or after 100 minutes. Signing out clears it, and work done before joining is only added after the student says it is theirs | Low |

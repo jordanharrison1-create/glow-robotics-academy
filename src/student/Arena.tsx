@@ -68,6 +68,22 @@ type Result = { why: string; won: -1 | 0 | 1; score: [number, number]; fresh: bo
 const VIEWS: [View, string][] = [['behind', 'Behind your robot'], ['side', 'From the side'], ['above', 'From above']]
 
 /** `show` is a match between two brains from the class cup, played exactly as the cup played it. */
+/** Writing a brain for a class match. It is the same brain as in the Arena, so nothing has to be written twice. */
+export function BrainDesk({ game, has, onUse }: { game: Game; has?: string; onUse: (code: string) => void }) {
+  const [k, setK] = useState(load), [open, setOpen] = useState(false), [foe, setFoe] = useState(1), brain = k.brains[game], code = brainCode(game, k.kind, brain)
+  const put = (p: Partial<Kept>) => setK((o) => { const n = { ...o, ...p }; ls.set(KEY, JSON.stringify(n)); return n })
+  return (
+    <div className="stack">
+      <div className="ar-bots" role="radiogroup" aria-label="Your robot">{PLAYERS.map((q) => <button key={q} role="radio" aria-checked={k.kind === q} aria-label={robot(q).name} title={robot(q).name} onClick={() => put({ kind: q })}><img src={asset(`art/unit/${q}-s.webp`)} alt="" /></button>)}</div>
+      <div className="as-code"><h3>Your brain</h3><pre>{brainPython(brain)}</pre></div>
+      <div className="field">Practise against<div className="rivals" role="group" aria-label="Practise against">{FOES[game].map((f, i) => <button key={f.id} aria-pressed={foe === i} onClick={() => setFoe(i)}><b>{f.name}</b></button>)}</div></div>
+      <button className="btn wide" onClick={() => setOpen(true)}><Icon id="chip" size={18} />Edit and test the brain</button>
+      <button className="btn main wide" disabled={has === code} onClick={() => onUse(code)}>{has === code ? 'This brain is in' : has ? 'Use this one instead' : 'Use this brain'}</button>
+      {open && <BrainSheet rule={null} game={game} kind={k.kind} foe={FOES[game][foe]} brain={brain} onChange={(b) => put({ brains: { ...k.brains, [game]: b } })} onClose={() => setOpen(false)} onPlay={() => { onUse(code); setOpen(false) }} />}
+    </div>
+  )
+}
+
 function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullable<ReturnType<typeof readShow>> }) {
   const [kept, setKept] = useState<Kept>(() => { const k = load(); if (show) return { ...k, two: false, team: false, weekly: false, kind: show.a.kind, by: 'brain', foe: 'code', code: '', brains: { ...k.brains, [game]: show.a.brain } }; return sent && readCode(sent)?.game === game ? { ...k, two: false, team: false, foe: 'code', code: sent } : k })
   const save = (k: Partial<Kept>) => !show && setKept((o) => { const n = { ...o, ...k }; ls.set(KEY, JSON.stringify(n)); return n })
@@ -211,7 +227,7 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
   controls.onRestart = () => begin()
   const [copied, setCopied] = useState(false), mine = brainCode(game, kept.kind, brain)
   const copy = () => { void navigator.clipboard?.writeText(mine).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }).catch(() => null) }
-  const touch = used === 'touch' && by === 'hand', G = GAMES[game]
+  const touch = used === 'touch' && by === 'hand', G = GAMES[game], backTo = show?.back ? `#match-${show.back}` : '#teacher-cup', backName = show?.back ? 'Back to the match' : 'Back to the cup'
   const at = FOES[game].findIndex((f) => f.id === foe.id), nextFoe = at >= 0 ? FOES[game][at + 1] : undefined
   const again = (f?: string) => { if (f) { save({ foe: f }); setPhase('ready'); setRes(null) } else begin() }
 
@@ -234,8 +250,8 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
       {(phase === 'drive' || phase === 'count') && by === 'hand' && !two && <Pad c={controls} kind="rover" look={(dx) => (canvas.current as unknown as { arena?: Hall })?.arena?.orbit(-dx * 0.006)} buttons={game === 'football' ? [{ id: 'main', name: 'Kick', icon: 'target' }, { id: 'boost', name: 'Boost', icon: 'bolt' }] : [{ id: 'boost', name: 'Boost', icon: 'bolt' }]} />}
       {(phase === 'count' || (phase === 'drive' && n === 0)) && <div className="count" aria-live="assertive"><b key={n}>{n || 'Go'}</b></div>}
 
-      {phase === 'ready' && show && <div className="drive-card small"><p className="kick mono"><b>Class cup</b></p><h2>{show.names[0]} against {show.names[1]}</h2><p>{robot(show.a.kind).name} and {robot(show.b.kind).name.toLowerCase()}. Who wins, and why?</p><button className="btn main wide" onClick={() => begin()} autoFocus><Icon id="play" size={18} />Start the match</button><a className="btn ghost wide" href="#teacher-cup">Back to the cup</a></div>}
-      {phase === 'over' && res && show && <div className="drive-card small" role="group" aria-label="Result"><h2 className="mono">{res.score[0]} : {res.score[1]}</h2><p><b>{res.won === 0 ? show.names[0] : res.won === 1 ? show.names[1] : 'Nobody'} wins.</b> Which line decided it?</p><button className="btn quiet wide" onClick={() => begin()}><Icon id="undo" size={18} />Watch again</button><button className="btn quiet wide" onClick={() => begin(true)}><Icon id="step" size={18} />Line by line</button><a className="btn main wide" href="#teacher-cup">Back to the cup</a></div>}
+      {phase === 'ready' && show && <div className="drive-card small"><p className="kick mono"><b>{show.back ? 'Class match' : 'Class cup'}</b></p><h2>{show.names[0]} against {show.names[1]}</h2><p>{robot(show.a.kind).name} and {robot(show.b.kind).name.toLowerCase()}. Who wins, and why?</p><button className="btn main wide" onClick={() => begin()} autoFocus><Icon id="play" size={18} />Start the match</button><a className="btn ghost wide" href={backTo}>{backName}</a></div>}
+      {phase === 'over' && res && show && <div className="drive-card small" role="group" aria-label="Result"><h2 className="mono">{res.score[0]} : {res.score[1]}</h2><p><b>{res.won < 0 ? 'Nobody wins' : show.names[res.won ? 1 : 0] === 'You' ? 'You win' : `${show.names[res.won ? 1 : 0]} wins`}.</b> Which line decided it?</p><button className="btn quiet wide" onClick={() => begin()}><Icon id="undo" size={18} />Watch again</button><button className="btn quiet wide" onClick={() => begin(true)}><Icon id="step" size={18} />Line by line</button><a className="btn main wide" href={backTo}>{backName}</a></div>}
       {phase === 'ready' && !show && (
         <div className="drive-card setup arena-setup">
           <div className="setup-top"><div><p className="kick mono"><b>Arena</b>{rule && <><i>/</i>{R.name}</>}</p><h1>{G.name}</h1></div></div>
@@ -255,7 +271,7 @@ function Play({ game, sent, show }: { game: Game; sent: string; show?: NonNullab
           <button className="btn quiet wide" onClick={() => setSheet('kit')}><Icon id="flag" size={18} />Your arena kit{kit.plate ? <b className="mono">{kit.plate}</b> : null}</button>
         </div>
       )}
-      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={() => setPhase('drive')}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={() => begin()}>Start again</button>{!show && <button className="btn quiet wide" onClick={() => { setPhase('ready'); fresh() }}>Change the match</button>}<a className="btn ghost wide" href={show ? '#teacher-cup' : '#arena'}>{show ? 'Back to the cup' : 'The Arena'}</a></div>}
+      {phase === 'paused' && <div className="drive-card small"><h2>Paused</h2><button className="btn main wide" onClick={() => setPhase('drive')}><Icon id="play" size={18} />Carry on</button><button className="btn quiet wide" onClick={() => begin()}>Start again</button>{!show && <button className="btn quiet wide" onClick={() => { setPhase('ready'); fresh() }}>Change the match</button>}<a className="btn ghost wide" href={show ? backTo : '#arena'}>{show ? backName : 'The Arena'}</a></div>}
       {phase === 'over' && res && two && <div className="drive-card small" role="group" aria-label="Result"><h2 className="mono">{res.score[0]} : {res.score[1]}</h2><p><b>{res.won < 0 ? 'A draw.' : `Player ${res.won + 1} wins.`}</b> {game === 'sumo' ? 'What did the winner do just before the last push?' : 'Which goal decided it, and could it have been stopped?'}</p><button className="btn main wide" onClick={() => begin()}><Icon id="undo" size={18} />Rematch</button><button className="btn quiet wide" onClick={() => { save({ kind: kept.kind2, kind2: kept.kind }); setPhase('ready'); setRes(null) }}>Swap robots</button><button className="btn quiet wide" onClick={() => { setPhase('ready'); fresh() }}>Change match</button><a className="btn ghost wide" href="#arena">The Arena</a></div>}
       {phase === 'over' && res && !show && !two && (
         <div className="drive-card over arena-over" role="group" aria-label="Result">
@@ -321,7 +337,7 @@ function Pick<K extends string>({ label, value, list, names, onChange }: { label
   return <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as K)}>{list.map((k) => <option key={k} value={k}>{names[k].name}</option>)}</select>
 }
 
-function BrainSheet({ rule, game, kind, foe, brain, mine, copied, copy, onChange, onClose, onPlay }: { rule: RuleId | null; game: Game; kind: Player; foe: (typeof FOES)[Game][number]; brain: Brain; mine: string; copied: boolean; copy: () => void; onChange: (b: Brain) => void; onClose: () => void; onPlay: () => void }) {
+function BrainSheet({ rule, game, kind, foe, brain, mine, copied, copy, onChange, onClose, onPlay }: { rule: RuleId | null; game: Game; kind: Player; foe: (typeof FOES)[Game][number]; brain: Brain; /** Left out in a class match, where it is sent another way. */ mine?: string; copied?: boolean; copy?: () => void; onChange: (b: Brain) => void; onClose: () => void; onPlay: () => void }) {
   const T = TOOLS[game], set = (i: number, l: Partial<Brain['lines'][number]>) => onChange({ ...brain, lines: brain.lines.map((x, k) => (k === i ? { ...x, ...l } : x)) })
   const swap = (i: number) => { const l = [...brain.lines]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; onChange({ ...brain, lines: l }) }
   const [trial, setTrial] = useState<{ n: number; won: number; lost: number } | null>(null), stop = useRef(0)
@@ -369,9 +385,8 @@ function BrainSheet({ rule, game, kind, foe, brain, mine, copied, copy, onChange
         {trial && <div className="ar-tally" role="status"><span className="ar-bar" aria-hidden="true">{Array.from({ length: 20 }, (_, i) => <i key={i} className={i < trial.won ? 'w' : i < trial.n - trial.lost ? 'd' : i < trial.n ? 'l' : ''} />)}</span><b className="mono">{trial.won} won, {trial.n - trial.won - trial.lost ? `${trial.n - trial.won - trial.lost} drawn, ` : ''}{trial.lost} lost</b></div>}
       </section>
       <div className="as-code"><h3>The same thing as code</h3><pre>{brainPython(brain)}</pre></div>
-      <div className="ar-share"><div><h3>Challenge someone</h3><p className="note">They pick Classmate and type this in.</p></div><button className="ar-code mono" onClick={copy} aria-label={`Copy the code ${mine}`}>{mine}<Icon id={copied ? 'check' : 'copy'} size={18} /></button></div>
-      <CupEnter game={game} mine={mine} />
-      <button className="btn main wide" onClick={onPlay}><Icon id="play" size={18} />Watch it play</button>
+      {mine && <><div className="ar-share"><div><h3>Challenge someone</h3><p className="note">They pick Classmate and type this in.</p></div><button className="ar-code mono" onClick={copy} aria-label={`Copy the code ${mine}`}>{mine}<Icon id={copied ? 'check' : 'copy'} size={18} /></button></div><CupEnter game={game} mine={mine} /></>}
+      <button className="btn main wide" onClick={onPlay}>{mine ? <><Icon id="play" size={18} />Watch it play</> : 'Use this brain'}</button>
     </Sheet>
   )
 }

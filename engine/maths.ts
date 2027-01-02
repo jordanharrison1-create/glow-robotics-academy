@@ -44,3 +44,34 @@ export function hashText(s: string) {
   return h >>> 0
 }
 export const round1 = (n: number) => Math.round(n * 10) / 10
+
+// The rest of what the driving and the Arena need, made from the same five sums (a square root is exact
+// everywhere too). A match played on a phone has to end the same way when the server plays it again.
+export const hypot = (x: number, y: number) => Math.sqrt(x * x + y * y)
+/** Sine and cosine of an angle in radians. */
+export const sin = (r: number) => sinDeg(r / RAD)
+export const cos = (r: number) => cosDeg(r / RAD)
+function atan(x: number): number {
+  if (x < 0) return -atan(-x)
+  if (x > 1) return 1.5707963267948966 - atan(1 / x)
+  // Halved twice, so the series below is short
+  const a = x / (1 + Math.sqrt(1 + x * x)), b = a / (1 + Math.sqrt(1 + a * a)), s = b * b
+  let n = 0
+  for (let k = 17; k > 0; k -= 2) n = 1 / k - s * n
+  return 4 * b * n
+}
+/** The direction of a point, in degrees from -180 to 180, the way Math.atan2 measures it. */
+export function atan2Deg(y: number, x: number): number {
+  if (x === 0) return y > 0 ? 90 : y < 0 ? -90 : 0
+  const a = atan(y / x) / RAD
+  return x > 0 ? a : y >= 0 ? a + 180 : a - 180
+}
+/** e to the power of x, for the small numbers that friction uses. */
+export function exp(x: number): number {
+  let h = 0
+  while (Math.abs(x) > 0.1) { x /= 2; h++ }
+  let n = 1
+  for (let k = 9; k > 0; k--) n = 1 + (x / k) * n
+  while (h--) n *= n
+  return n
+}
